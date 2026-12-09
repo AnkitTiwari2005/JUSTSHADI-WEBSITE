@@ -1,0 +1,516 @@
+import { and, count, desc, eq, gte, inArray, ne, or } from "drizzle-orm";
+import {
+  cmsBlogPosts,
+  cmsFaqs,
+  cmsJobs,
+  cmsServices,
+  cmsStories,
+  interests,
+  membershipPlans,
+  partnerPreferences,
+  photoAccessRequests,
+  platformSettings,
+  profileMedia,
+  profilePrompts,
+  profileViews,
+  profiles,
+  shortlists,
+  swipes,
+  userBlocks,
+  users,
+} from "@justshadi/db";
+import {
+  evaluateMatch,
+  type MatchMemberProfile,
+  type MemberPreferences,
+  type SwipeSignalSummary,
+} from "@justshadi/matching";
+import { COMMUNITY_CANONICAL_MAP, CONCIERGE_SERVICES, computeAgeFromDob } from "@justshadi/shared";
+import { getDb, hasDatabase } from "./db";
+import {
+  DEMO_SEEKER,
+  DEMO_SEEKER_PREFS,
+  getScoredDemoProfiles,
+  type PublicProfileCardDTO,
+} from "./demo-profiles";
+
+function formatHeightFeetInches(cm: number | null | undefined): string {
+  if (!cm) return "5'5\"";
+  const totalInches = Math.round(cm / 2.54);
+  const feet = Math.floor(totalInches / 12);
+  const inches = totalInches % 12;
+  return `${feet}'${inches}"`;
+}
+
+function titleCaseSlug(slug: string | null | undefined): string {
+  if (!slug) return "";
+  return slug
+    .split("-")
+    .map((w) => (w ? w[0]!.toUpperCase() + w.slice(1) : ""))
+    .join(" ");
+}
+
+function labelDiet(diet: string | null | undefined): string {
+  if (diet === "pure_veg") return "Pure Veg";
+  if (diet === "jain") return "Jain Vegetarian";
+  if (diet === "no_onion_garlic") return "No Onion/Garlic";
+  if (diet === "eggetarian") return "Eggetarian";
+  if (diet === "non_veg") return "Non-Veg";
+  return "Pure Veg";
+}
+
+function labelManglik(status: string | null | undefined): string {
+  if (status === "manglik") return "Manglik";
+  if (status === "anshik_manglik") return "Anshik Manglik";
+  if (status === "non_manglik") return "Non-Manglik";
+  return "Horoscope Confidential";
+}
+
+export function dbProfileToMatchMember(
+  row: typeof profiles.$inferSelect,
+  lastActiveAt: Date | null
+): MatchMemberProfile {
+  const age = computeAgeFromDob(row.dob) ?? 26;
+  const daysAgo = lastActiveAt
+    ? Math.max(0, Math.floor((Date.now() - lastActiveAt.getTime()) / (24 * 60 * 60 * 1000)))
+    : 1;
+
+  return {
+    userId: row.userId,
+    gender: row.gender,
+    age,
+    religion: row.religion,
+    communitySlug: COMMUNITY_CANONICAL_MAP[row.communitySlug.toLowerCase()] ?? row.communitySlug,
+    maritalStatus: row.maritalStatus,
+    childrenStatus: row.childrenStatus,
+    ownGotra: row.ownGotra ?? undefined,
+    maternalGotra: row.maternalGotra ?? undefined,
+    heightCm: row.heightCm ?? (row.gender === "groom" ? 175 : 162),
+    weightKg: row.weightKg ?? (row.gender === "groom" ? 72 : 55),
+    bodyType: row.bodyType ?? undefined,
+    bloodGroup: row.bloodGroup ?? undefined,
+    physicalStatus: row.physicalStatus,
+    motherTongue: row.motherTongue ?? "hindi",
+    spokenLanguages: row.spokenLanguages,
+    citySlug: row.citySlug,
+    stateSlug: row.stateSlug ?? undefined,
+    metroCluster: row.metroCluster ?? undefined,
+    countryCode: row.countryCode,
+    ownHouse: row.ownHouse,
+    relocationWillingness: row.relocationWillingness ?? "flexible",
+    educationTier: row.educationTier ?? "bachelors",
+    professionSector: row.professionSector ?? "other",
+    incomeRank: 7,
+    workingAfterMarriage: row.workingAfterMarriage ?? "flexible",
+    diet: row.diet ?? "pure_veg",
+    smoking: row.smoking ?? "never",
+    drinking: row.drinking ?? "never",
+    dailyRoutine: row.dailyRoutine ?? undefined,
+    fitnessLevel: row.fitnessLevel ?? undefined,
+    familyLivingPreference: row.familyLivingPreference ?? "joint",
+    petsPreference: row.petsPreference ?? undefined,
+    hobbies: row.hobbies,
+    familyType: row.familyType ?? undefined,
+    familyValues: row.familyValues ?? undefined,
+    manglikStatus: row.manglikStatus,
+    matchDnaVector: row.matchDnaVector,
+    blueShieldVerified: row.blueShieldVerified,
+    profileCompletionPct: row.profileCompletionPct,
+    lastActiveDaysAgo: daysAgo,
+  };
+}
+
+export function dbPrefsToEnginePrefs(
+  prefs: typeof partnerPreferences.$inferSelect | null,
+  fallbackGender: "bride" | "groom"
+): MemberPreferences {
+  if (!prefs) {
+    return {
+      ...DEMO_SEEKER_PREFS,
+      preferredGender: fallbackGender,
+    };
+  }
+  return {
+    preferredGender: prefs.preferredGender,
+    ageMin: prefs.ageMin,
+    ageMax: prefs.ageMax,
+    heightMinCm: prefs.heightMinCm,
+    heightMaxCm: prefs.heightMaxCm,
+    weightMinKg: prefs.weightMinKg ?? undefined,
+    weightMaxKg: prefs.weightMaxKg ?? undefined,
+    acceptedReligions: prefs.acceptedReligions,
+    acceptedCommunities: prefs.acceptedCommunities,
+    excludeSameGotra: prefs.excludeSameGotra,
+    excludeMaternalGotra: prefs.excludeMaternalGotra,
+    acceptedMaritalStatuses: prefs.acceptedMaritalStatuses,
+    acceptedCities: prefs.acceptedCities,
+    acceptedDiets: prefs.acceptedDiets,
+    acceptedEducationTiers: prefs.acceptedEducationTiers,
+    acceptedProfessions: prefs.acceptedProfessions,
+    preferNonSmoker: prefs.preferNonSmoker,
+    preferNonDrinker: prefs.preferNonDrinker,
+    preferManglikMatch: prefs.preferManglikMatch,
+    preferKundliGunaMin: prefs.preferKundliGunaMin,
+    strictDealbreakers: prefs.strictDealbreakers,
+  };
+}
+
+export interface ScoredProfileWithExtras extends PublicProfileCardDTO {
+  phoneUnlocked?: string;
+  employerUnlocked?: string;
+  interestStatus?: string;
+  isShortlisted?: boolean;
+  bioShort?: string;
+  videoUrl?: string;
+  incomePersonal?: string;
+  incomeFamily?: string;
+  fatherOccupation?: string;
+  motherOccupation?: string;
+  siblingsSummary?: string;
+  photoVisibility?: string;
+  photoAccessGranted?: boolean;
+}
+
+export async function getDirectoryProfiles(options?: {
+  viewerUserId?: string | null;
+  seekerGenderView?: "bride" | "groom";
+  excludeSwiped?: boolean;
+}): Promise<ScoredProfileWithExtras[]> {
+  if (!hasDatabase()) {
+    return getScoredDemoProfiles(options?.seekerGenderView);
+  }
+
+  try {
+    const db = getDb();
+    const viewerId = options?.viewerUserId ?? null;
+
+    const blockedIds = new Set<string>();
+    const swipedLeftIds = new Set<string>();
+    const swipedRightIds = new Set<string>();
+    const shortlistedIds = new Set<string>();
+    const acceptedPartnerIds = new Set<string>();
+    const grantedPhotoOwnerIds = new Set<string>();
+    const swipeSignals: SwipeSignalSummary = {
+      passedCommunities: {},
+      passedCities: {},
+      likedProfessions: {},
+      likedCommunities: {},
+    };
+
+    let seekerMember: MatchMemberProfile =
+      options?.seekerGenderView === "bride"
+        ? { ...DEMO_SEEKER, gender: "bride", age: 26, ownGotra: "Mittal" }
+        : DEMO_SEEKER;
+    let seekerPrefs: MemberPreferences =
+      options?.seekerGenderView === "bride"
+        ? { ...DEMO_SEEKER_PREFS, preferredGender: "groom", heightMinCm: 170, heightMaxCm: 192 }
+        : DEMO_SEEKER_PREFS;
+
+    if (viewerId) {
+      const [viewerProf] = await db.select().from(profiles).where(eq(profiles.userId, viewerId)).limit(1);
+      const [viewerUser] = await db.select().from(users).where(eq(users.id, viewerId)).limit(1);
+      const [viewerPrefsRow] = await db
+        .select()
+        .from(partnerPreferences)
+        .where(eq(partnerPreferences.userId, viewerId))
+        .limit(1);
+
+      if (viewerProf) {
+        seekerMember = dbProfileToMatchMember(viewerProf, viewerUser?.lastLoginAt ?? null);
+        const opposite = viewerProf.gender === "groom" ? "bride" : "groom";
+        seekerPrefs = dbPrefsToEnginePrefs(viewerPrefsRow ?? null, opposite);
+      }
+
+      const blocks = await db
+        .select()
+        .from(userBlocks)
+        .where(or(eq(userBlocks.blockerId, viewerId), eq(userBlocks.blockedId, viewerId)));
+      for (const b of blocks) {
+        blockedIds.add(b.blockerId === viewerId ? b.blockedId : b.blockerId);
+      }
+
+      const sl = await db.select().from(shortlists).where(eq(shortlists.userId, viewerId));
+      for (const s of sl) shortlistedIds.add(s.targetId);
+
+      const accepted = await db
+        .select()
+        .from(interests)
+        .where(
+          and(
+            eq(interests.status, "ACCEPTED"),
+            or(eq(interests.senderId, viewerId), eq(interests.receiverId, viewerId))
+          )
+        );
+      for (const i of accepted) {
+        acceptedPartnerIds.add(i.senderId === viewerId ? i.receiverId : i.senderId);
+      }
+
+      const pReqs = await db
+        .select()
+        .from(photoAccessRequests)
+        .where(and(eq(photoAccessRequests.requesterId, viewerId), eq(photoAccessRequests.status, "APPROVED")));
+      for (const pr of pReqs) grantedPhotoOwnerIds.add(pr.ownerId);
+
+      const userSwipes = await db
+        .select()
+        .from(swipes)
+        .where(and(eq(swipes.actorId, viewerId), eq(swipes.isUndone, false)));
+      for (const sw of userSwipes) {
+        if (sw.action === "LEFT_PASS") swipedLeftIds.add(sw.targetId);
+        if (sw.action === "RIGHT_LIKE") swipedRightIds.add(sw.targetId);
+      }
+    }
+
+    const rows = await db
+      .select({ user: users, profile: profiles })
+      .from(profiles)
+      .innerJoin(users, eq(profiles.userId, users.id))
+      .where(and(eq(users.accountStatus, "ACTIVE"), eq(profiles.isPaused, false), ne(users.role, "SUPER_ADMIN")));
+
+    if (rows.length === 0) {
+      return getScoredDemoProfiles(options?.seekerGenderView);
+    }
+
+    const targetIds = rows.map((r) => r.profile.userId);
+    const allMedia = await db
+      .select()
+      .from(profileMedia)
+      .where(and(inArray(profileMedia.userId, targetIds), eq(profileMedia.approvalStatus, "APPROVED")));
+    const allPrompts = await db.select().from(profilePrompts).where(inArray(profilePrompts.userId, targetIds));
+
+    // Build swipe behavioral signals (positive + negative) from historical swipes
+    for (const r of rows) {
+      if (swipedLeftIds.has(r.profile.userId)) {
+        swipeSignals.passedCommunities[r.profile.communitySlug] =
+          (swipeSignals.passedCommunities[r.profile.communitySlug] ?? 0) + 1;
+        swipeSignals.passedCities[r.profile.citySlug] =
+          (swipeSignals.passedCities[r.profile.citySlug] ?? 0) + 1;
+      }
+      if (swipedRightIds.has(r.profile.userId)) {
+        swipeSignals.likedCommunities[r.profile.communitySlug] =
+          (swipeSignals.likedCommunities[r.profile.communitySlug] ?? 0) + 1;
+        if (r.profile.professionSector) {
+          swipeSignals.likedProfessions[r.profile.professionSector] =
+            (swipeSignals.likedProfessions[r.profile.professionSector] ?? 0) + 1;
+        }
+      }
+    }
+
+    const mediaByUser = new Map<string, (typeof profileMedia.$inferSelect)[]>();
+    for (const m of allMedia) {
+      const list = mediaByUser.get(m.userId) ?? [];
+      list.push(m);
+      mediaByUser.set(m.userId, list);
+    }
+
+    const promptsByUser = new Map<string, { q: string; a: string }[]>();
+    for (const p of allPrompts.sort((a, b) => a.slot - b.slot)) {
+      const list = promptsByUser.get(p.userId) ?? [];
+      list.push({ q: p.promptQuestion, a: p.promptAnswer });
+      promptsByUser.set(p.userId, list);
+    }
+
+    const cards: ScoredProfileWithExtras[] = [];
+
+    for (const { user, profile } of rows) {
+      if (viewerId && user.id === viewerId) continue;
+      if (blockedIds.has(user.id)) continue;
+      if (options?.excludeSwiped && (swipedLeftIds.has(user.id) || swipedRightIds.has(user.id))) continue;
+
+      const mediaRows = mediaByUser.get(user.id) ?? [];
+      const primaryPhoto = mediaRows.find((m) => m.mediaType === "PHOTO" && m.isPrimary) ?? mediaRows.find((m) => m.mediaType === "PHOTO");
+      const videoRow = mediaRows.find((m) => m.mediaType === "VIDEO_60S");
+
+      const isAccepted = acceptedPartnerIds.has(user.id);
+      const photoAccessGranted =
+        !primaryPhoto ||
+        primaryPhoto.visibility === "ALL_SIGNED_IN" ||
+        (primaryPhoto.visibility === "ACCEPTED_ONLY" && isAccepted) ||
+        grantedPhotoOwnerIds.has(user.id);
+
+      let photoUrl = "/images/profile-anika.jpg";
+      if (primaryPhoto) {
+        if (primaryPhoto.storageKeyWatermarked?.startsWith("/images/")) {
+          photoUrl = primaryPhoto.storageKeyWatermarked;
+        } else {
+          photoUrl = `/api/media/${primaryPhoto.id}`;
+        }
+      }
+
+      const raw = dbProfileToMatchMember(profile, user.lastLoginAt);
+      const effectivePrefs =
+        options?.seekerGenderView || viewerId
+          ? { ...seekerPrefs, preferredGender: options?.seekerGenderView === "bride" ? ("groom" as const) : viewerId ? seekerPrefs.preferredGender : profile.gender }
+          : { ...seekerPrefs, preferredGender: profile.gender };
+
+      const match = evaluateMatch(seekerMember, effectivePrefs, raw, undefined, swipeSignals);
+
+      // Strict privacy protection: public cards NEVER reveal full last name, employer, mobile, or memberCode
+      const surnameInitial = profile.lastName ? `${profile.lastName[0]!.toUpperCase()}.` : "";
+      const safeOccupation = profile.occupationTitle || "Verified Professional";
+      const showEmployer = isAccepted || !profile.hideEmployerPublicly;
+      const professionLabel =
+        showEmployer && profile.employerName
+          ? `${safeOccupation} · ${profile.employerName}`
+          : `${safeOccupation} · Employer Private`;
+
+      cards.push({
+        userId: user.id,
+        displayName: `${profile.firstName} ${surnameInitial}`.trim(),
+        photoUrl: photoAccessGranted || !viewerId ? photoUrl : "/images/hero-mandap.jpg",
+        gender: profile.gender,
+        age: raw.age,
+        heightLabel: formatHeightFeetInches(profile.heightCm),
+        weightLabel: `${profile.weightKg ?? (profile.gender === "groom" ? 72 : 55)} kg · ${titleCaseSlug(profile.bodyType) || "Balanced"}`,
+        cityLabel: titleCaseSlug(profile.citySlug) || "New Delhi",
+        communityLabel: titleCaseSlug(profile.communitySlug),
+        ownGotra: profile.ownGotra ?? "Not Specified",
+        maternalGotra: profile.maternalGotra ?? "Not Specified",
+        educationLabel: profile.educationDetail || titleCaseSlug(profile.educationTier) || "Graduate",
+        professionLabel,
+        dietLabel: labelDiet(profile.diet),
+        manglikLabel: labelManglik(profile.manglikStatus),
+        familyLabel: `${titleCaseSlug(profile.familyType) || "Joint"} Family · ${titleCaseSlug(profile.citySlug)}`,
+        blueShieldVerified: profile.blueShieldVerified,
+        officeBiodataVerified: profile.officeBiodataVerified,
+        isElite: profile.isElite,
+        prompts: promptsByUser.get(user.id) ?? [],
+        hobbies: profile.hobbies,
+        raw,
+        match,
+        isShortlisted: shortlistedIds.has(user.id),
+        phoneUnlocked: isAccepted ? user.phoneE164 : undefined,
+        employerUnlocked: isAccepted ? (profile.employerName ?? undefined) : undefined,
+        bioShort: profile.bioShort ?? undefined,
+        videoUrl: videoRow ? `/api/media/${videoRow.id}` : undefined,
+        incomePersonal: viewerId ? (profile.incomeBracketPersonal ?? undefined) : undefined,
+        incomeFamily: viewerId ? (profile.incomeBracketFamily ?? undefined) : undefined,
+        fatherOccupation: viewerId ? (profile.fatherOccupation ?? undefined) : undefined,
+        motherOccupation: viewerId ? (profile.motherOccupation ?? undefined) : undefined,
+        siblingsSummary: viewerId ? (profile.siblingsSummary ?? undefined) : undefined,
+        photoVisibility: primaryPhoto?.visibility ?? "ALL_SIGNED_IN",
+        photoAccessGranted,
+      });
+    }
+
+    return cards;
+  } catch {
+    return getScoredDemoProfiles(options?.seekerGenderView);
+  }
+}
+
+export interface MemberQuotaSummary {
+  pricingMode: "FREE_PROMO" | "PAID_ACTIVE";
+  planCode: string;
+  planName: string;
+  dailyViewLimit: number | null;
+  viewsUsedToday: number;
+  monthlyInterestLimit: number | null;
+  interestsUsedThisMonth: number;
+  monthlyBoosts: number;
+  boostedUntil: string | null;
+}
+
+export async function getMemberQuotaSummary(userId: string, planCode: string): Promise<MemberQuotaSummary> {
+  if (!hasDatabase()) {
+    return {
+      pricingMode: "FREE_PROMO",
+      planCode,
+      planName: "Free",
+      dailyViewLimit: 50,
+      viewsUsedToday: 0,
+      monthlyInterestLimit: 5,
+      interestsUsedThisMonth: 0,
+      monthlyBoosts: 0,
+      boostedUntil: null,
+    };
+  }
+  const db = getDb();
+  const [settings] = await db.select().from(platformSettings).where(eq(platformSettings.id, 1)).limit(1);
+  const pricingMode = settings?.pricingMode ?? "FREE_PROMO";
+
+  const [plan] = await db.select().from(membershipPlans).where(eq(membershipPlans.code, planCode)).limit(1);
+  const [prof] = await db.select().from(profiles).where(eq(profiles.userId, userId)).limit(1);
+
+  const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const monthStart = new Date(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1);
+
+  const [viewsRow] = await db
+    .select({ value: count() })
+    .from(profileViews)
+    .where(and(eq(profileViews.viewerId, userId), gte(profileViews.viewedAt, dayAgo)));
+
+  const [intRow] = await db
+    .select({ value: count() })
+    .from(interests)
+    .where(and(eq(interests.senderId, userId), gte(interests.createdAt, monthStart)));
+
+  return {
+    pricingMode,
+    planCode,
+    planName: plan?.name ?? "Free",
+    dailyViewLimit: pricingMode === "FREE_PROMO" ? null : (plan?.dailyViewLimit ?? 50),
+    viewsUsedToday: Number(viewsRow?.value ?? 0),
+    monthlyInterestLimit: pricingMode === "FREE_PROMO" ? null : (plan?.monthlyInterestLimit ?? 5),
+    interestsUsedThisMonth: Number(intRow?.value ?? 0),
+    monthlyBoosts: plan?.monthlyBoosts ?? 0,
+    boostedUntil: prof?.boostedUntil ? prof.boostedUntil.toISOString() : null,
+  };
+}
+
+export async function getSiteRuntimeData() {
+  const fallback = {
+    pricingMode: "FREE_PROMO" as const,
+    announcementText: "Blue-Shield verified profiles · Free registration in 45 seconds",
+    panditGallery: [
+      { title: "Kundli Desk", imageUrl: "/images/vedic-kundli-brass.jpg", caption: "Bilingual Ashtakoot & Muhurat review" },
+      { title: "Mandap Ceremony", imageUrl: "/images/hero-mandap.jpg", caption: "Respectful Vedic blessings since 2005" },
+    ],
+    stories: [
+      {
+        id: "demo-s1",
+        coupleNames: "Rohan & Ananya",
+        cityLabel: "New Delhi & Gurugram",
+        marriedDateLabel: "Married Nov 2026",
+        quote:
+          "Our families compared the 36-Guna Ashtakoot chart first, then met calmly with Pt. Shastri ji's desk at Rohini. Everything felt transparent and respectful.",
+        photoStorageKey: "/images/hero-story-couple.jpg",
+      },
+    ],
+    faqs: [] as { id: string; question: string; answer: string }[],
+    services: [...CONCIERGE_SERVICES],
+    jobs: [] as { id: string; sortOrder: number; title: string; locationType: string; description: string }[],
+    posts: [] as { id: string; slug: string; title: string; excerpt: string; publishedAt: Date | null }[],
+    verifiedMemberCount: 865,
+  };
+
+  if (!hasDatabase()) return fallback;
+  try {
+    const db = getDb();
+    const [settings] = await db.select().from(platformSettings).where(eq(platformSettings.id, 1)).limit(1);
+    const stories = await db.select().from(cmsStories).where(eq(cmsStories.isPublished, true)).orderBy(desc(cmsStories.createdAt));
+    const faqs = await db.select().from(cmsFaqs).where(eq(cmsFaqs.isPublished, true)).orderBy(cmsFaqs.sortOrder);
+    const services = await db.select().from(cmsServices).orderBy(cmsServices.sortOrder);
+    const jobs = await db.select().from(cmsJobs).where(eq(cmsJobs.isActive, true)).orderBy(cmsJobs.sortOrder);
+    const posts = await db
+      .select()
+      .from(cmsBlogPosts)
+      .where(eq(cmsBlogPosts.isPublished, true))
+      .orderBy(desc(cmsBlogPosts.publishedAt));
+    const [profCount] = await db.select({ value: count() }).from(profiles);
+
+    return {
+      pricingMode: settings?.pricingMode ?? fallback.pricingMode,
+      announcementText: settings?.announcementText ?? fallback.announcementText,
+      panditGallery: settings?.panditGallery?.length ? settings.panditGallery : fallback.panditGallery,
+      stories: stories.length ? stories : fallback.stories,
+      faqs,
+      services: services.length ? services : fallback.services,
+      jobs,
+      posts,
+      verifiedMemberCount: 859 + Number(profCount?.value ?? 6),
+    };
+  } catch {
+    return fallback;
+  }
+}

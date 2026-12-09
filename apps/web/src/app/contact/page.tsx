@@ -1,0 +1,120 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import { BRAND_INFO } from "@justshadi/shared";
+import { Phone, MessageSquare, MapPin, Clock, Mail } from "lucide-react";
+
+export default function ContactPage() {
+  const [status, setStatus] = useState<"idle" | "sending" | "ok" | "err">("idle");
+  const [msg, setMsg] = useState("");
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setStatus("sending");
+    setMsg("");
+    const fd = new FormData(e.currentTarget);
+    try {
+      const res = await fetch("/api/lead", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          source: "contact",
+          name: fd.get("name"),
+          mobile: fd.get("mobile"),
+          email: fd.get("email"),
+          topic: fd.get("topic"),
+          message: fd.get("message"),
+          acceptedPrivacy: fd.get("acceptedPrivacy") === "on",
+          website: "",
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setStatus("err");
+        setMsg(json.error ?? "Please verify all required fields.");
+        return;
+      }
+      setStatus("ok");
+      setMsg("Message received! Our Rohini desk replies within 2 working hours.");
+      e.currentTarget.reset();
+    } catch {
+      setStatus("err");
+      setMsg("Network error. Please call 011-41424098.");
+    }
+  }
+
+  return (
+    <div className="py-12 bg-ivory min-h-[82vh]">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className="lg:col-span-5 bg-maroon-deep jali text-ivory rounded-3xl p-8 space-y-5 shadow-lift">
+          <span className="text-xs font-bold uppercase tracking-widest text-gold-soft">Write or Visit Us</span>
+          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-white">Contact {BRAND_INFO.brandName}</h1>
+          <p className="text-sm text-ivory/80 leading-relaxed">
+            Operated by {BRAND_INFO.legalEntity}. Walk into our Rohini advisory centre or reach out directly below.
+          </p>
+          <div className="text-xs space-y-3 text-ivory/85 pt-2 border-t border-gold/20">
+            <div className="flex items-start gap-2.5"><MapPin className="w-4 h-4 text-gold-soft shrink-0 mt-0.5" /> <span>{BRAND_INFO.officeAddress}</span></div>
+            <div className="flex items-center gap-2.5"><Phone className="w-4 h-4 text-gold-soft shrink-0" /> <a href={BRAND_INFO.phoneHref} className="hover:text-gold-soft">{BRAND_INFO.phoneDisplay}</a></div>
+            <div className="flex items-center gap-2.5"><MessageSquare className="w-4 h-4 text-gold-soft shrink-0" /> <a href={BRAND_INFO.whatsappHref} className="hover:text-gold-soft">WhatsApp {BRAND_INFO.whatsappDisplay}</a></div>
+            <div className="flex items-center gap-2.5"><Mail className="w-4 h-4 text-gold-soft shrink-0" /> <span>{BRAND_INFO.supportEmail}</span></div>
+            <div className="flex items-center gap-2.5"><Clock className="w-4 h-4 text-gold-soft shrink-0" /> <span>{BRAND_INFO.hoursIst}</span></div>
+          </div>
+        </div>
+
+        <form onSubmit={onSubmit} className="lg:col-span-7 bg-cream border border-gold/40 rounded-3xl p-6 sm:p-8 space-y-4 shadow-card text-sm">
+          <h2 className="font-serif text-2xl sm:text-3xl font-bold text-maroon-deep">Send an Enquiry</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label htmlFor="ct-name" className="block text-xs font-semibold mb-1">Full name *</label>
+              <input id="ct-name" name="name" autoComplete="name" required placeholder="Full name" className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white" />
+            </div>
+            <div>
+              <label htmlFor="ct-mob" className="block text-xs font-semibold mb-1">10-digit mobile</label>
+              <input id="ct-mob" name="mobile" type="tel" inputMode="numeric" autoComplete="tel" placeholder="10-digit mobile" className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white" />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label htmlFor="ct-email" className="block text-xs font-semibold mb-1">Email address</label>
+              <input id="ct-email" name="email" type="email" autoComplete="email" placeholder="you@example.com" className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white" />
+            </div>
+            <div>
+              <label htmlFor="ct-topic" className="block text-xs font-semibold mb-1">Enquiry topic</label>
+              <select id="ct-topic" name="topic" className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white">
+                <option value="General enquiry">General enquiry</option>
+                <option value="Personalised Matchmaking">Personalised Matchmaking</option>
+                <option value="JustShadi Elite">JustShadi Elite</option>
+                <option value="Pandit Ji Consultation">Pandit Ji Consultation</option>
+                <option value="Grievance / Data Privacy">Grievance / Data Privacy</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label htmlFor="ct-msg" className="block text-xs font-semibold mb-1">How can we help? *</label>
+            <textarea id="ct-msg" name="message" rows={4} required placeholder="Share your preferred service, timing or question" className="w-full px-3.5 py-2.5 rounded-xl border border-maroon/20 bg-white" />
+          </div>
+          <label className="flex items-start gap-2.5 text-xs text-ink-muted cursor-pointer">
+            <input type="checkbox" name="acceptedPrivacy" required className="mt-0.5 w-4 h-4 accent-maroon shrink-0" />
+            <span>
+              I consent to {BRAND_INFO.brandName} contacting me regarding this enquiry per the{" "}
+              <Link href="/privacy" className="underline text-maroon">DPDP Privacy Policy</Link>.
+            </span>
+          </label>
+          {msg && (
+            <p role="status" aria-live="polite" className={`text-xs font-semibold p-3 rounded-xl ${status === "err" ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-800"}`}>
+              {msg}
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={status === "sending"}
+            className="min-h-[48px] px-7 py-3 rounded-xl bg-maroon-deep text-ivory font-bold text-sm hover:bg-maroon transition-colors disabled:opacity-60"
+          >
+            {status === "sending" ? "Sending..." : "Send Message →"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}

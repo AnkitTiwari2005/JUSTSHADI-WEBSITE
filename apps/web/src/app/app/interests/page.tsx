@@ -1,0 +1,190 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { Check, X, MessageCircle, Heart, Phone } from "lucide-react";
+import { PortalNav } from "@/components/PortalNav";
+import type { ScoredProfileWithExtras } from "@/lib/profile-service";
+
+interface InterestItem {
+  id: string;
+  status: string;
+  direction: "SENT" | "RECEIVED";
+  message: string | null;
+  createdAt: string;
+  profile: ScoredProfileWithExtras | null;
+}
+
+export default function InterestsHubPage() {
+  const [tab, setTab] = useState<"received" | "sent" | "accepted" | "declined" | "shortlisted">("received");
+  const [data, setData] = useState<{
+    received: InterestItem[];
+    sent: InterestItem[];
+    accepted: InterestItem[];
+    declined: InterestItem[];
+    shortlisted: ScoredProfileWithExtras[];
+  }>({ received: [], sent: [], accepted: [], declined: [], shortlisted: [] });
+  const [loading, setLoading] = useState(true);
+  const [unauth, setUnauth] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/app/interests", { cache: "no-store" });
+      if (res.status === 401) {
+        setUnauth(true);
+        return;
+      }
+      const j = (await res.json()) as typeof data & { ok: boolean };
+      if (j.ok) {
+        setData({
+          received: j.received ?? [],
+          sent: j.sent ?? [],
+          accepted: j.accepted ?? [],
+          declined: j.declined ?? [],
+          shortlisted: j.shortlisted ?? [],
+        });
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function respond(interestId: string, status: "ACCEPTED" | "DECLINED" | "WITHDRAWN") {
+    await fetch("/api/app/interests", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ interestId, status }),
+    });
+    load();
+  }
+
+  if (unauth) {
+    return (
+      <div className="py-16 bg-ivory min-h-[82vh] text-center">
+        <Link href="/login" className="px-6 py-3 rounded-full bg-maroon-deep text-ivory text-xs font-bold">
+          Sign In to Open Interests Hub →
+        </Link>
+      </div>
+    );
+  }
+
+  const list = tab === "shortlisted" ? [] : data[tab];
+
+  return (
+    <div className="py-10 bg-ivory min-h-[84vh]">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
+        <PortalNav />
+
+        <div>
+          <span className="text-xs font-bold uppercase tracking-widest text-gold-dark">Matches &amp; Shortlists</span>
+          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-maroon-deep mt-1">Interests &amp; Shortlist Hub</h1>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {[
+            ["received", `Received (${data.received.length})`],
+            ["sent", `Sent (${data.sent.length})`],
+            ["accepted", `Accepted (${data.accepted.length})`],
+            ["declined", `Declined (${data.declined.length})`],
+            ["shortlisted", `Shortlisted (${data.shortlisted.length})`],
+          ].map(([k, l]) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setTab(k as typeof tab)}
+              className={`min-h-[40px] px-4 rounded-full text-xs font-bold border ${
+                tab === k ? "bg-maroon-deep text-ivory border-maroon-deep" : "bg-cream border-maroon/15 text-ink"
+              }`}
+            >
+              {l}
+            </button>
+          ))}
+        </div>
+
+        {loading ? (
+          <div className="text-sm text-ink-muted">Loading...</div>
+        ) : tab === "shortlisted" ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {data.shortlisted.length === 0 ? (
+              <p className="text-sm text-ink-muted">No shortlisted profiles yet — tap the heart icon on any card or Swipe right.</p>
+            ) : (
+              data.shortlisted.map((p) => (
+                <div key={p.userId} className="bg-cream border border-gold/35 rounded-2xl p-5 flex items-center justify-between gap-4">
+                  <div className="text-xs space-y-1">
+                    <div className="font-serif text-xl font-bold text-maroon-deep">{p.displayName}</div>
+                    <div className="text-ink-muted">{p.age} yrs · {p.cityLabel} · {p.communityLabel}</div>
+                  </div>
+                  <Link href={`/app/profile/${p.userId}`} className="px-4 py-2 rounded-full bg-maroon-deep text-ivory text-xs font-bold">
+                    Open Profile →
+                  </Link>
+                </div>
+              ))
+            )}
+          </div>
+        ) : list.length === 0 ? (
+          <div className="bg-cream border border-maroon/12 rounded-3xl p-8 text-center text-sm text-ink-muted space-y-3">
+            <Heart className="w-7 h-7 text-gold-dark mx-auto" />
+            <p>No records in {tab} right now.</p>
+            <Link href="/app/swipe" className="inline-block px-5 py-2 rounded-full bg-maroon-deep text-ivory text-xs font-bold">
+              Discover New Matches →
+            </Link>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {list.map((item) => (
+              <div key={item.id} className="bg-cream border border-gold/35 rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="font-serif text-2xl font-bold text-maroon-deep">
+                    {item.profile?.displayName ?? "Verified Member"}
+                  </div>
+                  <div className="text-xs text-ink-muted">
+                    {item.profile ? `${item.profile.age} yrs · ${item.profile.heightLabel} · ${item.profile.cityLabel} · ${item.profile.communityLabel}` : ""}
+                  </div>
+                  {item.message && <p className="text-xs italic text-maroon-deep bg-white px-3 py-1.5 rounded-xl border border-maroon/10 mt-1">&ldquo;{item.message}&rdquo;</p>}
+                  {item.status === "ACCEPTED" && item.profile?.phoneUnlocked && (
+                    <div className="text-xs font-bold text-emerald-800 flex items-center gap-1 pt-1">
+                      <Phone className="w-3.5 h-3.5" /> Unlocked Contact: +91 {item.profile.phoneUnlocked}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {item.profile && (
+                    <Link href={`/app/profile/${item.profile.userId}`} className="min-h-[38px] px-4 py-1.5 rounded-full border border-maroon/20 bg-white text-xs font-bold text-maroon-deep inline-flex items-center">
+                      View Profile
+                    </Link>
+                  )}
+                  {tab === "received" && (
+                    <>
+                      <button type="button" onClick={() => respond(item.id, "ACCEPTED")} className="min-h-[38px] px-4 py-1.5 rounded-full bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1">
+                        <Check className="w-3.5 h-3.5" /> Accept
+                      </button>
+                      <button type="button" onClick={() => respond(item.id, "DECLINED")} className="min-h-[38px] px-4 py-1.5 rounded-full bg-rose-50 text-rose-800 border border-rose-200 text-xs font-bold inline-flex items-center gap-1">
+                        <X className="w-3.5 h-3.5" /> Decline
+                      </button>
+                    </>
+                  )}
+                  {tab === "sent" && (
+                    <button type="button" onClick={() => respond(item.id, "WITHDRAWN")} className="min-h-[38px] px-4 py-1.5 rounded-full bg-ivory text-ink-muted border border-maroon/15 text-xs font-bold">
+                      Withdraw
+                    </button>
+                  )}
+                  {tab === "accepted" && item.profile && (
+                    <Link href={`/app/chat?peerId=${item.profile.userId}`} className="min-h-[38px] px-4 py-1.5 rounded-full bg-maroon-deep text-ivory text-xs font-bold inline-flex items-center gap-1.5">
+                      <MessageCircle className="w-3.5 h-3.5" /> Open Safe Chat
+                    </Link>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

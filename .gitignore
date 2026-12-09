@@ -1,0 +1,21 @@
+node_modules/
+**/node_modules/
+.next/
+**/.next/
+.expo/
+**/.expo/
+dist/
+build/
+out/
+*.tsbuildinfo
+**/*.tsbuildinfo
+.env
+.env*
+!.env.example
+coverage/
+.DS_Store
+Thumbs.db
+.vercel
+
+# Keep mobile app local only; this repository hosts the website & shared packages
+apps/mobile/

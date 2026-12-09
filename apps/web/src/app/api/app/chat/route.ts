@@ -1,0 +1,175 @@
+import { NextResponse } from "next/server";
+import { and, asc, desc, eq, or } from "drizzle-orm";
+import { chatMessages, chatThreads, interests, notifications, profiles, userBlocks } from "@justshadi/db";
+import { getSessionContext } from "@/lib/auth";
+import { getDb, hasDatabase } from "@/lib/db";
+
+export async function GET(req: Request) {
+  if (!hasDatabase()) return NextResponse.json({ ok: false, threads: [], messages: [] });
+  const ctx = await getSessionContext(req);
+  if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+
+  const { searchParams } = new URL(req.url);
+  const activeThreadId = searchParams.get("threadId");
+  const db = getDb();
+
+  const threads = await db
+    .select()
+    .from(chatThreads)
+    .where(or(eq(chatThreads.userAId, ctx.effectiveUserId), eq(chatThreads.userBId, ctx.effectiveUserId)))
+    .orderBy(desc(chatThreads.lastMessageAt));
+
+  const enriched = [];
+  for (const t of threads) {
+    const peerId = t.userAId === ctx.effectiveUserId ? t.userBId : t.userAId;
+    const [peer] = await db.select().from(profiles).where(eq(profiles.userId, peerId)).limit(1);
+    enriched.push({
+      id: t.id,
+      peerId,
+      peerName: peer ? `${peer.firstName} ${peer.lastName[0] ?? ""}.` : "Verified Member",
+      peerCity: peer?.citySlug ?? "",
+      lastMessageAt: t.lastMessageAt.toISOString(),
+    });
+  }
+
+  let messages: {
+    id: string;
+    senderId: string;
+    isMine: boolean;
+    actingDelegate: boolean;
+    body: string;
+    createdAt: string;
+  }[] = [];
+
+  const targetThreadId = activeThreadId || enriched[0]?.id;
+  if (targetThreadId) {
+    const allowed = threads.find((t) => t.id === targetThreadId);
+    if (allowed) {
+      const msgRows = await db
+        .select()
+        .from(chatMessages)
+        .where(eq(chatMessages.threadId, targetThreadId))
+        .orderBy(asc(chatMessages.createdAt));
+
+      messages = msgRows.map((m) => ({
+        id: m.id,
+        senderId: m.senderId,
+        isMine: m.senderId === ctx.effectiveUserId,
+        actingDelegate: Boolean(m.actingDelegateId),
+        body: m.body,
+        createdAt: m.createdAt.toISOString(),
+      }));
+    }
+  }
+
+  return NextResponse.json({ ok: true, threads: enriched, messages, activeThreadId: targetThreadId ?? null });
+}
+
+export async function POST(req: Request) {
+  if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
+  const ctx = await getSessionContext(req);
+  if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+
+  if (ctx.actingAsDelegate && !ctx.actingAsDelegate.permissions.canChat) {
+    return NextResponse.json(
+      { ok: false, error: "Parent delegate mode does not have Chat enabled for this profile." },
+      { status: 403 }
+    );
+  }
+
+  const body = (await req.json()) as { threadId?: string; peerId?: string; message?: string };
+  const text = (body.message ?? "").trim();
+  if (!text || text.length > 2000) {
+    return NextResponse.json({ ok: false, error: "Enter a message up to 2000 characters." }, { status: 422 });
+  }
+
+  const db = getDb();
+  let threadId = body.threadId;
+  let peerId = body.peerId;
+
+  if (!threadId && peerId) {
+    // Only allow opening chat with mutually accepted matches (or existing thread)
+    const [acc] = await db
+      .select()
+      .from(interests)
+      .where(
+        and(
+          eq(interests.status, "ACCEPTED"),
+          or(
+            and(eq(interests.senderId, ctx.effectiveUserId), eq(interests.receiverId, peerId)),
+            and(eq(interests.senderId, peerId), eq(interests.receiverId, ctx.effectiveUserId))
+          )
+        )
+      )
+      .limit(1);
+    if (!acc) {
+      return NextResponse.json({ ok: false, error: "Safe Chat opens automatically once an interest is mutually accepted." }, { status: 403 });
+    }
+    const [a, b] = [ctx.effectiveUserId, peerId].sort() as [string, string];
+    const [existingThread] = await db
+      .select()
+      .from(chatThreads)
+      .where(and(eq(chatThreads.userAId, a), eq(chatThreads.userBId, b)))
+      .limit(1);
+    if (existingThread) {
+      threadId = existingThread.id;
+    } else {
+      const [created] = await db.insert(chatThreads).values({ userAId: a, userBId: b }).returning();
+      threadId = created?.id;
+    }
+  }
+
+  if (!threadId) return NextResponse.json({ ok: false, error: "Thread or peer required." }, { status: 400 });
+
+  const [thread] = await db.select().from(chatThreads).where(eq(chatThreads.id, threadId)).limit(1);
+  if (!thread || (thread.userAId !== ctx.effectiveUserId && thread.userBId !== ctx.effectiveUserId)) {
+    return NextResponse.json({ ok: false, error: "Forbidden chat thread." }, { status: 403 });
+  }
+  peerId = thread.userAId === ctx.effectiveUserId ? thread.userBId : thread.userAId;
+
+  // Enforce Block safety
+  const [blk] = await db
+    .select()
+    .from(userBlocks)
+    .where(
+      or(
+        and(eq(userBlocks.blockerId, ctx.effectiveUserId), eq(userBlocks.blockedId, peerId)),
+        and(eq(userBlocks.blockerId, peerId), eq(userBlocks.blockedId, ctx.effectiveUserId))
+      )
+    )
+    .limit(1);
+  if (blk) {
+    return NextResponse.json({ ok: false, error: "Cannot message a blocked profile." }, { status: 403 });
+  }
+
+  const [inserted] = await db
+    .insert(chatMessages)
+    .values({
+      threadId: thread.id,
+      senderId: ctx.effectiveUserId,
+      actingDelegateId: ctx.actingAsDelegate ? ctx.user.id : null,
+      body: text,
+    })
+    .returning();
+
+  await db.update(chatThreads).set({ lastMessageAt: new Date() }).where(eq(chatThreads.id, thread.id));
+  await db.insert(notifications).values({
+    userId: peerId,
+    kind: "CHAT_MESSAGE",
+    title: `New message from ${ctx.profile?.firstName ?? "Verified Match"}`,
+    body: text.slice(0, 120),
+    href: `/app/chat?threadId=${thread.id}`,
+  });
+
+  return NextResponse.json({
+    ok: true,
+    message: {
+      id: inserted?.id,
+      senderId: ctx.effectiveUserId,
+      isMine: true,
+      actingDelegate: Boolean(ctx.actingAsDelegate),
+      body: text,
+      createdAt: (inserted?.createdAt ?? new Date()).toISOString(),
+    },
+  });
+}

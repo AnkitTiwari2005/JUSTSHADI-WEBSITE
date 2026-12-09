@@ -1,0 +1,209 @@
+"use client";
+
+import React, { Suspense, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Send, ShieldAlert, MessageCircle } from "lucide-react";
+import { PortalNav } from "@/components/PortalNav";
+
+interface ThreadItem {
+  id: string;
+  peerId: string;
+  peerName: string;
+  peerCity: string;
+  lastMessageAt: string;
+}
+
+interface ChatMsg {
+  id: string;
+  isMine: boolean;
+  actingDelegate: boolean;
+  body: string;
+  createdAt: string;
+}
+
+function ChatInner() {
+  const sp = useSearchParams();
+  const threadParam = sp.get("threadId");
+  const peerParam = sp.get("peerId");
+
+  const [threads, setThreads] = useState<ThreadItem[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(threadParam);
+  const [messages, setMessages] = useState<ChatMsg[]>([]);
+  const [draft, setDraft] = useState("");
+  const [err, setErr] = useState("");
+  const [unauth, setUnauth] = useState(false);
+
+  const loadChat = useCallback(async (tid?: string | null) => {
+    const url = tid ? `/api/app/chat?threadId=${encodeURIComponent(tid)}` : "/api/app/chat";
+    const res = await fetch(url, { cache: "no-store" });
+    if (res.status === 401) {
+      setUnauth(true);
+      return;
+    }
+    const j = (await res.json()) as {
+      ok: boolean;
+      threads?: ThreadItem[];
+      messages?: ChatMsg[];
+      activeThreadId?: string | null;
+    };
+    if (j.ok) {
+      setThreads(j.threads ?? []);
+      setMessages(j.messages ?? []);
+      if (j.activeThreadId) setActiveId(j.activeThreadId);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadChat(threadParam);
+    const id = setInterval(() => loadChat(activeId), 5000);
+    return () => clearInterval(id);
+  }, [threadParam, activeId, loadChat]);
+
+  async function sendMsg(e: React.FormEvent) {
+    e.preventDefault();
+    if (!draft.trim()) return;
+    setErr("");
+    const res = await fetch("/api/app/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        threadId: activeId ?? undefined,
+        peerId: !activeId ? peerParam ?? undefined : undefined,
+        message: draft,
+      }),
+    });
+    const j = (await res.json()) as { ok?: boolean; error?: string };
+    if (!res.ok) {
+      setErr(j.error ?? "Unable to send message.");
+      return;
+    }
+    setDraft("");
+    loadChat(activeId);
+  }
+
+  async function blockCurrent() {
+    const active = threads.find((t) => t.id === activeId);
+    if (!active) return;
+    await fetch("/api/app/safety", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "block_and_report", targetId: active.peerId, reason: "Reported inside chat" }),
+    });
+    setActiveId(null);
+    loadChat(null);
+  }
+
+  if (unauth) {
+    return (
+      <div className="py-16 text-center">
+        <Link href="/login" className="px-6 py-3 rounded-full bg-maroon-deep text-ivory text-xs font-bold">
+          Sign In to Open Safe Chat →
+        </Link>
+      </div>
+    );
+  }
+
+  const activeThread = threads.find((t) => t.id === activeId);
+
+  return (
+    <div className="py-10 bg-ivory min-h-[84vh]">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-5">
+        <PortalNav />
+
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 bg-cream border border-gold/40 rounded-3xl overflow-hidden shadow-card min-h-[540px]">
+          <aside className="md:col-span-4 border-b md:border-b-0 md:border-r border-maroon/10 p-4 space-y-2 bg-ivory/60">
+            <h1 className="font-serif text-2xl font-bold text-maroon-deep px-2 pb-2 border-b border-maroon/10">
+              Safe Conversations
+            </h1>
+            {threads.length === 0 ? (
+              <p className="text-xs text-ink-muted p-2">
+                Accepted matches unlock private 1-to-1 conversations here. Visit <Link href="/app/interests" className="underline font-bold">Interests</Link> or <Link href="/app/swipe" className="underline font-bold">Swipe</Link>.
+              </p>
+            ) : (
+              threads.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveId(t.id);
+                    loadChat(t.id);
+                  }}
+                  className={`w-full text-left p-3 rounded-2xl transition-colors text-xs ${
+                    activeId === t.id ? "bg-maroon-deep text-ivory" : "hover:bg-white text-ink"
+                  }`}
+                >
+                  <div className="font-bold text-sm">{t.peerName}</div>
+                  <div className="opacity-75">{t.peerCity || "Verified Match"}</div>
+                </button>
+              ))
+            )}
+          </aside>
+
+          <section className="md:col-span-8 flex flex-col justify-between">
+            <div className="p-4 border-b border-maroon/10 flex items-center justify-between gap-3 bg-white/70">
+              <div className="flex items-center gap-2 text-sm font-bold text-maroon-deep">
+                <MessageCircle className="w-4 h-4 text-gold-dark" />
+                {activeThread ? activeThread.peerName : peerParam ? "Start New Conversation" : "Select an Accepted Match"}
+              </div>
+              {activeThread && (
+                <button
+                  type="button"
+                  onClick={blockCurrent}
+                  className="px-3 py-1.5 rounded-full bg-rose-50 text-rose-800 border border-rose-200 text-[11px] font-bold inline-flex items-center gap-1"
+                >
+                  <ShieldAlert className="w-3.5 h-3.5" /> Block &amp; Report
+                </button>
+              )}
+            </div>
+
+            <div className="flex-1 p-5 space-y-3 overflow-y-auto max-h-[380px]">
+              {messages.map((m) => (
+                <div key={m.id} className={`flex flex-col ${m.isMine ? "items-end" : "items-start"}`}>
+                  <div
+                    className={`max-w-[80%] px-4 py-2.5 rounded-2xl text-sm ${
+                      m.isMine ? "bg-maroon-deep text-ivory rounded-br-sm" : "bg-white border border-maroon/15 text-ink rounded-bl-sm"
+                    }`}
+                  >
+                    {m.actingDelegate && (
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-gold-soft mb-1">
+                        Sent via Family Mode Parent Delegate
+                      </div>
+                    )}
+                    <p>{m.body}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <form onSubmit={sendMsg} className="p-4 border-t border-maroon/10 bg-white/70 space-y-2">
+              {err && <div className="text-xs text-rose-700 font-semibold">{err}</div>}
+              <div className="flex gap-2">
+                <input
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  placeholder="Write a respectful message..."
+                  className="flex-1 min-h-[44px] px-4 rounded-full border border-maroon/20 bg-white text-sm"
+                />
+                <button
+                  type="submit"
+                  className="min-h-[44px] px-5 rounded-full bg-maroon-deep text-ivory text-xs font-bold inline-flex items-center gap-1.5"
+                >
+                  <Send className="w-4 h-4" /> Send
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function ChatPage() {
+  return (
+    <Suspense fallback={<div className="py-16 max-w-5xl mx-auto px-4 text-sm text-ink-muted">Loading chat...</div>}>
+      <ChatInner />
+    </Suspense>
+  );
+}

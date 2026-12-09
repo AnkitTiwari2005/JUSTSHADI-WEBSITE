@@ -1,0 +1,480 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { PhoneCall, Check, SlidersHorizontal, X, Lock } from "lucide-react";
+import { BRAND_INFO } from "@justshadi/shared";
+import { BrandLogoMark } from "@/components/Navbar";
+
+export function Footer() {
+  const [nlEmail, setNlEmail] = useState("");
+  const [nlState, setNlState] = useState<"idle" | "sending" | "done" | "error">("idle");
+  const [nlMsg, setNlMsg] = useState("");
+  const [showCookieBanner, setShowCookieBanner] = useState(false);
+  const [analyticsCookie, setAnalyticsCookie] = useState(true);
+  const [cbStatus, setCbStatus] = useState<"idle" | "sending" | "ok" | "err">("idle");
+  const [cbMsg, setCbMsg] = useState("");
+
+  const cookieDialogRef = useRef<HTMLDialogElement>(null);
+  const callbackDialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("js_cookie_pref");
+      if (!saved) {
+        setShowCookieBanner(true);
+      } else {
+        setAnalyticsCookie(saved === "all");
+      }
+    } catch {
+      setShowCookieBanner(true);
+    }
+  }, []);
+
+  function closeOnBackdrop(e: React.PointerEvent<HTMLDialogElement>) {
+    const d = e.currentTarget;
+    const r = d.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) {
+      d.close();
+    }
+  }
+
+  async function handleNewsletter(e: React.FormEvent) {
+    e.preventDefault();
+    setNlState("sending");
+    setNlMsg("");
+    try {
+      const res = await fetch("/api/lead", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          source: "newsletter",
+          email: nlEmail,
+          acceptedPrivacy: true,
+          website: "",
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setNlState("error");
+        setNlMsg(json.error ?? "Please enter a valid email address.");
+        return;
+      }
+      setNlState("done");
+      setNlMsg("Subscribed to monthly family insights.");
+      setNlEmail("");
+    } catch {
+      setNlState("error");
+      setNlMsg("Could not subscribe right now. Please try again.");
+    }
+  }
+
+  async function handleCallback(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    setCbStatus("sending");
+    setCbMsg("");
+    try {
+      const res = await fetch("/api/lead", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          source: "callback",
+          name: fd.get("name"),
+          mobile: fd.get("mobile"),
+          profileFor: fd.get("profileFor"),
+          city: fd.get("city"),
+          serviceSlug: fd.get("serviceSlug"),
+          acceptedPrivacy: fd.get("acceptedPrivacy") === "on",
+          website: "",
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setCbStatus("err");
+        setCbMsg(json.error ?? "Please check your name, mobile and privacy consent.");
+        return;
+      }
+      setCbStatus("ok");
+      setCbMsg("Request received. Our Rohini advisor desk will call within 2 working hours.");
+      e.currentTarget.reset();
+    } catch {
+      setCbStatus("err");
+      setCbMsg("Connection error. Please try again or call 011-41424098.");
+    }
+  }
+
+  function saveCookies(mode: "all" | "necessary" | "custom") {
+    const val = mode === "necessary" ? "necessary" : analyticsCookie ? "all" : "necessary";
+    try {
+      window.localStorage.setItem("js_cookie_pref", val);
+    } catch {}
+    setShowCookieBanner(false);
+    cookieDialogRef.current?.close();
+  }
+
+  return (
+    <>
+      <footer className="bg-maroon-deep jali text-ivory border-t-4 border-gold pt-16 pb-32 md:pb-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10">
+          <div className="lg:col-span-4 space-y-5">
+            <Link href="/" className="inline-flex items-center gap-3">
+              <BrandLogoMark size={40} />
+              <div>
+                <div className="text-2xl leading-none">
+                  <span className="font-sans font-extrabold text-ivory">Just</span>
+                  <span className="font-serif italic font-bold text-gold-soft">Shadi</span>
+                </div>
+                <span className="text-[10px] font-sans uppercase tracking-[0.25em] text-gold-soft/80">
+                  Est. {BRAND_INFO.foundedYear} · New Delhi
+                </span>
+              </div>
+            </Link>
+
+            <p className="text-sm text-ivory/80 leading-relaxed max-w-sm">
+              Operated by {BRAND_INFO.legalEntity}. Blue-Shield ID verified profiles, bilingual 36-Guna Kundli matching,
+              Gotra-aware search, and private family controls built with dignity.
+            </p>
+
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 border border-gold/30 text-[11px] text-gold-soft">
+              <Lock className="w-3.5 h-3.5" /> DPDP Act 2023 Compliant Architecture
+            </div>
+
+            <form onSubmit={handleNewsletter} className="max-w-sm space-y-2 pt-1">
+              <label htmlFor="footer-nl-email" className="block text-xs uppercase tracking-wider text-gold-soft font-semibold">
+                Family matchmaking &amp; wedding digest
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id="footer-nl-email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={nlEmail}
+                  onChange={(e) => setNlEmail(e.target.value)}
+                  placeholder="Enter your email address"
+                  className="flex-1 min-w-0 min-h-[44px] rounded-xl bg-white/10 border border-gold/35 px-3.5 py-2 text-base sm:text-sm text-white placeholder:text-ivory/50 focus:outline-none focus:border-gold"
+                />
+                <button
+                  type="submit"
+                  disabled={nlState === "sending"}
+                  className="min-h-[44px] px-5 py-2 rounded-xl bg-gold text-maroon-deep font-bold text-sm hover:bg-gold-soft transition-colors disabled:opacity-60 shrink-0"
+                >
+                  {nlState === "sending" ? "Joining..." : "Join"}
+                </button>
+              </div>
+              {nlMsg && (
+                <p role="status" aria-live="polite" className={`text-xs ${nlState === "error" ? "text-red-300" : "text-emerald-300"}`}>
+                  {nlMsg}
+                </p>
+              )}
+            </form>
+          </div>
+
+          <div className="lg:col-span-2 space-y-3 text-sm">
+            <h2 className="font-semibold text-gold-soft uppercase tracking-wider text-xs">Explore &amp; Tools</h2>
+            <ul className="space-y-2 text-ivory/80">
+              <li><Link href="/search" className="hover:text-gold-soft">Search Profiles</Link></li>
+              <li><Link href="/app/swipe" className="hover:text-gold-soft">Swipe Discovery</Link></li>
+              <li><Link href="/matrimony" className="hover:text-gold-soft">86 Directory Portals</Link></li>
+              <li><Link href="/kundli-matching" className="hover:text-gold-soft">36-Guna Kundli Match</Link></li>
+              <li><Link href="/free-kundli" className="hover:text-gold-soft">Free Janam Kundli</Link></li>
+              <li><Link href="/manglik-dosha" className="hover:text-gold-soft">Manglik Dosha Check</Link></li>
+              <li><Link href="/biodata-maker" className="hover:text-gold-soft">Biodata Maker (PDF)</Link></li>
+              <li><Link href="/compatibility-quiz" className="hover:text-gold-soft">Match DNA Quiz</Link></li>
+              <li><Link href="/wedding-budget" className="hover:text-gold-soft">Wedding Budget Planner</Link></li>
+            </ul>
+          </div>
+
+          <div className="lg:col-span-3 space-y-3 text-sm">
+            <h2 className="font-semibold text-gold-soft uppercase tracking-wider text-xs">Concierge &amp; Trust</h2>
+            <ul className="space-y-2 text-ivory/80">
+              <li><Link href="/services/personalised-matchmaking" className="hover:text-gold-soft">Personalised Matchmaking</Link></li>
+              <li><Link href="/elite" className="hover:text-gold-soft">JustShadi Elite</Link></li>
+              <li><Link href="/services/nri-matchmaking" className="hover:text-gold-soft">NRI Matchmaking</Link></li>
+              <li><Link href="/pandit-ji" className="hover:text-gold-soft">Pt. Santosh Kumar Shastri</Link></li>
+              <li><Link href="/membership" className="hover:text-gold-soft">Membership Plans</Link></li>
+              <li><Link href="/success-stories" className="hover:text-gold-soft">Couple Stories</Link></li>
+              <li><Link href="/blog" className="hover:text-gold-soft">Guidance &amp; Blog</Link></li>
+              <li><Link href="/careers" className="hover:text-gold-soft">Careers</Link></li>
+              <li><Link href="/studio" className="hover:text-gold-soft">Office Studio Admin CMS</Link></li>
+            </ul>
+          </div>
+
+          <div className="lg:col-span-3 space-y-3 text-sm">
+            <h2 className="font-semibold text-gold-soft uppercase tracking-wider text-xs">Rohini Desk &amp; Legal</h2>
+            <p className="text-ivory/80 leading-relaxed">{BRAND_INFO.officeAddress}</p>
+            <p className="text-ivory/90 font-medium">
+              <a href={BRAND_INFO.phoneHref} className="hover:text-gold-soft">{BRAND_INFO.phoneDisplay}</a> ·{" "}
+              <a href={BRAND_INFO.whatsappHref} className="hover:text-gold-soft">WhatsApp {BRAND_INFO.whatsappDisplay}</a>
+            </p>
+            <p className="text-xs text-ivory/65">{BRAND_INFO.hoursIst}</p>
+            <p className="text-xs text-ivory/80">
+              <a href={`mailto:${BRAND_INFO.supportEmail}`} className="hover:text-gold-soft">{BRAND_INFO.supportEmail}</a>
+            </p>
+            <div className="pt-2 flex flex-wrap gap-x-3 gap-y-2 text-xs text-ivory/75">
+              <Link href="/legal" className="hover:text-gold-soft underline">Legal Centre</Link>
+              <Link href="/privacy" className="hover:text-gold-soft underline">Privacy (DPDP)</Link>
+              <Link href="/terms" className="hover:text-gold-soft underline">Terms (18+/21+)</Link>
+              <Link href="/refunds" className="hover:text-gold-soft underline">Refund Policy</Link>
+              <button
+                type="button"
+                onClick={() => cookieDialogRef.current?.showModal()}
+                className="hover:text-gold-soft underline"
+              >
+                Cookie Settings
+              </button>
+              <Link href="/legal#grievance" className="hover:text-gold-soft underline">Grievance Officer</Link>
+            </div>
+          </div>
+        </div>
+
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-12 pt-6 border-t border-gold/20 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-ivory/65">
+          <span>© 2005–2027 {BRAND_INFO.brandName} · {BRAND_INFO.legalEntity}. All rights reserved.</span>
+          <span>Marriage-only platform · Legal age 18 (Bride) / 21 (Groom) · Zero Dowry Policy</span>
+        </div>
+      </footer>
+
+      {/* Floating Matchmaker Callback Button */}
+      <button
+        type="button"
+        onClick={() => callbackDialogRef.current?.showModal()}
+        className={`no-print fixed right-4 z-30 min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-full bg-maroon-deep text-ivory text-xs sm:text-sm font-semibold border border-gold shadow-lift hover:bg-maroon transition-all ${
+          showCookieBanner ? "bottom-[116px] md:bottom-16" : "bottom-16 md:bottom-5"
+        }`}
+      >
+        <PhoneCall className="w-4 h-4 text-gold-soft shrink-0" />
+        <span className="hidden sm:inline">Talk to a matchmaker</span>
+        <span className="sm:hidden">Advisor</span>
+      </button>
+
+      {/* Non-Overlapping Slim Bottom Cookie Notice Bar */}
+      {showCookieBanner && (
+        <div
+          role="region"
+          aria-label="Cookie consent"
+          className="no-print fixed bottom-[58px] md:bottom-0 inset-x-0 z-30 bg-maroon-deep/95 text-ivory border-t border-gold/40 px-4 py-2.5 shadow-2xl backdrop-blur-md"
+        >
+          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
+            <p className="text-[11px] sm:text-xs leading-snug text-ivory/90">
+              Essential cookies keep sessions secure; optional analytics tune matches.{" "}
+              <Link href="/cookies" className="underline text-gold-soft">Cookie Policy</Link>
+            </p>
+            <div className="flex items-center gap-2 flex-wrap shrink-0">
+              <button
+                type="button"
+                onClick={() => saveCookies("all")}
+                className="min-h-[34px] px-3.5 py-1 rounded-full bg-gold text-maroon-deep text-xs font-bold hover:bg-gold-soft"
+              >
+                Accept all
+              </button>
+              <button
+                type="button"
+                onClick={() => saveCookies("necessary")}
+                className="min-h-[34px] px-3.5 py-1 rounded-full border border-ivory/30 text-ivory text-xs font-semibold hover:border-gold"
+              >
+                Necessary only
+              </button>
+              <button
+                type="button"
+                onClick={() => cookieDialogRef.current?.showModal()}
+                className="min-h-[34px] px-2 text-gold-soft text-xs underline"
+              >
+                Preferences
+              </button>
+              <button
+                type="button"
+                aria-label="Dismiss cookie notice"
+                onClick={() => saveCookies("necessary")}
+                className="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center text-ivory/80"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Native Accessible <dialog> for Cookie Preferences */}
+      <dialog
+        ref={cookieDialogRef}
+        aria-labelledby="cookie-dialog-title"
+        onPointerUp={closeOnBackdrop}
+        className="m-auto w-[92vw] max-w-md rounded-3xl bg-ivory text-ink p-6 shadow-2xl border border-gold/40"
+      >
+        <div className="flex items-center justify-between mb-4">
+          <h1 id="cookie-dialog-title" className="font-serif text-2xl font-bold text-maroon-deep flex items-center gap-2">
+            <SlidersHorizontal className="w-5 h-5 text-gold-dark" /> Cookie Preferences
+          </h1>
+          <button
+            type="button"
+            onClick={() => cookieDialogRef.current?.close()}
+            aria-label="Close cookie preferences"
+            className="w-10 h-10 rounded-full bg-cream border border-maroon/15 flex items-center justify-center"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <div className="space-y-3 text-sm">
+          <div className="p-3.5 rounded-2xl bg-cream border border-maroon/10 flex items-center justify-between gap-3">
+            <div>
+              <div className="font-semibold">Essential Session Cookies</div>
+              <div className="text-xs text-ink-muted">Required for login, CSRF &amp; security.</div>
+            </div>
+            <span className="text-xs font-bold text-emerald-700 flex items-center gap-1 shrink-0">
+              <Check className="w-3.5 h-3.5" /> Always On
+            </span>
+          </div>
+          <label className="p-3.5 rounded-2xl bg-cream border border-maroon/10 flex items-center justify-between gap-3 cursor-pointer">
+            <div>
+              <div className="font-semibold">Analytics &amp; Match Tuning</div>
+              <div className="text-xs text-ink-muted">Helps measure site speed and search accuracy.</div>
+            </div>
+            <input
+              type="checkbox"
+              checked={analyticsCookie}
+              onChange={(e) => setAnalyticsCookie(e.target.checked)}
+              className="w-5 h-5 accent-maroon shrink-0"
+            />
+          </label>
+        </div>
+        <div className="mt-5 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => cookieDialogRef.current?.close()}
+            className="min-h-[44px] px-4 py-2 rounded-xl border border-maroon/20 text-sm font-semibold text-ink"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={() => saveCookies("custom")}
+            className="min-h-[44px] px-5 py-2 rounded-xl bg-maroon-deep text-ivory text-sm font-semibold"
+          >
+            Save Preferences
+          </button>
+        </div>
+      </dialog>
+
+      {/* Native Accessible <dialog> for Matchmaker Callback */}
+      <dialog
+        ref={callbackDialogRef}
+        aria-labelledby="cb-dialog-title"
+        onPointerUp={closeOnBackdrop}
+        className="m-auto w-[92vw] max-w-md rounded-3xl bg-ivory text-ink p-6 shadow-2xl border border-gold/45"
+      >
+        <div className="flex items-center justify-between mb-1.5">
+          <h1 id="cb-dialog-title" className="font-serif text-2xl font-bold text-maroon-deep">
+            Request Advisor Callback
+          </h1>
+          <button
+            type="button"
+            onClick={() => callbackDialogRef.current?.close()}
+            aria-label="Close callback request modal"
+            className="w-10 h-10 rounded-full bg-cream border border-maroon/15 flex items-center justify-center"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <p className="text-xs text-ink-muted mb-4">Speak confidentially with our senior Rohini matchmaking desk.</p>
+        <form onSubmit={handleCallback} className="space-y-3.5 text-sm">
+          <div>
+            <label htmlFor="cb-name" className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">
+              Full name *
+            </label>
+            <input
+              id="cb-name"
+              name="name"
+              type="text"
+              autoComplete="name"
+              required
+              placeholder="Your full name"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white"
+            />
+          </div>
+          <div>
+            <label htmlFor="cb-mobile" className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">
+              Mobile number *
+            </label>
+            <input
+              id="cb-mobile"
+              name="mobile"
+              type="tel"
+              inputMode="numeric"
+              autoComplete="tel"
+              required
+              placeholder="10-digit mobile number"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="cb-for" className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">
+                Enquiry for
+              </label>
+              <select id="cb-for" name="profileFor" className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-maroon/20 bg-white">
+                <option value="son">For Son</option>
+                <option value="daughter">For Daughter</option>
+                <option value="myself">Myself</option>
+                <option value="sibling">Brother / Sister</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="cb-city" className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">
+                City
+              </label>
+              <input
+                id="cb-city"
+                name="city"
+                type="text"
+                autoComplete="address-level2"
+                placeholder="e.g. Delhi"
+                className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-maroon/20 bg-white"
+              />
+            </div>
+          </div>
+          <div>
+            <label htmlFor="cb-svc" className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">
+              Preferred service
+            </label>
+            <select id="cb-svc" name="serviceSlug" className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-maroon/20 bg-white">
+              <option value="personalised-matchmaking">Personalised Matchmaking (From ₹24,999)</option>
+              <option value="elite-matchmaking">JustShadi Elite (Invite-only)</option>
+              <option value="nri-matchmaking">NRI Matchmaking (From ₹34,999)</option>
+              <option value="kundli-matching">Pandit Ji Kundli Consultation</option>
+              <option value="general">General Account Help</option>
+            </select>
+          </div>
+          <label className="flex items-start gap-2.5 text-xs text-ink-muted cursor-pointer">
+            <input type="checkbox" name="acceptedPrivacy" required className="mt-0.5 w-4 h-4 accent-maroon shrink-0" />
+            <span>
+              I agree to the{" "}
+              <Link href="/privacy" onClick={() => callbackDialogRef.current?.close()} className="underline text-maroon">
+                Privacy Policy
+              </Link>{" "}
+              and consent to a callback.
+            </span>
+          </label>
+          {cbMsg && (
+            <p
+              role="status"
+              aria-live="polite"
+              className={`text-xs font-medium p-2.5 rounded-xl ${
+                cbStatus === "err" ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-800"
+              }`}
+            >
+              {cbMsg}
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={cbStatus === "sending"}
+            className="w-full min-h-[48px] py-3 rounded-xl bg-maroon-deep text-ivory font-semibold hover:bg-maroon transition-colors disabled:opacity-60"
+          >
+            {cbStatus === "sending" ? "Submitting..." : "Request Free Call Back →"}
+          </button>
+        </form>
+      </dialog>
+    </>
+  );
+}

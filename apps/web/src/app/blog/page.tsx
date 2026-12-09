@@ -1,0 +1,48 @@
+import React from "react";
+import Link from "next/link";
+import { BookOpen } from "lucide-react";
+import { getSiteRuntimeData } from "@/lib/profile-service";
+
+export const dynamic = "force-dynamic";
+
+export const metadata = {
+  title: "JustShadi Journal | Matrimony, Kundli & Family Guides",
+  description: "Articles on 36-Guna Ashtakoot matching, Gotra compatibility, Family Mode & DPDP 2023 safety.",
+};
+
+export default async function BlogPage() {
+  const site = await getSiteRuntimeData();
+
+  return (
+    <div className="py-12 bg-ivory min-h-[82vh]">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-8">
+        <div className="bg-maroon-deep jali text-ivory rounded-3xl p-8 sm:p-10 shadow-lift space-y-2">
+          <span className="text-xs font-bold uppercase tracking-widest text-gold-soft inline-flex items-center gap-1.5">
+            <BookOpen className="w-4 h-4" /> Family Insights &amp; Vedic Guides
+          </span>
+          <h1 className="font-serif text-3xl sm:text-5xl font-bold text-white">The JustShadi Journal</h1>
+          <p className="text-sm text-ivory/85 max-w-2xl">Practical guidance edited directly via JustShadi Studio CMS.</p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {site.posts.map((post) => (
+            <Link
+              key={post.slug}
+              href={`/blog/${post.slug}`}
+              className="bg-cream border border-gold/35 rounded-3xl p-6 shadow-card hover:border-maroon flex flex-col justify-between gap-4 transition-colors"
+            >
+              <div className="space-y-2">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-gold-dark">
+                  {post.publishedAt ? new Date(post.publishedAt).toISOString().slice(0, 10) : "Editorial"}
+                </div>
+                <h2 className="font-serif text-2xl font-bold text-maroon-deep">{post.title}</h2>
+                <p className="text-xs text-ink-muted leading-relaxed">{post.excerpt}</p>
+              </div>
+              <span className="text-xs font-bold text-maroon-deep underline">Read full guide →</span>
+            </Link>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

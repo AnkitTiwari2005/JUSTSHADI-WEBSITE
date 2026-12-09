@@ -1,0 +1,151 @@
+import React from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { MATRIMONY_DIRECTORIES, findDirectoryBySlugPath } from "@justshadi/shared";
+import { getDirectoryProfiles } from "@/lib/profile-service";
+import { ProfileCard } from "@/components/ProfileCard";
+import { ShieldCheck } from "lucide-react";
+
+type ParamsPromise = Promise<{ slug?: string[] }>;
+
+export async function generateStaticParams() {
+  return MATRIMONY_DIRECTORIES.map((d) => ({
+    slug: d.path === "/matrimony" ? [] : d.path.replace(/^\/matrimony\//, "").split("/"),
+  }));
+}
+
+export async function generateMetadata({ params }: { params: ParamsPromise }): Promise<Metadata> {
+  const { slug = [] } = await params;
+  const dir = findDirectoryBySlugPath(slug);
+  if (!dir) return {};
+  return {
+    title: dir.seoTitle,
+    description: dir.seoDescription,
+    alternates: {
+      canonical: dir.canonicalPath ?? dir.path,
+    },
+  };
+}
+
+export default async function MatrimonyDirectoryPage({ params }: { params: ParamsPromise }) {
+  const { slug = [] } = await params;
+  const dir = findDirectoryBySlugPath(slug);
+  if (!dir) notFound();
+
+  const siblingPages = MATRIMONY_DIRECTORIES.filter(
+    (d) => !d.isHub && (dir.group === "hub" || d.group === dir.group)
+  );
+
+  const all = await getDirectoryProfiles();
+  const fp = dir.filterPatch;
+  const matching = dir.isHub
+    ? all
+    : all.filter((p) => {
+        if (fp.religion && p.raw.religion !== fp.religion) return false;
+        if (fp.community && !fp.community.includes(p.raw.communitySlug)) return false;
+        if (fp.motherTongue && p.raw.motherTongue !== fp.motherTongue) return false;
+        if (fp.metroCluster && p.raw.metroCluster !== fp.metroCluster) return false;
+        if (fp.state && p.raw.stateSlug !== fp.state) return false;
+        if (fp.nriCountry && p.raw.countryCode !== fp.nriCountry) return false;
+        if (fp.professionSector && p.raw.professionSector !== fp.professionSector) return false;
+        if (fp.manglikOnly && p.raw.manglikStatus === "non_manglik") return false;
+        if (fp.vegetarianOnly && !["pure_veg", "jain", "no_onion_garlic"].includes(p.raw.diet ?? "")) return false;
+        if (fp.eliteOnly && !p.isElite) return false;
+        return true;
+      });
+
+  return (
+    <div className="py-10 sm:py-14 bg-ivory min-h-[82vh]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-10">
+        {/* Editorial Directory Banner */}
+        <div className="bg-maroon-deep jali text-ivory rounded-3xl p-8 sm:p-10 space-y-5 shadow-lift">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-gold-soft font-bold uppercase tracking-widest">
+            <ShieldCheck className="w-4 h-4 text-gold-soft" />
+            <span>JustShadi Directory · {dir.group.toUpperCase()}</span>
+          </div>
+          <h1 className="font-serif text-3xl sm:text-5xl font-bold text-white leading-tight">{dir.label}</h1>
+          <p className="text-sm sm:text-base text-ivory/85 max-w-2xl leading-relaxed">
+            {dir.seoDescription} Every listing below runs directly through our verified filter engine with Gotra exclusion and watermarked portraits active.
+          </p>
+          <div className="flex flex-wrap gap-3 pt-1">
+            <Link
+              href="/register"
+              className="min-h-[44px] px-6 py-2.5 rounded-full bg-gold text-maroon-deep font-bold text-xs inline-flex items-center hover:bg-gold-soft transition-colors"
+            >
+              Register Free for {dir.label}
+            </Link>
+            <Link
+              href="/search"
+              className="min-h-[44px] px-5 py-2.5 rounded-full border border-ivory/35 text-ivory font-semibold text-xs inline-flex items-center hover:border-gold"
+            >
+              Refine with 6-Matrix Filters →
+            </Link>
+          </div>
+        </div>
+
+        {/* Matched Profiles or Honest Specialist Intake */}
+        <section className="space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-maroon-deep">
+              {dir.isHub
+                ? "Curated Cross-Community Sample Profiles"
+                : `${matching.length} Matching Verified Profile${matching.length === 1 ? "" : "s"} in ${dir.label}`}
+            </h2>
+            <span className="text-xs text-ink-muted">Live filter match · Synthetic preview dataset</span>
+          </div>
+
+          {matching.length === 0 ? (
+            <div className="bg-cream border border-gold/45 rounded-3xl p-8 space-y-3 shadow-card">
+              <h3 className="font-serif text-2xl font-bold text-maroon-deep">
+                Category Expanding — Confidential Offline Desk Available
+              </h3>
+              <p className="text-sm text-ink-muted max-w-2xl leading-relaxed">
+                Our Rohini matchmaking desk actively maintains confidential offline families across specialist Indian and NRI circles. Register free or book a personal call to receive curated {dir.label} profiles.
+              </p>
+              <Link
+                href="/services/personalised-matchmaking"
+                className="min-h-[44px] inline-flex items-center px-6 py-2.5 rounded-full bg-maroon-deep text-ivory text-xs font-bold hover:bg-maroon"
+              >
+                Request Custom Shortlist →
+              </Link>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {matching.map((p) => (
+                <ProfileCard key={p.userId} profile={p} />
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Cross-Navigation Directory Matrix */}
+        <section className="pt-8 border-t border-maroon/12 space-y-5">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-maroon-deep">
+              Explore {dir.group === "hub" ? "All 86 Directories" : `Related ${dir.group} Portals`}
+            </h2>
+            <Link href="/matrimony" className="text-xs font-bold text-gold-dark underline">
+              All 86 Portals →
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 text-xs">
+            {siblingPages.slice(0, 48).map((s) => (
+              <Link
+                key={s.path}
+                href={s.path}
+                className={`min-h-[44px] px-3 py-2.5 rounded-xl border flex items-center justify-between gap-1 transition-colors ${
+                  s.path === dir.path
+                    ? "bg-maroon-deep text-ivory border-maroon-deep font-bold"
+                    : "bg-cream border-maroon/10 text-ink hover:border-gold"
+                }`}
+              >
+                <span className="truncate">{s.label}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}

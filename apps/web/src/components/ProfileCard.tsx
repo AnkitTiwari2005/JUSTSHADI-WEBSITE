@@ -1,0 +1,286 @@
+"use client";
+
+import React, { useRef } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import {
+  ShieldCheck,
+  Lock,
+  Heart,
+  MapPin,
+  GraduationCap,
+  Briefcase,
+  Utensils,
+  Users,
+  X,
+  Ruler,
+} from "lucide-react";
+import type { PublicProfileCardDTO } from "@/lib/demo-profiles";
+import { SpotlightCard, TiltedCard } from "@/components/ReactBitsMotion";
+
+export function ProfileCard({
+  profile,
+  isShortlisted,
+  onToggleShortlist,
+  compact = false,
+}: {
+  profile: PublicProfileCardDTO;
+  isShortlisted?: boolean;
+  onToggleShortlist?: (userId: string) => void;
+  compact?: boolean;
+}) {
+  const modalRef = useRef<HTMLDialogElement>(null);
+  const score = profile.match?.overallScore ?? 90;
+
+  function handleBackdropClick(e: React.PointerEvent<HTMLDialogElement>) {
+    const d = e.currentTarget;
+    const r = d.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) {
+      d.close();
+    }
+  }
+
+  return (
+    <TiltedCard maxTilt={3.5} className="h-full">
+      <SpotlightCard className="h-full bg-cream border border-maroon/12 rounded-3xl shadow-card hover:shadow-lift hover:border-gold/60 transition-shadow duration-300 flex flex-col">
+        <article className="h-full flex flex-col">
+          {/* Unobstructed Studio Portrait — Clean surface without corner sticker clutter */}
+          <div className={`relative ${compact ? "aspect-[4/3]" : "aspect-[4/5]"} w-full bg-ivory-deep overflow-hidden`}>
+            <Image
+              src={profile.photoUrl}
+              alt={`${profile.displayName} studio portrait`}
+              fill
+              sizes="(max-width: 768px) 92vw, (max-width: 1200px) 45vw, 380px"
+              className="object-cover object-top transition-transform duration-500 hover:scale-[1.03]"
+            />
+            <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-maroon-deep/90 via-maroon-deep/45 to-transparent" />
+
+            {onToggleShortlist && (
+              <button
+                type="button"
+                aria-label={isShortlisted ? `Remove ${profile.displayName} from shortlist` : `Save ${profile.displayName} to shortlist`}
+                aria-pressed={Boolean(isShortlisted)}
+                onClick={() => onToggleShortlist(profile.userId)}
+                className={`absolute top-3.5 right-3.5 w-11 h-11 rounded-full border backdrop-blur-md flex items-center justify-center transition-colors ${
+                  isShortlisted
+                    ? "bg-gold text-maroon-deep border-gold shadow-gold"
+                    : "bg-maroon-deep/65 border-ivory/35 text-ivory hover:border-gold"
+                }`}
+              >
+                <Heart className={`w-4 h-4 ${isShortlisted ? "fill-current" : ""}`} />
+              </button>
+            )}
+
+            {/* Calm Lower Editorial Nameplate */}
+            <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5 text-ivory flex items-end justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="font-serif text-2xl font-semibold text-white leading-tight truncate">
+                    {profile.displayName}
+                  </h3>
+                  {profile.blueShieldVerified && (
+                    <ShieldCheck className="w-4 h-4 text-sky-300 shrink-0" aria-label="Blue-Shield ID Verified" />
+                  )}
+                </div>
+                <p className="text-xs text-ivory/90 mt-0.5 tabular-nums">
+                  {profile.age} yrs · {profile.heightLabel} · {profile.cityLabel}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => modalRef.current?.showModal()}
+                className="min-h-[34px] px-2.5 py-1 rounded-xl bg-ivory/95 text-maroon-deep text-xs font-bold tabular-nums shrink-0 hover:bg-gold-soft transition-colors"
+                title="View 6-Matrix Breakdown"
+              >
+                {score}% Fit
+              </button>
+            </div>
+          </div>
+
+          {/* Hairline Details Specification */}
+          <div className="p-5 flex-1 flex flex-col justify-between gap-4 text-sm">
+            <dl className="divide-y divide-maroon/8 text-xs text-ink">
+              <div className="py-1.5 flex items-baseline justify-between gap-2">
+                <dt className="text-ink-muted shrink-0">Community &amp; Gotra</dt>
+                <dd className="font-semibold text-maroon-deep text-right">
+                  {profile.communityLabel} · {profile.ownGotra}
+                </dd>
+              </div>
+              <div className="py-1.5 flex items-baseline justify-between gap-2">
+                <dt className="text-ink-muted shrink-0">Physical &amp; Diet</dt>
+                <dd className="font-medium text-right">
+                  {profile.weightLabel} · {profile.dietLabel}
+                </dd>
+              </div>
+              <div className="py-1.5 flex items-baseline justify-between gap-2">
+                <dt className="text-ink-muted shrink-0">Education</dt>
+                <dd className="font-medium text-right truncate">{profile.educationLabel}</dd>
+              </div>
+              <div className="py-1.5 flex items-baseline justify-between gap-2">
+                <dt className="text-ink-muted shrink-0">Horoscope</dt>
+                <dd className="font-medium text-right">{profile.manglikLabel}</dd>
+              </div>
+            </dl>
+
+            <div className="space-y-2.5 pt-1">
+              <div className="flex items-center justify-between text-[11px] text-ink-muted">
+                <span className="flex items-center gap-1.5">
+                  <Lock className="w-3.5 h-3.5 text-gold-dark shrink-0" />
+                  Watermarked photo · Surname &amp; employer gated
+                </span>
+                {profile.isElite && (
+                  <span className="font-bold text-gold-dark uppercase tracking-wider text-[10px]">Elite</span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => modalRef.current?.showModal()}
+                  className="min-h-[44px] px-3 py-2 rounded-xl border border-maroon/20 bg-ivory text-maroon-deep font-semibold text-xs hover:border-gold transition-colors"
+                >
+                  Quick Biodata
+                </button>
+                <Link
+                  href={`/register?next=/app/profile/${profile.userId}`}
+                  className="btn-shimmer min-h-[44px] px-3 py-2 rounded-xl bg-maroon-deep text-ivory font-semibold text-xs flex items-center justify-center hover:bg-maroon transition-colors"
+                >
+                  Connect →
+                </Link>
+              </div>
+            </div>
+          </div>
+        </article>
+      </SpotlightCard>
+
+      {/* Native <dialog> Quick Biodata & 6-Matrix Fit Modal */}
+      <dialog
+        ref={modalRef}
+        aria-labelledby={`modal-title-${profile.userId}`}
+        onPointerUp={handleBackdropClick}
+        className="m-auto w-[94vw] max-w-2xl rounded-3xl bg-ivory text-ink p-0 shadow-2xl border border-gold/45 overflow-hidden"
+      >
+        <div className="max-h-[90dvh] overflow-y-auto">
+          <div className="bg-maroon-deep jali text-ivory p-5 sm:p-6 flex items-start justify-between gap-4">
+            <div className="flex items-center gap-4 min-w-0">
+              <div className="relative w-16 h-20 rounded-2xl overflow-hidden border border-gold/60 shrink-0">
+                <Image src={profile.photoUrl} alt={profile.displayName} fill sizes="80px" className="object-cover object-top" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h1 id={`modal-title-${profile.userId}`} className="font-serif text-2xl sm:text-3xl font-bold text-white">
+                    {profile.displayName}
+                  </h1>
+                  {profile.blueShieldVerified && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-500/30 border border-blue-200/40 text-blue-100 text-[11px] font-bold">
+                      <ShieldCheck className="w-3.5 h-3.5" /> Blue-Shield
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs sm:text-sm text-ivory/85 mt-0.5">
+                  {profile.age} yrs · {profile.heightLabel} · {profile.communityLabel} (Own: {profile.ownGotra}, Maternal: {profile.maternalGotra})
+                </p>
+                <div className="mt-1.5 text-xs font-bold text-gold-soft tabular-nums">
+                  {score}% Overall 6-Matrix Compatibility
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              aria-label="Close profile preview"
+              onClick={() => modalRef.current?.close()}
+              className="w-10 h-10 rounded-full bg-white/10 border border-ivory/25 flex items-center justify-center text-ivory shrink-0 hover:bg-white/20"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          <div className="p-6 space-y-5 text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="p-3 rounded-2xl bg-cream border border-maroon/10 flex items-center gap-2.5">
+                <MapPin className="w-4 h-4 text-gold-dark shrink-0" />
+                <div><strong>City:</strong> {profile.cityLabel}</div>
+              </div>
+              <div className="p-3 rounded-2xl bg-cream border border-maroon/10 flex items-center gap-2.5">
+                <Ruler className="w-4 h-4 text-gold-dark shrink-0" />
+                <div><strong>Physical:</strong> {profile.heightLabel} · {profile.weightLabel}</div>
+              </div>
+              <div className="p-3 rounded-2xl bg-cream border border-maroon/10 flex items-center gap-2.5">
+                <GraduationCap className="w-4 h-4 text-gold-dark shrink-0" />
+                <div><strong>Education:</strong> {profile.educationLabel}</div>
+              </div>
+              <div className="p-3 rounded-2xl bg-cream border border-maroon/10 flex items-center gap-2.5">
+                <Briefcase className="w-4 h-4 text-gold-dark shrink-0" />
+                <div><strong>Profession:</strong> {profile.professionLabel}</div>
+              </div>
+              <div className="p-3 rounded-2xl bg-cream border border-maroon/10 flex items-center gap-2.5">
+                <Utensils className="w-4 h-4 text-gold-dark shrink-0" />
+                <div><strong>Lifestyle:</strong> {profile.dietLabel} · {profile.manglikLabel}</div>
+              </div>
+              <div className="p-3 rounded-2xl bg-cream border border-maroon/10 flex items-center gap-2.5">
+                <Users className="w-4 h-4 text-gold-dark shrink-0" />
+                <div><strong>Family:</strong> {profile.familyLabel}</div>
+              </div>
+            </div>
+
+            {profile.prompts.length > 0 && (
+              <div className="space-y-2.5">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-gold-dark">Personal Q&amp;A Prompts</h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {profile.prompts.map((pr) => (
+                    <div key={pr.q} className="p-4 rounded-2xl bg-cream border border-maroon/10">
+                      <div className="text-[11px] font-bold text-maroon-deep">{pr.q}</div>
+                      <p className="font-serif italic text-base text-ink mt-1">&ldquo;{pr.a}&rdquo;</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {profile.match && (
+              <div className="p-4 rounded-2xl bg-ivory-deep border border-gold/40 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-maroon-deep uppercase tracking-wider">6-Matrix 100-Point Engine Breakdown</span>
+                  <span className="font-bold text-gold-dark tabular-nums">{score}/100</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2">
+                  {[
+                    ["1. Culture & Gotra Gate", profile.match.matrixScores.cultural],
+                    ["2. Physical (Height/Weight)", profile.match.matrixScores.physical],
+                    ["3. Location & Relocation", profile.match.matrixScores.geography],
+                    ["4. Education & Career", profile.match.matrixScores.career],
+                    ["5. Lifestyle & Diet", profile.match.matrixScores.lifestyle],
+                    ["6. Family Values & Kundli", profile.match.matrixScores.familyAstro],
+                  ].map(([lbl, val]) => (
+                    <div key={String(lbl)}>
+                      <div className="flex justify-between font-medium mb-1">
+                        <span>{lbl}</span>
+                        <span className="tabular-nums font-bold">{val}/100</span>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-maroon/10 overflow-hidden">
+                        <div className="h-full bg-maroon-deep rounded-full" style={{ width: `${val}%` }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-maroon/10">
+              <span className="text-xs text-ink-muted flex items-center gap-1.5">
+                <Lock className="w-4 h-4 text-gold-dark shrink-0" /> Full surname, employer &amp; contact unlock after registration &amp; consent.
+              </span>
+              <Link
+                href={`/app/profile/${profile.userId}`}
+                onClick={() => modalRef.current?.close()}
+                className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-full bg-maroon-deep text-ivory font-semibold text-xs flex items-center justify-center hover:bg-maroon whitespace-nowrap"
+              >
+                Open Full Profile &amp; Connect →
+              </Link>
+            </div>
+          </div>
+        </div>
+      </dialog>
+    </TiltedCard>
+  );
+}

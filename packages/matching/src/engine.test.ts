@@ -1,0 +1,132 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { evaluateMatch } from "./engine.ts";
+import type { MatchMemberProfile, MemberPreferences } from "./types.ts";
+
+const baseSeeker: MatchMemberProfile = {
+  userId: "u-seeker",
+  gender: "groom",
+  age: 28,
+  religion: "hindu",
+  communitySlug: "agarwal",
+  maritalStatus: "never_married",
+  childrenStatus: "none",
+  ownGotra: "Garg",
+  maternalGotra: "Bansal",
+  heightCm: 178,
+  weightKg: 74,
+  bodyType: "athletic",
+  bloodGroup: "O+",
+  physicalStatus: "standard",
+  motherTongue: "hindi",
+  spokenLanguages: ["hindi", "english"],
+  citySlug: "delhi",
+  stateSlug: "delhi",
+  metroCluster: "delhi-ncr",
+  countryCode: "IN",
+  ownHouse: true,
+  relocationWillingness: "within_india_only",
+  educationTier: "iit_iim",
+  professionSector: "business",
+  incomeRank: 8,
+  workingAfterMarriage: "flexible",
+  diet: "pure_veg",
+  smoking: "never",
+  drinking: "never",
+  familyLivingPreference: "joint",
+  hobbies: ["travel", "music", "reading"],
+  familyValues: "moderate",
+  manglikStatus: "non_manglik",
+  matchDnaVector: [5, 4, 4, 3, 5, 4],
+  blueShieldVerified: true,
+  profileCompletionPct: 95,
+  lastActiveDaysAgo: 1,
+};
+
+const basePrefs: MemberPreferences = {
+  preferredGender: "bride",
+  ageMin: 24,
+  ageMax: 29,
+  heightMinCm: 156,
+  heightMaxCm: 170,
+  weightMinKg: 48,
+  weightMaxKg: 66,
+  acceptedReligions: ["hindu", "jain"],
+  acceptedCommunities: ["agarwal", "baniya"],
+  excludeSameGotra: true,
+  excludeMaternalGotra: true,
+  acceptedMaritalStatuses: ["never_married"],
+  acceptedCities: [],
+  acceptedDiets: ["pure_veg", "jain"],
+  acceptedEducationTiers: [],
+  acceptedProfessions: ["business", "ca-finance", "it-software"],
+  preferNonSmoker: true,
+  preferNonDrinker: true,
+  preferManglikMatch: true,
+  preferKundliGunaMin: 18,
+  strictDealbreakers: ["age", "exclude_same_gotra", "marital_status", "diet", "height", "weight"],
+};
+
+test("evaluateMatch scores a high-compatibility NCR bride highly with rich explanation", () => {
+  const candidate: MatchMemberProfile = {
+    ...baseSeeker,
+    userId: "u-cand-1",
+    gender: "bride",
+    age: 26,
+    ownGotra: "Goyal",
+    maternalGotra: "Mittal",
+    heightCm: 163,
+    weightKg: 55,
+    citySlug: "gurugram",
+    metroCluster: "delhi-ncr",
+    gunaScoreOutOf36: 29,
+    educationTier: "masters",
+    professionSector: "ca-finance",
+    communitySlug: "aggarwal", // unnormalized variant should normalize to agarwal!
+  };
+
+  const res = evaluateMatch(baseSeeker, basePrefs, candidate);
+  assert.equal(res.eligible, true);
+  assert.ok(res.overallScore >= 85, `Expected high score, got ${res.overallScore}`);
+  assert.ok(res.highlights.some((h) => h.includes("Gotra safe")));
+  assert.ok(res.highlights.some((h) => h.includes("NCR")));
+});
+
+test("evaluateMatch blocks same own gotra and maternal gotra collisions", () => {
+  const sameOwnGotra: MatchMemberProfile = {
+    ...baseSeeker,
+    userId: "u-cand-same-gotra",
+    gender: "bride",
+    age: 25,
+    ownGotra: "Garg",
+    heightCm: 162,
+    weightKg: 54,
+  };
+  const r1 = evaluateMatch(baseSeeker, basePrefs, sameOwnGotra);
+  assert.equal(r1.eligible, false);
+  assert.equal(r1.overallScore, 0);
+
+  const sameMamaGotra: MatchMemberProfile = {
+    ...sameOwnGotra,
+    userId: "u-cand-mama-gotra",
+    ownGotra: "Bansal", // matches seeker's maternalGotra
+  };
+  const r2 = evaluateMatch(baseSeeker, basePrefs, sameMamaGotra);
+  assert.equal(r2.eligible, false);
+});
+
+test("evaluateMatch enforces strict height, weight, and diet bounds", () => {
+  const mismatchedCand: MatchMemberProfile = {
+    ...baseSeeker,
+    userId: "u-cand-bad-diet",
+    gender: "bride",
+    age: 26,
+    ownGotra: "Singhal",
+    heightCm: 145, // < 156 strict min
+    weightKg: 72, // > 66 strict max
+    diet: "non_veg", // violates strict diet
+  };
+  const res = evaluateMatch(baseSeeker, basePrefs, mismatchedCand);
+  assert.equal(res.eligible, false);
+  assert.ok(res.disqualificationReasons.length >= 3);
+});

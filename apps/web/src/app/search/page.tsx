@@ -1,0 +1,292 @@
+import React from "react";
+import Link from "next/link";
+import { COMMUNITY_CANONICAL_MAP, METRO_CITY_GROUPS, TOP_GOTRAS } from "@justshadi/shared";
+import { getSessionContext } from "@/lib/auth";
+import { getDirectoryProfiles } from "@/lib/profile-service";
+import { ProfileCard } from "@/components/ProfileCard";
+import { SlidersHorizontal, Sparkles } from "lucide-react";
+
+export const dynamic = "force-dynamic";
+
+export const metadata = {
+  title: "Search Verified Matrimony Profiles",
+  description: "Filter verified Indian brides & grooms by Age, Height, Community, Gotra (with exclude own gotra), NCR/City, Diet & 6-Matrix Fit.",
+};
+
+type SearchParamsPromise = Promise<Record<string, string | string[] | undefined>>;
+
+function firstStr(val: string | string[] | undefined): string {
+  return Array.isArray(val) ? (val[0] ?? "") : (val ?? "");
+}
+
+export default async function SearchPage({ searchParams }: { searchParams: SearchParamsPromise }) {
+  const sp = await searchParams;
+  const g = firstStr(sp.g) || "all";
+  const comm = firstStr(sp.community).toLowerCase();
+  const city = firstStr(sp.city).toLowerCase();
+  const diet = firstStr(sp.diet).toLowerCase();
+  const profession = firstStr(sp.profession).toLowerCase();
+  const excludeGotra = firstStr(sp.excludeOwnGotra) === "true";
+  const gotra = firstStr(sp.gotra).toLowerCase();
+  const manglikOnly = firstStr(sp.manglikOnly) === "true";
+  const rawAgeMin = Number(firstStr(sp.ageMin) || (g === "groom" ? 21 : 18));
+  const ageMin = g === "groom" ? Math.max(21, rawAgeMin) : Math.max(18, rawAgeMin);
+  const ageMax = Math.max(ageMin, Number(firstStr(sp.ageMax) || 70));
+  const heightMinCm = Number(firstStr(sp.heightMinCm) || 120);
+  const sortBy = firstStr(sp.sort) || "fit";
+
+  const ctx = await getSessionContext();
+  const all = await getDirectoryProfiles({
+    viewerUserId: ctx?.effectiveUserId ?? null,
+    seekerGenderView: g === "groom" ? "bride" : undefined,
+  });
+  const canonicalComm = comm ? (COMMUNITY_CANONICAL_MAP[comm] ?? comm) : "";
+
+  const filtered = all
+    .filter((p) => {
+      if (g === "bride" && p.gender !== "bride") return false;
+      if (g === "groom" && p.gender !== "groom") return false;
+      if (p.age < ageMin || p.age > ageMax) return false;
+      if ((p.raw.heightCm ?? 165) < heightMinCm) return false;
+      if (canonicalComm && (COMMUNITY_CANONICAL_MAP[p.raw.communitySlug] ?? p.raw.communitySlug) !== canonicalComm) {
+        return false;
+      }
+      if (city) {
+        if (city === "delhi-ncr") {
+          if (p.raw.metroCluster !== "delhi-ncr" && !METRO_CITY_GROUPS["delhi-ncr"]?.includes(p.raw.citySlug)) return false;
+        } else if (p.raw.citySlug !== city) {
+          return false;
+        }
+      }
+      if (diet && p.raw.diet !== diet) return false;
+      if (profession && p.raw.professionSector !== profession) return false;
+      if (excludeGotra && gotra && p.ownGotra.toLowerCase() === gotra) return false;
+      if (manglikOnly && p.raw.manglikStatus === "non_manglik") return false;
+      return true;
+    })
+    .sort((a, b) => {
+      if (sortBy === "age_asc") return a.age - b.age;
+      if (sortBy === "recent") return (a.raw.lastActiveDaysAgo ?? 0) - (b.raw.lastActiveDaysAgo ?? 0);
+      return (b.match?.overallScore ?? 0) - (a.match?.overallScore ?? 0);
+    });
+
+  const activeChips = [
+    g !== "all" ? `Gender: ${g}` : null,
+    ageMin > 18 || ageMax < 70 ? `Age: ${ageMin}–${ageMax}` : null,
+    heightMinCm > 120 ? `Height: ${heightMinCm}cm+` : null,
+    comm ? `Community: ${comm}` : null,
+    profession ? `Profession: ${profession}` : null,
+    city ? `Region: ${city}` : null,
+    diet ? `Diet: ${diet}` : null,
+    excludeGotra && gotra ? `Excluding ${gotra} Gotra` : null,
+    manglikOnly ? "Manglik / Anshik" : null,
+  ].filter(Boolean) as string[];
+
+  return (
+    <div className="py-10 sm:py-14 bg-ivory min-h-[82vh]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        {/* Sticky Accessible <search> Filter Rail */}
+        <aside className="lg:col-span-4 xl:col-span-3 lg:sticky lg:top-24 bg-cream border border-gold/35 rounded-3xl p-5 sm:p-6 shadow-card space-y-5">
+          <div className="flex items-center justify-between border-b border-maroon/10 pb-3">
+            <h2 className="font-serif text-2xl font-bold text-maroon-deep flex items-center gap-2">
+              <SlidersHorizontal className="w-4 h-4 text-gold-dark" /> Filters
+            </h2>
+            <Link href="/search" className="text-xs font-bold text-gold-dark underline">
+              Reset all
+            </Link>
+          </div>
+
+          <search aria-label="Filter matrimony profiles">
+            <form method="GET" action="/search" className="space-y-4 text-sm">
+              <div>
+                <label htmlFor="f-gender" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
+                  Looking for
+                </label>
+                <select id="f-gender" name="g" defaultValue={g} className="w-full min-h-[44px] rounded-xl border border-maroon/20 bg-white px-3 py-2">
+                  <option value="all">All Profiles</option>
+                  <option value="bride">Brides</option>
+                  <option value="groom">Grooms</option>
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label htmlFor="f-amin" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
+                    Min Age
+                  </label>
+                  <input id="f-amin" type="number" name="ageMin" min={18} max={70} defaultValue={ageMin} className="w-full min-h-[44px] rounded-xl border border-maroon/20 bg-white px-3 py-2" />
+                </div>
+                <div>
+                  <label htmlFor="f-amax" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
+                    Max Age
+                  </label>
+                  <input id="f-amax" type="number" name="ageMax" min={18} max={75} defaultValue={ageMax} className="w-full min-h-[44px] rounded-xl border border-maroon/20 bg-white px-3 py-2" />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="f-comm" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
+                  Community
+                </label>
+                <select id="f-comm" name="community" defaultValue={comm} className="w-full min-h-[44px] rounded-xl border border-maroon/20 bg-white px-3 py-2">
+                  <option value="">Any community</option>
+                  <option value="agarwal">Agarwal / Aggarwal</option>
+                  <option value="jain">Jain</option>
+                  <option value="baniya">Baniya / Vaishya</option>
+                  <option value="brahmin">Brahmin</option>
+                  <option value="punjabi">Punjabi / Khatri</option>
+                  <option value="kamma">Kamma</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="f-city" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
+                  City / NCR Cluster
+                </label>
+                <select id="f-city" name="city" defaultValue={city} className="w-full min-h-[44px] rounded-xl border border-maroon/20 bg-white px-3 py-2">
+                  <option value="">All India &amp; NRI</option>
+                  <option value="delhi-ncr">Delhi NCR</option>
+                  <option value="new-delhi">New Delhi</option>
+                  <option value="gurugram">Gurugram</option>
+                  <option value="noida">Noida</option>
+                  <option value="faridabad">Faridabad</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="f-diet" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
+                  Dietary Preference
+                </label>
+                <select id="f-diet" name="diet" defaultValue={diet} className="w-full min-h-[44px] rounded-xl border border-maroon/20 bg-white px-3 py-2">
+                  <option value="">Any diet</option>
+                  <option value="pure_veg">Pure Vegetarian</option>
+                  <option value="jain">Jain Vegetarian</option>
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label htmlFor="f-prof" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
+                    Profession
+                  </label>
+                  <select id="f-prof" name="profession" defaultValue={profession} className="w-full min-h-[44px] rounded-xl border border-maroon/20 bg-white px-2.5 py-2 text-xs">
+                    <option value="">Any sector</option>
+                    <option value="doctors">Doctors</option>
+                    <option value="it-software">IT / Tech</option>
+                    <option value="ca-finance">CA / Finance</option>
+                    <option value="business">Business</option>
+                    <option value="mba">Management</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="f-hmin" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
+                    Min Height
+                  </label>
+                  <select id="f-hmin" name="heightMinCm" defaultValue={heightMinCm} className="w-full min-h-[44px] rounded-xl border border-maroon/20 bg-white px-2.5 py-2 text-xs">
+                    <option value={120}>Any</option>
+                    <option value={155}>5&apos;1&quot;+</option>
+                    <option value={163}>5&apos;4&quot;+</option>
+                    <option value={170}>5&apos;7&quot;+</option>
+                    <option value={178}>5&apos;10&quot;+</option>
+                  </select>
+                </div>
+              </div>
+
+              <fieldset className="p-3.5 rounded-2xl bg-ivory border border-maroon/10 space-y-2.5">
+                <legend className="text-[11px] font-bold uppercase tracking-wider text-gold-dark px-1">
+                  Gotra &amp; Horoscope Gate
+                </legend>
+                <div>
+                  <label htmlFor="f-gotra" className="block text-xs font-semibold text-ink mb-1">
+                    Own Gotra
+                  </label>
+                  <select id="f-gotra" name="gotra" defaultValue={gotra} className="w-full min-h-[42px] rounded-xl border border-maroon/20 bg-white px-3 py-1.5 text-sm">
+                    <option value="">Not specified</option>
+                    {TOP_GOTRAS.map((gt) => (
+                      <option key={gt} value={gt.toLowerCase()}>{gt}</option>
+                    ))}
+                  </select>
+                </div>
+                <label className="flex items-center gap-2 text-xs font-medium text-ink cursor-pointer">
+                  <input type="checkbox" name="excludeOwnGotra" value="true" defaultChecked={excludeGotra} className="w-4 h-4 accent-maroon" />
+                  Exclude same gotra
+                </label>
+                <label className="flex items-center gap-2 text-xs font-medium text-ink cursor-pointer">
+                  <input type="checkbox" name="manglikOnly" value="true" defaultChecked={manglikOnly} className="w-4 h-4 accent-maroon" />
+                  Manglik / Anshik only
+                </label>
+              </fieldset>
+
+              <div>
+                <label htmlFor="f-sort" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
+                  Sort results by
+                </label>
+                <select id="f-sort" name="sort" defaultValue={sortBy} className="w-full min-h-[44px] rounded-xl border border-maroon/20 bg-white px-3 py-2">
+                  <option value="fit">Highest 6-Matrix Fit</option>
+                  <option value="recent">Recently Active</option>
+                  <option value="age_asc">Age (Youngest First)</option>
+                </select>
+              </div>
+
+              <button type="submit" className="min-h-[46px] w-full py-3 rounded-xl bg-maroon-deep text-ivory font-bold text-xs hover:bg-maroon transition-colors">
+                Apply Filters
+              </button>
+            </form>
+          </search>
+        </aside>
+
+        {/* Results Panel */}
+        <section className="lg:col-span-8 xl:col-span-9 space-y-6">
+          <div className="bg-cream border border-maroon/12 rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h1 className="font-serif text-3xl sm:text-4xl font-bold text-maroon-deep tabular-nums">
+                {filtered.length} Verified Match{filtered.length === 1 ? "" : "es"} Found
+              </h1>
+              <p className="text-xs text-ink-muted mt-1">
+                Ranked cleanly by 6-Matrix compatibility · Surname, employer &amp; contact details stay gated
+              </p>
+              {activeChips.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {activeChips.map((ch) => (
+                    <span key={ch} className="px-2.5 py-1 rounded-full bg-ivory-deep border border-gold/35 text-maroon-deep text-[11px] font-semibold capitalize">
+                      {ch}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+            <Link
+              href="/app/swipe"
+              className="min-h-[44px] px-5 py-2.5 rounded-full bg-maroon-deep text-ivory text-xs font-bold inline-flex items-center gap-1.5 self-start shrink-0 hover:bg-maroon"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-gold-soft" /> Switch to Swipe Mode →
+            </Link>
+          </div>
+
+          {filtered.length === 0 ? (
+            <div className="bg-cream border border-gold/45 rounded-3xl p-10 text-center space-y-3 shadow-card">
+              <h2 className="font-serif text-2xl font-bold text-maroon-deep">No profiles match every active filter</h2>
+              <p className="text-sm text-ink-muted max-w-md mx-auto">
+                Try relaxing city or dietary filters, or request an offline shortlist screened directly by our Rohini matchmakers.
+              </p>
+              <div className="pt-3 flex flex-wrap justify-center gap-3">
+                <Link href="/search" className="min-h-[44px] px-5 py-2.5 rounded-full bg-ivory-deep text-maroon-deep text-xs font-bold inline-flex items-center">
+                  Reset Filters
+                </Link>
+                <Link href="/services/personalised-matchmaking" className="min-h-[44px] px-5 py-2.5 rounded-full bg-maroon-deep text-ivory text-xs font-bold inline-flex items-center">
+                  Ask Matchmaker Desk →
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {filtered.map((p) => (
+                <ProfileCard key={p.userId} profile={p} />
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

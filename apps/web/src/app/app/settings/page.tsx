@@ -1,0 +1,258 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ShieldCheck, Upload, Lock, Trash2, PauseCircle, Check } from "lucide-react";
+import { PortalNav } from "@/components/PortalNav";
+import { StageCompletionModal } from "@/components/StageCompletionModal";
+
+export default function PrivacySettingsPage() {
+  const router = useRouter();
+  const [hideEmployer, setHideEmployer] = useState(true);
+  const [photoVis, setPhotoVis] = useState<"ALL_SIGNED_IN" | "ACCEPTED_ONLY" | "ON_REQUEST">("ALL_SIGNED_IN");
+  const [isPaused, setIsPaused] = useState(false);
+  const [blueShield, setBlueShield] = useState(false);
+  const [photoReqs, setPhotoReqs] = useState<{ id: string; displayName: string; citySlug: string; status: string }[]>([]);
+  const [stageModalOpen, setStageModalOpen] = useState(false);
+  const [deleteText, setDeleteText] = useState("");
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+  const [unauth, setUnauth] = useState(false);
+
+  const load = useCallback(async () => {
+    const res = await fetch("/api/profile/me", { cache: "no-store" });
+    if (res.status === 401) {
+      setUnauth(true);
+      return;
+    }
+    const j = (await res.json()) as {
+      profile?: { hideEmployerPublicly: boolean; isPaused: boolean; blueShieldVerified: boolean };
+      media?: { visibility: "ALL_SIGNED_IN" | "ACCEPTED_ONLY" | "ON_REQUEST" }[];
+    };
+    if (j.profile) {
+      setHideEmployer(j.profile.hideEmployerPublicly);
+      setIsPaused(j.profile.isPaused);
+      setBlueShield(j.profile.blueShieldVerified);
+    }
+    if (j.media?.[0]) setPhotoVis(j.media[0].visibility);
+
+    const pRes = await fetch("/api/app/photo-access", { cache: "no-store" });
+    if (pRes.ok) {
+      const pJson = (await pRes.json()) as { incoming?: typeof photoReqs };
+      setPhotoReqs(pJson.incoming ?? []);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function savePrivacy() {
+    setErr("");
+    const res = await fetch("/api/profile/me", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "update_privacy",
+        hideEmployerPublicly: hideEmployer,
+        photoVisibility: photoVis,
+      }),
+    });
+    const j = (await res.json()) as { message?: string; error?: string };
+    setMsg(j.message ?? j.error ?? "Updated.");
+  }
+
+  async function togglePause() {
+    const next = !isPaused;
+    await fetch("/api/profile/me", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "pause_toggle", isPaused: next }),
+    });
+    setIsPaused(next);
+    setMsg(next ? "Profile paused safely." : "Profile reactivated in search.");
+  }
+
+  async function uploadMedia(e: React.ChangeEvent<HTMLInputElement>, mediaType: "PHOTO" | "GOVT_ID" | "VIDEO_60S") {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setErr("");
+    setMsg("");
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("mediaType", mediaType);
+    fd.append("visibility", photoVis);
+
+    const res = await fetch("/api/media/upload", { method: "POST", body: fd });
+    const j = (await res.json()) as { ok?: boolean; error?: string; message?: string };
+    if (!res.ok) setErr(j.error ?? "Upload failed.");
+    else {
+      setMsg(j.message ?? "Uploaded safely!");
+      load();
+    }
+  }
+
+  async function respondPhotoReq(requestId: string, status: "APPROVED" | "DECLINED") {
+    await fetch("/api/app/photo-access", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requestId, status }),
+    });
+    load();
+  }
+
+  async function deleteAccount() {
+    setErr("");
+    const res = await fetch("/api/profile/me", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "delete_account", confirmDelete: deleteText }),
+    });
+    const j = (await res.json()) as { ok?: boolean; error?: string };
+    if (!res.ok) {
+      setErr(j.error ?? "Deletion failed.");
+      return;
+    }
+    router.push("/");
+    router.refresh();
+  }
+
+  if (unauth) {
+    return (
+      <div className="py-16 text-center">
+        <Link href="/login" className="px-6 py-3 rounded-full bg-maroon-deep text-ivory text-xs font-bold">
+          Sign In for Privacy &amp; Settings →
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="py-10 bg-ivory min-h-[84vh]">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 space-y-6">
+        <PortalNav />
+
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <span className="text-xs font-bold uppercase tracking-widest text-gold-dark">DPDP 2023 Member Controls</span>
+            <h1 className="font-serif text-3xl sm:text-4xl font-bold text-maroon-deep mt-1">Privacy, Media &amp; Verification</h1>
+          </div>
+          <button type="button" onClick={() => setStageModalOpen(true)} className="px-5 py-2.5 rounded-full bg-maroon-deep text-ivory text-xs font-bold">
+            Edit Progressive Bio / Family Details →
+          </button>
+        </div>
+
+        {err && <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">{err}</div>}
+        {msg && <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">{msg}</div>}
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Privacy Visibility */}
+          <div className="bg-cream border border-gold/40 rounded-3xl p-6 space-y-4 shadow-card text-sm">
+            <h2 className="font-serif text-2xl font-bold text-maroon-deep flex items-center gap-2">
+              <Lock className="w-5 h-5 text-gold-dark" /> Visibility &amp; Privacy Toggles
+            </h2>
+            <div className="space-y-2 text-xs">
+              <label className="block font-bold">Who can view your clear profile photos?</label>
+              <select
+                value={photoVis}
+                onChange={(e) => setPhotoVis(e.target.value as typeof photoVis)}
+                className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white"
+              >
+                <option value="ALL_SIGNED_IN">All signed-in members (watermarked)</option>
+                <option value="ACCEPTED_ONLY">Only Accepted Matches</option>
+                <option value="ON_REQUEST">Only on Individual Photo Request Approval</option>
+              </select>
+            </div>
+            <label className="flex items-center gap-2.5 text-xs text-ink-muted">
+              <input type="checkbox" checked={hideEmployer} onChange={(e) => setHideEmployer(e.target.checked)} className="accent-maroon" />
+              Hide exact employer / company name until interest accepted
+            </label>
+            <button type="button" onClick={savePrivacy} className="min-h-[42px] px-6 rounded-full bg-maroon-deep text-ivory text-xs font-bold">
+              Save Privacy Preferences
+            </button>
+
+            <div className="pt-4 border-t border-maroon/10 flex items-center justify-between gap-3">
+              <div className="text-xs">
+                <strong className="text-maroon-deep block">Pause Profile Temporarily</strong>
+                <span className="text-ink-muted">Hide from Search &amp; Swipe without losing chats or saved Kundlis.</span>
+              </div>
+              <button
+                type="button"
+                onClick={togglePause}
+                className={`min-h-[38px] px-4 rounded-full text-xs font-bold inline-flex items-center gap-1.5 ${
+                  isPaused ? "bg-amber-600 text-white" : "border border-maroon/20 bg-white text-maroon-deep"
+                }`}
+              >
+                <PauseCircle className="w-4 h-4" /> {isPaused ? "Paused (Resume)" : "Pause Profile"}
+              </button>
+            </div>
+          </div>
+
+          {/* Protected Media & Blue Shield Upload */}
+          <div className="bg-cream border border-gold/40 rounded-3xl p-6 space-y-5 shadow-card text-sm">
+            <h2 className="font-serif text-2xl font-bold text-maroon-deep flex items-center gap-2">
+              <ShieldCheck className="w-5 h-5 text-emerald-700" /> Media &amp; Blue-Shield ID
+            </h2>
+
+            <div className="space-y-3 text-xs">
+              <label className="block p-4 rounded-2xl border border-dashed border-maroon/30 bg-white cursor-pointer hover:border-gold">
+                <div className="font-bold text-maroon-deep flex items-center gap-2"><Upload className="w-4 h-4 text-gold-dark" /> Upload Protected Portrait (EXIF-stripped)</div>
+                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => uploadMedia(e, "PHOTO")} className="mt-2 block text-[11px]" />
+              </label>
+
+              <label className="block p-4 rounded-2xl border border-dashed border-maroon/30 bg-white cursor-pointer hover:border-gold">
+                <div className="font-bold text-maroon-deep flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-emerald-700" /> Upload Govt ID (Masked Aadhaar / Passport){blueShield ? " · Verified ✓" : ""}
+                </div>
+                <span className="text-ink-muted block mt-0.5">Never visible to other members; inspected strictly by Rohini moderators.</span>
+                <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => uploadMedia(e, "GOVT_ID")} className="mt-2 block text-[11px]" />
+              </label>
+            </div>
+
+            {photoReqs.length > 0 && (
+              <div className="pt-3 border-t border-maroon/10 space-y-2 text-xs">
+                <strong className="text-maroon-deep">Incoming Photo Access Requests</strong>
+                {photoReqs.map((r) => (
+                  <div key={r.id} className="p-2.5 rounded-xl bg-white border border-maroon/10 flex justify-between items-center">
+                    <span>{r.displayName} ({r.citySlug}) · {r.status}</span>
+                    {r.status === "PENDING" && (
+                      <div className="flex gap-1.5">
+                        <button type="button" onClick={() => respondPhotoReq(r.id, "APPROVED")} className="px-3 py-1 rounded-full bg-emerald-700 text-white font-bold inline-flex items-center gap-1">
+                          <Check className="w-3 h-3" /> Allow
+                        </button>
+                        <button type="button" onClick={() => respondPhotoReq(r.id, "DECLINED")} className="px-3 py-1 rounded-full bg-rose-100 text-rose-800 font-bold">
+                          Decline
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Permanent DPDP Account Erasure */}
+        <div className="bg-rose-50/70 border border-rose-200 rounded-3xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
+          <div className="space-y-1">
+            <h2 className="font-serif text-xl font-bold text-rose-900 flex items-center gap-1.5">
+              <Trash2 className="w-4 h-4" /> Permanent Account Deletion (DPDP Act 2023)
+            </h2>
+            <p className="text-rose-800">
+              Removes personal identifiers, uploaded photos, active sessions, and queues final database purge. Type <strong>DELETE</strong> to confirm.
+            </p>
+          </div>
+          <div className="flex gap-2 shrink-0">
+            <input value={deleteText} onChange={(e) => setDeleteText(e.target.value)} placeholder="Type DELETE" className="w-28 min-h-[40px] px-3 rounded-xl border border-rose-300 bg-white" />
+            <button type="button" onClick={deleteAccount} className="min-h-[40px] px-4 rounded-xl bg-rose-700 text-white font-bold">
+              Delete Forever
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <StageCompletionModal open={stageModalOpen} onClose={() => setStageModalOpen(false)} onCompleted={load} />
+    </div>
+  );
+}

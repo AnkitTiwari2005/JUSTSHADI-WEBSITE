@@ -1,0 +1,492 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { Sparkles, Eye, Flame, SlidersHorizontal, Star, ShieldCheck, Bell, Compass, Trash2 } from "lucide-react";
+import { PortalNav } from "@/components/PortalNav";
+import { StageCompletionModal } from "@/components/StageCompletionModal";
+import { ProfileCard } from "@/components/ProfileCard";
+import type { PublicProfileCardDTO } from "@/lib/demo-profiles";
+
+interface MeResponse {
+  ok: boolean;
+  user?: { id: string; role: string; mobile: string };
+  actingAsDelegate?: { primaryName: string; relationship: string } | null;
+  profile?: {
+    firstName: string;
+    lastName: string;
+    onboardingStage: number;
+    profileCompletionPct: number;
+    blueShieldVerified: boolean;
+    communitySlug: string;
+    citySlug: string;
+    ownGotra?: string;
+    rashi?: string;
+    nakshatra?: string;
+  } | null;
+  preferences?: {
+    ageMin: number;
+    ageMax: number;
+    heightMinCm: number;
+    heightMaxCm: number;
+    weightMinKg?: number;
+    weightMaxKg?: number;
+    excludeSameGotra: boolean;
+    excludeMaternalGotra: boolean;
+    preferKundliGunaMin: number;
+    strictDealbreakers: string[];
+  } | null;
+  quotas?: {
+    pricingMode: "FREE_PROMO" | "PAID_ACTIVE";
+    planCode: string;
+    planName: string;
+    dailyViewLimit: number | null;
+    viewsUsedToday: number;
+    monthlyInterestLimit: number | null;
+    interestsUsedThisMonth: number;
+    boostedUntil: string | null;
+  };
+  whoViewedCount?: number;
+  whoViewedYou?: { userId: string; displayName: string; citySlug: string; viewedAt: string }[];
+  savedKundlis?: {
+    id: string;
+    label: string;
+    personPayload: { dob?: string; place?: string };
+    computedSummary?: { rashi?: string; nakshatra?: string; manglik?: string };
+  }[];
+  notifications?: { id: string; title: string; body: string; href: string; readAt: string | null; createdAt: string }[];
+}
+
+const STRICT_RULES = [
+  { key: "legal_age", label: "Legal Age Gate (18+ / 21+)" },
+  { key: "exclude_same_gotra", label: "Same Own Gotra Exclusion" },
+  { key: "exclude_maternal_gotra", label: "Maternal Gotra Exclusion" },
+  { key: "marital_status", label: "Exact Marital Status" },
+  { key: "diet", label: "Strict Vegetarian / Diet Match" },
+  { key: "community", label: "Strict Community Preference" },
+];
+
+export default function MemberDashboardPage() {
+  const [loading, setLoading] = useState(true);
+  const [unauth, setUnauth] = useState(false);
+  const [me, setMe] = useState<MeResponse | null>(null);
+  const [matches, setMatches] = useState<PublicProfileCardDTO[]>([]);
+  const [tab, setTab] = useState<"matches" | "views" | "kundlis" | "preferences" | "notifications">("matches");
+  const [stageModalOpen, setStageModalOpen] = useState(false);
+  const [toast, setToast] = useState("");
+  const [strictList, setStrictList] = useState<string[]>([]);
+  const [prefForm, setPrefForm] = useState({
+    ageMin: 22,
+    ageMax: 32,
+    heightMinCm: 152,
+    heightMaxCm: 188,
+    weightMinKg: 45,
+    weightMaxKg: 88,
+    excludeSameGotra: true,
+    excludeMaternalGotra: false,
+    preferKundliGunaMin: 18,
+  });
+
+  const loadDashboard = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/profile/me", { cache: "no-store" });
+      if (res.status === 401) {
+        setUnauth(true);
+        setLoading(false);
+        return;
+      }
+      const data = (await res.json()) as MeResponse;
+      setMe(data);
+      if (data.preferences) {
+        setStrictList(data.preferences.strictDealbreakers ?? []);
+        setPrefForm({
+          ageMin: data.preferences.ageMin,
+          ageMax: data.preferences.ageMax,
+          heightMinCm: data.preferences.heightMinCm,
+          heightMaxCm: data.preferences.heightMaxCm,
+          weightMinKg: data.preferences.weightMinKg ?? 45,
+          weightMaxKg: data.preferences.weightMaxKg ?? 88,
+          excludeSameGotra: data.preferences.excludeSameGotra,
+          excludeMaternalGotra: data.preferences.excludeMaternalGotra,
+          preferKundliGunaMin: data.preferences.preferKundliGunaMin,
+        });
+      }
+
+      const pRes = await fetch("/api/profiles?sort=fit", { cache: "no-store" });
+      if (pRes.ok) {
+        const pJson = (await pRes.json()) as { profiles?: PublicProfileCardDTO[] };
+        setMatches(pJson.profiles ?? []);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
+
+  async function activateBoost() {
+    const res = await fetch("/api/app/boost", { method: "POST" });
+    const j = (await res.json()) as { ok?: boolean; error?: string; message?: string };
+    setToast(j.message ?? j.error ?? "Updated boost.");
+    loadDashboard();
+  }
+
+  async function savePreferences(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/profile/preferences", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...prefForm, strictDealbreakers: strictList }),
+    });
+    const j = (await res.json()) as { message?: string; error?: string };
+    setToast(j.message ?? j.error ?? "Saved preferences.");
+    loadDashboard();
+  }
+
+  async function deleteSavedKundli(id: string) {
+    await fetch(`/api/kundli/saved?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    loadDashboard();
+  }
+
+  async function switchBackFromDelegate() {
+    await fetch("/api/app/family", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "switch_profile", primaryUserId: null }),
+    });
+    loadDashboard();
+  }
+
+  if (loading) {
+    return (
+      <div className="py-16 bg-ivory min-h-[82vh] max-w-6xl mx-auto px-4 text-sm text-ink-muted">
+        Loading your personalized 6-Matrix Member Portal...
+      </div>
+    );
+  }
+
+  if (unauth || !me) {
+    return (
+      <div className="py-16 bg-ivory min-h-[82vh]">
+        <div className="max-w-lg mx-auto px-4 bg-cream border border-gold/45 rounded-3xl p-8 text-center space-y-4 shadow-card">
+          <h1 className="font-serif text-3xl font-bold text-maroon-deep">Sign In to Open Your Member Dashboard</h1>
+          <p className="text-sm text-ink-muted">
+            Access personalized 6-Matrix match scores, saved Kundlis, Interests Hub, Safe Chat, Family Mode, and privacy toggles.
+          </p>
+          <div className="flex justify-center gap-3 pt-2">
+            <Link href="/login" className="min-h-[44px] px-6 rounded-full bg-maroon-deep text-ivory font-bold text-xs inline-flex items-center">
+              Sign In / Quick Demo Login →
+            </Link>
+            <Link href="/register" className="min-h-[44px] px-5 rounded-full border border-maroon/25 text-maroon-deep font-bold text-xs inline-flex items-center">
+              Register Free (45s)
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const pct = me.profile?.profileCompletionPct ?? 25;
+  const stage = me.profile?.onboardingStage ?? 0;
+
+  return (
+    <div className="py-10 bg-ivory min-h-[84vh]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+        <PortalNav actingAsName={me.actingAsDelegate?.primaryName} onClearDelegate={switchBackFromDelegate} />
+
+        {/* Member Summary & Quota Cards */}
+        <div className="bg-maroon-deep jali text-ivory rounded-3xl p-6 sm:p-8 shadow-lift mb-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div className="lg:col-span-7 space-y-3">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="px-3 py-1 rounded-full bg-gold/25 border border-gold text-gold-soft font-bold">
+                {me.quotas?.pricingMode === "FREE_PROMO" ? "PROMOTIONAL FREE LAUNCH MODE" : `${me.quotas?.planName} PLAN`}
+              </span>
+              {me.profile?.blueShieldVerified ? (
+                <span className="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-200 font-semibold inline-flex items-center gap-1">
+                  <ShieldCheck className="w-3.5 h-3.5" /> Blue-Shield Verified
+                </span>
+              ) : (
+                <Link href="/app/settings" className="px-3 py-1 rounded-full bg-white/10 text-ivory underline font-semibold">
+                  Upload ID for Blue Shield →
+                </Link>
+              )}
+            </div>
+            <h1 className="font-serif text-3xl sm:text-4xl font-bold text-white">
+              Namaste, {me.profile?.firstName ?? "Member"}
+            </h1>
+            <p className="text-xs sm:text-sm text-ivory/80">
+              {me.profile?.communitySlug} · {me.profile?.citySlug} · Own Gotra: {me.profile?.ownGotra || "Pending"}
+              {me.profile?.rashi ? ` · Rashi: ${me.profile.rashi} (${me.profile.nakshatra})` : ""}
+            </p>
+
+            {/* Progressive Completion Meter */}
+            <div className="max-w-md space-y-1.5 pt-1">
+              <div className="flex justify-between text-xs font-semibold">
+                <span>Profile Completeness (Stage {stage}/5)</span>
+                <span className="text-gold-soft">{pct}%</span>
+              </div>
+              <div className="h-2 rounded-full bg-white/15 overflow-hidden">
+                <div className="h-full bg-gold rounded-full transition-all" style={{ width: `${pct}%` }} />
+              </div>
+              {stage < 5 && (
+                <button
+                  type="button"
+                  onClick={() => setStageModalOpen(true)}
+                  className="text-xs font-bold text-gold-soft underline inline-flex items-center gap-1 pt-1"
+                >
+                  <Sparkles className="w-3.5 h-3.5" /> Complete Next Stage ({stage + 1}/5) for Higher Match Accuracy →
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 grid grid-cols-2 gap-3 text-xs">
+            <div className="p-4 rounded-2xl bg-white/10 border border-white/15">
+              <div className="text-ivory/75">Profile Views Today</div>
+              <div className="font-serif text-2xl font-bold text-white mt-1 tabular-nums">
+                {me.quotas?.viewsUsedToday ?? 0} / {me.quotas?.dailyViewLimit ?? "∞"}
+              </div>
+            </div>
+            <div className="p-4 rounded-2xl bg-white/10 border border-white/15">
+              <div className="text-ivory/75">Interests This Month</div>
+              <div className="font-serif text-2xl font-bold text-white mt-1 tabular-nums">
+                {me.quotas?.interestsUsedThisMonth ?? 0} / {me.quotas?.monthlyInterestLimit ?? "∞"}
+              </div>
+            </div>
+            <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-2xl bg-black/25 border border-gold/30">
+              <div className="flex items-center gap-2">
+                <Flame className="w-4 h-4 text-gold-soft" />
+                <span>
+                  {me.quotas?.boostedUntil
+                    ? `Boost active until ${me.quotas.boostedUntil.slice(0, 10)}`
+                    : "Push profile to top for 7 days"}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={activateBoost}
+                className="px-3.5 py-1.5 rounded-full bg-gold text-maroon-deep font-bold"
+              >
+                Boost Now
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {toast && (
+          <div className="mb-6 p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex justify-between">
+            <span>{toast}</span>
+            <button type="button" onClick={() => setToast("")} className="underline">Dismiss</button>
+          </div>
+        )}
+
+        {/* Section Tabs */}
+        <div role="tablist" className="flex flex-wrap gap-2 mb-6">
+          {[
+            { k: "matches", l: `Top Matches (${matches.length})`, i: Star },
+            { k: "views", l: `Who Viewed You (${me.whoViewedCount ?? 0})`, i: Eye },
+            { k: "kundlis", l: `Saved Kundlis (${me.savedKundlis?.length ?? 0})`, i: Compass },
+            { k: "preferences", l: "Must-Have / Flexible Preferences", i: SlidersHorizontal },
+            { k: "notifications", l: `Alerts (${me.notifications?.filter((n) => !n.readAt).length ?? 0})`, i: Bell },
+          ].map(({ k, l, i: Icon }) => (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={tab === k}
+              onClick={() => setTab(k as typeof tab)}
+              className={`min-h-[40px] px-4 py-2 rounded-full text-xs font-bold inline-flex items-center gap-1.5 border ${
+                tab === k ? "bg-maroon-deep text-ivory border-maroon-deep" : "bg-cream border-maroon/15 text-ink hover:border-gold"
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" /> {l}
+            </button>
+          ))}
+        </div>
+
+        {tab === "matches" && (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {matches.map((p) => (
+              <ProfileCard key={p.userId} profile={p} />
+            ))}
+          </div>
+        )}
+
+        {tab === "views" && (
+          <div className="bg-cream border border-gold/35 rounded-3xl p-6 space-y-4">
+            <h2 className="font-serif text-2xl font-bold text-maroon-deep">Members Who Viewed Your Profile</h2>
+            {me.whoViewedYou && me.whoViewedYou.length > 0 ? (
+              <div className="divide-y divide-maroon/10 text-sm">
+                {me.whoViewedYou.map((v) => (
+                  <div key={`${v.userId}-${v.viewedAt}`} className="py-3 flex items-center justify-between gap-3">
+                    <div>
+                      <strong className="text-maroon-deep">{v.displayName}</strong>
+                      <span className="text-xs text-ink-muted ml-2">({v.citySlug} · {v.viewedAt.slice(0, 10)})</span>
+                    </div>
+                    <Link href={`/app/profile/${v.userId}`} className="px-4 py-1.5 rounded-full bg-maroon-deep text-ivory text-xs font-bold">
+                      View Profile →
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-ink-muted">
+                {me.whoViewedCount ? `${me.whoViewedCount} members viewed your profile. Upgrade to Gold/Platinum to unlock viewer names.` : "No recent profile views yet — try boosting your profile!"}
+              </p>
+            )}
+          </div>
+        )}
+
+        {tab === "kundlis" && (
+          <div className="bg-cream border border-gold/35 rounded-3xl p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-serif text-2xl font-bold text-maroon-deep">Saved Family Horoscopes</h2>
+              <Link href="/free-kundli" className="px-4 py-2 rounded-full bg-maroon-deep text-ivory text-xs font-bold">
+                + Add / Compute New Kundli
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {me.savedKundlis?.map((k) => (
+                <div key={k.id} className="p-4 rounded-2xl bg-white border border-maroon/12 flex items-center justify-between gap-3">
+                  <div className="text-xs space-y-1">
+                    <div className="font-bold text-maroon-deep text-sm">{k.label}</div>
+                    <div className="text-ink-muted">
+                      DOB: {k.personPayload.dob ?? "—"} · {k.personPayload.place ?? "Delhi"}
+                    </div>
+                    {k.computedSummary && (
+                      <div className="text-gold-dark font-semibold">
+                        Rashi: {k.computedSummary.rashi} · Nakshatra: {k.computedSummary.nakshatra} · {k.computedSummary.manglik}
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Delete saved kundli"
+                    onClick={() => deleteSavedKundli(k.id)}
+                    className="p-2 text-rose-700 hover:bg-rose-50 rounded-lg"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {tab === "preferences" && (
+          <form onSubmit={savePreferences} className="bg-cream border border-gold/35 rounded-3xl p-6 sm:p-8 space-y-6 text-sm">
+            <div>
+              <h2 className="font-serif text-2xl font-bold text-maroon-deep">6-Matrix Partner Criteria &amp; Strictness Switches</h2>
+              <p className="text-xs text-ink-muted mt-1">
+                Toggle whether criteria act as strict <strong>Must-Have</strong> filters or soft <strong>Flexible</strong> ranking preferences.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+              <div>
+                <label className="block font-bold mb-1">Min Age</label>
+                <input type="number" min={18} max={70} value={prefForm.ageMin} onChange={(e) => setPrefForm({ ...prefForm, ageMin: Number(e.target.value) })} className="w-full min-h-[40px] px-3 rounded-xl border border-maroon/20 bg-white" />
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Max Age</label>
+                <input type="number" min={18} max={75} value={prefForm.ageMax} onChange={(e) => setPrefForm({ ...prefForm, ageMax: Number(e.target.value) })} className="w-full min-h-[40px] px-3 rounded-xl border border-maroon/20 bg-white" />
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Height Min (cm)</label>
+                <input type="number" min={120} max={220} value={prefForm.heightMinCm} onChange={(e) => setPrefForm({ ...prefForm, heightMinCm: Number(e.target.value) })} className="w-full min-h-[40px] px-3 rounded-xl border border-maroon/20 bg-white" />
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Height Max (cm)</label>
+                <input type="number" min={130} max={225} value={prefForm.heightMaxCm} onChange={(e) => setPrefForm({ ...prefForm, heightMaxCm: Number(e.target.value) })} className="w-full min-h-[40px] px-3 rounded-xl border border-maroon/20 bg-white" />
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Weight Min (kg)</label>
+                <input type="number" min={35} max={150} value={prefForm.weightMinKg} onChange={(e) => setPrefForm({ ...prefForm, weightMinKg: Number(e.target.value) })} className="w-full min-h-[40px] px-3 rounded-xl border border-maroon/20 bg-white" />
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Min Gunas (/36)</label>
+                <input type="number" min={0} max={36} value={prefForm.preferKundliGunaMin} onChange={(e) => setPrefForm({ ...prefForm, preferKundliGunaMin: Number(e.target.value) })} className="w-full min-h-[40px] px-3 rounded-xl border border-maroon/20 bg-white" />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-xs font-bold uppercase tracking-wider text-gold-dark">Must-Have vs Flexible Switches</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+                {STRICT_RULES.map((r) => {
+                  const isStrict = strictList.includes(r.key);
+                  return (
+                    <button
+                      key={r.key}
+                      type="button"
+                      onClick={() =>
+                        setStrictList((prev) =>
+                          prev.includes(r.key) ? prev.filter((k) => k !== r.key) : [...prev, r.key]
+                        )
+                      }
+                      className={`p-3 rounded-2xl border text-left flex items-center justify-between gap-2 ${
+                        isStrict ? "bg-maroon-deep text-ivory border-maroon-deep" : "bg-white border-maroon/15 text-ink"
+                      }`}
+                    >
+                      <span className="font-semibold">{r.label}</span>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${isStrict ? "bg-gold text-maroon-deep" : "bg-ivory text-ink-muted"}`}>
+                        {isStrict ? "MUST-HAVE" : "FLEXIBLE"}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <button type="submit" className="min-h-[44px] px-6 rounded-full bg-maroon-deep text-ivory text-xs font-bold">
+              Save Match Preferences →
+            </button>
+          </form>
+        )}
+
+        {tab === "notifications" && (
+          <div className="bg-cream border border-gold/35 rounded-3xl p-6 space-y-4">
+            <div className="flex justify-between items-center">
+              <h2 className="font-serif text-2xl font-bold text-maroon-deep">Activity Alerts</h2>
+              <button
+                type="button"
+                onClick={async () => {
+                  await fetch("/api/profile/me", {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action: "mark_notifications_read" }),
+                  });
+                  loadDashboard();
+                }}
+                className="text-xs underline font-bold text-maroon-deep"
+              >
+                Mark all read
+              </button>
+            </div>
+            <div className="divide-y divide-maroon/10 text-xs">
+              {me.notifications?.length ? (
+                me.notifications.map((n) => (
+                  <Link key={n.id} href={n.href} className="block py-3 hover:bg-ivory rounded-xl px-2">
+                    <div className="font-bold text-maroon-deep">{n.title}</div>
+                    <div className="text-ink-muted mt-0.5">{n.body}</div>
+                  </Link>
+                ))
+              ) : (
+                <p className="text-ink-muted py-2">You are all caught up.</p>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <StageCompletionModal
+        open={stageModalOpen}
+        initialStage={(me.profile?.onboardingStage ?? 0) + 1}
+        onClose={() => setStageModalOpen(false)}
+        onCompleted={loadDashboard}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,211 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { Users, ShieldCheck, Trash2, UserPlus } from "lucide-react";
+import { PortalNav } from "@/components/PortalNav";
+
+interface DelegateRow {
+  id: string;
+  relationship: string;
+  maskedMobile: string;
+  permissions: { canShortlist: boolean; canChat: boolean; canRespondInterest: boolean };
+}
+
+interface ManagingRow {
+  primaryUserId: string;
+  relationship: string;
+  displayName: string;
+  permissions: { canShortlist: boolean; canChat: boolean; canRespondInterest: boolean };
+}
+
+export default function FamilyModePage() {
+  const [delegates, setDelegates] = useState<DelegateRow[]>([]);
+  const [managing, setManaging] = useState<ManagingRow[]>([]);
+  const [actingId, setActingId] = useState<string | null>(null);
+  const [mobile, setMobile] = useState("");
+  const [rel, setRel] = useState("Father");
+  const [canShortlist, setCanShortlist] = useState(true);
+  const [canRespond, setCanRespond] = useState(false);
+  const [canChat, setCanChat] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+  const [unauth, setUnauth] = useState(false);
+
+  const load = useCallback(async () => {
+    const res = await fetch("/api/app/family", { cache: "no-store" });
+    if (res.status === 401) {
+      setUnauth(true);
+      return;
+    }
+    const j = (await res.json()) as {
+      ok: boolean;
+      delegates?: DelegateRow[];
+      managingProfiles?: ManagingRow[];
+      actingAsPrimaryId?: string | null;
+    };
+    if (j.ok) {
+      setDelegates(j.delegates ?? []);
+      setManaging(j.managingProfiles ?? []);
+      setActingId(j.actingAsPrimaryId ?? null);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function invite(e: React.FormEvent) {
+    e.preventDefault();
+    setMsg("");
+    setErr("");
+    const res = await fetch("/api/app/family", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "invite",
+        mobile,
+        relationship: rel,
+        permissions: { canShortlist, canRespondInterest: canRespond, canChat },
+      }),
+    });
+    const j = (await res.json()) as { ok?: boolean; message?: string; error?: string };
+    if (!res.ok) setErr(j.error ?? "Failed to add parent/guardian.");
+    else {
+      setMsg(j.message ?? "Linked!");
+      setMobile("");
+      load();
+    }
+  }
+
+  async function revoke(id: string) {
+    await fetch(`/api/app/family?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    load();
+  }
+
+  async function switchAccount(primaryUserId: string | null) {
+    await fetch("/api/app/family", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "switch_profile", primaryUserId }),
+    });
+    load();
+  }
+
+  if (unauth) {
+    return (
+      <div className="py-16 text-center">
+        <Link href="/login" className="px-6 py-3 rounded-full bg-maroon-deep text-ivory text-xs font-bold">
+          Sign In for Family Mode →
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="py-10 bg-ivory min-h-[84vh]">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 space-y-6">
+        <PortalNav />
+
+        <div className="bg-maroon-deep jali text-ivory rounded-3xl p-7 shadow-lift space-y-2">
+          <span className="text-xs font-bold uppercase tracking-widest text-gold-soft inline-flex items-center gap-1.5">
+            <Users className="w-4 h-4" /> Family Mode Co-Management
+          </span>
+          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-white">Collaborate With Parents Without Sharing One Password</h1>
+          <p className="text-xs sm:text-sm text-ivory/85 max-w-2xl">
+            Parents receive their own OTP login linked cleanly to your profile. Every shortlist or note carries clear family attribution.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <form onSubmit={invite} className="bg-cream border border-gold/40 rounded-3xl p-6 space-y-4 text-sm shadow-card">
+            <h2 className="font-serif text-2xl font-bold text-maroon-deep flex items-center gap-2">
+              <UserPlus className="w-5 h-5 text-gold-dark" /> Link Parent / Sibling
+            </h2>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold mb-1">Parent Mobile (+91) *</label>
+                <input required value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="10-digit number" className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Relationship</label>
+                <select value={rel} onChange={(e) => setRel(e.target.value)} className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white">
+                  <option>Father</option>
+                  <option>Mother</option>
+                  <option>Brother / Sister</option>
+                  <option>Uncle / Guardian</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="space-y-2 text-xs text-ink-muted">
+              <label className="flex items-center gap-2"><input type="checkbox" checked={canShortlist} onChange={(e) => setCanShortlist(e.target.checked)} className="accent-maroon" /> Allow viewing profiles &amp; Shortlisting</label>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={canRespond} onChange={(e) => setCanRespond(e.target.checked)} className="accent-maroon" /> Allow sending / responding to Interests</label>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={canChat} onChange={(e) => setCanChat(e.target.checked)} className="accent-maroon" /> Allow messaging (labeled as Parent Delegate)</label>
+            </div>
+
+            {err && <div className="text-xs text-rose-800 bg-rose-50 p-3 rounded-xl">{err}</div>}
+            {msg && <div className="text-xs text-emerald-800 bg-emerald-50 p-3 rounded-xl">{msg}</div>}
+
+            <button type="submit" className="min-h-[44px] w-full rounded-xl bg-maroon-deep text-ivory font-bold text-xs">
+              Grant Family Access →
+            </button>
+          </form>
+
+          <div className="space-y-5">
+            <div className="bg-cream border border-gold/40 rounded-3xl p-6 space-y-3 shadow-card">
+              <h2 className="font-serif text-xl font-bold text-maroon-deep">Linked Delegates ({delegates.length})</h2>
+              {delegates.length === 0 ? (
+                <p className="text-xs text-ink-muted">No parents or guardians linked yet.</p>
+              ) : (
+                <div className="divide-y divide-maroon/10 text-xs">
+                  {delegates.map((d) => (
+                    <div key={d.id} className="py-3 flex items-center justify-between gap-2">
+                      <div>
+                        <strong className="text-maroon-deep">{d.relationship}</strong> ({d.maskedMobile})
+                        <div className="text-ink-muted">
+                          {[d.permissions.canShortlist && "Shortlist", d.permissions.canRespondInterest && "Interests", d.permissions.canChat && "Chat"]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </div>
+                      </div>
+                      <button type="button" onClick={() => revoke(d.id)} aria-label="Revoke delegate" className="p-2 text-rose-700 hover:bg-rose-50 rounded-lg">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {managing.length > 0 && (
+              <div className="bg-cream border border-gold/40 rounded-3xl p-6 space-y-3 shadow-card">
+                <h2 className="font-serif text-xl font-bold text-maroon-deep flex items-center gap-2">
+                  <ShieldCheck className="w-5 h-5 text-emerald-700" /> Profiles You Co-Manage
+                </h2>
+                <div className="space-y-2 text-xs">
+                  {managing.map((m) => (
+                    <div key={m.primaryUserId} className="p-3 rounded-2xl bg-white border border-maroon/12 flex items-center justify-between gap-2">
+                      <div>
+                        <strong className="text-maroon-deep">{m.displayName}</strong> · Role: {m.relationship}
+                      </div>
+                      {actingId === m.primaryUserId ? (
+                        <button type="button" onClick={() => switchAccount(null)} className="px-3.5 py-1.5 rounded-full bg-amber-100 text-amber-900 font-bold">
+                          Active (Switch Back)
+                        </button>
+                      ) : (
+                        <button type="button" onClick={() => switchAccount(m.primaryUserId)} className="px-3.5 py-1.5 rounded-full bg-maroon-deep text-ivory font-bold">
+                          Manage Profile →
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

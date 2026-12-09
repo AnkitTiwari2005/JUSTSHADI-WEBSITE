@@ -1,0 +1,675 @@
+import { CONCIERGE_SERVICES, MATRIMONY_DIRECTORIES, MEMBERSHIP_PLANS } from "@justshadi/shared";
+import {
+  createDb,
+  hashPassword,
+  platformSettings,
+  membershipPlans,
+  cmsServices,
+  cmsSeoDirectories,
+  cmsFaqs,
+  cmsStories,
+  cmsBlogPosts,
+  cmsJobs,
+  users,
+  profiles,
+  partnerPreferences,
+  profileMedia,
+  profilePrompts,
+  dpdpConsents,
+  subscriptions,
+  savedKundlis,
+} from "./index.ts";
+import { eq } from "drizzle-orm";
+
+export async function runSeed() {
+  const db = createDb();
+
+  await db
+    .insert(platformSettings)
+    .values({
+      id: 1,
+      pricingMode: "FREE_PROMO",
+      announcementText: "Blue-Shield verified profiles · Free registration in 45 seconds",
+      siteSeoTitle: "JustShadi | Trusted Family-First Hindu Matrimony & Kundli",
+      siteSeoDescription:
+        "Delhi NCR & Pan-India verified matrimonial profiles, bilingual 36-Guna Kundli matching, Gotra exclusion & Family Mode.",
+      panditGallery: [
+        {
+          title: "Kundli & Vivah Consultation Desk",
+          imageUrl: "/images/vedic-kundli-brass.jpg",
+          caption: "Pt. Santosh Kumar Shastri's bilingual Ashtakoot & Muhurat ledger in Sector 15, Rohini.",
+        },
+        {
+          title: "Mandap & Roka Samagam",
+          imageUrl: "/images/hero-mandap.jpg",
+          caption: "Traditional Vedic wedding blessings & family samagam guidance since 2005.",
+        },
+        {
+          title: "Family Advisory Session",
+          imageUrl: "/images/concierge-family.jpg",
+          caption: "Personalised family consultations for North Delhi & NRI alliances.",
+        },
+        {
+          title: "Verified Unions",
+          imageUrl: "/images/hero-story-couple.jpg",
+          caption: "Respectful introductions guided with astrological and cultural diligence.",
+        },
+      ],
+    })
+    .onConflictDoNothing();
+
+  for (const plan of MEMBERSHIP_PLANS) {
+    await db
+      .insert(membershipPlans)
+      .values({
+        code: plan.code,
+        name: plan.name,
+        monthlyInr: plan.monthlyInr,
+        annualInr: plan.annualInr,
+        dailyViewLimit: plan.dailyViewLimit,
+        monthlyInterestLimit: plan.monthlyInterestLimit,
+        monthlyBoosts: plan.monthlyBoosts,
+        features: [...plan.features],
+      })
+      .onConflictDoNothing();
+  }
+
+  for (let i = 0; i < CONCIERGE_SERVICES.length; i++) {
+    const svc = CONCIERGE_SERVICES[i]!;
+    await db
+      .insert(cmsServices)
+      .values({
+        slug: svc.slug,
+        sortOrder: i + 1,
+        name: svc.name,
+        priceLabel: svc.priceLabel,
+        priceInr: svc.priceInr,
+        tagline: svc.tagline,
+        deliverables: [...svc.deliverables],
+      })
+      .onConflictDoNothing();
+  }
+
+  for (const dir of MATRIMONY_DIRECTORIES) {
+    await db
+      .insert(cmsSeoDirectories)
+      .values({
+        path: dir.path,
+        directoryGroup: dir.group,
+        slug: dir.slug,
+        label: dir.label,
+        seoTitle: dir.seoTitle,
+        seoDescription: dir.seoDescription,
+        canonicalPath: dir.canonicalPath ?? dir.path,
+        filterPatch: dir.filterPatch,
+      })
+      .onConflictDoNothing();
+  }
+
+  const defaultFaqs = [
+    {
+      sortOrder: 1,
+      question: "How does progressive sign-up work on JustShadi?",
+      answer:
+        "Create an account in under 45 seconds with 7 basic details. Extra details like height, gotra, family and horoscope are asked only when you unlock those features.",
+    },
+    {
+      sortOrder: 2,
+      question: "How does Blue-Shield verification work?",
+      answer:
+        "Members verify their mobile via OTP and upload a government ID encrypted for review by our Rohini verification desk.",
+    },
+    {
+      sortOrder: 3,
+      question: "Can parents co-manage my profile?",
+      answer:
+        "Yes. Family Mode provides separate parent/guardian delegate logins linked to your profile so families can shortlist collaboratively.",
+    },
+    {
+      sortOrder: 4,
+      question: "How does Gotra exclusion protect matches?",
+      answer:
+        "Enable one-click Exclude My Own Gotra (and optional maternal gotra rules) so same-gotra matches are filtered automatically.",
+    },
+    {
+      sortOrder: 5,
+      question: "How are my photos and phone number protected?",
+      answer:
+        "Photos are stored privately, stripped of location metadata, watermarked, and gated behind signed member permissions. Contact details unlock only after consent.",
+    },
+    {
+      sortOrder: 6,
+      question: "How accurate is the 36-Guna Kundli tool?",
+      answer:
+        "Our bilingual English/Hindi calculator evaluates Ashtakoot (36 gunas), Nadi/Bhakoot cancellations, Manglik exceptions, Dasha and North/South charts.",
+    },
+    {
+      sortOrder: 7,
+      question: "Do you serve NRI families?",
+      answer:
+        "Yes. Filter NRI alliances across USA, UK, Canada, Australia, UAE, Singapore, Germany & New Zealand, or book NRI Matchmaking concierge support.",
+    },
+    {
+      sortOrder: 8,
+      question: "What is JustShadi Elite?",
+      answer:
+        "JustShadi Elite is an invitation-only concierge service for business families and senior professionals with confidential relationship manager curation.",
+    },
+  ];
+
+  const existingFaqs = await db.select().from(cmsFaqs);
+  if (existingFaqs.length === 0) {
+    await db.insert(cmsFaqs).values(defaultFaqs);
+  }
+
+  const existingStories = await db.select().from(cmsStories);
+  if (existingStories.length === 0) {
+    await db.insert(cmsStories).values([
+      {
+        coupleNames: "Rohan & Ananya",
+        cityLabel: "New Delhi & Gurugram",
+        marriedDateLabel: "Married Nov 2026",
+        quote:
+          "Our families compared the 36-Guna Ashtakoot chart first, then met calmly with Pt. Shastri ji's desk at Rohini. Everything felt transparent and respectful.",
+        photoStorageKey: "/images/hero-story-couple.jpg",
+        consentDocumentKey: "CONSENT-STORIES-2026-01",
+        isFeatured: true,
+        isPublished: true,
+      },
+      {
+        coupleNames: "Siddharth & Meera",
+        cityLabel: "Pitampura & Noida",
+        marriedDateLabel: "Married Dec 2026",
+        quote:
+          "Family Mode let both sets of parents review biodatas together without sharing private contact details until we agreed.",
+        photoStorageKey: "/images/hero-mandap.jpg",
+        consentDocumentKey: "CONSENT-STORIES-2026-02",
+        isFeatured: true,
+        isPublished: true,
+      },
+    ]);
+  }
+
+  const defaultPosts = [
+    {
+      slug: "understanding-36-guna-milan-and-nadi-cancellations",
+      title: "Understanding 36-Guna Milan & Classical Nadi Dosha Cancellations",
+      excerpt:
+        "Why a raw Ashtakoot score never tells the whole story — and how Pt. Santosh Kumar Shastri audits Bhakoot, Nadi, and Manglik exceptions.",
+      bodyMarkdown:
+        "When Indian families review a horoscope match, seeing 17 or 19 Gunas out of 36 or encountering Nadi Dosha can feel stressful without proper Jyotish context.\n\nIn classical Parashara and Muhurat texts, same-Nadi does not automatically disqualify a match when the couple has different Rashi Lords, friendly Nakshatra padas, or benefics aspecting the 7th house.\n\nJustShadi's bilingual Kundli engine automatically evaluates Varna, Vashya, Tara, Yoni, Graha Maitri, Gana, Bhakoot, and Nadi alongside Bhakoot/Nadi cancellation flags and full North & South Indian Lagna charts.",
+      seoTitle: "36-Guna Kundli Matching & Nadi Cancellations | JustShadi Guide",
+      seoDescription:
+        "Learn how Ashtakoot 36-Guna Milan, Nadi Dosha cancellations, and Manglik exceptions work in modern Hindu matchmaking.",
+      isPublished: true,
+      publishedAt: new Date("2026-11-15T10:00:00Z"),
+    },
+    {
+      slug: "protecting-matrimonial-photos-under-dpdp-act-2023",
+      title: "Why JustShadi Masks Employers & Watermarks Every Portrait Under DPDP 2023",
+      excerpt:
+        "Public scraping of unwatermarked photos and company names is the #1 privacy failure on legacy matrimony portals. Here is how our architecture fixes it.",
+      bodyMarkdown:
+        "A matrimonial profile contains sensitive personal information: family background, employment history, city, and photographs.\n\nUnder JustShadi's Privacy-by-Architecture model, logged-out search previews never display exact surnames, employer names, or public Member IDs. Uploaded portraits strip GPS/EXIF metadata, apply per-viewer watermarks, and obey per-member visibility toggles.",
+      seoTitle: "Matrimonial Photo Privacy & DPDP Act 2023 | JustShadi Safety",
+      seoDescription:
+        "How JustShadi protects family privacy with EXIF-stripped watermarked portraits, masked surnames, and DPDP Act 2023 controls.",
+      isPublished: true,
+      publishedAt: new Date("2026-11-28T10:00:00Z"),
+    },
+    {
+      slug: "family-mode-how-parents-and-children-collaborate",
+      title: "Family Mode: Co-Managing Shortlists Without Sharing One Password",
+      excerpt:
+        "Give parents or elders their own linked login with clean permissions while keeping final consent and chat controls transparent.",
+      bodyMarkdown:
+        "Traditional matchmaking is a family conversation, yet sharing one password creates confusion over who sent an interest or read a message.\n\nWith Family Mode on JustShadi, sons or daughters link a Father, Mother, or Sibling delegate using their mobile number and grant fine-grained permissions: Can Shortlist, Can Respond to Interests, or Can Chat — with every message cleanly labeled.",
+      seoTitle: "Family Mode Co-Login Guide | JustShadi",
+      seoDescription:
+        "Collaborate respectfully with parents in matrimonial matchmaking using role-scoped Family Mode delegate logins.",
+      isPublished: true,
+      publishedAt: new Date("2026-12-03T10:00:00Z"),
+    },
+  ];
+
+  for (const post of defaultPosts) {
+    await db.insert(cmsBlogPosts).values(post).onConflictDoNothing();
+  }
+
+  const existingJobs = await db.select().from(cmsJobs);
+  if (existingJobs.length === 0) {
+    await db.insert(cmsJobs).values([
+      {
+        sortOrder: 1,
+        title: "Senior Relationship Manager (Rohini Desk)",
+        locationType: "Sector 15, Rohini, New Delhi · Full-time",
+        description:
+          "Lead curated family introductions, verification interviews, and match feedback calls for Personalised & Elite families.",
+        isActive: true,
+      },
+      {
+        sortOrder: 2,
+        title: "NRI Matchmaking Advisor (US/UK Hours)",
+        locationType: "Hybrid / Delhi NCR · Full-time",
+        description:
+          "Coordinate overseas Indian alliances across USA, UK, Canada, UAE, and Singapore with time-zone flexibility.",
+        isActive: true,
+      },
+      {
+        sortOrder: 3,
+        title: "Full-Stack TypeScript Engineer (Next.js / Postgres / Expo)",
+        locationType: "Delhi NCR / Remote India · Full-time",
+        description:
+          "Scale our 6-Matrix matching algorithms, encrypted media pipeline, and Expo mobile apps.",
+        isActive: true,
+      },
+    ]);
+  }
+
+  // Seed Staff & Synthetic Staging Member Accounts (idempotent by phoneE164 / memberCode)
+  const adminPhone = "9250231375";
+  const existingAdmin = await db.select().from(users).where(eq(users.phoneE164, adminPhone));
+  if (existingAdmin.length === 0) {
+    const [adminUser] = await db
+      .insert(users)
+      .values({
+        memberCode: "JS-STAFF-01",
+        phoneE164: adminPhone,
+        email: "studio@justshadi.in",
+        passwordHash: hashPassword("JustShadiAdmin#2026"),
+        role: "SUPER_ADMIN",
+        accountStatus: "ACTIVE",
+        officeCreated: true,
+      })
+      .returning();
+
+    if (adminUser) {
+      await db.insert(dpdpConsents).values({
+        userId: adminUser.id,
+        consentType: "TERMS_PRIVACY",
+        policyVersion: "2026-12-DPDP",
+        ipHash: "seed-internal",
+      });
+    }
+  }
+
+  const demoMembers = [
+    {
+      memberCode: "JS-SYN-9001",
+      phone: "9000000001",
+      email: "rohan.demo@justshadi.in",
+      firstName: "Rohan",
+      lastName: "Garg",
+      gender: "groom" as const,
+      dob: "1997-04-12",
+      communitySlug: "agarwal",
+      ownGotra: "Garg",
+      maternalGotra: "Bansal",
+      citySlug: "delhi",
+      stateSlug: "delhi",
+      metroCluster: "delhi-ncr",
+      heightCm: 178,
+      weightKg: 74,
+      bodyType: "athletic",
+      educationTier: "iit_iim",
+      educationDetail: "B.Tech NSUT, MBA IIM",
+      professionSector: "business",
+      occupationTitle: "Strategy Lead · Family Enterprise",
+      employerName: "Garg Industrial Ventures",
+      diet: "pure_veg",
+      manglikStatus: "non_manglik",
+      familyType: "joint",
+      familyValues: "moderate",
+      blueShieldVerified: true,
+      isElite: false,
+      photo: "/images/profile-pranav.jpg",
+      prompts: [
+        { slot: 1, q: "Sunday mornings at home look like", a: "Fresh adrak chai with parents, brisk park walk, and reading." },
+        { slot: 2, q: "What matters most in a partner", a: "Kindness toward both families and transparent communication." },
+      ],
+    },
+    {
+      memberCode: "JS-SYN-9002",
+      phone: "9000000002",
+      email: "anika.demo@justshadi.in",
+      firstName: "Anika",
+      lastName: "Gupta",
+      gender: "bride" as const,
+      dob: "2000-02-18",
+      communitySlug: "agarwal",
+      ownGotra: "Goyal",
+      maternalGotra: "Singhal",
+      citySlug: "new-delhi",
+      stateSlug: "delhi",
+      metroCluster: "delhi-ncr",
+      heightCm: 163,
+      weightKg: 54,
+      bodyType: "slim",
+      educationTier: "masters",
+      educationDetail: "MBA Finance · Delhi Univ.",
+      professionSector: "mba",
+      occupationTitle: "Corporate Strategy Manager",
+      employerName: "Summit Advisory Pvt Ltd",
+      diet: "pure_veg",
+      manglikStatus: "non_manglik",
+      familyType: "joint",
+      familyValues: "moderate",
+      blueShieldVerified: true,
+      isElite: false,
+      photo: "/images/profile-anika.jpg",
+      prompts: [
+        { slot: 1, q: "Sunday mornings at home look like", a: "Chai with parents, temple visit, and planning mountain trips." },
+        { slot: 2, q: "What matters most in a partner", a: "Warmth toward family, emotional steadiness, and kindness." },
+      ],
+    },
+    {
+      memberCode: "JS-SYN-9003",
+      phone: "9000000003",
+      email: "rashi.demo@justshadi.in",
+      firstName: "Dr. Rashi",
+      lastName: "Mittal",
+      gender: "bride" as const,
+      dob: "1998-07-09",
+      communitySlug: "baniya",
+      ownGotra: "Mittal",
+      maternalGotra: "Goyal",
+      citySlug: "gurugram",
+      stateSlug: "haryana",
+      metroCluster: "delhi-ncr",
+      heightCm: 160,
+      weightKg: 53,
+      bodyType: "average",
+      educationTier: "md_ms",
+      educationDetail: "MBBS, MD Pediatrics",
+      professionSector: "doctors",
+      occupationTitle: "Senior Pediatric Resident",
+      employerName: "Artemis Specialist Care",
+      diet: "pure_veg",
+      manglikStatus: "non_manglik",
+      familyType: "nuclear",
+      familyValues: "moderate",
+      blueShieldVerified: true,
+      isElite: true,
+      photo: "/images/profile-rashi.jpg",
+      prompts: [
+        { slot: 1, q: "Life outside work", a: "Badminton weekends, classical music, and hosting family dinners." },
+      ],
+    },
+    {
+      memberCode: "JS-SYN-9004",
+      phone: "9000000004",
+      email: "samriddhi.demo@justshadi.in",
+      firstName: "Samriddhi",
+      lastName: "Jain",
+      gender: "bride" as const,
+      dob: "2001-05-24",
+      communitySlug: "jain",
+      ownGotra: "Kansal",
+      maternalGotra: "Jindal",
+      citySlug: "noida",
+      stateSlug: "uttar-pradesh",
+      metroCluster: "delhi-ncr",
+      heightCm: 165,
+      weightKg: 56,
+      bodyType: "athletic",
+      educationTier: "ca_cs_cma",
+      educationDetail: "Chartered Accountant (CA)",
+      professionSector: "ca-finance",
+      occupationTitle: "Advisory Consultant",
+      employerName: "BDO Assurance Practice",
+      diet: "jain",
+      manglikStatus: "anshik_manglik",
+      familyType: "joint",
+      familyValues: "traditional",
+      blueShieldVerified: true,
+      isElite: false,
+      photo: "/images/profile-samriddhi.jpg",
+      prompts: [
+        { slot: 1, q: "Our family values", a: "Simple living, vegetarian kitchen, and strong roots in Jain traditions." },
+      ],
+    },
+    {
+      memberCode: "JS-SYN-9005",
+      phone: "9000000005",
+      email: "vikram.demo@justshadi.in",
+      firstName: "Vikramaditya",
+      lastName: "Jain",
+      gender: "groom" as const,
+      dob: "1997-09-14",
+      communitySlug: "jain",
+      ownGotra: "Singhal",
+      maternalGotra: "Garg",
+      citySlug: "delhi",
+      stateSlug: "delhi",
+      metroCluster: "delhi-ncr",
+      heightCm: 180,
+      weightKg: 75,
+      bodyType: "athletic",
+      educationTier: "iit_iim",
+      educationDetail: "B.Tech, MS · IIT Delhi",
+      professionSector: "it-software",
+      occupationTitle: "Principal Software Architect",
+      employerName: "CloudScale Labs India",
+      diet: "jain",
+      manglikStatus: "non_manglik",
+      familyType: "joint",
+      familyValues: "moderate",
+      blueShieldVerified: true,
+      isElite: true,
+      photo: "/images/profile-vikram.jpg",
+      prompts: [
+        { slot: 1, q: "Two things that matter most", a: "Honesty in communication and warmth between both families." },
+      ],
+    },
+    {
+      memberCode: "JS-SYN-9006",
+      phone: "9000000006",
+      email: "niharika.demo@justshadi.in",
+      firstName: "Niharika",
+      lastName: "Kapoor",
+      gender: "bride" as const,
+      dob: "1999-03-11",
+      communitySlug: "punjabi",
+      ownGotra: "Kaushik",
+      maternalGotra: "Chopra",
+      citySlug: "faridabad",
+      stateSlug: "haryana",
+      metroCluster: "delhi-ncr",
+      heightCm: 165,
+      weightKg: 57,
+      bodyType: "athletic",
+      educationTier: "bachelors",
+      educationDetail: "B.Tech Computer Science",
+      professionSector: "it-software",
+      occupationTitle: "Senior Product Manager",
+      employerName: "FinBridge Technologies",
+      diet: "pure_veg",
+      manglikStatus: "non_manglik",
+      familyType: "nuclear",
+      familyValues: "moderate",
+      blueShieldVerified: true,
+      isElite: false,
+      photo: "/images/profile-niharika.jpg",
+      prompts: [
+        { slot: 1, q: "Ideal weekend", a: "Early morning tennis followed by coffee with family." },
+      ],
+    },
+  ];
+
+  const defaultDemoPwHash = hashPassword("JustShadiDemo#2026");
+
+  for (const m of demoMembers) {
+    const existing = await db.select().from(users).where(eq(users.phoneE164, m.phone));
+    if (existing.length > 0) continue;
+
+    const [created] = await db
+      .insert(users)
+      .values({
+        memberCode: m.memberCode,
+        phoneE164: m.phone,
+        email: m.email,
+        passwordHash: defaultDemoPwHash,
+        role: "MEMBER",
+        accountStatus: "ACTIVE",
+        officeCreated: true,
+      })
+      .returning();
+
+    if (!created) continue;
+
+    await db.insert(dpdpConsents).values({
+      userId: created.id,
+      consentType: "TERMS_PRIVACY",
+      policyVersion: "2026-12-DPDP",
+      ipHash: "seed-synthetic",
+    });
+
+    await db.insert(profiles).values({
+      userId: created.id,
+      createdFor: "myself",
+      gender: m.gender,
+      firstName: m.firstName,
+      lastName: m.lastName,
+      dob: m.dob,
+      religion: m.communitySlug === "jain" ? "jain" : "hindu",
+      communitySlug: m.communitySlug,
+      maritalStatus: "never_married",
+      childrenStatus: "none",
+      ownGotra: m.ownGotra,
+      maternalGotra: m.maternalGotra,
+      heightCm: m.heightCm,
+      weightKg: m.weightKg,
+      bodyType: m.bodyType,
+      bloodGroup: "O+",
+      physicalStatus: "standard",
+      motherTongue: m.communitySlug === "punjabi" ? "punjabi" : "hindi",
+      spokenLanguages: ["hindi", "english"],
+      citySlug: m.citySlug,
+      stateSlug: m.stateSlug,
+      metroCluster: m.metroCluster,
+      countryCode: "IN",
+      ownHouse: true,
+      relocationWillingness: "within_india_only",
+      educationTier: m.educationTier,
+      educationDetail: m.educationDetail,
+      professionSector: m.professionSector,
+      occupationTitle: m.occupationTitle,
+      employerName: m.employerName,
+      incomeBracketPersonal: "15-25 LPA",
+      incomeBracketFamily: "50L+ Annual",
+      workingAfterMarriage: "flexible",
+      diet: m.diet,
+      smoking: "never",
+      drinking: "never",
+      dailyRoutine: "balanced",
+      fitnessLevel: "moderate",
+      familyLivingPreference: m.familyType,
+      petsPreference: "neutral",
+      hobbies: ["travel", "music", "reading"],
+      familyType: m.familyType,
+      familyValues: m.familyValues,
+      familyAffluence: "upper_middle",
+      fatherOccupation: "Industrial & Trading Business (Delhi NCR)",
+      motherOccupation: "Homemaker & Educator",
+      siblingsSummary: "1 Younger Sibling",
+      birthTime: "09:15",
+      birthTimeUnknown: false,
+      birthPlace: "New Delhi, India",
+      birthLat: 28.6139,
+      birthLng: 77.209,
+      birthTz: 5.5,
+      manglikStatus: m.manglikStatus,
+      matchDnaVector: [5, 4, 4, 4, 5, 4],
+      bioShort: `${m.educationDetail} working as ${m.occupationTitle}. Rooted family values, clear priorities, and seeking a respectful partnership.`,
+      onboardingStage: 5,
+      profileCompletionPct: 95,
+      blueShieldVerified: m.blueShieldVerified,
+      officeBiodataVerified: true,
+      isElite: m.isElite,
+      hideEmployerPublicly: true,
+      isPaused: false,
+    });
+
+    await db.insert(partnerPreferences).values({
+      userId: created.id,
+      preferredGender: m.gender === "groom" ? "bride" : "groom",
+      ageMin: m.gender === "groom" ? 23 : 25,
+      ageMax: m.gender === "groom" ? 31 : 34,
+      heightMinCm: m.gender === "groom" ? 152 : 168,
+      heightMaxCm: m.gender === "groom" ? 175 : 193,
+      weightMinKg: m.gender === "groom" ? 45 : 60,
+      weightMaxKg: m.gender === "groom" ? 72 : 95,
+      acceptedReligions: ["hindu", "jain"],
+      acceptedCommunities: ["agarwal", "jain", "baniya", "brahmin", "punjabi"],
+      excludeSameGotra: true,
+      excludeMaternalGotra: false,
+      acceptedMaritalStatuses: ["never_married"],
+      acceptedCities: [],
+      acceptedDiets: ["pure_veg", "jain", "no_onion_garlic"],
+      acceptedEducationTiers: [],
+      acceptedProfessions: [],
+      preferNonSmoker: true,
+      preferNonDrinker: true,
+      preferManglikMatch: false,
+      preferKundliGunaMin: 18,
+      strictDealbreakers: ["legal_age", "exclude_same_gotra", "marital_status"],
+    });
+
+    await db.insert(profileMedia).values({
+      userId: created.id,
+      mediaType: "PHOTO",
+      storageKeyOriginal: m.photo,
+      storageKeyWatermarked: m.photo,
+      isPrimary: true,
+      visibility: "ALL_SIGNED_IN",
+      approvalStatus: "APPROVED",
+      exifStripped: true,
+    });
+
+    for (const p of m.prompts) {
+      await db.insert(profilePrompts).values({
+        userId: created.id,
+        slot: p.slot,
+        promptQuestion: p.q,
+        promptAnswer: p.a,
+      });
+    }
+
+    await db.insert(subscriptions).values({
+      userId: created.id,
+      planCode: m.memberCode === "JS-SYN-9001" ? "GOLD" : "FREE",
+      billingCycle: "OFFICE_MANUAL",
+      status: "ACTIVE",
+      paymentReference: "SEED-STAGE",
+      endsAt: new Date("2027-06-30T23:59:59Z"),
+    });
+
+    await db.insert(savedKundlis).values({
+      userId: created.id,
+      label: `${m.firstName} — Self Janam Chart`,
+      personPayload: {
+        name: m.firstName,
+        dob: m.dob,
+        time: "09:15",
+        place: "New Delhi, India",
+        lat: 28.6139,
+        lng: 77.209,
+        tz: 5.5,
+      },
+      computedSummary: { manglik: m.manglikStatus, rashi: "Vrishabha", nakshatra: "Rohini" },
+    });
+  }
+
+  console.log(
+    `Seeded ${MEMBERSHIP_PLANS.length} plans, ${CONCIERGE_SERVICES.length} services, ${MATRIMONY_DIRECTORIES.length} SEO directories, FAQs, stories, blog, jobs, and synthetic demo accounts.`
+  );
+}
+
+if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith("seed.ts")) {
+  runSeed()
+    .then(() => process.exit(0))
+    .catch((err) => {
+      console.error(err);
+      process.exit(1);
+    });
+}

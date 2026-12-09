@@ -1,0 +1,226 @@
+"use client";
+
+import React, { Suspense, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Crown, FileText, ShieldCheck, CheckCircle2 } from "lucide-react";
+import { PortalNav } from "@/components/PortalNav";
+import { BRAND_INFO, MEMBERSHIP_PLANS } from "@justshadi/shared";
+
+interface InvoiceRow {
+  id: string;
+  invoiceNumber: string;
+  totalInr: number;
+  issuedAt: string;
+}
+
+function UpgradeInner() {
+  const sp = useSearchParams();
+  const initialPlan = (sp.get("plan") ?? "gold").toUpperCase();
+  const initialCycle = sp.get("cycle") === "annual" ? "annual" : "monthly";
+
+  const [selectedPlan, setSelectedPlan] = useState(initialPlan === "FREE" ? "GOLD" : initialPlan);
+  const [cycle, setCycle] = useState<"monthly" | "annual">(initialCycle);
+  const [gstin, setGstin] = useState("");
+  const [pricingMode, setPricingMode] = useState<"FREE_PROMO" | "PAID_ACTIVE">("FREE_PROMO");
+  const [invoices, setInvoices] = useState<InvoiceRow[]>([]);
+  const [activeSub, setActiveSub] = useState<{ planCode: string; endsAt: string } | null>(null);
+  const [sandboxOrder, setSandboxOrder] = useState<{ orderId: string; amountInr: number; planName: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+
+  const loadBilling = useCallback(async () => {
+    const res = await fetch("/api/billing/status", { cache: "no-store" });
+    if (!res.ok) return;
+    const j = (await res.json()) as {
+      pricingMode: "FREE_PROMO" | "PAID_ACTIVE";
+      activeSubscription: { planCode: string; endsAt: string } | null;
+      invoices: InvoiceRow[];
+    };
+    setPricingMode(j.pricingMode);
+    setActiveSub(j.activeSubscription);
+    setInvoices(j.invoices ?? []);
+  }, []);
+
+  useEffect(() => {
+    loadBilling();
+  }, [loadBilling]);
+
+  async function startCheckout() {
+    setBusy(true);
+    setErr("");
+    setMsg("");
+    try {
+      const res = await fetch("/api/billing/create-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ planCode: selectedPlan, billingCycle: cycle, customerGstin: gstin }),
+      });
+      const j = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        sandboxMode?: boolean;
+        orderId?: string;
+        amountInr?: number;
+        planName?: string;
+      };
+      if (!res.ok) {
+        setErr(j.error ?? "Could not start checkout.");
+        return;
+      }
+      if (j.sandboxMode && j.orderId) {
+        setSandboxOrder({ orderId: j.orderId, amountInr: j.amountInr ?? 1499, planName: j.planName ?? selectedPlan });
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmSandboxPayment() {
+    if (!sandboxOrder) return;
+    setBusy(true);
+    setErr("");
+    try {
+      const res = await fetch("/api/billing/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ razorpayOrderId: sandboxOrder.orderId, customerGstin: gstin }),
+      });
+      const j = (await res.json()) as { ok?: boolean; error?: string; invoiceNumber?: string };
+      if (!res.ok) {
+        setErr(j.error ?? "Verification failed.");
+        return;
+      }
+      setSandboxOrder(null);
+      setMsg(`Membership upgraded! GST Invoice ${j.invoiceNumber} generated below.`);
+      loadBilling();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const paidPlans = MEMBERSHIP_PLANS.filter((p) => p.monthlyInr > 0);
+  const currentPlanObj = paidPlans.find((p) => p.code === selectedPlan) ?? paidPlans[1]!;
+  const priceInr = cycle === "annual" ? currentPlanObj.annualInr : currentPlanObj.monthlyInr;
+
+  return (
+    <div className="py-10 bg-ivory min-h-[84vh]">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 space-y-6">
+        <PortalNav />
+
+        <div className="bg-maroon-deep jali text-ivory rounded-3xl p-7 shadow-lift space-y-2">
+          <div className="text-xs font-bold uppercase tracking-widest text-gold-soft inline-flex items-center gap-1.5">
+            <Crown className="w-4 h-4" /> Server-Verified Razorpay &amp; GST Billing
+          </div>
+          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-white">Membership Upgrade &amp; GST Invoices</h1>
+          {activeSub && (
+            <p className="text-xs text-ivory/85">
+              Current active tier: <strong className="text-gold-soft">{activeSub.planCode}</strong> (Valid through {activeSub.endsAt.slice(0, 10)})
+            </p>
+          )}
+        </div>
+
+        {pricingMode === "FREE_PROMO" ? (
+          <div className="bg-emerald-50 border border-emerald-200 rounded-3xl p-6 space-y-2 text-sm text-emerald-950">
+            <strong className="flex items-center gap-2"><ShieldCheck className="w-5 h-5 text-emerald-700" /> Promotional Free Mode is Active Site-Wide</strong>
+            <p className="text-xs leading-relaxed">
+              The Rohini admin panel currently has <strong>Promotional Free Mode</strong> switched ON — meaning all members enjoy chat, interests &amp; discovery free. Paid Razorpay orders pause automatically until Super Admin enables Paid Mode inside <Link href="/studio" className="underline font-bold">/studio</Link>.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-7 bg-cream border border-gold/40 rounded-3xl p-6 space-y-5 text-sm shadow-card">
+              <div className="flex flex-wrap gap-2">
+                {paidPlans.map((p) => (
+                  <button
+                    key={p.code}
+                    type="button"
+                    onClick={() => setSelectedPlan(p.code)}
+                    className={`min-h-[42px] px-4 rounded-xl text-xs font-bold border ${
+                      selectedPlan === p.code ? "bg-maroon-deep text-ivory border-maroon-deep" : "bg-white border-maroon/20 text-maroon-deep"
+                    }`}
+                  >
+                    {p.name}
+                  </button>
+                ))}
+              </div>
+
+              <div className="inline-flex bg-white p-1 rounded-full border border-maroon/15 text-xs font-bold">
+                <button type="button" onClick={() => setCycle("monthly")} className={`px-4 py-1.5 rounded-full ${cycle === "monthly" ? "bg-maroon-deep text-ivory" : "text-ink-muted"}`}>
+                  Monthly
+                </button>
+                <button type="button" onClick={() => setCycle("annual")} className={`px-4 py-1.5 rounded-full ${cycle === "annual" ? "bg-maroon-deep text-ivory" : "text-ink-muted"}`}>
+                  Annual (Save 30%)
+                </button>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1">Optional Business / Family GSTIN (for Tax Invoice)</label>
+                <input value={gstin} onChange={(e) => setGstin(e.target.value)} placeholder="15-char GSTIN (optional)" className="w-full min-h-[42px] px-3.5 rounded-xl border border-maroon/20 bg-white text-xs" />
+              </div>
+
+              {sandboxOrder ? (
+                <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 space-y-3 text-xs">
+                  <div className="font-bold text-amber-950">Sandbox Razorpay Order Created ({sandboxOrder.orderId})</div>
+                  <p className="text-amber-900">No live Razorpay keys detected in `.env` — simulate verified settlement for ₹{sandboxOrder.amountInr.toLocaleString("en-IN")}:</p>
+                  <button disabled={busy} type="button" onClick={confirmSandboxPayment} className="min-h-[42px] px-5 rounded-full bg-maroon-deep text-ivory font-bold">
+                    {busy ? "Verifying..." : "Simulate Successful Payment & Issue GST Invoice →"}
+                  </button>
+                </div>
+              ) : (
+                <button disabled={busy} type="button" onClick={startCheckout} className="min-h-[48px] w-full rounded-xl bg-maroon-deep text-ivory font-bold text-sm">
+                  {busy ? "Creating Order..." : `Proceed to Pay ₹${priceInr.toLocaleString("en-IN")} (incl. 18% GST) →`}
+                </button>
+              )}
+
+              {err && <div className="p-3 rounded-xl bg-rose-50 text-rose-800 text-xs font-semibold">{err}</div>}
+              {msg && <div className="p-3 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-semibold flex items-center gap-2"><CheckCircle2 className="w-4 h-4" /> {msg}</div>}
+            </div>
+
+            <div className="lg:col-span-5 bg-cream border border-maroon/12 rounded-3xl p-6 space-y-3 text-xs shadow-card">
+              <h2 className="font-serif text-xl font-bold text-maroon-deep">Prefer Paying at Office?</h2>
+              <p className="text-ink-muted leading-relaxed">
+                Visit {BRAND_INFO.officeAddress} ({BRAND_INFO.hoursIst}) for Cash/UPI payment and instant RM plan activation with a GST invoice.
+              </p>
+              <a href={BRAND_INFO.phoneHref} className="inline-flex min-h-[40px] px-4 rounded-full border border-maroon/20 bg-white font-bold text-maroon-deep items-center">
+                Call {BRAND_INFO.phoneDisplay}
+              </a>
+            </div>
+          </div>
+        )}
+
+        {/* GST Invoice History */}
+        <div className="bg-cream border border-gold/35 rounded-3xl p-6 space-y-4">
+          <h2 className="font-serif text-2xl font-bold text-maroon-deep flex items-center gap-2">
+            <FileText className="w-5 h-5 text-gold-dark" /> Your GST Tax Invoices
+          </h2>
+          {invoices.length === 0 ? (
+            <p className="text-xs text-ink-muted">No GST invoices issued yet.</p>
+          ) : (
+            <div className="divide-y divide-maroon/10 text-xs">
+              {invoices.map((inv) => (
+                <div key={inv.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <strong className="text-maroon-deep">{inv.invoiceNumber}</strong> · ₹{inv.totalInr.toLocaleString("en-IN")} · {inv.issuedAt.slice(0, 10)}
+                  </div>
+                  <a href={`/api/billing/invoice/${inv.id}`} target="_blank" rel="noreferrer" className="px-4 py-1.5 rounded-full bg-maroon-deep text-ivory font-bold">
+                    View / Print GST PDF →
+                  </a>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function UpgradePage() {
+  return (
+    <Suspense fallback={<div className="py-16 max-w-5xl mx-auto px-4 text-sm text-ink-muted">Loading upgrade checkout...</div>}>
+      <UpgradeInner />
+    </Suspense>
+  );
+}

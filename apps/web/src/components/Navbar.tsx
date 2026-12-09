@@ -1,0 +1,401 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  Menu,
+  X,
+  ShieldCheck,
+  Search,
+  Heart,
+  Compass,
+  User,
+  ChevronDown,
+  PhoneCall,
+} from "lucide-react";
+
+const DIRECTORY_QUICK_GROUPS = [
+  {
+    title: "Communities & Faiths",
+    links: [
+      ["Agarwal", "/matrimony/community/agarwal"],
+      ["Jain", "/matrimony/religion/jain"],
+      ["Brahmin", "/matrimony/community/brahmin"],
+      ["Punjabi / Khatri", "/matrimony/community/punjabi"],
+      ["Baniya", "/matrimony/community/baniya"],
+    ],
+  },
+  {
+    title: "NCR, States & Professions",
+    links: [
+      ["Delhi NCR", "/matrimony/state/delhi-ncr"],
+      ["Mumbai", "/matrimony/state/mumbai"],
+      ["Doctors (MBBS/MD)", "/matrimony/profession/doctors"],
+      ["IT & Software", "/matrimony/profession/it-software"],
+      ["Chartered Accountants", "/matrimony/profession/ca-finance"],
+    ],
+  },
+  {
+    title: "NRI & Special",
+    links: [
+      ["USA & Canada NRI", "/matrimony/nri/usa"],
+      ["Manglik Matches", "/matrimony/special/manglik"],
+      ["Pure Vegetarian", "/matrimony/special/vegetarian"],
+      ["JustShadi Elite", "/elite"],
+      ["Browse All 86 Portals →", "/matrimony"],
+    ],
+  },
+] as const;
+
+export function BrandLogoMark({ size = 38 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 48 48"
+      aria-hidden="true"
+      className="shrink-0 transition-transform duration-300 group-hover:rotate-[6deg]"
+    >
+      <rect width="48" height="48" rx="13" fill="#2D0812" stroke="#C8963E" strokeWidth="1.25" strokeOpacity="0.65" />
+      <path d="M11 37V23c0-7.7 5.6-13 13-13s13 5.3 13 13v14" fill="none" stroke="#C8963E" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M17.5 37V24.5c0-4.4 2.9-7.5 6.5-7.5s6.5 3.1 6.5 7.5V37" fill="none" stroke="#E7C983" strokeWidth="1.5" strokeLinecap="round" opacity="0.7" />
+      <circle cx="24" cy="31.5" r="2.6" fill="#C8963E" />
+    </svg>
+  );
+}
+
+export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
+  const pathname = usePathname();
+  const [megaOpen, setMegaOpen] = useState(false);
+  const [sessionUser, setSessionUser] = useState<{ firstName: string; role: string } | null>(null);
+  const megaRef = useRef<HTMLDivElement>(null);
+  const megaBtnRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    setMegaOpen(false);
+    drawerRef.current?.close();
+    let cancelled = false;
+    fetch("/api/profile/me", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { ok?: boolean; user?: { role: string }; profile?: { firstName: string } } | null) => {
+        if (!cancelled && j?.ok && j.user) {
+          setSessionUser({ firstName: j.profile?.firstName ?? "Member", role: j.user.role });
+        } else if (!cancelled) {
+          setSessionUser(null);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!megaOpen) return;
+    function onPointerDown(e: PointerEvent) {
+      if (megaRef.current && !megaRef.current.contains(e.target as Node)) {
+        setMegaOpen(false);
+      }
+    }
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setMegaOpen(false);
+        megaBtnRef.current?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [megaOpen]);
+
+  function openDrawer() {
+    drawerRef.current?.showModal();
+  }
+
+  function closeDrawer() {
+    drawerRef.current?.close();
+  }
+
+  function handleDialogBackdropClick(e: React.PointerEvent<HTMLDialogElement>) {
+    const dialog = e.currentTarget;
+    const rect = dialog.getBoundingClientRect();
+    if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
+      dialog.close();
+    }
+  }
+
+  return (
+    <>
+      {/* Top Heritage Utility Strip (compact for above-the-fold laptop fit) */}
+      <div className="bg-maroon-deep text-ivory/90 text-[11px] border-b border-gold/25">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-1.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 truncate">
+            <ShieldCheck className="w-3.5 h-3.5 text-gold shrink-0" />
+            <span className="truncate">
+              {pricingBanner ?? "Concierge 011-41424098 · WhatsApp 92502 31375 · Blue-Shield ID Verified Profiles"}
+            </span>
+          </div>
+          <div className="hidden md:flex items-center gap-4 shrink-0 text-[11px]">
+            <span className="inline-flex items-center gap-1.5 text-ivory/80">
+              <span className="relative flex h-2 w-2" aria-hidden="true">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
+              </span>
+              Matchmakers online — Rohini Desk
+            </span>
+            <Link href="/elite" className="text-gold-soft font-semibold hover:underline">
+              JustShadi Elite →
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Sticky Header */}
+      <header className="sticky top-0 z-40 sticky-header-scroll bg-ivory/95 backdrop-blur-xl border-b border-maroon/10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 sm:h-[60px] flex items-center justify-between gap-3 relative">
+          <Link href="/" className="group flex items-center gap-2.5 shrink-0">
+            <BrandLogoMark />
+            <div className="leading-none">
+              <div className="text-xl tracking-tight text-maroon-deep">
+                <span className="font-sans font-extrabold">Just</span>
+                <span className="font-serif italic font-bold text-gold-dark text-[1.4rem]">Shadi</span>
+              </div>
+              <div className="font-dev text-[10px] tracking-[0.2em] uppercase text-ink-muted mt-0.5 hidden sm:block">
+                शुभ विवाह · Est. 2005
+              </div>
+            </div>
+          </Link>
+
+          <nav aria-label="Primary" className="hidden lg:flex items-center gap-6 text-[13px] font-semibold text-ink">
+            <Link
+              href="/search"
+              className={`py-2 transition-colors hover:text-maroon ${pathname === "/search" ? "text-maroon border-b-2 border-gold" : ""}`}
+            >
+              Search
+            </Link>
+            <Link
+              href="/app/swipe"
+              className={`py-2 transition-colors hover:text-maroon flex items-center gap-1.5 ${
+                pathname === "/app/swipe" ? "text-maroon border-b-2 border-gold" : ""
+              }`}
+            >
+              <Heart className="w-3.5 h-3.5 text-gold-dark" />
+              <span>Swipe Deck</span>
+            </Link>
+
+            {/* Accessible Directory Menu Trigger with Outside-Click & Esc */}
+            <div ref={megaRef} className="relative">
+              <button
+                ref={megaBtnRef}
+                type="button"
+                aria-expanded={megaOpen}
+                aria-controls="matrimony-mega-menu"
+                onClick={() => setMegaOpen((o) => !o)}
+                className="py-2 inline-flex items-center gap-1 hover:text-maroon transition-colors"
+              >
+                <span>Directories (86)</span>
+                <ChevronDown className={`w-3.5 h-3.5 text-gold-dark transition-transform ${megaOpen ? "rotate-180" : ""}`} />
+              </button>
+              {megaOpen && (
+                <div
+                  id="matrimony-mega-menu"
+                  className="absolute left-0 top-full mt-2 w-[620px] rounded-3xl bg-cream border border-gold/40 shadow-lift p-6 grid grid-cols-3 gap-5 z-50"
+                >
+                  {DIRECTORY_QUICK_GROUPS.map((grp) => (
+                    <div key={grp.title} className="space-y-2.5">
+                      <div className="text-[11px] font-bold uppercase tracking-widest text-gold-dark">{grp.title}</div>
+                      <ul className="space-y-1.5 text-xs">
+                        {grp.links.map(([lbl, href]) => (
+                          <li key={href}>
+                            <Link
+                              href={href}
+                              onClick={() => setMegaOpen(false)}
+                              className="block py-1 text-ink hover:text-maroon font-medium hover:underline decoration-gold"
+                            >
+                              {lbl}
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <Link href="/services" className="py-2 hover:text-maroon transition-colors">
+              Services
+            </Link>
+            <Link href="/kundli-matching" className="py-2 hover:text-maroon transition-colors">
+              Kundli &amp; Tools
+            </Link>
+            <Link href="/pandit-ji" className="py-2 hover:text-maroon transition-colors">
+              Pandit Ji
+            </Link>
+            <Link href="/membership" className="py-2 hover:text-maroon transition-colors">
+              Plans
+            </Link>
+          </nav>
+
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {sessionUser ? (
+              <>
+                {["SUPER_ADMIN", "RM", "MODERATOR"].includes(sessionUser.role) && (
+                  <Link
+                    href="/studio"
+                    className="hidden sm:inline-flex items-center justify-center min-h-[40px] px-3.5 rounded-full bg-gold/25 border border-gold text-xs font-bold text-maroon-deep hover:bg-gold/40"
+                  >
+                    Studio CMS
+                  </Link>
+                )}
+                <Link
+                  href="/app"
+                  className="inline-flex items-center justify-center min-h-[44px] px-4 sm:px-5 rounded-full bg-maroon-deep text-ivory text-xs sm:text-sm font-semibold border border-gold/50 hover:bg-maroon transition-all shadow-sm whitespace-nowrap"
+                >
+                  {sessionUser.firstName} · Portal →
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  className="hidden sm:inline-flex items-center justify-center min-h-[44px] px-3.5 text-sm font-semibold text-maroon-deep hover:text-gold-dark transition-colors"
+                >
+                  Log in
+                </Link>
+                <Link
+                  href="/register"
+                  className="inline-flex items-center justify-center min-h-[44px] px-4 sm:px-5 rounded-full bg-maroon-deep text-ivory text-xs sm:text-sm font-semibold border border-gold/50 hover:bg-maroon transition-all shadow-sm whitespace-nowrap"
+                >
+                  Register Free
+                </Link>
+              </>
+            )}
+            <button
+              type="button"
+              aria-label="Open navigation menu"
+              onClick={openDrawer}
+              className="lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-full border border-maroon/20 bg-cream text-maroon-deep shrink-0 hover:border-gold"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Native Accessible Mobile Drawer with sticky action dock */}
+      <dialog
+        ref={drawerRef}
+        aria-labelledby="mobile-drawer-title"
+        onPointerUp={handleDialogBackdropClick}
+        className="m-0 mr-auto h-dvh max-h-dvh w-[88vw] max-w-sm bg-ivory text-ink p-0 shadow-2xl border-r border-gold/30 lg:hidden"
+      >
+        <div className="h-dvh max-h-dvh flex flex-col">
+          <div className="px-4 py-3.5 border-b border-maroon/10 flex items-center justify-between shrink-0 bg-ivory">
+            <div className="flex items-center gap-2.5">
+              <BrandLogoMark size={30} />
+              <h1 id="mobile-drawer-title" className="font-serif font-bold text-xl text-maroon-deep">
+                JustShadi Menu
+              </h1>
+            </div>
+            <button
+              type="button"
+              aria-label="Close navigation menu"
+              onClick={closeDrawer}
+              className="w-10 h-10 rounded-full bg-cream border border-maroon/15 flex items-center justify-center text-maroon-deep"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          <nav aria-label="Mobile menu links" className="flex-1 overflow-y-auto px-4 py-3 flex flex-col gap-1 text-sm font-medium">
+            {([
+              ["Search Profiles", "/search"],
+              ["Swipe Discovery Deck", "/app/swipe"],
+              ["86 Community & City Portals", "/matrimony"],
+              ["36-Guna Kundli Matching", "/kundli-matching"],
+              ["Free Janam Kundli", "/free-kundli"],
+              ["Manglik Dosha Check", "/manglik-dosha"],
+              ["Marriage Biodata Maker", "/biodata-maker"],
+              ["Pt. Santosh Kumar Shastri", "/pandit-ji"],
+              ["Concierge Services", "/services"],
+              ["JustShadi Elite", "/elite"],
+              ["Membership Plans", "/membership"],
+              ["Studio Admin CMS", "/studio"],
+            ] as const).map(([label, href]) => (
+              <Link
+                key={href}
+                href={href}
+                onClick={closeDrawer}
+                className={`min-h-[42px] py-2 px-3 rounded-xl flex items-center justify-between transition-colors ${
+                  pathname === href ? "bg-maroon-deep text-ivory" : "hover:bg-ivory-deep text-ink"
+                }`}
+              >
+                <span>{label}</span>
+                <span className={pathname === href ? "text-gold-soft" : "text-gold-dark"}>→</span>
+              </Link>
+            ))}
+          </nav>
+
+          <div className="px-4 py-3.5 border-t border-maroon/10 bg-ivory flex flex-col gap-2 shrink-0">
+            <a
+              href="tel:01141424098"
+              className="w-full min-h-[40px] py-2 px-3 rounded-xl bg-ivory-deep text-maroon-deep text-xs font-bold flex items-center justify-center gap-2"
+            >
+              <PhoneCall className="w-3.5 h-3.5 text-gold-dark" /> Rohini Desk · 011-41424098
+            </a>
+            <div className="grid grid-cols-2 gap-2">
+              <Link
+                href="/login"
+                onClick={closeDrawer}
+                className="min-h-[44px] py-2 rounded-xl border border-maroon/25 text-center text-xs font-bold text-maroon-deep flex items-center justify-center"
+              >
+                Member Login
+              </Link>
+              <Link
+                href="/register"
+                onClick={closeDrawer}
+                className="min-h-[44px] py-2 rounded-xl bg-maroon-deep text-ivory text-center text-xs font-bold border border-gold/40 flex items-center justify-center"
+              >
+                Register Free
+              </Link>
+            </div>
+          </div>
+        </div>
+      </dialog>
+
+      {/* Thumb-Friendly Sticky Bottom Navigation on Mobile */}
+      <nav
+        aria-label="Mobile quick navigation"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-ivory/95 backdrop-blur-xl border-t border-maroon/15 px-2 py-1 flex items-center justify-around text-[11px] font-semibold text-ink-muted shadow-[0_-6px_24px_-12px_rgba(45,8,18,0.25)]"
+      >
+        {[
+          { label: "Home", href: "/", Icon: Compass },
+          { label: "Search", href: "/search", Icon: Search },
+          { label: "Swipe", href: "/app/swipe", Icon: Heart, highlight: true },
+          { label: "Kundli", href: "/kundli-matching", Icon: ShieldCheck },
+          { label: sessionUser ? "Portal" : "Join", href: sessionUser ? "/app" : "/register", Icon: User },
+        ].map(({ label, href, Icon, highlight }) => {
+          const active = pathname === href;
+          return (
+            <Link
+              key={href}
+              href={href}
+              className={`min-h-[46px] min-w-[54px] flex flex-col items-center justify-center gap-0.5 px-2 rounded-xl transition-colors ${
+                active ? "text-maroon-deep font-bold" : "text-ink-muted hover:text-maroon-deep"
+              }`}
+            >
+              <Icon className={`w-4 h-4 ${highlight || active ? "text-gold-dark" : ""}`} />
+              <span>{label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+    </>
+  );
+}

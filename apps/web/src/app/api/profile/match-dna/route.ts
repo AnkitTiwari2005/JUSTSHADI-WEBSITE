@@ -1,0 +1,23 @@
+import { NextResponse } from "next/server";
+import { eq } from "drizzle-orm";
+import { profiles } from "@justshadi/db";
+import { getSessionContext, writeAuditLog } from "@/lib/auth";
+import { getDb, hasDatabase } from "@/lib/db";
+
+export async function POST(req: Request) {
+  if (!hasDatabase()) {
+    return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
+  }
+  const ctx = await getSessionContext(req);
+  if (!ctx) return NextResponse.json({ ok: false, error: "Sign in to save Match DNA to your profile." }, { status: 401 });
+
+  const body = (await req.json()) as { vector?: number[] };
+  if (!Array.isArray(body.vector) || body.vector.length !== 6) {
+    return NextResponse.json({ ok: false, error: "Match DNA requires all 6 compatibility pillars." }, { status: 422 });
+  }
+  const clean = body.vector.map((n) => Math.max(1, Math.min(5, Math.round(Number(n) || 3))));
+  const db = getDb();
+  await db.update(profiles).set({ matchDnaVector: clean, updatedAt: new Date() }).where(eq(profiles.userId, ctx.effectiveUserId));
+  await writeAuditLog(ctx.user.id, "MATCH_DNA_SAVED", "profiles", ctx.effectiveUserId);
+  return NextResponse.json({ ok: true, matchDnaVector: clean });
+}
