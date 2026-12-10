@@ -680,15 +680,14 @@ export default async function HomePage() {
       </section>
 
       {/* 12. FAQ SECTION */}
-      <section className="pt-10 pb-16 sm:pt-12 sm:pb-20 bg-ivory-deep border-t border-maroon/10">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-5">
-          <KalashCalligraphyDivider className="py-1" />
-          <div className="text-center space-y-2">
-            <div className="flex justify-center">
-              <MangalKalashEmblem size={30} />
+      <section className="py-8 sm:py-10 bg-ivory-deep border-t border-maroon/10">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 space-y-4">
+          <div className="text-center space-y-1">
+            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-gold-dark">
+              <MangalKalashEmblem size={20} />
+              <span>Questions Answered</span>
             </div>
-            <span className="block text-xs font-bold uppercase tracking-widest text-gold-dark">Questions Answered</span>
-            <h2 className="editorial-heading font-serif text-3xl sm:text-5xl font-semibold text-maroon-deep mt-1">
+            <h2 className="editorial-heading font-serif text-2xl sm:text-4xl font-semibold text-maroon-deep">
               Everything families ask first
             </h2>
           </div>

@@ -443,23 +443,23 @@ export function GotraInteractiveFinder() {
 export function FaqAccordion({ faqs }: { faqs: { q: string; a: string }[] }) {
   const [openIdx, setOpenIdx] = useState<number | null>(0);
   return (
-    <div className="divide-y divide-maroon/12 border-y border-maroon/12">
+    <div className="divide-y divide-maroon/10 border-y border-maroon/12">
       {faqs.map((item, idx) => {
         const isOpen = openIdx === idx;
         const panelId = `faq-panel-${idx}`;
         return (
-          <div key={item.q} className="py-4 sm:py-5">
+          <div key={item.q} className="py-2">
             <h3 className="m-0">
               <button
                 type="button"
                 aria-expanded={isOpen}
                 aria-controls={panelId}
                 onClick={() => setOpenIdx(isOpen ? null : idx)}
-                className="w-full min-h-[44px] flex items-center justify-between gap-4 text-left font-serif text-lg sm:text-xl font-semibold text-maroon-deep hover:text-gold-dark transition-colors"
+                className="w-full min-h-[44px] sm:min-h-[36px] flex items-center justify-between gap-4 text-left font-serif text-base sm:text-[17px] font-semibold text-maroon-deep hover:text-gold-dark transition-colors"
               >
                 <span>{item.q}</span>
                 <ChevronDown
-                  className={`w-5 h-5 shrink-0 transition-transform duration-300 ${isOpen ? "rotate-180 text-gold-dark" : ""}`}
+                  className={`w-4 h-4 shrink-0 transition-transform duration-300 ${isOpen ? "rotate-180 text-gold-dark" : ""}`}
                 />
               </button>
             </h3>
@@ -470,10 +470,10 @@ export function FaqAccordion({ faqs }: { faqs: { q: string; a: string }[] }) {
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: "auto" }}
                   exit={{ opacity: 0, height: 0 }}
-                  transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                  transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
                   className="overflow-hidden"
                 >
-                  <div className="editorial-prose pt-2.5 text-sm text-ink-muted leading-relaxed pr-6 max-w-[70ch]">
+                  <div className="editorial-prose pt-1 pb-1 text-[13px] text-ink-muted leading-relaxed pr-6 max-w-[68ch]">
                     {item.a}
                   </div>
                 </motion.div>
