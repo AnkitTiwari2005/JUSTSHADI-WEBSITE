@@ -58,6 +58,11 @@
   font-size-adjust: from-font;
 }
 
+.editorial-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(86, 19, 38, 0.25) transparent;
+}
+
 @supports not (font-size-adjust: from-font) {
   .font-dev {
     line-height: 1.55;
