@@ -1,0 +1,23 @@
+<svg width="256" height="256" viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Generated icon">
+<g id="outer-lotus-petals">
+<path id="Vector" d="M128 221C68.9999 216 24.9999 168 27.9999 94C52.9999 116 66.9999 144 69.9999 171C84.9999 194 105 210 128 221Z" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke="#C8963E"/>
+<path id="Vector_2" d="M128 221C187 216 231 168 228 94C203 116 189 144 186 171C171 194 151 210 128 221Z" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke="#C8963E"/>
+</g>
+<g id="inner-lotus-petals">
+<path id="Vector_3" d="M128 221C87.0001 212 67.0001 184 68.0001 140C102 154 122 182 128 221Z" stroke-width="4" stroke-linejoin="round" stroke="#2D0812"/>
+<path id="Vector_4" d="M128 221C169 212 189 184 188 140C154 154 134 182 128 221Z" stroke-width="4" stroke-linejoin="round" stroke="#2D0812"/>
+</g>
+<g id="central-lotus-petal">
+<path id="Vector_5" d="M128 221C104 202 105 179 128 155C151 179 152 202 128 221Z" stroke-width="4" stroke-linejoin="round" stroke="#C8963E"/>
+</g>
+<g id="intertwined-wedding-rings">
+<path id="Vector_6" d="M124.08 138.53C116.33 143.376 107.027 145.092 98.0581 143.331C89.0891 141.57 81.1258 136.464 75.7835 129.047C70.4412 121.631 68.1199 112.46 69.2905 103.395C70.4611 94.3302 75.036 86.05 82.0871 80.234C89.1382 74.4181 98.1375 71.5019 107.26 72.0772C116.382 72.6524 124.943 76.6759 131.208 83.3315C137.473 89.9872 140.971 98.7765 140.994 107.917C141.017 117.057 137.562 125.863 131.33 132.55" stroke-width="4" stroke-linecap="round" stroke="#C8963E"/>
+<path id="Vector_7" d="M131.92 77.47C139.647 72.6377 148.919 70.9156 157.865 72.6512C166.812 74.3868 174.767 79.4509 180.126 86.8218C185.485 94.1927 187.85 103.322 186.742 112.368C185.635 121.413 181.137 129.703 174.158 135.563C167.179 141.423 158.237 144.418 149.136 143.944C140.035 143.469 131.452 139.561 125.12 133.007C118.787 126.453 115.176 117.742 115.015 108.63C114.853 99.518 118.154 90.684 124.25 83.91" stroke-width="4" stroke-linecap="round" stroke="#2D0812"/>
+</g>
+<g id="bindi-diamond">
+<path id="Vector_8" d="M128 27L135 38L128 49L121 38L128 27Z" fill="#C8963E" stroke-width="2" stroke-linejoin="round" stroke="#C8963E"/>
+<path id="Vector_9" d="M128 16V19M111 27L114 30M145 27L142 30M108 42H112M144 42H148" stroke-width="3" stroke-linecap="round" stroke="#C8963E"/>
+</g>
+</g>
+</svg>

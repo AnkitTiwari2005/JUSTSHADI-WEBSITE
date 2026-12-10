@@ -1,0 +1,28 @@
+<svg width="256" height="256" viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Generated icon">
+<g id="suspension">
+<path id="Vector" d="M139 27C139 33.0751 134.075 38 128 38C121.925 38 117 33.0751 117 27C117 20.9249 121.925 16 128 16C134.075 16 139 20.9249 139 27Z" stroke-width="2" stroke="#C8963E"/>
+<path id="Vector_2" d="M122 37V49M134 37V49" stroke-width="2" stroke="#C8963E"/>
+<path id="Vector_3" d="M116 53L120 45H136L140 53H116Z" fill="#2D0812" stroke-width="2" stroke-linejoin="round" stroke="#C8963E"/>
+</g>
+<g id="orbital-rings">
+<path id="Vector_4" d="M216 140C216 188.601 176.601 228 128 228C79.3989 228 40 188.601 40 140C40 91.3989 79.3989 52 128 52C176.601 52 216 91.3989 216 140Z" stroke-width="2" stroke="#C8963E"/>
+<path id="Vector_5" d="M204 140C204 181.974 169.974 216 128 216C86.0264 216 52 181.974 52 140C52 98.0264 86.0264 64 128 64C169.974 64 204 98.0264 204 140Z" stroke-width="1.5" stroke="#2D0812"/>
+<path id="Vector_6" d="M186 140C186 172.033 160.033 198 128 198C95.9675 198 70 172.033 70 140C70 107.967 95.9675 82 128 82C160.033 82 186 107.967 186 140Z" stroke-width="1.5" stroke="#C8963E"/>
+</g>
+<g id="celestial-degree-ticks">
+<path id="Vector_7" d="M128 56V61M187.4 80.6L183.9 84.1M212 140H207M187.4 199.4L183.9 195.9M128 224V219M68.6 199.4L72.1 195.9M44 140H49M68.6 80.6L72.1 84.1" stroke-width="2" stroke-linecap="round" stroke="#C8963E"/>
+</g>
+<g id="crescent-moon">
+<path id="Vector_8" d="M101 98C91.0001 95 83.0001 103 85.0001 112C87.0001 122 100 126 107 118C97.0001 121 90.0001 107 101 98Z" stroke-width="1.5" stroke-linejoin="round" stroke="#C8963E"/>
+</g>
+<g id="astrolabe-alidade">
+<path id="Vector_9" d="M75 193L83 178L167 94L181 87L174 101L90 185L75 193Z" fill="#2D0812" stroke-width="1.5" stroke-linejoin="round" stroke="#C8963E"/>
+</g>
+<g id="nakshatra-star">
+<path id="Vector_10" d="M128 112L136.1 126H152.2L144.2 140L152.2 154H136.1L128 168L119.9 154H103.8L111.8 140L103.8 126H119.9L128 112Z" fill="#2D0812" stroke-width="1.5" stroke-linejoin="round" stroke="#C8963E"/>
+<path id="Vector_11" d="M119.9 126H136.1L144.2 140L136.1 154H119.9L111.8 140L119.9 126Z" stroke-width="1.5" stroke-linejoin="round" stroke="#C8963E"/>
+<path id="Vector_12" d="M128 143C129.657 143 131 141.657 131 140C131 138.343 129.657 137 128 137C126.343 137 125 138.343 125 140C125 141.657 126.343 143 128 143Z" fill="#C8963E"/>
+</g>
+</g>
+</svg>

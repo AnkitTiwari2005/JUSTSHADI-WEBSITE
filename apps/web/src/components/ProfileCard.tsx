@@ -63,7 +63,7 @@ export function ProfileCard({
                 aria-label={isShortlisted ? `Remove ${profile.displayName} from shortlist` : `Save ${profile.displayName} to shortlist`}
                 aria-pressed={Boolean(isShortlisted)}
                 onClick={() => onToggleShortlist(profile.userId)}
-                className={`absolute top-3.5 right-3.5 w-11 h-11 rounded-full border backdrop-blur-md flex items-center justify-center transition-colors ${
+                className={`active:scale-90 transition-all duration-200 absolute top-3.5 right-3.5 w-11 h-11 rounded-full border backdrop-blur-md flex items-center justify-center ${
                   isShortlisted
                     ? "bg-gold text-maroon-deep border-gold shadow-gold"
                     : "bg-maroon-deep/65 border-ivory/35 text-ivory hover:border-gold"

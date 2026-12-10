@@ -63,20 +63,22 @@ export function ScrollParallaxLayer({
   children,
   offsetPx = 18,
   rotateDeg = 0,
+  fromZero = false,
   className = "",
 }: {
   children: React.ReactNode;
   offsetPx?: number;
   rotateDeg?: number;
+  fromZero?: boolean;
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({
     target: ref,
-    offset: ["start end", "end start"],
+    offset: fromZero ? ["start start", "end start"] : ["start end", "end start"],
   });
-  const y = useTransform(scrollYProgress, [0, 1], [-offsetPx, offsetPx]);
-  const rotate = useTransform(scrollYProgress, [0, 1], [-rotateDeg, rotateDeg]);
+  const y = useTransform(scrollYProgress, [0, 1], fromZero ? [0, offsetPx] : [-offsetPx, offsetPx]);
+  const rotate = useTransform(scrollYProgress, [0, 1], fromZero ? [0, rotateDeg] : [-rotateDeg, rotateDeg]);
 
   return (
     <motion.div
@@ -90,16 +92,35 @@ export function ScrollParallaxLayer({
 }
 
 /**
+ * Calibrated Architectural Gold Hairline Reveal on scroll entrance.
+ */
+export function ArchitecturalHairline({ className = "" }: { className?: string }) {
+  return (
+    <motion.div
+      aria-hidden="true"
+      initial={{ scaleX: 0, opacity: 0.35 }}
+      whileInView={{ scaleX: 1, opacity: 1 }}
+      viewport={{ once: true, amount: 0.4 }}
+      transition={{ duration: 0.72, ease: [0.22, 1, 0.36, 1] }}
+      style={{ transformOrigin: "left" }}
+      className={`h-px bg-gradient-to-r from-gold/80 via-maroon/20 to-transparent ${className}`}
+    />
+  );
+}
+
+/**
  * React Bits SpotlightCard pattern: warm Antique-Gold cursor glow across card surfaces.
  */
 export function SpotlightCard({
   children,
   className = "",
   spotlightColor = "rgba(200, 150, 62, 0.16)",
+  delay = 0,
 }: {
   children: React.ReactNode;
   className?: string;
   spotlightColor?: string;
+  delay?: number;
 }) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [coords, setCoords] = useState<{ x: number; y: number; active: boolean }>({
@@ -111,18 +132,19 @@ export function SpotlightCard({
   return (
     <motion.div
       ref={cardRef}
-      initial={{ opacity: 0, y: 18 }}
+      initial={{ opacity: 0, y: 16 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.12 }}
-      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+      viewport={{ once: true, amount: 0.08 }}
+      transition={{ duration: 0.48, delay, ease: [0.22, 1, 0.36, 1] }}
       whileHover={{ y: -4 }}
+      whileTap={{ scale: 0.995 }}
       onPointerMove={(e) => {
         if (!cardRef.current) return;
         const rect = cardRef.current.getBoundingClientRect();
         setCoords({ x: e.clientX - rect.left, y: e.clientY - rect.top, active: true });
       }}
       onPointerLeave={() => setCoords((prev) => ({ ...prev, active: false }))}
-      className={`relative overflow-hidden ${className}`}
+      className={`relative overflow-hidden transition-[border-color,box-shadow] duration-300 ${className}`}
     >
       <div
         aria-hidden="true"
@@ -298,9 +320,10 @@ export function MarqueeStrip({
                     {item.en}{" "}
                     <span className="font-dev not-italic text-ivory/75 text-base">· {item.dev}</span>
                   </span>
-                  <span className="text-gold/65 text-xs" aria-hidden="true">
-                    ✦
-                  </span>
+                  <span
+                    className="inline-block w-1.5 h-1.5 rotate-45 bg-gold/75 shrink-0"
+                    aria-hidden="true"
+                  />
                 </div>
               ))}
             </div>

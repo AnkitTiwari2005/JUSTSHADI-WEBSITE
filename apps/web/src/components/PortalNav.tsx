@@ -3,12 +3,13 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LayoutDashboard, Heart, MessageCircle, Users, Settings, Crown, LogOut, Sparkles } from "lucide-react";
+import { LayoutDashboard, Heart, MessageCircle, Users, Settings, Crown, LogOut } from "lucide-react";
 import { useToast } from "@/components/ToastProvider";
+import { SwipeDeckGlyph } from "@/components/BespokeSvgElements";
 
 const TABS = [
   { href: "/app", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/app/swipe", label: "Swipe Deck", icon: Sparkles },
+  { href: "/app/swipe", label: "Swipe Deck", icon: SwipeDeckGlyph },
   { href: "/app/interests", label: "Interests & Shortlist", icon: Heart },
   { href: "/app/chat", label: "Safe Chat", icon: MessageCircle },
   { href: "/app/family", label: "Family Mode", icon: Users },

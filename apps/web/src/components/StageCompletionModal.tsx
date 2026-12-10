@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { X, CheckCircle2, Sparkles, ShieldCheck } from "lucide-react";
+import { X, CheckCircle2, ShieldCheck } from "lucide-react";
 import { TOP_GOTRAS } from "@justshadi/shared";
 import { useToast } from "@/components/ToastProvider";
+import { MangalKalashEmblem } from "@/components/BespokeSvgElements";
 
 const BIRTH_CITY_PRESETS = [
   { label: "New Delhi / NCR, India", lat: 28.6139, lng: 77.209, tz: 5.5 },
@@ -148,7 +149,7 @@ export function StageCompletionModal({
         <div className="bg-maroon-deep text-ivory p-5 flex items-center justify-between">
           <div>
             <div className="text-[11px] font-bold uppercase tracking-widest text-gold-soft flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5" /> Progressive Onboarding · Stage {stage} of 5
+              <MangalKalashEmblem size={18} animateDraw={false} /> Progressive Onboarding · Stage {stage} of 5
             </div>
             <h2 className="font-serif text-xl font-bold text-white mt-0.5">
               {stage === 1 && "Physical & Cultural Matrix"}

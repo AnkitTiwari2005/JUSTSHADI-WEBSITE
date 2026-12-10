@@ -4,7 +4,7 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { computePersonChart } from "@justshadi/kundli";
 import { useToast } from "@/components/ToastProvider";
-import { NorthIndianKundliSvg, VedicMandalaMedallion } from "@/components/BespokeSvgElements";
+import { NorthIndianKundliSvg, NakshatraAstrolabeEmblem } from "@/components/BespokeSvgElements";
 
 const CITIES = [
   { label: "New Delhi / NCR (IST)", lat: 28.6139, lng: 77.209, tz: 5.5 },
@@ -90,7 +90,7 @@ export function FreeKundliClient() {
               Enter birth details below to compute live Sidereal Moon Rashi, Nakshatra Pada, Lagna Ascendant &amp; North-Indian Bhava chart.
             </p>
           </div>
-          <VedicMandalaMedallion tone="dark" className="w-28 h-28 sm:w-36 sm:h-36 shrink-0 self-center opacity-85" />
+          <NakshatraAstrolabeEmblem tone="dark" size={132} className="shrink-0 self-center opacity-90" />
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -142,22 +142,22 @@ export function FreeKundliClient() {
           <div className="lg:col-span-7 bg-maroon-deep jali text-ivory rounded-3xl p-6 sm:p-8 shadow-lift space-y-6">
             {computed.chart ? (
               <>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                  <div className="p-3.5 rounded-2xl bg-white/10 border border-gold/30 min-w-0">
-                    <div className="text-gold-soft font-bold uppercase text-[10px]">Moon Rashi</div>
-                    <div className="font-serif text-base sm:text-lg font-bold mt-0.5 leading-snug break-words">{computed.chart.rashi.en}</div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                  <div className="p-3 rounded-2xl bg-white/10 border border-gold/30 min-w-0">
+                    <div className="text-gold-soft font-bold uppercase text-[10px] tracking-wider">Moon Rashi</div>
+                    <div className="font-serif text-sm sm:text-[15px] font-bold mt-1 leading-snug">{computed.chart.rashi.en}</div>
                   </div>
-                  <div className="p-3.5 rounded-2xl bg-white/10 border border-gold/30 min-w-0">
-                    <div className="text-gold-soft font-bold uppercase text-[10px]">Nakshatra</div>
-                    <div className="font-serif text-base sm:text-lg font-bold mt-0.5 leading-snug break-words">{computed.chart.nakshatra.en} ({computed.chart.charan})</div>
+                  <div className="p-3 rounded-2xl bg-white/10 border border-gold/30 min-w-0">
+                    <div className="text-gold-soft font-bold uppercase text-[10px] tracking-wider">Nakshatra</div>
+                    <div className="font-serif text-sm sm:text-[15px] font-bold mt-1 leading-snug">{computed.chart.nakshatra.en} ({computed.chart.charan})</div>
                   </div>
-                  <div className="p-3.5 rounded-2xl bg-white/10 border border-gold/30 min-w-0">
-                    <div className="text-gold-soft font-bold uppercase text-[10px]">Ascendant (Lagna)</div>
-                    <div className="font-serif text-base sm:text-lg font-bold mt-0.5 leading-snug break-words">{computed.chart.lagna.en}</div>
+                  <div className="p-3 rounded-2xl bg-white/10 border border-gold/30 min-w-0">
+                    <div className="text-gold-soft font-bold uppercase text-[10px] tracking-wider">Ascendant (Lagna)</div>
+                    <div className="font-serif text-sm sm:text-[15px] font-bold mt-1 leading-snug">{computed.chart.lagna.en}</div>
                   </div>
-                  <div className="p-3.5 rounded-2xl bg-white/10 border border-gold/30 min-w-0">
-                    <div className="text-gold-soft font-bold uppercase text-[10px]">Mars House</div>
-                    <div className="font-serif text-base sm:text-lg font-bold mt-0.5 leading-snug break-words">House {computed.chart.marsHouse}</div>
+                  <div className="p-3 rounded-2xl bg-white/10 border border-gold/30 min-w-0">
+                    <div className="text-gold-soft font-bold uppercase text-[10px] tracking-wider">Mars House</div>
+                    <div className="font-serif text-sm sm:text-[15px] font-bold mt-1 leading-snug">House {computed.chart.marsHouse}</div>
                   </div>
                 </div>
 

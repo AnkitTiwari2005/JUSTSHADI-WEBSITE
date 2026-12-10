@@ -2,8 +2,9 @@
 
 import React, { useState } from "react";
 import Image from "next/image";
-import { Printer, Sparkles, Share2, Upload } from "lucide-react";
+import { Printer, Share2, Upload } from "lucide-react";
 import { useToast } from "@/components/ToastProvider";
+import { SacredWeddingRingsEmblem } from "@/components/BespokeSvgElements";
 
 const THEMES = {
   ivory: {
@@ -199,8 +200,8 @@ export function BiodataMakerClient() {
               <h2 className={`font-serif text-3xl sm:text-4xl font-bold ${activeTheme.accent}`}>
                 {fullName || "Your Name"}
               </h2>
-              <div className="text-xs uppercase tracking-[0.22em] text-gold-dark mt-1 inline-flex items-center gap-1">
-                <Sparkles className="w-3 h-3" /> Marriage Biodata
+              <div className="text-xs uppercase tracking-[0.22em] text-gold-dark mt-1 inline-flex items-center gap-1.5">
+                <SacredWeddingRingsEmblem size={18} /> Marriage Biodata
               </div>
             </div>
             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">

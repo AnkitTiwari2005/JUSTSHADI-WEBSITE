@@ -1,15 +1,19 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
-import { ChevronDown, Search, Heart } from "lucide-react";
+import { ChevronDown, Search, Heart, Smartphone, X } from "lucide-react";
 import { TOP_GOTRAS, MATRIMONY_DIRECTORIES } from "@justshadi/shared";
 import type { PublicProfileCardDTO } from "@/lib/demo-profiles";
 import { ProfileCard } from "@/components/ProfileCard";
 import { MagnetWrapper } from "@/components/ReactBitsMotion";
-import { VedicMandalaMedallion } from "@/components/BespokeSvgElements";
+import {
+  BlueShieldHeritageBadge,
+  VedicMandalaMedallion,
+} from "@/components/BespokeSvgElements";
 
 export function QuickHeroSearch() {
   const router = useRouter();
@@ -329,19 +333,20 @@ export function GotraInteractiveFinder() {
             </p>
             <div className="mt-4 flex balance-wrap gap-2">
               {TOP_GOTRAS.slice(0, 12).map((g) => (
-                <button
+                <motion.button
                   key={g}
                   type="button"
+                  whileTap={{ scale: 0.96 }}
                   aria-pressed={selectedGotra === g}
                   onClick={() => setSelectedGotra(g)}
                   className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-bold border transition-colors ${
                     selectedGotra === g
-                      ? "bg-maroon-deep text-ivory border-maroon-deep"
+                      ? "bg-maroon-deep text-ivory border-maroon-deep shadow-sm"
                       : "bg-ivory text-ink border-maroon/15 hover:border-gold"
                   }`}
                 >
                   {g}
-                </button>
+                </motion.button>
               ))}
             </div>
           </div>
@@ -351,7 +356,18 @@ export function GotraInteractiveFinder() {
               className="pointer-events-none select-none absolute -top-12 -right-12 w-40 h-40 opacity-[0.1]"
             />
             <div className="relative z-10 text-[11px] uppercase tracking-wider font-bold text-gold-dark">Active Exclusion Rule</div>
-            <div className="relative z-10 font-serif text-2xl font-bold text-maroon-deep">{selectedGotra} Matches Hidden</div>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={selectedGotra}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                className="relative z-10 font-serif text-2xl font-bold text-maroon-deep"
+              >
+                {selectedGotra} Matches Hidden
+              </motion.div>
+            </AnimatePresence>
             <p className="relative z-10 text-xs text-ink-muted">Enforced server-side across Search, Daily Swipe Stack &amp; Curated Shortlists.</p>
             <Link
               href={`/search?excludeOwnGotra=true&gotra=${encodeURIComponent(selectedGotra)}`}
@@ -408,10 +424,10 @@ export function GotraInteractiveFinder() {
             <Link
               key={item.path}
               href={item.path}
-              className="min-h-[44px] px-3.5 py-2.5 rounded-2xl bg-ivory border border-maroon/10 text-maroon-deep hover:border-gold hover:bg-ivory-deep transition-colors flex items-center justify-between gap-1"
+              className="group min-h-[44px] px-3.5 py-2.5 rounded-2xl bg-ivory border border-maroon/10 text-maroon-deep hover:border-gold hover:bg-ivory-deep transition-colors flex items-center justify-between gap-1"
             >
               <span className="truncate">{item.label.replace(" Matrimony", "")}</span>
-              <span className="text-gold-dark shrink-0">→</span>
+              <span className="text-gold-dark shrink-0 transition-transform duration-200 group-hover:translate-x-1">→</span>
             </Link>
           ))}
         </motion.div>
@@ -428,7 +444,12 @@ export function FaqAccordion({ faqs }: { faqs: { q: string; a: string }[] }) {
         const isOpen = openIdx === idx;
         const panelId = `faq-panel-${idx}`;
         return (
-          <div key={item.q} className="py-4 sm:py-5">
+          <div
+            key={item.q}
+            className={`py-4 sm:py-5 pl-3 transition-colors duration-200 border-l-2 ${
+              isOpen ? "border-gold" : "border-transparent"
+            }`}
+          >
             <h3 className="m-0">
               <button
                 type="button"
@@ -438,7 +459,9 @@ export function FaqAccordion({ faqs }: { faqs: { q: string; a: string }[] }) {
                 className="w-full min-h-[44px] flex items-center justify-between gap-4 text-left font-serif text-lg sm:text-xl font-semibold text-maroon-deep hover:text-gold-dark transition-colors"
               >
                 <span>{item.q}</span>
-                <ChevronDown className={`w-5 h-5 shrink-0 transition-transform duration-200 ${isOpen ? "rotate-180 text-gold-dark" : ""}`} />
+                <ChevronDown
+                  className={`w-5 h-5 shrink-0 transition-transform duration-300 ${isOpen ? "rotate-180 text-gold-dark" : ""}`}
+                />
               </button>
             </h3>
             <AnimatePresence initial={false}>
@@ -460,6 +483,116 @@ export function FaqAccordion({ faqs }: { faqs: { q: string; a: string }[] }) {
           </div>
         );
       })}
+    </div>
+  );
+}
+
+const APP_MINI_CARDS = [
+  {
+    name: "Anika G., 26",
+    meta: "5'5\" · New Delhi · 30/36 Gunas",
+    fit: "94% Fit",
+    photo: "/images/profile-anika.jpg",
+  },
+  {
+    name: "Dr. Rashi M., 27",
+    meta: "5'4\" · Gurugram · MD Medicine",
+    fit: "91% Fit",
+    photo: "/images/profile-rashi.jpg",
+  },
+  {
+    name: "Niharika J., 26",
+    meta: "5'6\" · Jaipur · Pure Veg · Jain",
+    fit: "89% Fit",
+    photo: "/images/profile-niharika.jpg",
+  },
+] as const;
+
+export function PocketCompanionPreview() {
+  const [idx, setIdx] = useState(0);
+  const [actionMsg, setActionMsg] = useState("Ready · Family Mode Co-Synced");
+  const current = APP_MINI_CARDS[idx % APP_MINI_CARDS.length] ?? APP_MINI_CARDS[0];
+
+  function act(kind: "pass" | "shortlist") {
+    setActionMsg(
+      kind === "shortlist"
+        ? `Shortlisted ${current.name.split(",")[0]} · Parent alerted`
+        : `Next profile loaded cleanly`
+    );
+    setIdx((prev) => (prev + 1) % APP_MINI_CARDS.length);
+  }
+
+  return (
+    <div className="rounded-3xl bg-maroon-deep text-ivory p-4 sm:p-5 border border-gold/40 shadow-lift flex flex-col sm:flex-row items-center gap-4">
+      <div className="w-[180px] shrink-0 rounded-[26px] bg-ivory text-ink border-[3px] border-gold/65 p-2 shadow-card">
+        <div className="flex items-center justify-between px-1.5 pb-1.5 text-[9px] font-bold uppercase tracking-wider text-maroon-deep">
+          <span>JustShadi App</span>
+          <span className="inline-flex items-center gap-1 text-gold-dark">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" /> Live
+          </span>
+        </div>
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={current.name}
+            initial={{ opacity: 0.5, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0.4, scale: 0.96 }}
+            transition={{ duration: 0.22 }}
+            className="space-y-1.5"
+          >
+            <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-ivory-deep">
+              <Image
+                src={current.photo}
+                alt={`${current.name} mobile app preview portrait`}
+                fill
+                sizes="170px"
+                className="object-cover object-top"
+              />
+            </div>
+            <div className="px-1">
+              <div className="flex items-center justify-between gap-1">
+                <span className="font-serif text-xs font-bold text-maroon-deep truncate">{current.name}</span>
+                <BlueShieldHeritageBadge size={12} />
+              </div>
+              <div className="text-[9px] text-ink-muted truncate">{current.meta}</div>
+            </div>
+          </motion.div>
+        </AnimatePresence>
+        <div className="mt-2 flex items-center justify-between gap-1.5 px-1">
+          <button
+            type="button"
+            aria-label="Preview pass action on app"
+            onClick={() => act("pass")}
+            className="w-8 h-8 rounded-full border border-maroon/20 bg-cream text-maroon-deep flex items-center justify-center hover:border-gold active:scale-90 transition-all"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+          <span className="px-2 py-0.5 rounded-full bg-ivory-deep border border-gold/40 text-[9px] font-bold text-maroon-deep tabular-nums">
+            {current.fit}
+          </span>
+          <button
+            type="button"
+            aria-label="Preview shortlist action on app"
+            onClick={() => act("shortlist")}
+            className="w-8 h-8 rounded-full bg-maroon-deep text-gold-soft flex items-center justify-center hover:bg-maroon active:scale-90 transition-all"
+          >
+            <Heart className="w-3.5 h-3.5 fill-current" />
+          </button>
+        </div>
+      </div>
+
+      <div className="flex-1 space-y-2.5 text-xs">
+        <div className="inline-flex items-center gap-2 font-bold text-gold-soft">
+          <Smartphone className="w-4 h-4 shrink-0" />
+          <span>Android (.aab) &amp; iOS (.ipa) Companion Apps</span>
+        </div>
+        <p className="text-ivory/85 leading-relaxed">
+          Swipe decks, real-time Push alerts, shared Family Mode shortlists &amp; one-tap WhatsApp Biodata PDF export.
+        </p>
+        <div className="inline-block px-3 py-1 rounded-full bg-white/10 border border-gold/30 text-[11px] font-medium text-gold-soft">
+          {actionMsg}
+        </div>
+      </div>
     </div>
   );
 }
