@@ -215,37 +215,45 @@ export function FeaturedProfilesSection({
     });
   }
 
+  const brideCount = profiles.filter((p) => p.gender === "bride").length;
+  const groomCount = profiles.filter((p) => p.gender === "groom").length;
   const visible = profiles.filter((p) => tab === "all" || p.gender === tab);
 
   return (
     <div>
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-5">
         <div>
           <span className="text-xs font-bold uppercase tracking-widest text-gold-dark">Curated for Families</span>
-          <h2 className="editorial-heading font-serif text-3xl sm:text-5xl font-semibold text-maroon-deep mt-1">
+          <h2 className="editorial-heading font-serif text-2xl sm:text-4xl font-semibold text-maroon-deep mt-0.5">
             Featured Verified Profiles
           </h2>
-          <p className="editorial-prose text-sm text-ink-muted mt-1.5 max-w-[64ch]">
-            Illustrative preview profiles showing our watermark safeguards, Blue-Shield checks, Gotra clarity &amp; 6-Matrix fit.
+          <p className="editorial-prose text-xs sm:text-sm text-ink-muted mt-1 max-w-[64ch]">
+            Illustrative preview profiles showing watermark safeguards, Blue-Shield checks, Gotra clarity &amp; 6-Matrix fit.
           </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
           {shortlisted.length > 0 && (
-            <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-gold/20 border border-gold/40 text-maroon-deep text-xs font-bold tabular-nums">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gold/20 border border-gold/40 text-maroon-deep text-xs font-bold tabular-nums">
               <Heart className="w-3.5 h-3.5 fill-current text-maroon-deep" /> {shortlisted.length} Saved
             </span>
           )}
           <div className="inline-flex p-1 rounded-full bg-ivory-deep border border-maroon/12">
             {(["all", "bride", "groom"] as const).map((t) => {
               const active = tab === t;
+              const label =
+                t === "all"
+                  ? `All (${profiles.length})`
+                  : t === "bride"
+                    ? `Brides (${brideCount})`
+                    : `Grooms (${groomCount})`;
               return (
                 <button
                   key={t}
                   type="button"
                   aria-pressed={active}
                   onClick={() => setTab(t)}
-                  className={`relative min-h-[38px] px-4 py-1.5 rounded-full text-xs font-bold capitalize transition-colors ${
+                  className={`relative min-h-[36px] px-3.5 py-1 rounded-full text-xs font-bold transition-colors tabular-nums ${
                     active ? "text-ivory" : "text-ink-muted hover:text-maroon"
                   }`}
                 >
@@ -256,7 +264,7 @@ export function FeaturedProfilesSection({
                       className="absolute inset-0 rounded-full bg-maroon-deep shadow-sm"
                     />
                   )}
-                  <span className="relative z-10">{t === "all" ? "All Curated" : `${t}s`}</span>
+                  <span className="relative z-10">{label}</span>
                 </button>
               );
             })}
@@ -270,7 +278,7 @@ export function FeaturedProfilesSection({
         </p>
       )}
 
-      <motion.div layout className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <AnimatePresence mode="popLayout">
           {visible.map((p) => (
             <motion.div

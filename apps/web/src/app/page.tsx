@@ -226,37 +226,38 @@ export default async function HomePage() {
       </section>
 
       {/* 4. FEATURED CURATED PROFILES */}
-      <section className="pt-16 pb-10 sm:pt-20 sm:pb-12 bg-ivory">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-12">
+      <section className="pt-10 pb-8 sm:pt-12 sm:pb-10 bg-ivory">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-8">
           <FeaturedProfilesSection profiles={scoredProfiles} signedIn={signedIn} />
-          <KalashCalligraphyDivider className="pt-2" />
+          <KalashCalligraphyDivider className="pt-1" />
         </div>
       </section>
 
       {/* 5. INTERACTIVE LEFT/RIGHT SWIPE & 6-MATRIX ENGINE */}
-      <section className="py-16 sm:py-20 bg-ivory-deep jali-dark border-y border-maroon/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-          <RevealInView className="lg:col-span-5 space-y-5">
-            <div className="flex items-center gap-3.5">
-              <SixMatrixRadarSeal size={50} />
+      <section className="py-10 lg:py-12 bg-ivory-deep jali-dark border-y border-maroon/10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <RevealInView className="lg:col-span-5 space-y-4">
+            <div className="flex items-center gap-3">
+              <SixMatrixRadarSeal size={44} />
               <span className="text-xs font-bold uppercase tracking-widest text-gold-dark">Swipe &amp; Match Engine</span>
             </div>
-            <h2 className="editorial-heading font-serif text-3xl sm:text-5xl font-semibold text-maroon-deep leading-tight">
-              Swipe right on <span className="text-gold-dark italic">6-Matrix certainty.</span>
+            <h2 className="editorial-heading font-serif text-2xl sm:text-4xl font-semibold text-maroon-deep leading-tight">
+              Swipe right on <span className="whitespace-nowrap text-gold-dark italic">6-Matrix</span>{" "}
+              <span className="text-gold-dark italic">certainty.</span>
             </h2>
-            <p className="editorial-prose text-sm sm:text-base text-ink-muted leading-relaxed">
+            <p className="editorial-prose text-sm text-ink-muted leading-relaxed">
               Fast gesture-driven discovery backed by a 100-point compatibility scorer built for Indian families.
             </p>
-            <ul className="space-y-3.5 text-sm text-ink">
+            <ul className="space-y-2.5 text-sm text-ink">
               {[
                 ["Cultural & Gotra Gate", "Enforces 18+/21+ legal age, Marital & Own/Maternal Gotra rules"],
                 ["Physical, Geo & Career", "Bidirectional Height, Weight, Blood Group, NCR clustering & Relocation"],
                 ["Lifestyle, Kundli & DNA", "Diet strictness, Family Values, 36-Guna score & Undo Swipe learning"],
               ].map(([title, sub]) => (
-                <li key={title} className="flex items-start gap-3">
+                <li key={title} className="flex items-start gap-2.5">
                   <DiamondLotusTick className="mt-1" />
                   <div>
-                    <div className="font-semibold text-maroon-deep">{title}</div>
+                    <div className="font-semibold text-maroon-deep text-sm">{title}</div>
                     <div className="text-xs text-ink-muted">{sub}</div>
                   </div>
                 </li>
@@ -266,14 +267,14 @@ export default async function HomePage() {
               <MagnetWrapper strength={4}>
                 <Link
                   href="/app/swipe"
-                  className="btn-shimmer active:scale-[0.98] min-h-[46px] inline-flex items-center gap-2 px-6 py-3 rounded-full bg-maroon-deep text-ivory text-sm font-semibold hover:bg-maroon transition-all"
+                  className="btn-shimmer active:scale-[0.98] min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-maroon-deep text-ivory text-sm font-semibold hover:bg-maroon transition-all"
                 >
                   Launch Full Swipe Deck →
                 </Link>
               </MagnetWrapper>
               <Link
                 href="/compatibility-quiz"
-                className="active:scale-[0.98] min-h-[46px] inline-flex items-center gap-2 px-5 py-3 rounded-full bg-cream border border-maroon/20 text-maroon-deep text-sm font-semibold hover:border-gold transition-all"
+                className="active:scale-[0.98] min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-cream border border-maroon/20 text-maroon-deep text-sm font-semibold hover:border-gold transition-all"
               >
                 Take 6-Q Match DNA Quiz
               </Link>
@@ -287,11 +288,11 @@ export default async function HomePage() {
       </section>
 
       {/* 6. HOW JUSTSHADI WORKS — CLEAN EDITORIAL DIVIDE-X TRIPTYCH */}
-      <section className="py-16 sm:py-20 bg-ivory">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-10">
+      <section className="py-10 lg:py-12 bg-ivory">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-5">
           <div className="max-w-2xl">
             <span className="text-xs font-bold uppercase tracking-widest text-gold-dark">How It Works</span>
-            <h2 className="editorial-heading font-serif text-3xl sm:text-5xl font-semibold text-maroon-deep mt-1">
+            <h2 className="editorial-heading font-serif text-2xl sm:text-4xl font-semibold text-maroon-deep mt-0.5 leading-tight">
               Respectful matchmaking from first greeting to shubh vivah.
             </h2>
           </div>
@@ -325,28 +326,28 @@ export default async function HomePage() {
               <RevealInView
                 key={step.num}
                 delay={idx * 0.08}
-                className="group py-7 md:py-9 md:px-8 first:md:pl-0 last:md:pr-0 flex flex-col justify-between gap-5"
+                className="group py-5 md:py-6 md:px-6 first:md:pl-0 last:md:pr-0 flex flex-col justify-between gap-3.5"
               >
-                <div className="space-y-4">
+                <div className="space-y-3">
                   <div className="flex items-center justify-between gap-4">
-                    <div className="font-serif text-5xl font-semibold text-gold/75 group-hover:text-gold-dark transition-colors leading-none tabular-nums">
+                    <div className="font-serif text-3xl sm:text-4xl font-semibold text-gold/75 group-hover:text-gold-dark transition-colors leading-none tabular-nums">
                       {step.num}
                     </div>
                     <StepTriptychEmblem step={step.num} />
                   </div>
-                  <div className="relative aspect-[16/10] w-full rounded-2xl overflow-hidden border border-gold/35 bg-ivory shadow-sm">
+                  <div className="relative aspect-[16/9] w-full rounded-2xl overflow-hidden border border-gold/35 bg-ivory shadow-sm">
                     <Image
                       src={step.img}
                       alt={step.alt}
                       fill
-                      sizes="(max-width: 768px) 92vw, 380px"
+                      sizes="(max-width: 768px) 92vw, 360px"
                       className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.02]"
                     />
                   </div>
                 </div>
-                <div className="space-y-2">
-                  <h3 className="font-serif text-2xl font-semibold text-maroon-deep">{step.title}</h3>
-                  <p className="editorial-prose text-sm text-ink-muted leading-relaxed">{step.body}</p>
+                <div className="space-y-1">
+                  <h3 className="font-serif text-xl font-semibold text-maroon-deep">{step.title}</h3>
+                  <p className="editorial-prose text-[13px] text-ink-muted leading-snug">{step.body}</p>
                 </div>
               </RevealInView>
             ))}

@@ -44,18 +44,18 @@ export function ProfileCard({
 
   return (
     <TiltedCard maxTilt={3.5} className="h-full">
-      <SpotlightCard className="h-full bg-cream border border-maroon/12 rounded-3xl shadow-card hover:shadow-lift hover:border-gold/60 transition-shadow duration-300 flex flex-col">
+      <SpotlightCard className="h-full bg-cream border border-maroon/12 rounded-2xl shadow-card hover:shadow-lift hover:border-gold/60 transition-shadow duration-300 flex flex-col">
         <article className="h-full flex flex-col">
-          {/* Unobstructed Studio Portrait — Clean surface without corner sticker clutter */}
-          <div className={`relative ${compact ? "aspect-[4/3]" : "aspect-[4/5]"} w-full bg-ivory-deep overflow-hidden`}>
+          {/* Compact Editorial Portrait — Clean framing tailored for multi-card viewport fit */}
+          <div className={`relative ${compact ? "aspect-[4/3]" : "aspect-[5/4]"} w-full bg-ivory-deep overflow-hidden`}>
             <Image
               src={profile.photoUrl}
               alt={`${profile.displayName} studio portrait`}
               fill
-              sizes="(max-width: 768px) 92vw, (max-width: 1200px) 45vw, 380px"
+              sizes="(max-width: 640px) 92vw, (max-width: 1024px) 46vw, 290px"
               className="object-cover object-top transition-transform duration-500 hover:scale-[1.03]"
             />
-            <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-maroon-deep/90 via-maroon-deep/45 to-transparent" />
+            <div className="absolute inset-x-0 bottom-0 h-22 bg-gradient-to-t from-maroon-deep/92 via-maroon-deep/45 to-transparent" />
 
             {onToggleShortlist && (
               <button
@@ -63,7 +63,7 @@ export function ProfileCard({
                 aria-label={isShortlisted ? `Remove ${profile.displayName} from shortlist` : `Save ${profile.displayName} to shortlist`}
                 aria-pressed={Boolean(isShortlisted)}
                 onClick={() => onToggleShortlist(profile.userId)}
-                className={`active:scale-90 transition-all duration-200 absolute top-3.5 right-3.5 w-11 h-11 rounded-full border backdrop-blur-md flex items-center justify-center ${
+                className={`active:scale-90 transition-all duration-200 absolute top-2.5 right-2.5 w-10 h-10 rounded-full border backdrop-blur-md flex items-center justify-center ${
                   isShortlisted
                     ? "bg-gold text-maroon-deep border-gold shadow-gold"
                     : "bg-maroon-deep/65 border-ivory/35 text-ivory hover:border-gold"
@@ -74,26 +74,26 @@ export function ProfileCard({
             )}
 
             {/* Calm Lower Editorial Nameplate */}
-            <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5 text-ivory flex items-end justify-between gap-2">
+            <div className="absolute inset-x-0 bottom-0 p-3 text-ivory flex items-end justify-between gap-2">
               <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="font-serif text-2xl font-semibold text-white leading-tight truncate">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <h3 className="font-serif text-lg sm:text-xl font-semibold text-white leading-tight truncate">
                     {profile.displayName}
                   </h3>
                   {profile.blueShieldVerified && (
                     <span title="Blue-Shield ID Verified" aria-label="Blue-Shield ID Verified">
-                      <BlueShieldHeritageBadge size={18} />
+                      <BlueShieldHeritageBadge size={15} />
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-ivory/90 mt-0.5 tabular-nums">
+                <p className="text-[11px] text-ivory/90 mt-0.5 tabular-nums truncate">
                   {profile.age} yrs · {profile.heightLabel} · {profile.cityLabel}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => modalRef.current?.showModal()}
-                className="min-h-[34px] px-2.5 py-1 rounded-xl bg-ivory/95 text-maroon-deep text-xs font-bold tabular-nums shrink-0 hover:bg-gold-soft transition-colors"
+                className="min-h-[28px] px-2 py-0.5 rounded-lg bg-ivory/95 text-maroon-deep text-[11px] font-bold tabular-nums shrink-0 hover:bg-gold-soft transition-colors"
                 title="View 6-Matrix Breakdown"
               >
                 {!signedIn && score === 0 ? "6-Matrix" : `${score}% Fit`}
@@ -101,39 +101,35 @@ export function ProfileCard({
             </div>
           </div>
 
-          {/* Hairline Details Specification */}
-          <div className="p-5 flex-1 flex flex-col justify-between gap-4 text-sm">
-            <dl className="divide-y divide-maroon/8 text-xs text-ink">
-              <div className="py-1.5 flex items-baseline justify-between gap-2">
-                <dt className="text-ink-muted shrink-0">Community &amp; Gotra</dt>
-                <dd className="font-semibold text-maroon-deep text-right">
+          {/* Compact Hairline Details Specification */}
+          <div className="p-3.5 flex-1 flex flex-col justify-between gap-2.5 text-xs">
+            <dl className="divide-y divide-maroon/8 text-[11.5px] text-ink">
+              <div className="py-1 flex items-baseline justify-between gap-2">
+                <dt className="text-ink-muted shrink-0">Community</dt>
+                <dd className="font-semibold text-maroon-deep text-right truncate">
                   {profile.communityLabel} · {profile.ownGotra}
                 </dd>
               </div>
-              <div className="py-1.5 flex items-baseline justify-between gap-2">
+              <div className="py-1 flex items-baseline justify-between gap-2">
                 <dt className="text-ink-muted shrink-0">Physical &amp; Diet</dt>
-                <dd className="font-medium text-right">
+                <dd className="font-medium text-right truncate">
                   {profile.weightLabel} · {profile.dietLabel}
                 </dd>
               </div>
-              <div className="py-1.5 flex items-baseline justify-between gap-2">
+              <div className="py-1 flex items-baseline justify-between gap-2">
                 <dt className="text-ink-muted shrink-0">Education</dt>
                 <dd className="font-medium text-right truncate">{profile.educationLabel}</dd>
               </div>
-              <div className="py-1.5 flex items-baseline justify-between gap-2">
-                <dt className="text-ink-muted shrink-0">Horoscope</dt>
-                <dd className="font-medium text-right">{profile.manglikLabel}</dd>
-              </div>
             </dl>
 
-            <div className="space-y-2.5 pt-1">
-              <div className="flex items-center justify-between text-[11px] text-ink-muted">
-                <span className="flex items-center gap-1.5">
-                  <Lock className="w-3.5 h-3.5 text-gold-dark shrink-0" />
-                  Watermarked photo · Surname &amp; employer gated
+            <div className="space-y-2 pt-0.5">
+              <div className="flex items-center justify-between text-[10.5px] text-ink-muted">
+                <span className="flex items-center gap-1 truncate">
+                  <Lock className="w-3 h-3 text-gold-dark shrink-0" />
+                  <span className="truncate">Watermarked · Contacts private</span>
                 </span>
                 {profile.isElite && (
-                  <span className="font-bold text-gold-dark uppercase tracking-wider text-[10px]">Elite</span>
+                  <span className="font-bold text-gold-dark uppercase tracking-wider text-[10px] shrink-0">Elite</span>
                 )}
               </div>
 
@@ -141,13 +137,13 @@ export function ProfileCard({
                 <button
                   type="button"
                   onClick={() => modalRef.current?.showModal()}
-                  className="min-h-[44px] px-3 py-2 rounded-xl border border-maroon/20 bg-ivory text-maroon-deep font-semibold text-xs hover:border-gold transition-colors"
+                  className="min-h-[44px] sm:min-h-[38px] px-2.5 py-1.5 rounded-xl border border-maroon/20 bg-ivory text-maroon-deep font-semibold text-xs hover:border-gold transition-colors"
                 >
                   Quick Biodata
                 </button>
                 <Link
                   href={signedIn ? `/app/profile/${profile.userId}` : `/register?next=/app/profile/${profile.userId}`}
-                  className="btn-shimmer min-h-[44px] px-3 py-2 rounded-xl bg-maroon-deep text-ivory font-semibold text-xs flex items-center justify-center hover:bg-maroon transition-colors"
+                  className="btn-shimmer min-h-[44px] sm:min-h-[38px] px-2.5 py-1.5 rounded-xl bg-maroon-deep text-ivory font-semibold text-xs flex items-center justify-center hover:bg-maroon transition-colors"
                 >
                   Connect →
                 </Link>
