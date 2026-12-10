@@ -2,7 +2,7 @@ import React from "react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { Heart, Lock, Users, ArrowRight } from "lucide-react";
+import { Heart, Lock, Users, ArrowRight, Smartphone } from "lucide-react";
 import { CONCIERGE_SERVICES, MEMBERSHIP_PLANS, BRAND_INFO } from "@justshadi/shared";
 import { getDirectoryProfiles, getSiteRuntimeData } from "@/lib/profile-service";
 import { getSessionContext } from "@/lib/auth";
@@ -13,7 +13,6 @@ import {
   FeaturedProfilesSection,
   GotraInteractiveFinder,
   FaqAccordion,
-  PocketCompanionPreview,
 } from "@/components/HomeClientWidgets";
 import {
   ArchitecturalHairline,
@@ -36,7 +35,6 @@ import {
   SacredWeddingRingsEmblem,
   SixMatrixRadarSeal,
   StepTriptychEmblem,
-  StepWorkflowGraphic,
   SwipeDeckGlyph,
   VedicMandalaMedallion,
 } from "@/components/BespokeSvgElements";
@@ -372,16 +370,22 @@ export default async function HomePage() {
               {
                 num: "01" as const,
                 title: "Register in 45 Seconds",
+                img: "/images/step-01-graphic.jpg",
+                alt: "Heirloom cream marriage ledger with burgundy fountain pen and antique gold chronometer on warm ivory",
                 body: "Start with 7 core details instead of an exhausting 50-field form. Deeper details open only when you use Kundli, Gotra, or verified chat.",
               },
               {
                 num: "02" as const,
                 title: "Verify & Filter Automatically",
+                img: "/images/step-02-graphic.jpg",
+                alt: "Faceted royal sapphire-blue Blue-Shield crest beside interlocking matte gold Gotra rings on warm ivory",
                 body: "Confirm your mobile via OTP and encrypted ID. Set Own/Maternal Gotra rules, physical preferences, and diet boundaries in one step.",
               },
               {
                 num: "03" as const,
                 title: "Match, Co-Manage & Meet",
+                img: "/images/step-03-graphic.jpg",
+                alt: "North-Indian geometric Kundli chart plaque beside sculpted gold wedding bands and carved jali arch on warm ivory",
                 body: "Swipe or filter across 6 matrices, inspect 36-Guna Ashtakoot scores in Hindi or English, and involve parents cleanly via Family Mode.",
               },
             ].map((step, idx) => (
@@ -397,7 +401,15 @@ export default async function HomePage() {
                     </div>
                     <StepTriptychEmblem step={step.num} />
                   </div>
-                  <StepWorkflowGraphic step={step.num} />
+                  <div className="relative aspect-[16/10] w-full rounded-2xl overflow-hidden border border-gold/35 bg-ivory shadow-sm">
+                    <Image
+                      src={step.img}
+                      alt={step.alt}
+                      fill
+                      sizes="(max-width: 768px) 92vw, 380px"
+                      className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.02]"
+                    />
+                  </div>
                 </div>
                 <div className="space-y-2">
                   <h3 className="font-serif text-2xl font-semibold text-maroon-deep">{step.title}</h3>
@@ -579,7 +591,13 @@ export default async function HomePage() {
                   className="object-cover"
                 />
               </div>
-              <PocketCompanionPreview />
+              <div className="p-4 rounded-2xl bg-maroon-deep text-ivory flex items-center gap-3.5 text-xs">
+                <Smartphone className="w-8 h-8 text-gold-soft shrink-0" />
+                <div>
+                  <div className="font-bold text-gold-soft">Android (.aab) &amp; iOS (.ipa) Companion Apps</div>
+                  <div className="text-ivory/80">Real-time Push Alerts, Swipe Deck, Family Mode &amp; 1-Tap Biodata Share.</div>
+                </div>
+              </div>
             </div>
 
             <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3.5">

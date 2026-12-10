@@ -4,16 +4,12 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
-import { ChevronDown, Search, Heart, Smartphone, X } from "lucide-react";
+import { ChevronDown, Search, Heart } from "lucide-react";
 import { TOP_GOTRAS, MATRIMONY_DIRECTORIES } from "@justshadi/shared";
 import type { PublicProfileCardDTO } from "@/lib/demo-profiles";
 import { ProfileCard } from "@/components/ProfileCard";
 import { MagnetWrapper } from "@/components/ReactBitsMotion";
-import {
-  BlueShieldHeritageBadge,
-  CompatibilityFitArc,
-  VedicMandalaMedallion,
-} from "@/components/BespokeSvgElements";
+import { VedicMandalaMedallion } from "@/components/BespokeSvgElements";
 
 export function QuickHeroSearch() {
   const router = useRouter();
@@ -478,123 +474,6 @@ export function FaqAccordion({ faqs }: { faqs: { q: string; a: string }[] }) {
           </div>
         );
       })}
-    </div>
-  );
-}
-
-const APP_MINI_CARDS = [
-  {
-    initial: "A",
-    name: "Anika G., 26",
-    meta: "5'5\" · New Delhi · Gotra Cleared",
-    gunas: 30,
-    fitPct: 94,
-    fit: "94% Fit",
-  },
-  {
-    initial: "R",
-    name: "Dr. Rashi M., 27",
-    meta: "5'4\" · Gurugram · MD Medicine",
-    gunas: 29,
-    fitPct: 91,
-    fit: "91% Fit",
-  },
-  {
-    initial: "N",
-    name: "Niharika J., 26",
-    meta: "5'6\" · Jaipur · Pure Veg · Jain",
-    gunas: 28,
-    fitPct: 89,
-    fit: "89% Fit",
-  },
-] as const;
-
-export function PocketCompanionPreview() {
-  const [idx, setIdx] = useState(0);
-  const [actionMsg, setActionMsg] = useState("Ready · Family Mode Co-Synced");
-  const current = APP_MINI_CARDS[idx % APP_MINI_CARDS.length] ?? APP_MINI_CARDS[0];
-
-  function act(kind: "pass" | "shortlist") {
-    setActionMsg(
-      kind === "shortlist"
-        ? `Shortlisted ${current.name.split(",")[0]} · Parent alerted`
-        : `Next profile loaded cleanly`
-    );
-    setIdx((prev) => (prev + 1) % APP_MINI_CARDS.length);
-  }
-
-  return (
-    <div className="rounded-3xl bg-maroon-deep text-ivory p-4 sm:p-5 border border-gold/40 shadow-lift flex flex-col sm:flex-row items-center gap-4">
-      <div className="w-[186px] shrink-0 rounded-[26px] bg-ivory text-ink border-[3px] border-gold/65 p-2.5 shadow-card">
-        <div className="flex items-center justify-between px-1 pb-2 text-[9px] font-bold uppercase tracking-wider text-maroon-deep">
-          <span>JustShadi App</span>
-          <span className="inline-flex items-center gap-1 text-gold-dark">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" /> Live
-          </span>
-        </div>
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={current.name}
-            initial={{ opacity: 0.5, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0.4, scale: 0.96 }}
-            transition={{ duration: 0.22 }}
-            className="space-y-2 rounded-2xl bg-cream border border-gold/35 p-2.5"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="w-9 h-9 rounded-full bg-maroon-deep text-gold-soft border border-gold/60 flex items-center justify-center font-serif font-bold text-sm shrink-0">
-                {current.initial}
-              </div>
-              <CompatibilityFitArc value={current.fitPct} max={100} label="Fit" size={44} />
-            </div>
-            <div>
-              <div className="flex items-center justify-between gap-1">
-                <span className="font-serif text-xs font-bold text-maroon-deep truncate">{current.name}</span>
-                <BlueShieldHeritageBadge size={12} />
-              </div>
-              <div className="text-[9px] text-ink-muted truncate mt-0.5">{current.meta}</div>
-            </div>
-            <div className="flex items-center justify-between pt-1 border-t border-maroon/10 text-[9px] font-semibold text-maroon-deep">
-              <span>Ashtakoot</span>
-              <span className="tabular-nums text-gold-dark">{current.gunas} / 36</span>
-            </div>
-          </motion.div>
-        </AnimatePresence>
-        <div className="mt-2.5 flex items-center justify-between gap-1.5 px-0.5">
-          <button
-            type="button"
-            aria-label="Preview pass action on app"
-            onClick={() => act("pass")}
-            className="w-8 h-8 rounded-full border border-maroon/20 bg-cream text-maroon-deep flex items-center justify-center hover:border-gold active:scale-90 transition-all"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-          <span className="px-2 py-0.5 rounded-full bg-ivory-deep border border-gold/40 text-[9px] font-bold text-maroon-deep tabular-nums">
-            {current.fit}
-          </span>
-          <button
-            type="button"
-            aria-label="Preview shortlist action on app"
-            onClick={() => act("shortlist")}
-            className="w-8 h-8 rounded-full bg-maroon-deep text-gold-soft flex items-center justify-center hover:bg-maroon active:scale-90 transition-all"
-          >
-            <Heart className="w-3.5 h-3.5 fill-current" />
-          </button>
-        </div>
-      </div>
-
-      <div className="flex-1 space-y-2.5 text-xs">
-        <div className="inline-flex items-center gap-2 font-bold text-gold-soft">
-          <Smartphone className="w-4 h-4 shrink-0" />
-          <span>Android (.aab) &amp; iOS (.ipa) Companion Apps</span>
-        </div>
-        <p className="text-ivory/85 leading-relaxed">
-          Swipe decks, real-time Push alerts, shared Family Mode shortlists &amp; one-tap WhatsApp Biodata PDF export.
-        </p>
-        <div className="inline-block px-3 py-1 rounded-full bg-white/10 border border-gold/30 text-[11px] font-medium text-gold-soft">
-          {actionMsg}
-        </div>
-      </div>
     </div>
   );
 }
