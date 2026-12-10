@@ -51,39 +51,20 @@ const DIRECTORY_QUICK_GROUPS = [
 
 export function BrandLogoMark({ size = 38 }: { size?: number }) {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 48 48"
+    <span
+      style={{ width: size, height: size }}
       aria-hidden="true"
-      className="shrink-0 transition-transform duration-300 group-hover:rotate-[6deg]"
+      className="inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[11px] border border-gold/70 bg-[#2D0812] shadow-xs transition-transform duration-300 group-hover:scale-[1.04]"
     >
-      <rect
-        width="48"
-        height="48"
-        rx="13"
-        fill="#2D0812"
-        stroke="#C8963E"
-        strokeWidth="1.25"
-        strokeOpacity="0.65"
+      <img
+        src="/images/justshadi-logo.png"
+        alt=""
+        width={size}
+        height={size}
+        className="h-full w-full object-contain"
+        decoding="async"
       />
-      <path
-        d="M11 37V23c0-7.7 5.6-13 13-13s13 5.3 13 13v14"
-        fill="none"
-        stroke="#C8963E"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-      />
-      <path
-        d="M17.5 37V24.5c0-4.4 2.9-7.5 6.5-7.5s6.5 3.1 6.5 7.5V37"
-        fill="none"
-        stroke="#E7C983"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        opacity="0.7"
-      />
-      <circle cx="24" cy="31.5" r="2.6" fill="#C8963E" />
-    </svg>
+    </span>
   );
 }
 

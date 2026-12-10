@@ -4,83 +4,24 @@ import React, { useId } from "react";
 import { motion } from "motion/react";
 
 /**
- * Figma-crafted Mandap Arch, Ceremonial Diya & Sacred Lotus Crest Logo
- * Uses instance-scoped gradient IDs to prevent multi-mount <defs> collisions.
+ * Official JustShadi Sculpted Mandap Arch, Twin Peacocks, Infinity & Lotus Crest
  */
 export function MandapCrestLogo({ size = 40, className = "" }: { size?: number; className?: string }) {
-  const uid = useId().replace(/:/g, "");
-  const bgId = `js-crest-bg-${uid}`;
-  const goldId = `js-crest-gold-${uid}`;
-
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 256 256"
-      fill="none"
+    <span
+      style={{ width: size, height: size }}
       aria-hidden="true"
-      className={`shrink-0 transition-transform duration-300 group-hover:scale-[1.04] ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[13px] border border-gold/70 bg-[#2D0812] shadow-xs transition-transform duration-300 group-hover:scale-[1.04] ${className}`}
     >
-      <defs>
-        <linearGradient id={bgId} x1="20" y1="16" x2="236" y2="240" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#3F0C1B" />
-          <stop offset="100%" stopColor="#1E040B" />
-        </linearGradient>
-        <linearGradient id={goldId} x1="40" y1="24" x2="216" y2="224" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#F8E7B9" />
-          <stop offset="50%" stopColor="#C8963E" />
-          <stop offset="100%" stopColor="#9B6F22" />
-        </linearGradient>
-      </defs>
-      <rect x="8" y="8" width="240" height="240" rx="58" fill={`url(#${bgId})`} stroke={`url(#${goldId})`} strokeWidth="5.5" />
-      <rect x="20" y="20" width="216" height="216" rx="48" stroke={`url(#${goldId})`} strokeOpacity="0.28" strokeWidth="1.5" />
-      {/* Bespoke Figma Mandap Archway */}
-      <path
-        d="M52 206V102C52 84 64 71 81 70C83 53 101 44 113 43C120 42 125 35 128 29C131 35 136 42 143 43C155 44 173 53 175 70C192 71 204 84 204 102V206"
-        stroke={`url(#${goldId})`}
-        strokeWidth="5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+      <img
+        src="/images/justshadi-logo.png"
+        alt=""
+        width={size}
+        height={size}
+        className="h-full w-full object-contain"
+        decoding="async"
       />
-      <path
-        d="M65 206V110C65 98 71 91 80 89C75 78 86 69 97 72C98 58 115 60 128 47C141 60 158 58 159 72C170 69 181 78 176 89C185 91 191 98 191 110V206"
-        stroke={`url(#${goldId})`}
-        strokeOpacity="0.72"
-        strokeWidth="3.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path d="M44 206H212" stroke={`url(#${goldId})`} strokeWidth="4.5" strokeLinecap="round" />
-      {/* Ceremonial Diya Flame */}
-      <path
-        d="M128 134C115 128 120 117 131 105C127 117 140 126 128 134Z"
-        fill={`url(#${goldId})`}
-      />
-      <path
-        d="M108 140H148C144 149 138 153 128 153C118 153 112 149 108 140Z"
-        stroke={`url(#${goldId})`}
-        strokeWidth="4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      {/* Sacred Lotus Petals */}
-      <path
-        d="M128 193C108 193 93 183 89 169C106 168 120 177 128 193ZM128 193C136 177 150 168 167 169C163 183 148 193 128 193Z"
-        stroke={`url(#${goldId})`}
-        strokeWidth="3.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M128 193C113 186 111 174 128 160C145 174 143 186 128 193Z"
-        fill={`url(#${goldId})`}
-        fillOpacity="0.28"
-        stroke={`url(#${goldId})`}
-        strokeWidth="3.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
+    </span>
   );
 }
 
