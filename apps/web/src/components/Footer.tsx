@@ -265,21 +265,22 @@ export function Footer() {
         </div>
       </footer>
 
-      {/* Floating Matchmaker Callback Button */}
+      {/* Floating Compact Matchmaker Dock */}
       <button
         type="button"
+        aria-label="Talk to a matchmaker"
         onClick={() => callbackDialogRef.current?.showModal()}
-        className={`spring-lift active:scale-95 no-print fixed right-4 z-30 min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-full bg-maroon-deep text-ivory text-xs sm:text-sm font-semibold border border-gold shadow-lift hover:bg-maroon hover:shadow-gold ${
-          showCookieBanner ? "bottom-[152px] sm:bottom-[120px] md:bottom-[70px]" : "bottom-16 md:bottom-5"
+        className={`spring-lift active:scale-95 no-print fixed right-4 z-30 min-h-[44px] inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-maroon-deep text-ivory text-xs font-semibold border border-gold/60 ring-1 ring-inset ring-white/10 shadow-lift hover:bg-maroon hover:border-gold ${
+          showCookieBanner ? "bottom-[152px] sm:bottom-[120px] md:bottom-[70px]" : "bottom-16 md:bottom-4"
         }`}
       >
-        <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
-          <span className="motion-safe:animate-ping absolute inline-flex h-full w-full rounded-full bg-gold-soft opacity-60" />
-          <span className="relative inline-flex rounded-full h-2 w-2 bg-gold" />
+        <PhoneCall className="w-3.5 h-3.5 text-gold-soft shrink-0" />
+        <span className="h-3.5 w-px bg-gold/35 shrink-0" aria-hidden="true" />
+        <span className="tracking-wide">Matchmaker</span>
+        <span className="relative flex h-1.5 w-1.5 shrink-0" aria-hidden="true">
+          <span className="motion-safe:animate-ping absolute inline-flex h-full w-full rounded-full bg-gold-soft opacity-65" />
+          <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-gold" />
         </span>
-        <PhoneCall className="w-4 h-4 text-gold-soft shrink-0" />
-        <span className="hidden sm:inline">Talk to a matchmaker</span>
-        <span className="sm:hidden">Advisor</span>
       </button>
 
       {/* Non-Overlapping Slim Bottom Cookie Notice Bar */}

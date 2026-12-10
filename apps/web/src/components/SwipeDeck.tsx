@@ -35,7 +35,6 @@ export function SwipeDeck({ profiles, signedIn = false }: { profiles: PublicProf
   const [history, setHistory] = useState<SwipeActionRecord[]>([]);
   const [showBreakdown, setShowBreakdown] = useState(false);
   const [stagePrompt, setStagePrompt] = useState<"none" | "stage2" | "done">("none");
-  const [oneLineNote, setOneLineNote] = useState("");
   const [syncNotice, setSyncNotice] = useState("");
 
   const x = useMotionValue(0);
@@ -53,19 +52,17 @@ export function SwipeDeck({ profiles, signedIn = false }: { profiles: PublicProf
     }
     const targetId = current.userId;
     const prevIndex = index;
-    const noteToSend = action === "RIGHT_LIKE" ? oneLineNote.trim() : "";
 
     setHistory((prev) => [...prev, { profile: current, action }]);
     setIndex((i) => i + 1);
     x.set(0);
     setShowBreakdown(false);
-    setOneLineNote("");
 
     try {
       const r = await fetch("/api/app/swipe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ targetId, action, note: noteToSend }),
+        body: JSON.stringify({ targetId, action }),
       });
       if (r.status === 401) {
         setSyncNotice("Preview mode active — sign in free to persist interests & sync with mobile app.");
@@ -271,7 +268,7 @@ export function SwipeDeck({ profiles, signedIn = false }: { profiles: PublicProf
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="font-serif text-3xl font-semibold text-white leading-none">{current.displayName}</h3>
                   {current.blueShieldVerified && (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-600/80 border border-blue-200/40 text-white text-[11px] font-bold">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-cream/95 border border-gold/55 text-maroon-deep text-[11px] font-bold shadow-sm">
                       <BlueShieldHeritageBadge size={14} /> Blue-Shield
                     </span>
                   )}
@@ -360,26 +357,17 @@ export function SwipeDeck({ profiles, signedIn = false }: { profiles: PublicProf
                 )}
               </AnimatePresence>
 
-              {/* Optional 1-line intro note & Magnetic Action Dock */}
-              <div className="pt-2 space-y-2.5" onPointerDown={(e) => e.stopPropagation()}>
-                <input
-                  value={oneLineNote}
-                  onChange={(e) => setOneLineNote(e.target.value)}
-                  placeholder="Optional 1-line warm note before swiping right..."
-                  maxLength={140}
-                  className="w-full min-h-[38px] px-3.5 rounded-full border border-maroon/15 bg-white text-xs"
-                />
-                {syncNotice && (
-                  <div className="text-[11px] text-center text-maroon-deep font-semibold">
-                    {syncNotice}{" "}
-                    {!signedIn && (
-                      <Link href="/register" className="underline text-gold-dark">Register Free</Link>
-                    )}
-                  </div>
-                )}
-              </div>
+              {/* Sync Notice & Magnetic Action Dock */}
+              {syncNotice && (
+                <div className="pt-1 text-[11px] text-center text-maroon-deep font-semibold" onPointerDown={(e) => e.stopPropagation()}>
+                  {syncNotice}{" "}
+                  {!signedIn && (
+                    <Link href="/register" className="underline text-gold-dark">Register Free</Link>
+                  )}
+                </div>
+              )}
 
-              <div className="pt-1 flex items-center justify-center gap-4" onPointerDown={(e) => e.stopPropagation()}>
+              <div className="pt-2 flex items-center justify-center gap-4" onPointerDown={(e) => e.stopPropagation()}>
                 <MagnetWrapper strength={5}>
                   <button
                     type="button"

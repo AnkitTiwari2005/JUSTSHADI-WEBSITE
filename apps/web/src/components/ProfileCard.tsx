@@ -176,7 +176,7 @@ export function ProfileCard({
                     {profile.displayName}
                   </h2>
                   {profile.blueShieldVerified && (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-500/30 border border-blue-200/40 text-blue-100 text-[11px] font-bold">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-cream/95 border border-gold/55 text-maroon-deep text-[11px] font-bold shadow-sm">
                       <BlueShieldHeritageBadge size={14} /> Blue-Shield
                     </span>
                   )}

@@ -121,7 +121,7 @@ export default async function HomePage() {
     <div className="space-y-0">
       <JsonLd data={faqJsonLd} />
       {/* 1. ARCHITECTURAL EDITORIAL HERO */}
-      <section className="relative overflow-hidden bg-ivory jali-dark pt-5 pb-20 sm:pt-6 sm:pb-24 lg:pt-6 lg:pb-28">
+      <section className="relative overflow-hidden bg-ivory jali-dark pt-4 pb-16 sm:pt-5 sm:pb-20 lg:pt-5 lg:pb-20">
         <div aria-hidden="true" className="font-dev pointer-events-none select-none hidden xl:block absolute -right-6 top-6 text-[18rem] leading-none text-maroon/[0.035]">
           शुभ
         </div>
@@ -129,14 +129,18 @@ export default async function HomePage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-8 items-center">
             {/* Left Editorial Copy & Actions */}
             <div className="lg:col-span-6 space-y-4 relative z-10">
-              <div className="inline-flex items-center gap-2.5 px-2 py-1 pr-3.5 rounded-full bg-cream border border-gold/40 shadow-sm text-xs">
-                <span className="font-dev px-2.5 py-0.5 rounded-full bg-maroon-deep text-gold-soft font-semibold">शुभ विवाह</span>
-                <span className="font-bold uppercase tracking-widest text-maroon-deep text-[11px]">
+              <div className="inline-flex items-center gap-3 text-xs">
+                <span className="w-6 h-[1.5px] bg-gold shrink-0" aria-hidden="true" />
+                <span className="font-dev text-sm font-semibold text-maroon-deep tracking-wide">
+                  शुभ विवाह
+                </span>
+                <span className="h-3.5 w-px bg-gold/65 shrink-0" aria-hidden="true" />
+                <span className="font-semibold uppercase tracking-[0.2em] text-gold-dark text-[11px]">
                   Est. {BRAND_INFO.foundedYear} · New Delhi
                 </span>
               </div>
 
-              <h1 className="font-serif text-4xl sm:text-5xl lg:text-[3.7rem] xl:text-[3.9rem] font-bold text-maroon-deep leading-[1.02] tracking-[-0.015em]">
+              <h1 className="font-serif text-4xl sm:text-5xl lg:text-[3.75rem] xl:text-[4rem] font-bold text-maroon-deep leading-[1.02] tracking-[-0.015em]">
                 Where family heritage meets{" "}
                 <em className="italic font-semibold text-gold-dark block sm:inline">verified certainty.</em>
               </h1>
@@ -150,7 +154,7 @@ export default async function HomePage() {
                 <MagnetWrapper strength={5}>
                   <Link
                     href="/register"
-                    className="btn-shimmer min-h-[46px] px-7 py-2.5 rounded-full bg-maroon-deep text-ivory font-semibold text-sm inline-flex items-center gap-2 hover:bg-maroon transition-all shadow-lift"
+                    className="btn-shimmer min-h-[48px] px-7 py-2.5 rounded-full bg-maroon-deep text-ivory font-semibold text-sm inline-flex items-center gap-2 hover:bg-maroon transition-all shadow-lift"
                   >
                     <span>Register Free · 45 Seconds</span>
                     <ArrowRight className="w-4 h-4 text-gold-soft" />
@@ -158,7 +162,7 @@ export default async function HomePage() {
                 </MagnetWrapper>
                 <Link
                   href="/app/swipe"
-                  className="active:scale-[0.98] min-h-[46px] px-6 py-2.5 rounded-full bg-cream border border-maroon/25 text-maroon-deep font-semibold text-sm inline-flex items-center gap-2 hover:border-gold transition-all"
+                  className="active:scale-[0.98] min-h-[48px] px-6 py-2.5 rounded-full bg-cream border border-maroon/25 text-maroon-deep font-semibold text-sm inline-flex items-center gap-2 hover:border-gold transition-all"
                 >
                   <SwipeDeckGlyph />
                   <span>Try Swipe Deck</span>
@@ -168,11 +172,11 @@ export default async function HomePage() {
 
             {/* Right Framed Editorial Portrait Composition */}
             <div className="lg:col-span-6 relative flex justify-center">
-              <div className="relative w-full max-w-[320px] sm:max-w-[340px] lg:max-w-[328px] xl:max-w-[344px]">
+              <div className="relative w-full max-w-[336px] sm:max-w-[360px] lg:max-w-[348px] xl:max-w-[368px]">
                 <svg
                   aria-hidden="true"
                   viewBox="0 0 200 200"
-                  className="pointer-events-none absolute -right-8 -top-8 w-40 h-40 text-gold/55 animate-spin-slow"
+                  className="pointer-events-none absolute -right-8 -top-8 w-44 h-44 text-gold/55 animate-spin-slow"
                 >
                   <circle cx="100" cy="100" r="88" fill="none" stroke="currentColor" strokeWidth="1" strokeDasharray="4 7" />
                   <circle cx="100" cy="100" r="68" fill="none" stroke="currentColor" strokeWidth="0.75" strokeOpacity="0.5" />
@@ -186,7 +190,7 @@ export default async function HomePage() {
                       alt="Indian bride and groom smiling beneath a sunlit floral mandap arch"
                       fill
                       priority
-                      sizes="(max-width: 768px) 85vw, 350px"
+                      sizes="(max-width: 768px) 88vw, 370px"
                       className="object-cover object-top"
                     />
                     <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-maroon-deep/75 via-transparent to-transparent" />
@@ -199,19 +203,19 @@ export default async function HomePage() {
                 <ScrollParallaxLayer
                   offsetPx={-12}
                   fromZero
-                  className="hidden sm:block absolute -left-11 bottom-8 z-20 w-24 aspect-[3/4] arch overflow-hidden border-4 border-cream shadow-lift -rotate-6"
+                  className="hidden sm:block absolute -left-11 bottom-8 z-20 w-[102px] aspect-[3/4] arch overflow-hidden border-4 border-cream shadow-lift -rotate-6"
                 >
                   <Image
                     src="/images/hero-story-couple.jpg"
                     alt="Happy engaged couple in sunlit sandstone courtyard"
                     loading="lazy"
                     fill
-                    sizes="105px"
+                    sizes="115px"
                     className="object-cover object-top"
                   />
                 </ScrollParallaxLayer>
 
-                <div className="absolute z-20 -right-2 sm:-right-6 top-9 animate-floaty">
+                <div className="absolute z-20 -right-2 sm:-right-6 top-10 animate-floaty">
                   <div className="flex items-center gap-2 rounded-full bg-cream px-3.5 py-1.5 shadow-lift border border-gold/40">
                     <Heart className="w-4 h-4 fill-gold text-gold shrink-0" />
                     <div>
@@ -229,7 +233,7 @@ export default async function HomePage() {
             </div>
           </div>
 
-          <div className="mt-4 lg:mt-5 relative z-20">
+          <div className="mt-4 lg:mt-4 relative z-20">
             <QuickHeroSearch />
           </div>
         </div>
