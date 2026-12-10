@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Playfair_Display, DM_Sans, Noto_Serif_Devanagari } from "next/font/google";
+import { Cormorant_Garamond, DM_Sans, Noto_Serif_Devanagari } from "next/font/google";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { MotionRoot } from "@/components/ReactBitsMotion";
@@ -10,7 +10,7 @@ import { getSiteRuntimeData } from "@/lib/profile-service";
 import { BRAND_INFO } from "@justshadi/shared";
 import "./globals.css";
 
-const playfairDisplay = Playfair_Display({
+const cormorantGaramond = Cormorant_Garamond({
   subsets: ["latin"],
   weight: ["500", "600", "700"],
   style: ["normal", "italic"],
@@ -152,7 +152,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   };
 
   return (
-    <html lang="en-IN" className={`${playfairDisplay.variable} ${dmSans.variable} ${devanagari.variable}`}>
+    <html lang="en-IN" className={`${cormorantGaramond.variable} ${dmSans.variable} ${devanagari.variable}`}>
       <body className="font-sans bg-ivory text-ink antialiased min-h-screen flex flex-col leading-[1.5]">
         <JsonLd data={globalJsonLd} />
         <MotionRoot>

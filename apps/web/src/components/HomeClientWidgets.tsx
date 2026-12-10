@@ -52,7 +52,7 @@ export function QuickHeroSearch() {
       <form
         onSubmit={onSubmit}
         data-testid="hero-quick-search"
-        className="bg-cream border border-gold/45 rounded-2xl sm:rounded-3xl p-3.5 sm:px-5 sm:py-4 shadow-lift space-y-2.5"
+        className="bg-cream border border-gold/45 rounded-2xl sm:rounded-3xl p-3 sm:px-4 sm:py-3 shadow-lift space-y-1.5"
       >
         <div className="flex flex-col lg:flex-row lg:items-end gap-3 lg:gap-4">
           {/* Gender Toggle Group with spring layoutId capsule */}

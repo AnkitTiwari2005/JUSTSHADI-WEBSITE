@@ -172,7 +172,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
     <>
       {/* Top Heritage Utility Strip */}
       <div className="bg-maroon-deep text-ivory/90 text-xs border-b border-gold/25">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex items-center justify-between gap-3">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-1.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 truncate">
             <ShieldCheck className="w-3.5 h-3.5 text-gold shrink-0" />
             <span className="truncate">
@@ -202,7 +202,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
 
       {/* Main Sticky Header */}
       <header className="sticky top-0 z-40 sticky-header-scroll bg-ivory/95 backdrop-blur-xl border-b border-maroon/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 sm:h-[72px] flex items-center justify-between gap-3 relative">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 sm:h-[60px] flex items-center justify-between gap-3 relative">
           <Link href="/" className="group flex items-center gap-2.5 shrink-0">
             <BrandLogoMark />
             <div className="leading-none">

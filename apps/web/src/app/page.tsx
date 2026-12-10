@@ -2,7 +2,7 @@ import React from "react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { Heart, Lock, Users, ArrowRight, Smartphone } from "lucide-react";
+import { Heart, ArrowRight, Smartphone } from "lucide-react";
 import { CONCIERGE_SERVICES, MEMBERSHIP_PLANS, BRAND_INFO } from "@justshadi/shared";
 import { getDirectoryProfiles, getSiteRuntimeData } from "@/lib/profile-service";
 import { getSessionContext } from "@/lib/auth";
@@ -121,36 +121,36 @@ export default async function HomePage() {
     <div className="space-y-0">
       <JsonLd data={faqJsonLd} />
       {/* 1. ARCHITECTURAL EDITORIAL HERO */}
-      <section className="relative overflow-hidden bg-ivory jali-dark pt-10 pb-14 sm:pt-14 sm:pb-16 lg:pt-16 lg:pb-20">
-        <div aria-hidden="true" className="font-dev pointer-events-none select-none hidden xl:block absolute -right-6 top-8 text-[19rem] leading-none text-maroon/[0.035]">
+      <section className="relative overflow-hidden bg-ivory jali-dark pt-3.5 pb-6 sm:pt-4 sm:pb-8 lg:pt-4 lg:pb-8">
+        <div aria-hidden="true" className="font-dev pointer-events-none select-none hidden xl:block absolute -right-6 top-6 text-[17rem] leading-none text-maroon/[0.035]">
           शुभ
         </div>
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-8 items-center">
             {/* Left Editorial Copy & Actions */}
-            <div className="lg:col-span-6 space-y-6 relative z-10">
-              <div className="inline-flex items-center gap-2.5 px-2 py-1.5 pr-4 rounded-full bg-cream border border-gold/40 shadow-sm text-xs">
-                <span className="font-dev px-3 py-1 rounded-full bg-maroon-deep text-gold-soft font-semibold">शुभ विवाह</span>
+            <div className="lg:col-span-6 space-y-3 relative z-10">
+              <div className="inline-flex items-center gap-2.5 px-2 py-1 pr-3.5 rounded-full bg-cream border border-gold/40 shadow-sm text-xs">
+                <span className="font-dev px-2.5 py-0.5 rounded-full bg-maroon-deep text-gold-soft font-semibold">शुभ विवाह</span>
                 <span className="font-bold uppercase tracking-widest text-maroon-deep text-[11px]">
                   Est. {BRAND_INFO.foundedYear} · New Delhi
                 </span>
               </div>
 
-              <h1 className="font-serif text-4xl sm:text-6xl lg:text-[4.25rem] font-semibold text-maroon-deep leading-[1.05] tracking-[-0.02em]">
+              <h1 className="font-serif text-4xl sm:text-5xl lg:text-[3.7rem] xl:text-[3.9rem] font-bold text-maroon-deep leading-[1.02] tracking-[-0.015em]">
                 Where family heritage meets{" "}
-                <em className="italic font-medium text-gold-dark block sm:inline">verified certainty.</em>
+                <em className="italic font-semibold text-gold-dark block sm:inline">verified certainty.</em>
               </h1>
 
-              <p className="text-base sm:text-lg text-ink-muted max-w-xl leading-relaxed">
+              <p className="text-sm sm:text-base text-ink-muted max-w-xl leading-relaxed">
                 India&apos;s family-first matrimony house — Blue-Shield ID verified profiles, Pandit-guided bilingual{" "}
                 <strong className="text-maroon-deep">36-Guna Kundlis</strong>, Own &amp; Maternal Gotra exclusion, and progressive privacy controls built with dignity.
               </p>
 
-              <div className="flex flex-wrap items-center gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-3 !mt-2.5">
                 <MagnetWrapper strength={5}>
                   <Link
                     href="/register"
-                    className="btn-shimmer min-h-[48px] px-7 py-3 rounded-full bg-maroon-deep text-ivory font-semibold text-sm inline-flex items-center gap-2 hover:bg-maroon transition-all shadow-lift"
+                    className="btn-shimmer min-h-[44px] px-7 py-2.5 rounded-full bg-maroon-deep text-ivory font-semibold text-sm inline-flex items-center gap-2 hover:bg-maroon transition-all shadow-lift"
                   >
                     <span>Register Free · 45 Seconds</span>
                     <ArrowRight className="w-4 h-4 text-gold-soft" />
@@ -158,93 +158,78 @@ export default async function HomePage() {
                 </MagnetWrapper>
                 <Link
                   href="/app/swipe"
-                  className="active:scale-[0.98] min-h-[48px] px-6 py-3 rounded-full bg-cream border border-maroon/25 text-maroon-deep font-semibold text-sm inline-flex items-center gap-2 hover:border-gold transition-all"
+                  className="active:scale-[0.98] min-h-[44px] px-6 py-2.5 rounded-full bg-cream border border-maroon/25 text-maroon-deep font-semibold text-sm inline-flex items-center gap-2 hover:border-gold transition-all"
                 >
                   <SwipeDeckGlyph />
                   <span>Try Swipe Deck</span>
                 </Link>
               </div>
-
-              <div className="flex flex-wrap gap-2.5 pt-2 text-xs font-semibold text-ink">
-                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-cream border border-maroon/12">
-                  <BlueShieldHeritageBadge size={15} />
-                  <span>ID &amp; OTP Verified</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-cream border border-maroon/12">
-                  <Lock className="w-3.5 h-3.5 text-gold-dark shrink-0" />
-                  <span>Watermarked Photos</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-cream border border-maroon/12">
-                  <Users className="w-3.5 h-3.5 text-gold-dark shrink-0" />
-                  <span>Family Mode Co-Login</span>
-                </span>
-              </div>
             </div>
 
             {/* Right Framed Editorial Portrait Composition */}
             <div className="lg:col-span-6 relative flex justify-center">
-              <div className="relative w-full max-w-[360px] sm:max-w-[390px]">
+              <div className="relative w-full max-w-[295px] sm:max-w-[315px] lg:max-w-[296px] xl:max-w-[310px]">
                 <svg
                   aria-hidden="true"
                   viewBox="0 0 200 200"
-                  className="pointer-events-none absolute -right-8 -top-8 w-44 h-44 text-gold/55 animate-spin-slow"
+                  className="pointer-events-none absolute -right-7 -top-7 w-36 h-36 text-gold/55 animate-spin-slow"
                 >
                   <circle cx="100" cy="100" r="88" fill="none" stroke="currentColor" strokeWidth="1" strokeDasharray="4 7" />
                   <circle cx="100" cy="100" r="68" fill="none" stroke="currentColor" strokeWidth="0.75" strokeOpacity="0.5" />
                 </svg>
 
                 <div className="relative z-10">
-                  <div className="absolute -inset-2.5 arch border border-gold/45 pointer-events-none" aria-hidden="true" />
-                  <div className="arch relative aspect-[3/4] overflow-hidden shadow-lift border-4 border-cream bg-ivory-deep">
+                  <div className="absolute -inset-2 arch border border-gold/45 pointer-events-none" aria-hidden="true" />
+                  <div className="arch relative aspect-[4/5] overflow-hidden shadow-lift border-4 border-cream bg-ivory-deep">
                     <Image
                       src="/images/hero-mandap.jpg"
                       alt="Indian bride and groom smiling beneath a sunlit floral mandap arch"
                       fill
                       priority
-                      sizes="(max-width: 768px) 90vw, 390px"
+                      sizes="(max-width: 768px) 85vw, 320px"
                       className="object-cover object-top"
                     />
-                    <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-maroon-deep/75 via-transparent to-transparent" />
-                    <div className="font-dev absolute bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap px-4 py-1.5 rounded-full bg-ivory/95 text-maroon-deep text-xs font-semibold shadow-card backdrop-blur">
+                    <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-maroon-deep/75 via-transparent to-transparent" />
+                    <div className="font-dev absolute bottom-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap px-3.5 py-1 rounded-full bg-ivory/95 text-maroon-deep text-xs font-semibold shadow-card backdrop-blur">
                       सा वरदा · सः पत्नी · सौभाग्यम्
                     </div>
                   </div>
                 </div>
 
                 <ScrollParallaxLayer
-                  offsetPx={-14}
+                  offsetPx={-10}
                   fromZero
-                  className="hidden sm:block absolute -left-12 bottom-10 z-20 w-28 aspect-[3/4] arch overflow-hidden border-4 border-cream shadow-lift -rotate-6"
+                  className="hidden sm:block absolute -left-9 bottom-7 z-20 w-[88px] aspect-[3/4] arch overflow-hidden border-4 border-cream shadow-lift -rotate-6"
                 >
                   <Image
                     src="/images/hero-story-couple.jpg"
                     alt="Happy engaged couple in sunlit sandstone courtyard"
                     loading="lazy"
                     fill
-                    sizes="120px"
+                    sizes="100px"
                     className="object-cover object-top"
                   />
                 </ScrollParallaxLayer>
 
-                <div className="absolute z-20 -right-2 sm:-right-6 top-12 animate-floaty">
-                  <div className="flex items-center gap-2 rounded-full bg-cream px-4 py-2 shadow-lift border border-gold/40">
+                <div className="absolute z-20 -right-2 sm:-right-6 top-7 animate-floaty">
+                  <div className="flex items-center gap-2 rounded-full bg-cream px-3.5 py-1.5 shadow-lift border border-gold/40">
                     <Heart className="w-4 h-4 fill-gold text-gold shrink-0" />
                     <div>
-                      <div className="font-serif text-lg font-bold leading-none text-maroon-deep tabular-nums">94%</div>
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">6-Matrix Fit</div>
+                      <div className="font-serif text-base font-bold leading-none text-maroon-deep tabular-nums">94%</div>
+                      <div className="text-[9px] font-bold uppercase tracking-wider text-ink-muted">6-Matrix Fit</div>
                     </div>
                   </div>
                 </div>
 
-                <div className="hidden sm:flex absolute z-20 -right-4 bottom-24 items-center gap-2 rounded-full bg-cream px-3.5 py-2 shadow-lift border border-maroon/12">
-                  <BlueShieldHeritageBadge size={16} />
+                <div className="hidden sm:flex absolute z-20 -right-4 bottom-14 items-center gap-2 rounded-full bg-cream px-3 py-1.5 shadow-lift border border-maroon/12">
+                  <BlueShieldHeritageBadge size={15} />
                   <span className="text-[11px] font-bold text-maroon-deep">Blue-Shield ID</span>
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="mt-10 lg:mt-12 relative z-20">
+          <div className="mt-3.5 lg:mt-4 relative z-20">
             <QuickHeroSearch />
           </div>
         </div>
