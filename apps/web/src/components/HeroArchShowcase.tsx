@@ -72,32 +72,37 @@ export function HeroArchShowcase() {
   const reduceMotion = useReducedMotion();
   const [activeIdx, setActiveIdx] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [hovered, setHovered] = useState(false);
+  const [pageVisible, setPageVisible] = useState(true);
 
   const active = TRADITION_SLIDES[activeIdx] ?? FIRST_SLIDE;
   const nextIdx = (activeIdx + 1) % TRADITION_SLIDES.length;
   const upcoming = TRADITION_SLIDES[nextIdx] ?? FIRST_SLIDE;
 
-  const isAutoPlaying = !reduceMotion && !paused && !hovered;
+  const isAutoPlaying = !reduceMotion && !paused && pageVisible;
+
+  useEffect(() => {
+    function handleVisibility() {
+      setPageVisible(document.visibilityState !== "hidden");
+    }
+    handleVisibility();
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => document.removeEventListener("visibilitychange", handleVisibility);
+  }, []);
 
   useEffect(() => {
     if (!isAutoPlaying) return;
-    const timer = window.setInterval(() => {
+    const timer = window.setTimeout(() => {
       setActiveIdx((i) => (i + 1) % TRADITION_SLIDES.length);
     }, SLIDE_DURATION_MS);
-    return () => window.clearInterval(timer);
-  }, [isAutoPlaying]);
+    return () => window.clearTimeout(timer);
+  }, [activeIdx, isAutoPlaying]);
 
   function handleAdvance() {
     setActiveIdx((i) => (i + 1) % TRADITION_SLIDES.length);
   }
 
   return (
-    <div
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      className="relative w-full max-w-[336px] sm:max-w-[360px] lg:max-w-[348px] xl:max-w-[368px] select-none"
-    >
+    <div className="relative w-full max-w-[336px] sm:max-w-[360px] lg:max-w-[348px] xl:max-w-[368px] select-none">
       {/* Background Dotted Orbital Mandala Ring */}
       <svg
         aria-hidden="true"
@@ -169,20 +174,17 @@ export function HeroArchShowcase() {
           <div className="absolute inset-x-3 bottom-3 z-20 flex flex-col items-center gap-1.5">
             {/* Active Tradition Pill */}
             <div className="inline-flex items-center gap-2 max-w-full px-3.5 py-1.5 rounded-full bg-ivory/95 text-maroon-deep shadow-card backdrop-blur-md border border-gold/35">
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.span
-                  key={active.id}
-                  initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
-                  transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                  className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide truncate"
-                >
-                  <span className="text-maroon-deep">{active.tradition}</span>
-                  <span className="text-gold-dark" aria-hidden="true">·</span>
-                  <span className="font-dev font-semibold text-gold-dark">{active.blessing}</span>
-                </motion.span>
-              </AnimatePresence>
+              <motion.span
+                key={active.id}
+                initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide truncate"
+              >
+                <span className="text-maroon-deep">{active.tradition}</span>
+                <span className="text-gold-dark" aria-hidden="true">·</span>
+                <span className="font-dev font-semibold text-gold-dark">{active.blessing}</span>
+              </motion.span>
 
               <span className="h-3 w-px bg-maroon/15 shrink-0" aria-hidden="true" />
               <button
@@ -248,25 +250,22 @@ export function HeroArchShowcase() {
           aria-label={`Next tradition preview: ${upcoming.tradition}`}
           className="group relative block w-[102px] aspect-[3/4] arch overflow-hidden border-4 border-cream shadow-lift -rotate-6 bg-ivory-deep cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold"
         >
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={upcoming.id}
-              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 1.05 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
-              transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-              className="absolute inset-0"
-            >
-              <Image
-                src={upcoming.src}
-                alt=""
-                loading="lazy"
-                fill
-                sizes="115px"
-                className={`object-cover ${upcoming.objectPos}`}
-              />
-            </motion.div>
-          </AnimatePresence>
+          <motion.div
+            key={upcoming.id}
+            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 1.05 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute inset-0"
+          >
+            <Image
+              src={upcoming.src}
+              alt=""
+              loading="eager"
+              fill
+              sizes="115px"
+              className={`object-cover ${upcoming.objectPos}`}
+            />
+          </motion.div>
           <div className="absolute inset-x-0 bottom-0 h-11 bg-gradient-to-t from-maroon-deep/85 via-maroon-deep/35 to-transparent" />
           <span className="absolute inset-x-1.5 bottom-1.5 inline-flex items-center justify-center gap-0.5 text-[9px] font-bold uppercase tracking-wider text-gold-soft">
             <span>Next</span>
