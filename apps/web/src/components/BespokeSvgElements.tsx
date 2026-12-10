@@ -774,10 +774,11 @@ export function SacredWeddingRingsEmblem({
 /**
  * Figma-crafted Royal Bridal Toran Arch Garland Ornament (Scroll Draw-On)
  */
-export function RoyalToranArchBanner({ className = "w-72 sm:w-96 h-auto" }: { className?: string }) {
+export function RoyalToranArchBanner({ className = "w-64 sm:w-80 h-auto shrink-0" }: { className?: string }) {
   return (
-    <div aria-hidden="true" className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-center">
-      <svg viewBox="0 0 512 128" fill="none" className={className}>
+    <div aria-hidden="true" className="w-full flex items-center gap-4">
+      <div className="h-px flex-1 bg-gradient-to-r from-transparent via-gold/35 to-gold/65" />
+      <svg viewBox="8 8 496 108" fill="none" className={className}>
         <motion.path
           d="M12 34C78 8 154 12 222 31C244.7 37.7 267.3 37.7 290 31C358 12 434 8 500 34"
           stroke="#C8963E"
@@ -831,6 +832,107 @@ export function RoyalToranArchBanner({ className = "w-72 sm:w-96 h-auto" }: { cl
         <path d="M256 48C244 56 247 63 256 67C265 63 268 56 256 48Z" fill="#2D0812" stroke="#C8963E" strokeWidth="1.2" />
         <path d="M256 113C247 107 250 100 256 95C262 100 265 107 256 113Z" fill="#2D0812" stroke="#C8963E" strokeWidth="1.1" />
       </svg>
+      <div className="h-px flex-1 bg-gradient-to-l from-transparent via-gold/35 to-gold/65" />
+    </div>
+  );
+}
+
+/**
+ * Tailored Vector & Micro-UI Graphics Matching Each "How It Works" Step
+ */
+export function StepWorkflowGraphic({ step }: { step: "01" | "02" | "03" }) {
+  return (
+    <div
+      aria-hidden="true"
+      className="relative aspect-[16/10] w-full rounded-2xl overflow-hidden border border-gold/45 bg-cream jali-dark p-4 flex flex-col justify-between shadow-sm transition-colors duration-300 group-hover:border-gold"
+    >
+      {step === "01" && (
+        <>
+          <div className="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-gold-dark">
+            <span>Stage 0 · 7 Basics</span>
+            <span className="px-2 py-0.5 rounded-full bg-maroon-deep text-gold-soft tabular-nums">45 sec</span>
+          </div>
+          <div className="space-y-2 my-auto py-1">
+            <div className="h-1.5 w-full rounded-full bg-ivory-deep overflow-hidden">
+              <motion.div
+                initial={{ scaleX: 0.15 }}
+                whileInView={{ scaleX: 1 }}
+                viewport={{ once: true, amount: 0.35 }}
+                transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
+                style={{ transformOrigin: "left" }}
+                className="h-full w-full rounded-full bg-gradient-to-r from-maroon to-gold"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 text-[10px] font-semibold text-maroon-deep">
+              {["Profile For ✓", "Age & City ✓", "Community ✓", "Password ✓"].map((chip) => (
+                <span key={chip} className="px-2 py-1 rounded-lg bg-ivory-deep border border-gold/30 truncate">
+                  {chip}
+                </span>
+              ))}
+            </div>
+          </div>
+          <div className="flex items-center justify-between text-[9px] font-medium text-ink-muted pt-1.5 border-t border-maroon/10">
+            <span>Gotra · Kundli · Chat</span>
+            <span className="text-gold-dark font-semibold">Opens on demand</span>
+          </div>
+        </>
+      )}
+
+      {step === "02" && (
+        <>
+          <div className="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-gold-dark">
+            <span>Auto-Gate Filters</span>
+            <span className="text-emerald-800 font-bold">OTP + ID</span>
+          </div>
+          <div className="flex items-center gap-3 my-auto py-1">
+            <div className="relative w-14 h-14 rounded-2xl bg-maroon-deep border border-gold/55 flex items-center justify-center shrink-0 shadow-sm">
+              <BlueShieldHeritageBadge size={30} />
+            </div>
+            <div className="flex-1 flex flex-wrap gap-1.5 text-[10px] font-semibold">
+              <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800">
+                ✓ Mobile OTP
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-ivory-deep border border-maroon/15 text-maroon-deep">
+                × Own Gotra
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-ivory-deep border border-maroon/15 text-maroon-deep">
+                × Mama Gotra
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-ivory-deep border border-gold/40 text-gold-dark">
+                Pure Veg Guard
+              </span>
+            </div>
+          </div>
+          <div className="flex items-center justify-between text-[9px] font-medium text-ink-muted pt-1.5 border-t border-maroon/10">
+            <span>Rohini Verification Desk</span>
+            <span className="text-maroon-deep font-semibold">EXIF Stripped</span>
+          </div>
+        </>
+      )}
+
+      {step === "03" && (
+        <>
+          <div className="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-gold-dark">
+            <span>6-Matrix &amp; Jyotish</span>
+            <span className="font-dev text-maroon-deep">EN · हिंदी</span>
+          </div>
+          <div className="flex items-center justify-around gap-2 my-auto py-1">
+            <div className="flex flex-col items-center gap-1">
+              <SixMatrixRadarSeal size={54} />
+              <span className="text-[9px] font-semibold text-ink-muted">100-Pt Fit</span>
+            </div>
+            <div className="h-10 w-px bg-maroon/12" />
+            <div className="flex flex-col items-center gap-1">
+              <CompatibilityFitArc value={29} max={36} label="Gunas" size={54} />
+              <span className="text-[9px] font-semibold text-ink-muted">36 Ashtakoot</span>
+            </div>
+          </div>
+          <div className="flex items-center justify-between text-[9px] font-semibold text-maroon-deep pt-1.5 border-t border-maroon/10">
+            <span>Candidate ↔ Guardian</span>
+            <span className="text-gold-dark">Family Mode Synced</span>
+          </div>
+        </>
+      )}
     </div>
   );
 }

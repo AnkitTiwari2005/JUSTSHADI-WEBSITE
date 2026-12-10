@@ -19,7 +19,6 @@ import {
   ArchitecturalHairline,
   TiltedCard,
   MagnetWrapper,
-  CountUpMetric,
   SpotlightCard,
   RevealInView,
   MarqueeStrip,
@@ -37,6 +36,7 @@ import {
   SacredWeddingRingsEmblem,
   SixMatrixRadarSeal,
   StepTriptychEmblem,
+  StepWorkflowGraphic,
   SwipeDeckGlyph,
   VedicMandalaMedallion,
 } from "@/components/BespokeSvgElements";
@@ -138,9 +138,9 @@ export default async function HomePage() {
                 </span>
               </div>
 
-              <h1 className="font-serif text-4xl sm:text-6xl lg:text-[4.25rem] font-bold text-maroon-deep leading-[1.03] tracking-tight">
+              <h1 className="font-serif text-4xl sm:text-6xl lg:text-[4.25rem] font-semibold text-maroon-deep leading-[1.05] tracking-[-0.02em]">
                 Where family heritage meets{" "}
-                <em className="italic font-semibold text-gold-dark block sm:inline">verified certainty.</em>
+                <em className="italic font-medium text-gold-dark block sm:inline">verified certainty.</em>
               </h1>
 
               <p className="text-base sm:text-lg text-ink-muted max-w-xl leading-relaxed">
@@ -255,43 +255,41 @@ export default async function HomePage() {
       {/* 2. ROYAL MARQUEE TICKER (WCAG 2.2.2 Pause Control) */}
       <MarqueeStrip items={MARQUEE_ITEMS} />
 
-      {/* 3. QUIET ARCHITECTURAL PROOF LEDGER (Divide-X Hairline Columns + CountUp) */}
+      {/* 3. QUIET ARCHITECTURAL PROOF LEDGER (Divide-X Hairline Columns) */}
       <section className="py-10 bg-ivory-deep border-b border-maroon/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-6">
           <ArchitecturalHairline />
           <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-maroon/12">
-            <div className="py-3 lg:py-1 lg:pr-6">
-              <div className="font-serif text-3xl sm:text-4xl font-semibold text-maroon-deep">
-                <CountUpMetric target={20} suffix="+ Years" />
-              </div>
-              <p className="text-xs text-ink-muted mt-1 leading-relaxed">
-                Est. 2005 · Bhagyodya Matrimonial &amp; Astrology Centre, Rohini
-              </p>
-            </div>
-            <div className="py-3 lg:py-1 lg:px-6">
-              <div className="font-serif text-3xl sm:text-4xl font-semibold text-maroon-deep">
-                <CountUpMetric target={86} suffix=" Portals" />
-              </div>
-              <p className="text-xs text-ink-muted mt-1 leading-relaxed">
-                Indexed communities, NCR cities, professions &amp; NRI corridors
-              </p>
-            </div>
-            <div className="py-3 lg:py-1 lg:px-6">
-              <div className="font-serif text-3xl sm:text-4xl font-semibold text-maroon-deep">
-                <CountUpMetric target={6} suffix="-Matrix Fit" />
-              </div>
-              <p className="text-xs text-ink-muted mt-1 leading-relaxed">
-                Culture, Physical, Geo, Career, Lifestyle &amp; 36-Guna Astro
-              </p>
-            </div>
-            <div className="py-3 lg:py-1 lg:pl-6">
-              <div className="font-serif text-3xl sm:text-4xl font-semibold text-maroon-deep">
-                Zero Exposure
-              </div>
-              <p className="text-xs text-ink-muted mt-1 leading-relaxed">
-                Watermarked portraits &amp; family-gated employer/contact data
-              </p>
-            </div>
+            {[
+              {
+                title: "20+ Years",
+                desc: "Est. 2005 · Bhagyodya Matrimonial & Astrology Centre, Rohini",
+                pad: "lg:pr-6",
+              },
+              {
+                title: "86 Portals",
+                desc: "Indexed communities, NCR cities, professions & NRI corridors",
+                pad: "lg:px-6",
+              },
+              {
+                title: "6-Matrix Fit",
+                desc: "Culture, Physical, Geo, Career, Lifestyle & 36-Guna Astro",
+                pad: "lg:px-6",
+              },
+              {
+                title: "Zero Exposure",
+                desc: "Watermarked portraits & family-gated employer/contact data",
+                pad: "lg:pl-6",
+              },
+            ].map((item, idx) => (
+              <RevealInView key={item.title} delay={idx * 0.06} className={`py-3 lg:py-1 ${item.pad}`}>
+                <div className="w-7 h-[2px] rounded-full bg-gold/70 mb-2.5" aria-hidden="true" />
+                <div className="font-serif text-3xl sm:text-4xl font-semibold text-maroon-deep tabular-nums">
+                  {item.title}
+                </div>
+                <p className="text-xs text-ink-muted mt-1.5 leading-relaxed">{item.desc}</p>
+              </RevealInView>
+            ))}
           </div>
         </div>
       </section>
@@ -373,22 +371,16 @@ export default async function HomePage() {
             {[
               {
                 num: "01" as const,
-                image: "/images/step-01-register.jpg",
-                alt: "Handmade ivory matrimonial journal, brass fountain pen, and cardamom chai in morning sunlight",
                 title: "Register in 45 Seconds",
                 body: "Start with 7 core details instead of an exhausting 50-field form. Deeper details open only when you use Kundli, Gotra, or verified chat.",
               },
               {
                 num: "02" as const,
-                image: "/images/step-02-verify.jpg",
-                alt: "Embossed cotton family card fastened with a glowing sapphire-gold Blue-Shield seal beside twin rings",
                 title: "Verify & Filter Automatically",
                 body: "Confirm your mobile via OTP and encrypted ID. Set Own/Maternal Gotra rules, physical preferences, and diet boundaries in one step.",
               },
               {
                 num: "03" as const,
-                image: "/images/hero-story-couple.jpg",
-                alt: "Warm engaged Indian couple smiling together in a sunlit sandstone courtyard",
                 title: "Match, Co-Manage & Meet",
                 body: "Swipe or filter across 6 matrices, inspect 36-Guna Ashtakoot scores in Hindi or English, and involve parents cleanly via Family Mode.",
               },
@@ -405,17 +397,7 @@ export default async function HomePage() {
                     </div>
                     <StepTriptychEmblem step={step.num} />
                   </div>
-                  <div className="relative aspect-[16/10] rounded-2xl overflow-hidden border border-gold/40 bg-ivory-deep shadow-sm">
-                    <Image
-                      src={step.image}
-                      alt={step.alt}
-                      fill
-                      sizes="(max-width: 768px) 92vw, 380px"
-                      className={`object-cover transition-transform duration-500 group-hover:scale-[1.03] ${
-                        step.num === "03" ? "object-top" : "object-center"
-                      }`}
-                    />
-                  </div>
+                  <StepWorkflowGraphic step={step.num} />
                 </div>
                 <div className="space-y-2">
                   <h3 className="font-serif text-2xl font-semibold text-maroon-deep">{step.title}</h3>
@@ -580,7 +562,7 @@ export default async function HomePage() {
       </section>
 
       {/* 10. CONCIERGE FAMILY LIFESTYLE + MEMBERSHIP MATRIX */}
-      <section className="py-16 sm:py-20 bg-ivory-deep border-t border-maroon/10">
+      <section className="pt-14 pb-10 sm:pt-16 sm:pb-12 bg-ivory-deep border-t border-maroon/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-12">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-5 space-y-5">
@@ -699,9 +681,9 @@ export default async function HomePage() {
       </section>
 
       {/* 11. BLESSED UNIONS & COUPLE STORIES VISUAL SHOWCASE */}
-      <section className="py-16 sm:py-20 bg-ivory border-t border-maroon/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-8">
-          <RoyalToranArchBanner className="w-72 sm:w-96 h-auto" />
+      <section className="pt-8 pb-14 sm:pt-10 sm:pb-16 bg-ivory border-t border-maroon/10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-5">
+          <RoyalToranArchBanner />
           <RevealInView className="bg-cream border border-gold/40 rounded-3xl p-6 sm:p-10 shadow-card grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-6 relative aspect-[16/10] rounded-2xl overflow-hidden border border-gold/45 shadow-sm">
               <Image
@@ -746,9 +728,9 @@ export default async function HomePage() {
       </section>
 
       {/* 12. FAQ SECTION */}
-      <section className="py-14 sm:py-20 bg-ivory-deep border-t border-maroon/10">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-7">
-          <KalashCalligraphyDivider className="pb-2" />
+      <section className="pt-10 pb-16 sm:pt-12 sm:pb-20 bg-ivory-deep border-t border-maroon/10">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-5">
+          <KalashCalligraphyDivider className="py-1" />
           <div className="text-center space-y-2">
             <div className="flex justify-center">
               <MangalKalashEmblem size={30} />

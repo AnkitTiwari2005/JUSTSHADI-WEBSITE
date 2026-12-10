@@ -26,9 +26,9 @@ const config: Config = {
         },
       },
       fontFamily: {
-        serif: ["var(--font-fraunces)", "Georgia", "serif"],
+        serif: ["var(--font-serif-display)", "Georgia", "serif"],
         sans: ["var(--font-dm-sans)", "system-ui", "sans-serif"],
-        dev: ["var(--font-devanagari)", "var(--font-fraunces)", "serif"],
+        dev: ["var(--font-devanagari)", "var(--font-serif-display)", "serif"],
       },
       boxShadow: {
         card: "0 12px 32px -14px rgba(45, 8, 18, 0.11)",

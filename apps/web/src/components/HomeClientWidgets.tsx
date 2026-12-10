@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
@@ -12,6 +11,7 @@ import { ProfileCard } from "@/components/ProfileCard";
 import { MagnetWrapper } from "@/components/ReactBitsMotion";
 import {
   BlueShieldHeritageBadge,
+  CompatibilityFitArc,
   VedicMandalaMedallion,
 } from "@/components/BespokeSvgElements";
 
@@ -444,12 +444,7 @@ export function FaqAccordion({ faqs }: { faqs: { q: string; a: string }[] }) {
         const isOpen = openIdx === idx;
         const panelId = `faq-panel-${idx}`;
         return (
-          <div
-            key={item.q}
-            className={`py-4 sm:py-5 pl-3 transition-colors duration-200 border-l-2 ${
-              isOpen ? "border-gold" : "border-transparent"
-            }`}
-          >
+          <div key={item.q} className="py-4 sm:py-5">
             <h3 className="m-0">
               <button
                 type="button"
@@ -489,22 +484,28 @@ export function FaqAccordion({ faqs }: { faqs: { q: string; a: string }[] }) {
 
 const APP_MINI_CARDS = [
   {
+    initial: "A",
     name: "Anika G., 26",
-    meta: "5'5\" · New Delhi · 30/36 Gunas",
+    meta: "5'5\" · New Delhi · Gotra Cleared",
+    gunas: 30,
+    fitPct: 94,
     fit: "94% Fit",
-    photo: "/images/profile-anika.jpg",
   },
   {
+    initial: "R",
     name: "Dr. Rashi M., 27",
     meta: "5'4\" · Gurugram · MD Medicine",
+    gunas: 29,
+    fitPct: 91,
     fit: "91% Fit",
-    photo: "/images/profile-rashi.jpg",
   },
   {
+    initial: "N",
     name: "Niharika J., 26",
     meta: "5'6\" · Jaipur · Pure Veg · Jain",
+    gunas: 28,
+    fitPct: 89,
     fit: "89% Fit",
-    photo: "/images/profile-niharika.jpg",
   },
 ] as const;
 
@@ -524,8 +525,8 @@ export function PocketCompanionPreview() {
 
   return (
     <div className="rounded-3xl bg-maroon-deep text-ivory p-4 sm:p-5 border border-gold/40 shadow-lift flex flex-col sm:flex-row items-center gap-4">
-      <div className="w-[180px] shrink-0 rounded-[26px] bg-ivory text-ink border-[3px] border-gold/65 p-2 shadow-card">
-        <div className="flex items-center justify-between px-1.5 pb-1.5 text-[9px] font-bold uppercase tracking-wider text-maroon-deep">
+      <div className="w-[186px] shrink-0 rounded-[26px] bg-ivory text-ink border-[3px] border-gold/65 p-2.5 shadow-card">
+        <div className="flex items-center justify-between px-1 pb-2 text-[9px] font-bold uppercase tracking-wider text-maroon-deep">
           <span>JustShadi App</span>
           <span className="inline-flex items-center gap-1 text-gold-dark">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" /> Live
@@ -538,27 +539,28 @@ export function PocketCompanionPreview() {
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0.4, scale: 0.96 }}
             transition={{ duration: 0.22 }}
-            className="space-y-1.5"
+            className="space-y-2 rounded-2xl bg-cream border border-gold/35 p-2.5"
           >
-            <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-ivory-deep">
-              <Image
-                src={current.photo}
-                alt={`${current.name} mobile app preview portrait`}
-                fill
-                sizes="170px"
-                className="object-cover object-top"
-              />
+            <div className="flex items-center justify-between gap-2">
+              <div className="w-9 h-9 rounded-full bg-maroon-deep text-gold-soft border border-gold/60 flex items-center justify-center font-serif font-bold text-sm shrink-0">
+                {current.initial}
+              </div>
+              <CompatibilityFitArc value={current.fitPct} max={100} label="Fit" size={44} />
             </div>
-            <div className="px-1">
+            <div>
               <div className="flex items-center justify-between gap-1">
                 <span className="font-serif text-xs font-bold text-maroon-deep truncate">{current.name}</span>
                 <BlueShieldHeritageBadge size={12} />
               </div>
-              <div className="text-[9px] text-ink-muted truncate">{current.meta}</div>
+              <div className="text-[9px] text-ink-muted truncate mt-0.5">{current.meta}</div>
+            </div>
+            <div className="flex items-center justify-between pt-1 border-t border-maroon/10 text-[9px] font-semibold text-maroon-deep">
+              <span>Ashtakoot</span>
+              <span className="tabular-nums text-gold-dark">{current.gunas} / 36</span>
             </div>
           </motion.div>
         </AnimatePresence>
-        <div className="mt-2 flex items-center justify-between gap-1.5 px-1">
+        <div className="mt-2.5 flex items-center justify-between gap-1.5 px-0.5">
           <button
             type="button"
             aria-label="Preview pass action on app"
