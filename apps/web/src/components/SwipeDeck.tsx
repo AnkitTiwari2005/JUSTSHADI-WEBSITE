@@ -8,7 +8,6 @@ import {
   Heart,
   X,
   RotateCcw,
-  ShieldCheck,
   MapPin,
   Briefcase,
   GraduationCap,
@@ -19,6 +18,11 @@ import {
 import type { PublicProfileCardDTO } from "@/lib/demo-profiles";
 import { MagnetWrapper } from "@/components/ReactBitsMotion";
 import { useToast } from "@/components/ToastProvider";
+import {
+  BlueShieldHeritageBadge,
+  CompatibilityFitArc,
+  MandapCrestLogo,
+} from "@/components/BespokeSvgElements";
 
 interface SwipeActionRecord {
   profile: PublicProfileCardDTO;
@@ -129,7 +133,7 @@ export function SwipeDeck({ profiles, signedIn = false }: { profiles: PublicProf
         animate={{ opacity: 1, scale: 1 }}
         className="bg-cream border border-gold/40 rounded-3xl p-8 text-center max-w-lg mx-auto shadow-lift"
       >
-        <Heart className="w-8 h-8 text-gold-dark mx-auto mb-3" />
+        <MandapCrestLogo size={54} className="mx-auto mb-3" />
         <h3 className="font-serif text-3xl font-semibold text-maroon-deep">Curated stack complete</h3>
         <p className="text-sm text-ink-muted mt-2 mb-6">
           {history.filter((h) => h.action === "RIGHT_LIKE").length} shortlisted / interested ·{" "}
@@ -267,8 +271,8 @@ export function SwipeDeck({ profiles, signedIn = false }: { profiles: PublicProf
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="font-serif text-3xl font-semibold text-white leading-none">{current.displayName}</h3>
                   {current.blueShieldVerified && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-600/80 border border-blue-200/40 text-white text-[11px] font-bold">
-                      <ShieldCheck className="w-3.5 h-3.5" /> Blue-Shield
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-600/80 border border-blue-200/40 text-white text-[11px] font-bold">
+                      <BlueShieldHeritageBadge size={14} /> Blue-Shield
                     </span>
                   )}
                 </div>

@@ -3,6 +3,26 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    interpolate-size: allow-keywords;
+    --spring-luxury: linear(
+      0,
+      0.008 1%,
+      0.031 2.2%,
+      0.128 4.4%,
+      0.464 9.2%,
+      0.795 14.2%,
+      0.972 19%,
+      1.041 23%,
+      1.052 26.5%,
+      1.034 31.5%,
+      1.008 38.5%,
+      0.996 47.5%,
+      1
+    );
+    --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
   html {
     scroll-behavior: smooth;
     scroll-padding-top: 88px;
@@ -52,7 +72,7 @@
   text-wrap: pretty;
 }
 
-/* Top-layer Modal & Light-Dismiss Containment */
+/* Top-layer Modal & Light-Dismiss Containment + Baseline Entrance Motion */
 dialog:modal {
   overscroll-behavior: contain;
 }
@@ -62,6 +82,30 @@ dialog::backdrop {
   backdrop-filter: blur(6px);
   overflow: hidden;
   overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] {
+    transition:
+      opacity 0.28s var(--ease-editorial),
+      transform 0.34s var(--ease-editorial),
+      overlay 0.34s allow-discrete,
+      display 0.34s allow-discrete;
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  @starting-style {
+    dialog[open] {
+      opacity: 0;
+      transform: translateY(10px) scale(0.985);
+    }
+  }
+}
+
+.spring-lift {
+  transition: transform 0.4s ease-out;
+  transition-timing-function: var(--spring-luxury);
 }
 
 /* Signature Architecture & Heritage Surfaces */

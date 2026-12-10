@@ -4,7 +4,6 @@ import React, { useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
-  ShieldCheck,
   Lock,
   Heart,
   MapPin,
@@ -17,6 +16,7 @@ import {
 } from "lucide-react";
 import type { PublicProfileCardDTO } from "@/lib/demo-profiles";
 import { SpotlightCard, TiltedCard } from "@/components/ReactBitsMotion";
+import { BlueShieldHeritageBadge, CompatibilityFitArc } from "@/components/BespokeSvgElements";
 
 export function ProfileCard({
   profile,
@@ -81,7 +81,9 @@ export function ProfileCard({
                     {profile.displayName}
                   </h3>
                   {profile.blueShieldVerified && (
-                    <ShieldCheck className="w-4 h-4 text-sky-300 shrink-0" aria-label="Blue-Shield ID Verified" />
+                    <span title="Blue-Shield ID Verified" aria-label="Blue-Shield ID Verified">
+                      <BlueShieldHeritageBadge size={18} />
+                    </span>
                   )}
                 </div>
                 <p className="text-xs text-ivory/90 mt-0.5 tabular-nums">
@@ -94,7 +96,7 @@ export function ProfileCard({
                 className="min-h-[34px] px-2.5 py-1 rounded-xl bg-ivory/95 text-maroon-deep text-xs font-bold tabular-nums shrink-0 hover:bg-gold-soft transition-colors"
                 title="View 6-Matrix Breakdown"
               >
-                {score}% Fit
+                {!signedIn && score === 0 ? "6-Matrix" : `${score}% Fit`}
               </button>
             </div>
           </div>
@@ -174,27 +176,27 @@ export function ProfileCard({
                     {profile.displayName}
                   </h2>
                   {profile.blueShieldVerified && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-500/30 border border-blue-200/40 text-blue-100 text-[11px] font-bold">
-                      <ShieldCheck className="w-3.5 h-3.5" /> Blue-Shield
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-500/30 border border-blue-200/40 text-blue-100 text-[11px] font-bold">
+                      <BlueShieldHeritageBadge size={14} /> Blue-Shield
                     </span>
                   )}
                 </div>
                 <p className="text-xs sm:text-sm text-ivory/85 mt-0.5">
                   {profile.age} yrs · {profile.heightLabel} · {profile.communityLabel} (Own: {profile.ownGotra}, Maternal: {profile.maternalGotra})
                 </p>
-                <div className="mt-1.5 text-xs font-bold text-gold-soft tabular-nums">
-                  {score}% Overall 6-Matrix Compatibility
-                </div>
               </div>
             </div>
-            <button
-              type="button"
-              aria-label="Close profile preview"
-              onClick={() => modalRef.current?.close()}
-              className="w-10 h-10 rounded-full bg-white/10 border border-ivory/25 flex items-center justify-center text-ivory shrink-0 hover:bg-white/20"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            <div className="flex items-center gap-3 shrink-0">
+              <CompatibilityFitArc value={score} max={100} label="Fit" size={58} tone="dark" />
+              <button
+                type="button"
+                aria-label="Close profile preview"
+                onClick={() => modalRef.current?.close()}
+                className="w-10 h-10 rounded-full bg-white/10 border border-ivory/25 flex items-center justify-center text-ivory shrink-0 hover:bg-white/20"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
           </div>
 
           <div className="p-6 space-y-5 text-sm">

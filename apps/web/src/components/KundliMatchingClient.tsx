@@ -5,6 +5,11 @@ import Image from "next/image";
 import Link from "next/link";
 import type { KundliMatchResult } from "@justshadi/kundli";
 import { useToast } from "@/components/ToastProvider";
+import {
+  CompatibilityFitArc,
+  NorthIndianKundliSvg,
+  VedicMandalaMedallion,
+} from "@/components/BespokeSvgElements";
 
 const CITY_COORDS = [
   { nameEn: "New Delhi (IST)", nameHi: "नई दिल्ली (IST)", lat: 28.6139, lng: 77.209, tz: 5.5 },
@@ -252,19 +257,26 @@ export function KundliMatchingClient() {
         </form>
 
         {result && (
-          <section aria-live="polite" className="bg-maroon-deep jali text-ivory rounded-3xl p-6 sm:p-8 space-y-6 shadow-lift">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-5 border-b border-gold/25 pb-6">
-              <div>
-                <div className="text-xs uppercase tracking-widest text-gold-soft">
-                  {lang === "hi" ? "अष्टकूट मिलान परिणाम" : "Ashtakoot Milan Result"}
+          <section aria-live="polite" className="relative overflow-hidden bg-maroon-deep jali text-ivory rounded-3xl p-6 sm:p-8 space-y-6 shadow-lift">
+            <VedicMandalaMedallion
+              tone="dark"
+              className="pointer-events-none select-none absolute -top-24 -right-24 w-72 h-72 opacity-[0.09]"
+            />
+            <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5 border-b border-gold/25 pb-6">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-5">
+                <CompatibilityFitArc value={result.totalScore} max={36} label="Gunas / 36" size={92} tone="dark" />
+                <div>
+                  <div className="text-xs uppercase tracking-widest text-gold-soft">
+                    {lang === "hi" ? "अष्टकूट मिलान परिणाम" : "Ashtakoot Milan Result"}
+                  </div>
+                  <h2 className="font-serif text-3xl sm:text-5xl font-bold mt-1 tabular-nums">
+                    {result.totalScore} / 36 {lang === "hi" ? "गुण" : "Gunas"} —{" "}
+                    <span className="text-gold-soft">{lang === "hi" ? result.verdict.titleHi : result.verdict.titleEn}</span>
+                  </h2>
+                  <p className="text-sm text-ivory/85 mt-2 max-w-2xl leading-relaxed">
+                    {lang === "hi" ? result.verdict.summaryHi : result.verdict.summaryEn}
+                  </p>
                 </div>
-                <h2 className="font-serif text-3xl sm:text-5xl font-bold mt-1 tabular-nums">
-                  {result.totalScore} / 36 {lang === "hi" ? "गुण" : "Gunas"} —{" "}
-                  <span className="text-gold-soft">{lang === "hi" ? result.verdict.titleHi : result.verdict.titleEn}</span>
-                </h2>
-                <p className="text-sm text-ivory/85 mt-2 max-w-2xl leading-relaxed">
-                  {lang === "hi" ? result.verdict.summaryHi : result.verdict.summaryEn}
-                </p>
               </div>
               <div className="text-xs bg-white/10 border border-gold/35 rounded-2xl p-4 space-y-1.5 shrink-0">
                 <div>
@@ -284,6 +296,41 @@ export function KundliMatchingClient() {
                 </div>
               </div>
             </div>
+
+            {mode === "birth" && (
+              <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 gap-4 bg-white/5 border border-gold/25 rounded-2xl p-4 sm:p-5">
+                <div className="flex items-center gap-4">
+                  <NorthIndianKundliSvg
+                    title={gName || "Groom"}
+                    lagnaIndex={result.groomSummary.lagna.index}
+                    rashiIndex={result.groomSummary.rashi.index}
+                    marsHouse={result.groomSummary.marsHouse}
+                    className="w-36 h-36 sm:w-40 sm:h-40"
+                  />
+                  <div className="text-xs space-y-1">
+                    <div className="font-bold text-gold-soft uppercase tracking-wider">{lang === "hi" ? "वर लग्न कुण्डली" : "Groom Lagna Chart"}</div>
+                    <div className="font-serif text-base font-bold text-white">{gName}</div>
+                    <div className="text-ivory/80">{lang === "hi" ? "लग्न:" : "Lagna:"} {lang === "hi" ? result.groomSummary.lagna.hi : result.groomSummary.lagna.en}</div>
+                    <div className="text-ivory/80">{lang === "hi" ? "मंगल भाव:" : "Kuja House:"} {result.groomSummary.marsHouse}</div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-4">
+                  <NorthIndianKundliSvg
+                    title={bName || "Bride"}
+                    lagnaIndex={result.brideSummary.lagna.index}
+                    rashiIndex={result.brideSummary.rashi.index}
+                    marsHouse={result.brideSummary.marsHouse}
+                    className="w-36 h-36 sm:w-40 sm:h-40"
+                  />
+                  <div className="text-xs space-y-1">
+                    <div className="font-bold text-gold-soft uppercase tracking-wider">{lang === "hi" ? "वधू लग्न कुण्डली" : "Bride Lagna Chart"}</div>
+                    <div className="font-serif text-base font-bold text-white">{bName}</div>
+                    <div className="text-ivory/80">{lang === "hi" ? "लग्न:" : "Lagna:"} {lang === "hi" ? result.brideSummary.lagna.hi : result.brideSummary.lagna.en}</div>
+                    <div className="text-ivory/80">{lang === "hi" ? "मंगल भाव:" : "Kuja House:"} {result.brideSummary.marsHouse}</div>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
               {result.kootas.map((k) => {

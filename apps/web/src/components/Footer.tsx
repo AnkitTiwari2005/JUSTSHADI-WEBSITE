@@ -6,6 +6,7 @@ import { PhoneCall, Check, SlidersHorizontal, X, Lock } from "lucide-react";
 import { BRAND_INFO } from "@justshadi/shared";
 import { BrandLogoMark } from "@/components/Navbar";
 import { useToast } from "@/components/ToastProvider";
+import { VedicMandalaMedallion } from "@/components/BespokeSvgElements";
 
 export function Footer() {
   const { toast } = useToast();
@@ -133,8 +134,12 @@ export function Footer() {
 
   return (
     <>
-      <footer className="bg-maroon-deep jali text-ivory border-t-4 border-gold pt-16 pb-32 md:pb-24">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10">
+      <footer className="relative overflow-hidden bg-maroon-deep jali text-ivory border-t-4 border-gold pt-16 pb-32 md:pb-24">
+        <VedicMandalaMedallion
+          tone="dark"
+          className="pointer-events-none select-none absolute -top-28 -right-24 w-96 h-96 opacity-[0.07]"
+        />
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10">
           <div className="lg:col-span-4 space-y-5">
             <Link href="/" className="inline-flex items-center gap-3">
               <BrandLogoMark size={40} />

@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { motion } from "motion/react";
 import {
   Menu,
   X,
@@ -14,6 +15,7 @@ import {
   ChevronDown,
   PhoneCall,
 } from "lucide-react";
+import { MandapCrestLogo } from "@/components/BespokeSvgElements";
 
 const DIRECTORY_QUICK_GROUPS = [
   {
@@ -49,20 +51,7 @@ const DIRECTORY_QUICK_GROUPS = [
 ] as const;
 
 export function BrandLogoMark({ size = 38 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 48 48"
-      aria-hidden="true"
-      className="shrink-0 transition-transform duration-300 group-hover:rotate-[6deg]"
-    >
-      <rect width="48" height="48" rx="13" fill="#2D0812" stroke="#C8963E" strokeWidth="1.25" strokeOpacity="0.65" />
-      <path d="M11 37V23c0-7.7 5.6-13 13-13s13 5.3 13 13v14" fill="none" stroke="#C8963E" strokeWidth="2.4" strokeLinecap="round" />
-      <path d="M17.5 37V24.5c0-4.4 2.9-7.5 6.5-7.5s6.5 3.1 6.5 7.5V37" fill="none" stroke="#E7C983" strokeWidth="1.5" strokeLinecap="round" opacity="0.7" />
-      <circle cx="24" cy="31.5" r="2.6" fill="#C8963E" />
-    </svg>
-  );
+  return <MandapCrestLogo size={size} />;
 }
 
 export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
@@ -197,18 +186,32 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
           <nav aria-label="Primary" className="hidden lg:flex items-center gap-6 text-[13px] font-semibold text-ink">
             <Link
               href="/search"
-              className={`py-2 transition-colors hover:text-maroon ${pathname === "/search" ? "text-maroon border-b-2 border-gold" : ""}`}
+              className={`relative py-2 transition-colors hover:text-maroon ${pathname === "/search" ? "text-maroon" : ""}`}
             >
-              Search
+              <span>Search</span>
+              {pathname === "/search" && (
+                <motion.span
+                  layoutId="navActiveUnderline"
+                  transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                  className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-gold"
+                />
+              )}
             </Link>
             <Link
               href="/app/swipe"
-              className={`py-2 transition-colors hover:text-maroon flex items-center gap-1.5 ${
-                pathname === "/app/swipe" ? "text-maroon border-b-2 border-gold" : ""
+              className={`relative py-2 transition-colors hover:text-maroon flex items-center gap-1.5 ${
+                pathname === "/app/swipe" ? "text-maroon" : ""
               }`}
             >
               <Heart className="w-3.5 h-3.5 text-gold-dark" />
               <span>Swipe Deck</span>
+              {pathname === "/app/swipe" && (
+                <motion.span
+                  layoutId="navActiveUnderline"
+                  transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                  className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-gold"
+                />
+              )}
             </Link>
 
             {/* Accessible Directory Menu Trigger with Outside-Click & Esc */}
@@ -219,10 +222,19 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
                 aria-expanded={megaOpen}
                 aria-controls="matrimony-mega-menu"
                 onClick={() => setMegaOpen((o) => !o)}
-                className="py-2 inline-flex items-center gap-1 hover:text-maroon transition-colors"
+                className={`relative py-2 inline-flex items-center gap-1 hover:text-maroon transition-colors ${
+                  pathname.startsWith("/matrimony") ? "text-maroon" : ""
+                }`}
               >
                 <span>Directories (86)</span>
                 <ChevronDown className={`w-3.5 h-3.5 text-gold-dark transition-transform ${megaOpen ? "rotate-180" : ""}`} />
+                {pathname.startsWith("/matrimony") && (
+                  <motion.span
+                    layoutId="navActiveUnderline"
+                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                    className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-gold"
+                  />
+                )}
               </button>
               {megaOpen && (
                 <div
@@ -251,24 +263,36 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
               )}
             </div>
 
-            <Link href="/services" className="py-2 hover:text-maroon transition-colors">
-              Services
-            </Link>
-            <Link href="/kundli-matching" className="py-2 hover:text-maroon transition-colors">
-              Kundli &amp; Tools
-            </Link>
-            <Link href="/pandit-ji" className="py-2 hover:text-maroon transition-colors">
-              Pandit Ji
-            </Link>
-            <Link href="/membership" className="py-2 hover:text-maroon transition-colors">
-              Plans
-            </Link>
+            {([
+              ["/services", "Services"],
+              ["/kundli-matching", "Kundli & Tools"],
+              ["/pandit-ji", "Pandit Ji"],
+              ["/membership", "Plans"],
+            ] as const).map(([href, label]) => {
+              const active = pathname === href || pathname.startsWith(`${href}/`);
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  className={`relative py-2 hover:text-maroon transition-colors ${active ? "text-maroon" : ""}`}
+                >
+                  <span>{label}</span>
+                  {active && (
+                    <motion.span
+                      layoutId="navActiveUnderline"
+                      transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                      className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-gold"
+                    />
+                  )}
+                </Link>
+              );
+            })}
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {sessionUser ? (
               <>
-                {["SUPER_ADMIN", "RM_MANAGER", "CONTENT_ADMIN", "BILLING_MODERATOR"].includes(sessionUser.role) && (
+                {["SUPER_ADMIN", "RM", "MODERATOR"].includes(sessionUser.role) && (
                   <Link
                     href="/studio"
                     className="hidden sm:inline-flex items-center justify-center min-h-[40px] px-3.5 rounded-full bg-gold/25 border border-gold text-xs font-bold text-maroon-deep hover:bg-gold/40"
@@ -349,7 +373,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
               ["Concierge Services", "/services"],
               ["JustShadi Elite", "/elite"],
               ["Membership Plans", "/membership"],
-              ...(sessionUser && ["SUPER_ADMIN", "RM_MANAGER", "CONTENT_ADMIN", "BILLING_MODERATOR"].includes(sessionUser.role)
+              ...(sessionUser && ["SUPER_ADMIN", "RM", "MODERATOR"].includes(sessionUser.role)
                 ? ([["Studio Admin CMS", "/studio"]] as const)
                 : []),
             ] as readonly (readonly [string, string])[]).map(([label, href]) => (

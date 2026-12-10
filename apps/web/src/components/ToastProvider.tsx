@@ -109,7 +109,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         popover="manual"
         role="region"
         aria-label="Notifications"
-        className="fixed bottom-4 right-4 z-[120] m-0 bg-transparent border-0 p-0 max-w-[calc(100vw-2rem)] sm:max-w-sm flex flex-col gap-2 pointer-events-none"
+        className="fixed inset-auto top-[76px] right-4 z-[120] m-0 bg-transparent border-0 p-0 max-w-[calc(100vw-2rem)] sm:max-w-sm flex flex-col gap-2 pointer-events-none"
       >
         {items.map((item) => {
           const isErr = item.kind === "error";

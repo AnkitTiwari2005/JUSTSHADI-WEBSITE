@@ -46,9 +46,42 @@ export function HeroAnimatedEntrance({
 }) {
   return (
     <motion.div
-      initial={{ y: 14, opacity: 0.86 }}
+      initial={{ y: 8, opacity: 1 }}
       animate={{ y: 0, opacity: 1 }}
-      transition={{ duration: 0.48, delay, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.38, delay, ease: [0.22, 1, 0.36, 1] }}
+      className={className}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+/**
+ * Compositor-only scroll parallax layer for decorative crests and heritage silhouettes.
+ */
+export function ScrollParallaxLayer({
+  children,
+  offsetPx = 18,
+  rotateDeg = 0,
+  className = "",
+}: {
+  children: React.ReactNode;
+  offsetPx?: number;
+  rotateDeg?: number;
+  className?: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({
+    target: ref,
+    offset: ["start end", "end start"],
+  });
+  const y = useTransform(scrollYProgress, [0, 1], [-offsetPx, offsetPx]);
+  const rotate = useTransform(scrollYProgress, [0, 1], [-rotateDeg, rotateDeg]);
+
+  return (
+    <motion.div
+      ref={ref}
+      style={rotateDeg !== 0 ? { y, rotate } : { y }}
       className={className}
     >
       {children}

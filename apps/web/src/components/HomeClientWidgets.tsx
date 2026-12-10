@@ -9,6 +9,7 @@ import { TOP_GOTRAS, MATRIMONY_DIRECTORIES } from "@justshadi/shared";
 import type { PublicProfileCardDTO } from "@/lib/demo-profiles";
 import { ProfileCard } from "@/components/ProfileCard";
 import { MagnetWrapper } from "@/components/ReactBitsMotion";
+import { VedicMandalaMedallion } from "@/components/BespokeSvgElements";
 
 export function QuickHeroSearch() {
   const router = useRouter();
@@ -345,13 +346,16 @@ export function GotraInteractiveFinder() {
             </div>
           </div>
 
-          <div className="bg-ivory-deep border border-gold/45 rounded-2xl p-6 min-w-[265px] space-y-3">
-            <div className="text-[11px] uppercase tracking-wider font-bold text-gold-dark">Active Exclusion Rule</div>
-            <div className="font-serif text-2xl font-bold text-maroon-deep">{selectedGotra} Matches Hidden</div>
-            <p className="text-xs text-ink-muted">Enforced server-side across Search, Daily Swipe Stack &amp; Curated Shortlists.</p>
+          <div className="relative overflow-hidden bg-ivory-deep border border-gold/45 rounded-2xl p-6 min-w-[265px] space-y-3">
+            <VedicMandalaMedallion
+              className="pointer-events-none select-none absolute -top-12 -right-12 w-40 h-40 opacity-[0.1]"
+            />
+            <div className="relative z-10 text-[11px] uppercase tracking-wider font-bold text-gold-dark">Active Exclusion Rule</div>
+            <div className="relative z-10 font-serif text-2xl font-bold text-maroon-deep">{selectedGotra} Matches Hidden</div>
+            <p className="relative z-10 text-xs text-ink-muted">Enforced server-side across Search, Daily Swipe Stack &amp; Curated Shortlists.</p>
             <Link
               href={`/search?excludeOwnGotra=true&gotra=${encodeURIComponent(selectedGotra)}`}
-              className="btn-shimmer min-h-[44px] w-full py-2.5 px-4 rounded-xl bg-maroon-deep text-ivory text-center text-xs font-bold hover:bg-maroon transition-colors flex items-center justify-center"
+              className="relative z-10 btn-shimmer min-h-[44px] w-full py-2.5 px-4 rounded-xl bg-maroon-deep text-ivory text-center text-xs font-bold hover:bg-maroon transition-colors flex items-center justify-center"
             >
               Search Excluding {selectedGotra} →
             </Link>
@@ -441,13 +445,15 @@ export function FaqAccordion({ faqs }: { faqs: { q: string; a: string }[] }) {
               {isOpen && (
                 <motion.div
                   id={panelId}
-                  initial={{ opacity: 0, y: -4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -4 }}
-                  transition={{ duration: 0.2 }}
-                  className="editorial-prose mt-2.5 text-sm text-ink-muted leading-relaxed pr-6 max-w-[70ch]"
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                  className="overflow-hidden"
                 >
-                  {item.a}
+                  <div className="editorial-prose pt-2.5 text-sm text-ink-muted leading-relaxed pr-6 max-w-[70ch]">
+                    {item.a}
+                  </div>
                 </motion.div>
               )}
             </AnimatePresence>

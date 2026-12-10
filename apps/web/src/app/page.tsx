@@ -2,7 +2,7 @@ import React from "react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { ShieldCheck, Lock, Users, CheckCircle2, Smartphone, Star, ArrowRight } from "lucide-react";
+import { Lock, Users, CheckCircle2, Smartphone, Star, ArrowRight } from "lucide-react";
 import { CONCIERGE_SERVICES, MEMBERSHIP_PLANS, BRAND_INFO } from "@justshadi/shared";
 import { getDirectoryProfiles, getSiteRuntimeData } from "@/lib/profile-service";
 import { getSessionContext } from "@/lib/auth";
@@ -22,7 +22,13 @@ import {
   SpotlightCard,
   RevealInView,
   MarqueeStrip,
+  ScrollParallaxLayer,
 } from "@/components/ReactBitsMotion";
+import {
+  BlueShieldHeritageBadge,
+  KalashCalligraphyDivider,
+  VedicMandalaMedallion,
+} from "@/components/BespokeSvgElements";
 
 const MARQUEE_ITEMS = [
   { en: "Shubh Vivah", dev: "शुभ विवाह" },
@@ -107,7 +113,14 @@ export default async function HomePage() {
       <JsonLd data={faqJsonLd} />
       {/* 1. ARCHITECTURAL HERO ENGINEERED TO FIT ABOVE THE FOLD ALONGSIDE SEARCH BAR */}
       <section className="relative overflow-hidden bg-ivory jali-dark pt-4 pb-6 sm:pt-6 sm:pb-8 lg:pt-6 lg:pb-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+        <ScrollParallaxLayer
+          offsetPx={14}
+          rotateDeg={8}
+          className="pointer-events-none select-none hidden lg:block absolute -top-20 right-[3%] z-0"
+        >
+          <VedicMandalaMedallion className="w-[460px] h-[460px] opacity-[0.11]" animateSpin={false} />
+        </ScrollParallaxLayer>
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
             {/* Left Copy & Primary Actions */}
             <div className="lg:col-span-7 space-y-3.5 sm:space-y-4 relative z-10">
@@ -119,21 +132,21 @@ export default async function HomePage() {
                 </div>
               </HeroAnimatedEntrance>
 
-              <HeroAnimatedEntrance delay={0.06}>
+              <HeroAnimatedEntrance delay={0.05}>
                 <h1 className="editorial-heading font-serif text-[2.25rem] sm:text-5xl xl:text-[3.6rem] font-semibold text-maroon-deep leading-[1.04] tracking-tight">
                   Where family heritage meets{" "}
                   <em className="italic font-medium text-gold-dark">verified certainty.</em>
                 </h1>
               </HeroAnimatedEntrance>
 
-              <HeroAnimatedEntrance delay={0.12}>
+              <HeroAnimatedEntrance delay={0.1}>
                 <p className="editorial-prose text-sm sm:text-base text-ink-muted max-w-[56ch] leading-relaxed">
                   India&apos;s family-first matrimony house with Blue-Shield ID verified profiles, bilingual{" "}
                   <strong className="font-semibold text-maroon-deep">36-Guna Kundlis</strong>, Own &amp; Maternal Gotra exclusion, and progressive privacy safeguards.
                 </p>
               </HeroAnimatedEntrance>
 
-              <HeroAnimatedEntrance delay={0.18}>
+              <HeroAnimatedEntrance delay={0.14}>
                 <div className="flex flex-wrap items-center gap-3 pt-1">
                   <MagnetWrapper strength={5}>
                     <Link
@@ -153,18 +166,20 @@ export default async function HomePage() {
                 </div>
               </HeroAnimatedEntrance>
 
-              <HeroAnimatedEntrance delay={0.22}>
+              <HeroAnimatedEntrance delay={0.18}>
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 border-t border-maroon/10 text-xs font-medium text-ink-muted">
-                  {[
-                    { Icon: ShieldCheck, text: "ID & OTP verified" },
-                    { Icon: Lock, text: "Watermarked portraits" },
-                    { Icon: Users, text: "Parent co-login" },
-                  ].map(({ Icon, text }) => (
-                    <span key={text} className="inline-flex items-center gap-1.5">
-                      <Icon className="w-3.5 h-3.5 text-gold-dark shrink-0" />
-                      <span>{text}</span>
-                    </span>
-                  ))}
+                  <span className="inline-flex items-center gap-1.5">
+                    <BlueShieldHeritageBadge size={16} />
+                    <span>ID &amp; OTP verified</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Lock className="w-3.5 h-3.5 text-gold-dark shrink-0" />
+                    <span>Watermarked portraits</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5 text-gold-dark shrink-0" />
+                    <span>Parent co-login</span>
+                  </span>
                 </div>
               </HeroAnimatedEntrance>
             </div>
@@ -172,9 +187,9 @@ export default async function HomePage() {
             {/* Right Clean Uncluttered Mandap Arch Portrait (Height calibrated to leave QuickHeroSearch in landing viewport) */}
             <div className="lg:col-span-5 flex justify-center lg:justify-end relative z-10">
               <TiltedCard maxTilt={3.5} className="w-full max-w-[230px] sm:max-w-[250px] xl:max-w-[280px]">
-                <HeroAnimatedEntrance delay={0.1}>
+                <HeroAnimatedEntrance delay={0.08}>
                   <figure className="relative">
-                    <div className="arch relative aspect-[5/5.8] overflow-hidden border-[3px] border-gold/55 shadow-lift bg-ivory-deep">
+                    <div className="arch relative aspect-[5/5.8] overflow-hidden border-[3px] border-gold/60 shadow-lift bg-ivory-deep ring-1 ring-gold/25 ring-offset-2 ring-offset-ivory">
                       <Image
                         src="/images/hero-mandap.jpg"
                         alt="Indian bride and groom smiling beneath a sunlit floral mandap arch"
@@ -243,9 +258,10 @@ export default async function HomePage() {
       </section>
 
       {/* 4. FEATURED CURATED PROFILES */}
-      <section className="py-16 sm:py-20 bg-ivory">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+      <section className="pt-16 pb-10 sm:pt-20 sm:pb-12 bg-ivory">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-12">
           <FeaturedProfilesSection profiles={scoredProfiles} signedIn={signedIn} />
+          <KalashCalligraphyDivider className="pt-2" />
         </div>
       </section>
 
@@ -360,12 +376,22 @@ export default async function HomePage() {
       </section>
 
       {/* 8. PRIVACY & PROCESS DARK STATEMENT BAND (SpotlightCard Glow) */}
-      <section className="py-16 sm:py-20 bg-maroon-deep jali text-ivory">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+      <section className="relative overflow-hidden py-16 sm:py-20 bg-maroon-deep jali text-ivory">
+        <ScrollParallaxLayer
+          offsetPx={18}
+          rotateDeg={-10}
+          className="pointer-events-none select-none hidden md:block absolute -bottom-24 -left-24 z-0"
+        >
+          <VedicMandalaMedallion tone="dark" className="w-80 h-80 opacity-[0.09]" animateSpin={false} />
+        </ScrollParallaxLayer>
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
-              <span className="text-xs font-bold uppercase tracking-widest text-gold-soft">Safety &amp; DPDP Architecture</span>
-              <h2 className="editorial-heading font-serif text-3xl sm:text-5xl font-semibold mt-1 text-white">
+              <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-gold-soft">
+                <BlueShieldHeritageBadge size={16} />
+                Safety &amp; DPDP Architecture
+              </span>
+              <h2 className="editorial-heading font-serif text-3xl sm:text-5xl font-semibold mt-1.5 text-white">
                 Privacy is our core standard.
               </h2>
             </div>
@@ -399,8 +425,11 @@ export default async function HomePage() {
       {/* 9. BILINGUAL KUNDLI HERITAGE & 6 FREE FAMILY TOOLS */}
       <section className="py-16 sm:py-20 bg-ivory">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-10">
-          <RevealInView className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center bg-cream border border-gold/35 rounded-3xl p-6 sm:p-8 shadow-card">
-            <div className="lg:col-span-5 relative aspect-[4/3] rounded-2xl overflow-hidden border border-gold/35">
+          <RevealInView className="relative overflow-hidden grid grid-cols-1 lg:grid-cols-12 gap-8 items-center bg-cream border border-gold/35 rounded-3xl p-6 sm:p-8 shadow-card">
+            <VedicMandalaMedallion
+              className="pointer-events-none select-none hidden sm:block absolute -bottom-24 -right-24 w-72 h-72 opacity-[0.07] z-0"
+            />
+            <div className="relative z-10 lg:col-span-5 aspect-[4/3] rounded-2xl overflow-hidden border border-gold/35">
               <Image
                 src="/images/vedic-kundli-brass.jpg"
                 alt="Traditional brass Vedic astrolabe, handmade parchment horoscope scroll, and diya"
@@ -409,7 +438,7 @@ export default async function HomePage() {
                 className="object-cover"
               />
             </div>
-            <div className="lg:col-span-7 space-y-4">
+            <div className="relative z-10 lg:col-span-7 space-y-4">
               <span className="text-xs font-bold uppercase tracking-widest text-gold-dark">
                 Bilingual Vedic Desk · Since {BRAND_INFO.foundedYear}
               </span>
@@ -582,8 +611,9 @@ export default async function HomePage() {
       </section>
 
       {/* 11. FAQ SECTION */}
-      <section className="py-16 sm:py-20 bg-ivory">
+      <section className="py-14 sm:py-20 bg-ivory">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-7">
+          <KalashCalligraphyDivider className="pb-2" />
           <div className="text-center">
             <span className="text-xs font-bold uppercase tracking-widest text-gold-dark">Questions Answered</span>
             <h2 className="editorial-heading font-serif text-3xl sm:text-5xl font-semibold text-maroon-deep mt-1">
