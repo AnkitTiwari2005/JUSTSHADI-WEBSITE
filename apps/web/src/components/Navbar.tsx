@@ -15,7 +15,6 @@ import {
   ChevronDown,
   PhoneCall,
 } from "lucide-react";
-import { MandapCrestLogo } from "@/components/BespokeSvgElements";
 
 const DIRECTORY_QUICK_GROUPS = [
   {
@@ -51,7 +50,41 @@ const DIRECTORY_QUICK_GROUPS = [
 ] as const;
 
 export function BrandLogoMark({ size = 38 }: { size?: number }) {
-  return <MandapCrestLogo size={size} />;
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 48 48"
+      aria-hidden="true"
+      className="shrink-0 transition-transform duration-300 group-hover:rotate-[6deg]"
+    >
+      <rect
+        width="48"
+        height="48"
+        rx="13"
+        fill="#2D0812"
+        stroke="#C8963E"
+        strokeWidth="1.25"
+        strokeOpacity="0.65"
+      />
+      <path
+        d="M11 37V23c0-7.7 5.6-13 13-13s13 5.3 13 13v14"
+        fill="none"
+        stroke="#C8963E"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+      <path
+        d="M17.5 37V24.5c0-4.4 2.9-7.5 6.5-7.5s6.5 3.1 6.5 7.5V37"
+        fill="none"
+        stroke="#E7C983"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        opacity="0.7"
+      />
+      <circle cx="24" cy="31.5" r="2.6" fill="#C8963E" />
+    </svg>
+  );
 }
 
 export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
@@ -137,9 +170,9 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
 
   return (
     <>
-      {/* Top Heritage Utility Strip (compact for above-the-fold laptop fit) */}
-      <div className="bg-maroon-deep text-ivory/90 text-[11px] border-b border-gold/25">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-1.5 flex items-center justify-between gap-3">
+      {/* Top Heritage Utility Strip */}
+      <div className="bg-maroon-deep text-ivory/90 text-xs border-b border-gold/25">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 truncate">
             <ShieldCheck className="w-3.5 h-3.5 text-gold shrink-0" />
             <span className="truncate">
@@ -169,7 +202,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
 
       {/* Main Sticky Header */}
       <header className="sticky top-0 z-40 sticky-header-scroll bg-ivory/95 backdrop-blur-xl border-b border-maroon/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 sm:h-[60px] flex items-center justify-between gap-3 relative">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 sm:h-[72px] flex items-center justify-between gap-3 relative">
           <Link href="/" className="group flex items-center gap-2.5 shrink-0">
             <BrandLogoMark />
             <div className="leading-none">

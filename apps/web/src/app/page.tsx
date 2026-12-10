@@ -2,7 +2,7 @@ import React from "react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { Lock, Users, CheckCircle2, Smartphone, Star, ArrowRight } from "lucide-react";
+import { Heart, Lock, Users, CheckCircle2, Smartphone, Star, ArrowRight } from "lucide-react";
 import { CONCIERGE_SERVICES, MEMBERSHIP_PLANS, BRAND_INFO } from "@justshadi/shared";
 import { getDirectoryProfiles, getSiteRuntimeData } from "@/lib/profile-service";
 import { getSessionContext } from "@/lib/auth";
@@ -15,7 +15,6 @@ import {
   FaqAccordion,
 } from "@/components/HomeClientWidgets";
 import {
-  HeroAnimatedEntrance,
   TiltedCard,
   MagnetWrapper,
   CountUpMetric,
@@ -111,108 +110,137 @@ export default async function HomePage() {
   return (
     <div className="space-y-0">
       <JsonLd data={faqJsonLd} />
-      {/* 1. ARCHITECTURAL HERO ENGINEERED TO FIT ABOVE THE FOLD ALONGSIDE SEARCH BAR */}
-      <section className="relative overflow-hidden bg-ivory jali-dark pt-4 pb-6 sm:pt-6 sm:pb-8 lg:pt-6 lg:pb-8">
-        <ScrollParallaxLayer
-          offsetPx={14}
-          rotateDeg={8}
-          className="pointer-events-none select-none hidden lg:block absolute -top-20 right-[3%] z-0"
-        >
-          <VedicMandalaMedallion className="w-[460px] h-[460px] opacity-[0.11]" animateSpin={false} />
-        </ScrollParallaxLayer>
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
-            {/* Left Copy & Primary Actions */}
-            <div className="lg:col-span-7 space-y-3.5 sm:space-y-4 relative z-10">
-              <HeroAnimatedEntrance delay={0}>
-                <div className="inline-flex items-center gap-2.5 text-xs font-semibold tracking-wider text-maroon-deep">
-                  <span className="font-dev text-gold-dark font-bold">शुभ विवाह</span>
-                  <span aria-hidden="true" className="text-gold">·</span>
-                  <span className="uppercase tracking-[0.2em] text-ink-muted">Est. {BRAND_INFO.foundedYear} · Rohini, New Delhi</span>
-                </div>
-              </HeroAnimatedEntrance>
+      {/* 1. ARCHITECTURAL EDITORIAL HERO */}
+      <section className="relative overflow-hidden bg-ivory jali-dark pt-10 pb-14 sm:pt-14 sm:pb-16 lg:pt-16 lg:pb-20">
+        <div aria-hidden="true" className="font-dev pointer-events-none select-none hidden xl:block absolute -right-6 top-8 text-[19rem] leading-none text-maroon/[0.035]">
+          शुभ
+        </div>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
+            {/* Left Editorial Copy & Actions */}
+            <div className="lg:col-span-6 space-y-6 relative z-10">
+              <div className="inline-flex items-center gap-2.5 px-2 py-1.5 pr-4 rounded-full bg-cream border border-gold/40 shadow-sm text-xs">
+                <span className="font-dev px-3 py-1 rounded-full bg-maroon-deep text-gold-soft font-semibold">शुभ विवाह</span>
+                <span className="font-bold uppercase tracking-widest text-maroon-deep text-[11px]">
+                  Est. {BRAND_INFO.foundedYear} · New Delhi
+                </span>
+              </div>
 
-              <HeroAnimatedEntrance delay={0.05}>
-                <h1 className="editorial-heading font-serif text-[2.25rem] sm:text-5xl xl:text-[3.6rem] font-semibold text-maroon-deep leading-[1.04] tracking-tight">
-                  Where family heritage meets{" "}
-                  <em className="italic font-medium text-gold-dark">verified certainty.</em>
-                </h1>
-              </HeroAnimatedEntrance>
+              <h1 className="font-serif text-4xl sm:text-6xl lg:text-[4.25rem] font-bold text-maroon-deep leading-[1.03] tracking-tight">
+                Where family heritage meets{" "}
+                <em className="italic font-semibold text-gold-dark block sm:inline">verified certainty.</em>
+              </h1>
 
-              <HeroAnimatedEntrance delay={0.1}>
-                <p className="editorial-prose text-sm sm:text-base text-ink-muted max-w-[56ch] leading-relaxed">
-                  India&apos;s family-first matrimony house with Blue-Shield ID verified profiles, bilingual{" "}
-                  <strong className="font-semibold text-maroon-deep">36-Guna Kundlis</strong>, Own &amp; Maternal Gotra exclusion, and progressive privacy safeguards.
-                </p>
-              </HeroAnimatedEntrance>
+              <p className="text-base sm:text-lg text-ink-muted max-w-xl leading-relaxed">
+                India&apos;s family-first matrimony house — Blue-Shield ID verified profiles, Pandit-guided bilingual{" "}
+                <strong className="text-maroon-deep">36-Guna Kundlis</strong>, Own &amp; Maternal Gotra exclusion, and progressive privacy controls built with dignity.
+              </p>
 
-              <HeroAnimatedEntrance delay={0.14}>
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <MagnetWrapper strength={5}>
-                    <Link
-                      href="/register"
-                      className="btn-shimmer min-h-[44px] px-6 py-2.5 rounded-full bg-maroon-deep text-ivory font-semibold text-sm inline-flex items-center gap-2 hover:bg-maroon transition-all shadow-lift"
-                    >
-                      <span>Register Free in 45s</span>
-                      <ArrowRight className="w-4 h-4 text-gold-soft" />
-                    </Link>
-                  </MagnetWrapper>
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <MagnetWrapper strength={5}>
                   <Link
-                    href="/app/swipe"
-                    className="min-h-[44px] px-5 py-2.5 rounded-full bg-cream border border-maroon/25 text-maroon-deep font-semibold text-sm inline-flex items-center gap-2 hover:border-gold transition-colors"
+                    href="/register"
+                    className="btn-shimmer min-h-[48px] px-7 py-3 rounded-full bg-maroon-deep text-ivory font-semibold text-sm inline-flex items-center gap-2 hover:bg-maroon transition-all shadow-lift"
                   >
-                    <span>Try Swipe Deck</span>
+                    <span>Register Free · 45 Seconds</span>
+                    <ArrowRight className="w-4 h-4 text-gold-soft" />
                   </Link>
-                </div>
-              </HeroAnimatedEntrance>
+                </MagnetWrapper>
+                <Link
+                  href="/app/swipe"
+                  className="min-h-[48px] px-6 py-3 rounded-full bg-cream border border-maroon/25 text-maroon-deep font-semibold text-sm inline-flex items-center gap-2 hover:border-gold transition-colors"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className="w-4 h-4 text-gold-dark shrink-0">
+                    <path
+                      d="M12 2.5L14.2 8.7L20.5 11L14.2 13.3L12 19.5L9.8 13.3L3.5 11L9.8 8.7L12 2.5Z"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinejoin="round"
+                    />
+                    <path d="M19.5 4v3M21 5.5h-3M5 17.5v2M6 18.5H4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+                  </svg>
+                  <span>Try Swipe Deck</span>
+                </Link>
+              </div>
 
-              <HeroAnimatedEntrance delay={0.18}>
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 border-t border-maroon/10 text-xs font-medium text-ink-muted">
-                  <span className="inline-flex items-center gap-1.5">
-                    <BlueShieldHeritageBadge size={16} />
-                    <span>ID &amp; OTP verified</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Lock className="w-3.5 h-3.5 text-gold-dark shrink-0" />
-                    <span>Watermarked portraits</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Users className="w-3.5 h-3.5 text-gold-dark shrink-0" />
-                    <span>Parent co-login</span>
-                  </span>
-                </div>
-              </HeroAnimatedEntrance>
+              <div className="flex flex-wrap gap-2.5 pt-2 text-xs font-semibold text-ink">
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-cream border border-maroon/12">
+                  <BlueShieldHeritageBadge size={15} />
+                  <span>ID &amp; OTP Verified</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-cream border border-maroon/12">
+                  <Lock className="w-3.5 h-3.5 text-gold-dark shrink-0" />
+                  <span>Watermarked Photos</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-cream border border-maroon/12">
+                  <Users className="w-3.5 h-3.5 text-gold-dark shrink-0" />
+                  <span>Family Mode Co-Login</span>
+                </span>
+              </div>
             </div>
 
-            {/* Right Clean Uncluttered Mandap Arch Portrait (Height calibrated to leave QuickHeroSearch in landing viewport) */}
-            <div className="lg:col-span-5 flex justify-center lg:justify-end relative z-10">
-              <TiltedCard maxTilt={3.5} className="w-full max-w-[230px] sm:max-w-[250px] xl:max-w-[280px]">
-                <HeroAnimatedEntrance delay={0.08}>
-                  <figure className="relative">
-                    <div className="arch relative aspect-[5/5.8] overflow-hidden border-[3px] border-gold/60 shadow-lift bg-ivory-deep ring-1 ring-gold/25 ring-offset-2 ring-offset-ivory">
-                      <Image
-                        src="/images/hero-mandap.jpg"
-                        alt="Indian bride and groom smiling beneath a sunlit floral mandap arch"
-                        fill
-                        priority
-                        sizes="(max-width: 768px) 240px, 285px"
-                        className="object-cover object-top"
-                      />
+            {/* Right Framed Editorial Portrait Composition */}
+            <div className="lg:col-span-6 relative flex justify-center">
+              <div className="relative w-full max-w-[360px] sm:max-w-[390px]">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 200 200"
+                  className="pointer-events-none absolute -right-8 -top-8 w-44 h-44 text-gold/55 animate-spin-slow"
+                >
+                  <circle cx="100" cy="100" r="88" fill="none" stroke="currentColor" strokeWidth="1" strokeDasharray="4 7" />
+                  <circle cx="100" cy="100" r="68" fill="none" stroke="currentColor" strokeWidth="0.75" strokeOpacity="0.5" />
+                </svg>
+
+                <div className="relative z-10">
+                  <div className="absolute -inset-2.5 arch border border-gold/45 pointer-events-none" aria-hidden="true" />
+                  <div className="arch relative aspect-[3/4] overflow-hidden shadow-lift border-4 border-cream bg-ivory-deep">
+                    <Image
+                      src="/images/hero-mandap.jpg"
+                      alt="Indian bride and groom smiling beneath a sunlit floral mandap arch"
+                      fill
+                      priority
+                      sizes="(max-width: 768px) 90vw, 390px"
+                      className="object-cover object-top"
+                    />
+                    <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-maroon-deep/75 via-transparent to-transparent" />
+                    <div className="font-dev absolute bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap px-4 py-1.5 rounded-full bg-ivory/95 text-maroon-deep text-xs font-semibold shadow-card backdrop-blur">
+                      सा वरदा · सः पत्नी · सौभाग्यम्
                     </div>
-                    <figcaption className="mt-2 flex items-center justify-between text-[11px] text-ink-muted px-1">
-                      <span className="font-dev text-maroon-deep font-semibold">सा वरदा · सः पत्नी</span>
-                      <span>Verified Family House</span>
-                    </figcaption>
-                  </figure>
-                </HeroAnimatedEntrance>
-              </TiltedCard>
+                  </div>
+                </div>
+
+                <div className="hidden sm:block absolute -left-12 bottom-10 z-20 w-28 aspect-[3/4] arch overflow-hidden border-4 border-cream shadow-lift -rotate-6">
+                  <Image
+                    src="/images/hero-story-couple.jpg"
+                    alt="Happy engaged couple in sunlit sandstone courtyard"
+                    loading="lazy"
+                    fill
+                    sizes="120px"
+                    className="object-cover object-top"
+                  />
+                </div>
+
+                <div className="absolute z-20 -right-2 sm:-right-6 top-12 animate-floaty">
+                  <div className="flex items-center gap-2 rounded-full bg-cream px-4 py-2 shadow-lift border border-gold/40">
+                    <Heart className="w-4 h-4 fill-gold text-gold shrink-0" />
+                    <div>
+                      <div className="font-serif text-lg font-bold leading-none text-maroon-deep tabular-nums">94%</div>
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">6-Matrix Fit</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="hidden sm:flex absolute z-20 -right-4 bottom-24 items-center gap-2 rounded-full bg-cream px-3.5 py-2 shadow-lift border border-maroon/12">
+                  <BlueShieldHeritageBadge size={16} />
+                  <span className="text-[11px] font-bold text-maroon-deep">Blue-Shield ID</span>
+                </div>
+              </div>
             </div>
           </div>
 
-          {/* Grounded Horizontal Search Dock — Sits completely INSIDE 1280x720 & 1366x768 Landing Viewport */}
-          <HeroAnimatedEntrance delay={0.2} className="mt-4 lg:mt-5 relative z-20">
+          <div className="mt-10 lg:mt-12 relative z-20">
             <QuickHeroSearch />
-          </HeroAnimatedEntrance>
+          </div>
         </div>
       </section>
 
@@ -442,8 +470,11 @@ export default async function HomePage() {
               <span className="text-xs font-bold uppercase tracking-widest text-gold-dark">
                 Bilingual Vedic Desk · Since {BRAND_INFO.foundedYear}
               </span>
-              <h2 className="editorial-heading font-serif text-3xl sm:text-4xl font-semibold text-maroon-deep">
-                Kundli &amp; family planning tools built in <span className="italic text-gold-dark">English &amp; हिंदी.</span>
+              <h2 className="editorial-heading font-serif text-3xl sm:text-4xl font-semibold text-maroon-deep leading-[1.35] sm:leading-[1.35]">
+                Kundli &amp; family planning tools built in{" "}
+                <span className="italic text-gold-dark">
+                  English &amp; <span className="font-dev not-italic">हिंदी</span>.
+                </span>
               </h2>
               <p className="editorial-prose text-sm sm:text-base text-ink-muted leading-relaxed">
                 Guided by <strong className="font-semibold text-maroon-deep">{BRAND_INFO.advisorName}</strong> at our Rohini centre. Run 36-Guna Ashtakoot checks, generate Janam Kundlis, build printable PDF marriage biodatas, and plan wedding budgets free.
