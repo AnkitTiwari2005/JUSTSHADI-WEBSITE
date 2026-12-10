@@ -1,195 +1,936 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useId, useMemo, useState } from "react";
 import Link from "next/link";
-import { computePersonChart } from "@justshadi/kundli";
+import { motion } from "motion/react";
+import { Bookmark, Calendar, CheckCircle2, HeartHandshake, Printer } from "lucide-react";
+import {
+  computeCompletePersonReport,
+  convertVikramSamvatToGregorian,
+  NAKSHATRAS,
+  RASHIS,
+  type AyanamsaSystem,
+  type FullPersonKundliReport,
+  type RahuNodeMode,
+} from "@justshadi/kundli";
+import { GocharAndVivahPanel } from "@/components/GocharAndVivahPanel";
+import { KundliLocationField, type KundliGeoValue } from "@/components/KundliLocationField";
+import { KundliPrintLetterhead } from "@/components/KundliPrintLetterhead";
+import { PlanetaryTable } from "@/components/PlanetaryTable";
 import { useToast } from "@/components/ToastProvider";
-import { NorthIndianKundliSvg, NakshatraAstrolabeEmblem } from "@/components/BespokeSvgElements";
+import { VedicChartCard } from "@/components/VedicChartCard";
+import { VedicReportTabs } from "@/components/VedicReportTabs";
 
-const CITIES = [
-  { label: "New Delhi / NCR (IST)", lat: 28.6139, lng: 77.209, tz: 5.5 },
-  { label: "Mumbai, Maharashtra (IST)", lat: 19.076, lng: 72.8777, tz: 5.5 },
-  { label: "Bengaluru, Karnataka (IST)", lat: 12.9716, lng: 77.5946, tz: 5.5 },
-  { label: "Jaipur, Rajasthan (IST)", lat: 26.9124, lng: 75.7873, tz: 5.5 },
-  { label: "Kolkata, West Bengal (IST)", lat: 22.5726, lng: 88.3639, tz: 5.5 },
-  { label: "London, UK (GMT)", lat: 51.5072, lng: -0.1276, tz: 0 },
-  { label: "New York, USA (EST)", lat: 40.7128, lng: -74.006, tz: -5 },
-  { label: "Dubai, UAE (GST)", lat: 25.2048, lng: 55.2708, tz: 4 },
-] as const;
+type KundliTab =
+  | "charts"
+  | "planets"
+  | "panchang"
+  | "dashas"
+  | "ashtakavarga"
+  | "vargas"
+  | "sadesati"
+  | "gochar";
 
 export function FreeKundliClient() {
   const { toast } = useToast();
-  const [name, setName] = useState("AaravTest");
-  const [dob, setDob] = useState("1995-05-15");
-  const [time, setTime] = useState("10:30");
-  const [cityIdx, setCityIdx] = useState(0);
-  const [saveMsg, setSaveMsg] = useState("");
-  const [busy, setBusy] = useState(false);
+  const langPillId = useId();
+  const modePillId = useId();
 
-  const city = CITIES[cityIdx] ?? CITIES[0];
+  const [lang, setLang] = useState<"en" | "hi">("en");
+  const [mode, setMode] = useState<"birth" | "nakshatra" | "name">("birth");
+  const [gender, setGender] = useState<"male" | "female">("male");
+  const [name, setName] = useState("Rohan Sharma");
+  const [dob, setDob] = useState("1993-08-20");
+  const [time, setTime] = useState("14:15");
+  const [timeUnknown, setTimeUnknown] = useState(false);
+  const [geo, setGeo] = useState<KundliGeoValue>({
+    place: "New Delhi, Delhi",
+    lat: 28.6139,
+    lng: 77.209,
+    tzOffsetHours: 5.5,
+  });
+  const [rashiIndex, setRashiIndex] = useState(5);
+  const [nakshatraIndex, setNakshatraIndex] = useState(11);
+  const [charan, setCharan] = useState(2);
 
-  const computed = useMemo(() => {
+  const [ayanamsa, setAyanamsa] = useState<AyanamsaSystem>("lahiri");
+  const [rahuMode, setRahuMode] = useState<RahuNodeMode>("true");
+  const [activeTab, setActiveTab] = useState<KundliTab>("charts");
+
+  const [saving, setSaving] = useState(false);
+  const [saveFeedback, setSaveFeedback] = useState("");
+  const [savedItems, setSavedItems] = useState<
+    { id: string; label: string; personPayload?: { name?: string; dob?: string; time?: string; timeUnknown?: boolean; place?: string; lat?: number; lng?: number; tz?: number } }[]
+  >([]);
+
+  const [showSamvat, setShowSamvat] = useState(false);
+  const [vsYear, setVsYear] = useState(2050);
+  const [vsMasa, setVsMasa] = useState(4);
+  const [vsPaksha, setVsPaksha] = useState<"Shukla" | "Krishna">("Shukla");
+  const [vsTithi, setVsTithi] = useState(4);
+
+  useEffect(() => {
+    fetch("/api/kundli/saved")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.ok && Array.isArray(d.items)) setSavedItems(d.items);
+      })
+      .catch(() => {});
+  }, []);
+
+  const computed = useMemo<{ report: FullPersonKundliReport | null; error: string }>(() => {
     try {
-      const chart = computePersonChart({
-        name: name || "Member",
-        mode: "birth",
+      const rep = computeCompletePersonReport({
+        name: name.trim() || "Member",
+        mode,
         dob,
         time,
-        lat: city.lat,
-        lng: city.lng,
-        tzOffsetHours: city.tz,
+        timeUnknown,
+        place: geo.place,
+        lat: geo.lat,
+        lng: geo.lng,
+        tzOffsetHours: geo.tzOffsetHours,
+        rashiIndex,
+        nakshatraIndex,
+        charan,
+        ayanamsa,
+        rahuMode,
+        gender,
       });
-      return { chart, error: "" };
-    } catch (err) {
-      return { chart: null, error: err instanceof Error ? err.message : "Enter a valid calendar date & 24h birth time." };
+      return { report: rep, error: "" };
+    } catch (e) {
+      return { report: null, error: e instanceof Error ? e.message : "Invalid birth date/time" };
     }
-  }, [name, dob, time, city]);
+  }, [name, mode, dob, time, timeUnknown, geo, rashiIndex, nakshatraIndex, charan, ayanamsa, rahuMode, gender]);
 
-  async function saveToAccount() {
-    if (!computed.chart) {
-      toast.error(computed.error || "Fix birth details before saving.");
-      return;
-    }
-    setBusy(true);
-    setSaveMsg("");
+  async function saveToFamilyHoroscopes() {
+    if (!computed.report) return;
+    setSaving(true);
+    setSaveFeedback("");
     try {
       const res = await fetch("/api/kundli/saved", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          label: `${name || "Janam Kundli"} (${dob})`,
-          name: name || "Member",
-          dob,
-          time,
-          place: city.label,
-          lat: city.lat,
-          lng: city.lng,
-          tz: city.tz,
+          label: `${name.trim() || "Horoscope"} (${computed.report.avakahada.rashiEn})`,
+          personPayload: {
+            name: name.trim() || "Member",
+            dob,
+            time: timeUnknown ? undefined : time,
+            timeUnknown,
+            place: geo.place,
+            lat: geo.lat,
+            lng: geo.lng,
+            tz: geo.tzOffsetHours,
+          },
+          computedSummary: {
+            rashiEn: computed.report.avakahada.rashiEn,
+            nakshatraEn: computed.report.avakahada.nakshatraEn,
+            pada: computed.report.avakahada.pada,
+            lagnaEn: computed.report.lagnaSignEn,
+          },
         }),
       });
-      const j = (await res.json()) as { ok?: boolean; error?: string };
-      const msg = j.ok ? "Horoscope saved inside your Account → Saved Kundlis!" : (j.error ?? "Sign in first to save horoscopes.");
-      setSaveMsg(msg);
-      if (j.ok) toast.success(msg);
-      else toast.error(msg);
+      const json = await res.json();
+      if (!res.ok) {
+        if (res.status === 401) {
+          toast.info(lang === "hi" ? "कुंडली सहेजने के लिए कृपया लॉगिन करें।" : "Sign in first to save horoscopes to your Family Account.");
+        } else {
+          toast.error(json?.error || "Could not save horoscope.");
+        }
+      } else {
+        setSaveFeedback(lang === "hi" ? "परिवार खातों में सहेजा गया!" : "Saved to My Horoscopes!");
+        toast.success(lang === "hi" ? "जन्म कुंडली सहेजी गई" : "Horoscope saved cleanly to your account");
+      }
     } catch {
-      toast.error("Network error saving horoscope.");
+      toast.error("Network issue saving horoscope.");
     } finally {
-      setBusy(false);
+      setSaving(false);
     }
   }
 
+  const report = computed.report;
+  const d9Chart = report?.vargas.find((v) => v.code === "D9");
+  const matchHref = report
+    ? `/kundli-matching?groomName=${encodeURIComponent(name)}&groomDob=${encodeURIComponent(dob)}&groomTime=${encodeURIComponent(time)}&groomPlace=${encodeURIComponent(geo.place)}&groomLat=${geo.lat}&groomLng=${geo.lng}&groomTz=${geo.tzOffsetHours}&groomTimeUnknown=${timeUnknown}&ayanamsa=${ayanamsa}`
+    : "/kundli-matching";
+
   return (
-    <div className="py-12 bg-ivory min-h-[82vh]">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 space-y-8">
-        <div className="relative overflow-hidden bg-maroon-deep jali text-ivory rounded-3xl p-6 sm:p-8 shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-          <div className="relative z-10 space-y-1.5">
-            <span className="text-xs font-bold uppercase tracking-widest text-gold-soft">Free Vedic Horoscope Tool</span>
-            <h1 className="font-serif text-3xl sm:text-5xl font-bold text-white">Interactive Janam Kundli</h1>
-            <p className="text-sm sm:text-base text-ivory/85 max-w-2xl">
-              Enter birth details below to compute live Sidereal Moon Rashi, Nakshatra Pada, Lagna Ascendant &amp; North-Indian Bhava chart.
-            </p>
-          </div>
-          <NakshatraAstrolabeEmblem tone="dark" size={132} className="shrink-0 self-center opacity-90" />
+    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
+      <KundliPrintLetterhead
+        reportTitle={lang === "hi" ? `संपूर्ण जन्म कुंडली — ${name}` : `Complete Janam Kundli — ${name}`}
+        lang={lang}
+        ayanamsa={ayanamsa}
+        rahuMode={rahuMode}
+      />
+
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 no-print">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold-dark">
+            {lang === "hi" ? "निःशुल्क पूर्ण वैदिक पत्री · 9 ग्रह व षोडशवर्ग" : "100% Free Full Patrika · D1 to D60, Dashas & Ashtakavarga"}
+          </p>
+          <h1 className="mt-1 font-serif text-3xl sm:text-4xl font-bold text-maroon tracking-tight">
+            {lang === "hi" ? "निःशुल्क जन्म कुंडली एवं ग्रह विश्लेषण" : "Free Janam Kundli & Vedic Patrika"}
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm text-maroon/75 leading-relaxed">
+            {lang === "hi"
+              ? "लग्न, चंद्र व नवांश (D9) उत्तर/दक्षिण कुंडली, 9 ग्रह अंश, पंचांग व इष्टकाल, विंशोत्तरी/योगिनी/चर दशा, अष्टकवर्ग एवं साढ़ेसाती रिपोर्ट।"
+              : "Instant Lagna (D1), Chandra & Navamsa (D9) North/South Indian charts, 9-planet degrees, Panchang, Vimshottari/Yogini/Chara Dashas, 337-bindu Ashtakavarga, Shani Sade Sati & Transits."}
+          </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-5 bg-cream border border-gold/40 rounded-3xl p-6 shadow-card space-y-4 text-sm">
-            <div>
-              <label htmlFor="fk-name" className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">Name</label>
-              <input id="fk-name" value={name} onChange={(e) => setName(e.target.value)} className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white" />
-            </div>
-            <div>
-              <label htmlFor="fk-dob" className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">Birth Date</label>
-              <input id="fk-dob" type="date" min="1900-01-01" max={new Date().toISOString().slice(0, 10)} value={dob} onChange={(e) => setDob(e.target.value)} className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white" />
-            </div>
-            <div>
-              <label htmlFor="fk-time" className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">Birth Time (Local 24h)</label>
-              <input id="fk-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white" />
-            </div>
-            <div>
-              <label htmlFor="fk-city" className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">Birth City / Timezone</label>
-              <select
-                id="fk-city"
-                value={cityIdx}
-                onChange={(e) => setCityIdx(Number(e.target.value))}
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white text-xs"
+        <div className="inline-flex rounded-xl border border-gold/30 bg-cream p-1 shrink-0" role="group" aria-label="Language">
+          {(["en", "hi"] as const).map((l) => {
+            const active = lang === l;
+            return (
+              <button
+                key={l}
+                type="button"
+                onClick={() => setLang(l)}
+                aria-pressed={active}
+                className={`relative px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
+                  active ? "text-gold-soft" : "text-maroon/75 hover:text-maroon"
+                }`}
               >
-                {CITIES.map((c, idx) => (
-                  <option key={c.label} value={idx}>{c.label}</option>
-                ))}
-              </select>
-            </div>
-            {computed.error && (
-              <p role="alert" className="text-xs font-semibold text-rose-800 bg-rose-50 border border-rose-200 p-2.5 rounded-xl">
-                {computed.error}
-              </p>
-            )}
-            <button
-              type="button"
-              disabled={busy || !computed.chart}
-              onClick={saveToAccount}
-              className="min-h-[44px] w-full py-2.5 rounded-full border border-maroon/25 bg-white text-maroon-deep text-xs font-bold hover:border-gold disabled:opacity-50"
-            >
-              {busy ? "Saving..." : "Save to My Horoscopes"}
-            </button>
-            {saveMsg && <div className="text-xs font-semibold text-maroon-deep bg-white p-2.5 rounded-xl border border-gold/40">{saveMsg}</div>}
-            <Link href="/kundli-matching" className="min-h-[46px] w-full py-3 rounded-full bg-maroon-deep text-ivory text-xs font-bold flex items-center justify-center hover:bg-maroon">
-              Compare Two Charts (36-Guna Match) →
-            </Link>
-          </div>
-
-          <div className="lg:col-span-7 bg-maroon-deep jali text-ivory rounded-3xl p-6 sm:p-8 shadow-lift space-y-6">
-            {computed.chart ? (
-              <>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-                  <div className="p-3 rounded-2xl bg-white/10 border border-gold/30 min-w-0">
-                    <div className="text-gold-soft font-bold uppercase text-[10px] tracking-wider">Moon Rashi</div>
-                    <div className="font-serif text-sm sm:text-[15px] font-bold mt-1 leading-snug">{computed.chart.rashi.en}</div>
-                  </div>
-                  <div className="p-3 rounded-2xl bg-white/10 border border-gold/30 min-w-0">
-                    <div className="text-gold-soft font-bold uppercase text-[10px] tracking-wider">Nakshatra</div>
-                    <div className="font-serif text-sm sm:text-[15px] font-bold mt-1 leading-snug">{computed.chart.nakshatra.en} ({computed.chart.charan})</div>
-                  </div>
-                  <div className="p-3 rounded-2xl bg-white/10 border border-gold/30 min-w-0">
-                    <div className="text-gold-soft font-bold uppercase text-[10px] tracking-wider">Ascendant (Lagna)</div>
-                    <div className="font-serif text-sm sm:text-[15px] font-bold mt-1 leading-snug">{computed.chart.lagna.en}</div>
-                  </div>
-                  <div className="p-3 rounded-2xl bg-white/10 border border-gold/30 min-w-0">
-                    <div className="text-gold-soft font-bold uppercase text-[10px] tracking-wider">Mars House</div>
-                    <div className="font-serif text-sm sm:text-[15px] font-bold mt-1 leading-snug">House {computed.chart.marsHouse}</div>
-                  </div>
-                </div>
-
-                <div className="bg-cream text-maroon-deep rounded-2xl p-5 flex flex-col sm:flex-row items-center gap-6">
-                  <NorthIndianKundliSvg
-                    title={computed.chart.name || name}
-                    lagnaIndex={computed.chart.lagna.index}
-                    rashiIndex={computed.chart.rashi.index}
-                    marsHouse={computed.chart.marsHouse}
-                    className="w-56 h-56"
+                {active && (
+                  <motion.span
+                    layoutId={`fk-lang-${langPillId}`}
+                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                    className="absolute inset-0 rounded-lg bg-maroon"
                   />
-                  <div className="space-y-2 text-xs text-ink">
-                    <div className="font-serif text-xl font-bold text-maroon-deep">North-Indian Lagna Chart</div>
-                    <p className="text-ink-muted leading-relaxed">
-                      <strong>Mars (Kuja):</strong> Placed in House {computed.chart.marsHouse} (
-                      {computed.chart.isManglik
-                        ? "Classical Manglik check triggers — review exceptions with Pt. Santosh Kumar Shastri"
-                        : "Non-Manglik placement"}
-                      ).
-                    </p>
-                    <Link href="/manglik-dosha" className="inline-block font-bold text-gold-dark underline pt-1">
-                      Check Manglik Exceptions →
-                    </Link>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div className="p-8 text-center text-sm text-ivory/85">Enter a complete birth date &amp; time to render the Vedic chart.</div>
-            )}
-          </div>
+                )}
+                <span className="relative z-10">{l === "en" ? "English" : "हिन्दी"}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
+
+      {/* Form Card */}
+      <div className="rounded-3xl border border-gold/25 bg-cream p-5 sm:p-6 shadow-sm space-y-5 no-print">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-gold/15">
+          <div className="inline-flex flex-wrap rounded-xl border border-gold/25 bg-ivory p-1">
+            {[
+              { id: "birth" as const, en: "Birth Date, Time & City", hi: "जन्म विवरण" },
+              { id: "nakshatra" as const, en: "Nakshatra & Charan", hi: "नक्षत्र व चरण" },
+              { id: "name" as const, en: "By Name", hi: "नाम से" },
+            ].map((item) => {
+              const active = mode === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setMode(item.id)}
+                  className={`relative px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+                    active ? "text-gold-soft" : "text-maroon/75 hover:text-maroon"
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId={`fk-mode-${modePillId}`}
+                      transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                      className="absolute inset-0 rounded-lg bg-maroon"
+                    />
+                  )}
+                  <span className="relative z-10">{lang === "hi" ? item.hi : item.en}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            {savedItems.length > 0 && (
+              <select
+                defaultValue=""
+                onChange={(e) => {
+                  const s = savedItems.find((x) => x.id === e.target.value)?.personPayload;
+                  if (!s) return;
+                  if (s.name) setName(s.name);
+                  if (s.dob) setDob(s.dob);
+                  if (s.time) setTime(s.time);
+                  setTimeUnknown(Boolean(s.timeUnknown));
+                  setGeo({
+                    place: s.place || geo.place,
+                    lat: s.lat ?? geo.lat,
+                    lng: s.lng ?? geo.lng,
+                    tzOffsetHours: s.tz ?? geo.tzOffsetHours,
+                  });
+                }}
+                className="min-h-[38px] rounded-xl border border-gold/25 bg-ivory px-2.5 py-1 text-xs font-semibold text-maroon"
+              >
+                <option value="">{lang === "hi" ? "सहेजी कुंडली चुनें..." : "Load saved chart..."}</option>
+                {savedItems.map((it) => (
+                  <option key={it.id} value={it.id}>{it.label}</option>
+                ))}
+              </select>
+            )}
+
+            <select
+              value={ayanamsa}
+              onChange={(e) => setAyanamsa(e.target.value as AyanamsaSystem)}
+              className="min-h-[38px] rounded-xl border border-gold/25 bg-ivory px-2.5 py-1 text-xs font-semibold text-maroon"
+            >
+              <option value="lahiri">N.C. Lahiri (Chitra)</option>
+              <option value="raman">B.V. Raman</option>
+            </select>
+
+            <select
+              value={rahuMode}
+              onChange={(e) => setRahuMode(e.target.value as RahuNodeMode)}
+              className="min-h-[38px] rounded-xl border border-gold/25 bg-ivory px-2.5 py-1 text-xs font-semibold text-maroon"
+            >
+              <option value="true">True Node</option>
+              <option value="mean">Mean Node</option>
+            </select>
+
+            {mode === "birth" && (
+              <button
+                type="button"
+                onClick={() => setShowSamvat((v) => !v)}
+                className="inline-flex items-center gap-1 min-h-[38px] rounded-xl border border-gold/25 bg-ivory px-3 py-1 text-xs font-semibold text-maroon hover:bg-gold-soft/20"
+              >
+                <Calendar className="h-3.5 w-3.5 text-gold-dark" />
+                <span>{lang === "hi" ? "संवत तिथि" : "Samvat Tithi"}</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {showSamvat && mode === "birth" && (
+          <div className="rounded-2xl border border-gold/25 bg-ivory/80 p-3 grid grid-cols-2 sm:grid-cols-5 gap-2 items-end text-xs">
+            <input type="number" value={vsYear} onChange={(e) => setVsYear(Number(e.target.value))} placeholder="Samvat Year" className="rounded-lg border border-gold/25 bg-cream px-2 py-2 tabular-nums" />
+            <select value={vsMasa} onChange={(e) => setVsMasa(Number(e.target.value))} className="rounded-lg border border-gold/25 bg-cream px-2 py-2">
+              {["Chaitra", "Vaishakha", "Jyeshtha", "Ashadha", "Shravana", "Bhadrapada", "Ashwin", "Kartika", "Margashirsha", "Pausha", "Magha", "Phalguna"].map((m, i) => (
+                <option key={m} value={i}>{m}</option>
+              ))}
+            </select>
+            <select value={vsPaksha} onChange={(e) => setVsPaksha(e.target.value as "Shukla" | "Krishna")} className="rounded-lg border border-gold/25 bg-cream px-2 py-2">
+              <option value="Shukla">Shukla</option>
+              <option value="Krishna">Krishna</option>
+            </select>
+            <input type="number" min={1} max={15} value={vsTithi} onChange={(e) => setVsTithi(Number(e.target.value))} className="rounded-lg border border-gold/25 bg-cream px-2 py-2 tabular-nums" />
+            <button
+              type="button"
+              onClick={() => {
+                const d = convertVikramSamvatToGregorian({ vikramYear: vsYear, masaIndex: vsMasa, paksha: vsPaksha, tithiDay: vsTithi });
+                setDob(d);
+                toast.success(`DOB updated to ${d}`);
+              }}
+              className="min-h-[36px] rounded-xl bg-maroon px-3 py-2 font-semibold text-gold-soft"
+            >
+              {lang === "hi" ? "लागू करें" : "Apply"}
+            </button>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
+              {lang === "hi" ? "पूरा नाम" : "Full Name"}
+            </label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="w-full min-h-[44px] rounded-xl border border-gold/25 bg-ivory/70 px-3 py-2 text-sm text-maroon"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
+              {lang === "hi" ? "लिंग (विवाह बल हेतु)" : "Gender (For Vivah Timing)"}
+            </label>
+            <select
+              value={gender}
+              onChange={(e) => setGender(e.target.value as "male" | "female")}
+              className="w-full min-h-[44px] rounded-xl border border-gold/25 bg-ivory/70 px-3 py-2 text-sm text-maroon"
+            >
+              <option value="male">{lang === "hi" ? "वर / पुरुष (Surya Bal)" : "Male / Groom (Surya Bal)"}</option>
+              <option value="female">{lang === "hi" ? "वधू / महिला (Guru Bal)" : "Female / Bride (Guru Bal)"}</option>
+            </select>
+          </div>
+
+          {mode === "birth" && (
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
+                  {lang === "hi" ? "जन्म तिथि" : "Birth Date"}
+                </label>
+                <input
+                  type="date"
+                  value={dob}
+                  min="1930-01-01"
+                  max="2025-12-31"
+                  onChange={(e) => setDob(e.target.value)}
+                  className="w-full min-h-[44px] rounded-xl border border-gold/25 bg-ivory/70 px-2.5 py-2 text-sm tabular-nums text-maroon"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
+                  {lang === "hi" ? "समय" : "Time"}
+                </label>
+                <input
+                  type="time"
+                  disabled={timeUnknown}
+                  value={time}
+                  onChange={(e) => setTime(e.target.value)}
+                  className="w-full min-h-[44px] rounded-xl border border-gold/25 bg-ivory/70 px-2.5 py-2 text-sm tabular-nums text-maroon disabled:opacity-50"
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
+        {mode === "birth" && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+            <KundliLocationField
+              value={geo}
+              dobForGhati={dob}
+              lang={lang}
+              onChange={setGeo}
+              onTimeConverted={(hhmm) => {
+                setTime(hhmm);
+                setTimeUnknown(false);
+              }}
+            />
+
+            <label className="inline-flex items-center gap-2 text-xs font-medium text-maroon/85 cursor-pointer pb-2">
+              <input
+                type="checkbox"
+                checked={timeUnknown}
+                onChange={(e) => setTimeUnknown(e.target.checked)}
+                className="h-4 w-4 rounded accent-maroon"
+              />
+              <span>
+                {lang === "hi"
+                  ? "सटीक जन्म समय अज्ञात (केवल चंद्र राशि व नक्षत्र दिखाएं)"
+                  : "Don't know exact birth time (rely on Noon Moon without strict Lagna dependency)"}
+              </span>
+            </label>
+          </div>
+        )}
+
+        {mode === "nakshatra" && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <select value={rashiIndex} onChange={(e) => setRashiIndex(Number(e.target.value))} className="min-h-[44px] rounded-xl border border-gold/25 bg-ivory/70 px-3 text-sm text-maroon">
+              {RASHIS.map((r) => (
+                <option key={r.index} value={r.index}>{lang === "hi" ? r.hi : r.en}</option>
+              ))}
+            </select>
+            <select value={nakshatraIndex} onChange={(e) => setNakshatraIndex(Number(e.target.value))} className="min-h-[44px] rounded-xl border border-gold/25 bg-ivory/70 px-3 text-sm text-maroon">
+              {NAKSHATRAS.map((n) => (
+                <option key={n.index} value={n.index}>{lang === "hi" ? n.hi : n.en}</option>
+              ))}
+            </select>
+            <select value={charan} onChange={(e) => setCharan(Number(e.target.value))} className="min-h-[44px] rounded-xl border border-gold/25 bg-ivory/70 px-3 text-sm text-maroon">
+              {[1, 2, 3, 4].map((p) => (
+                <option key={p} value={p}>Pada {p}</option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {computed.error && <p className="text-xs font-semibold text-rose-700">{computed.error}</p>}
+      </div>
+
+      {/* Report Output */}
+      {report && (
+        <div className="space-y-8">
+          {/* Hero Summary Banner */}
+          <div className="rounded-3xl bg-maroon-deep bg-gradient-to-br from-maroon-deep via-maroon-mid to-maroon p-6 sm:p-8 text-cream shadow-lg border border-gold/30">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              <div className="space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-widest text-gold-soft">
+                  {report.dob} ({lang === "hi" ? report.panchang.weekdayHi : report.panchang.weekdayEn}) · {report.timeUnknown ? (lang === "hi" ? "समय अज्ञात" : "Time Unknown") : report.time} · {report.place}
+                </p>
+                <h2 className="font-serif text-3xl font-bold text-white">{report.name}</h2>
+                <div className="flex flex-wrap gap-2 pt-1 text-xs">
+                  <span className="rounded-full bg-white/10 px-3 py-1 font-medium text-gold-soft">
+                    {lang === "hi" ? `लग्न: ${report.lagnaSignHi}` : `Lagna: ${report.lagnaSignEn}`} ({report.lagnaDms})
+                  </span>
+                  <span className="rounded-full bg-white/10 px-3 py-1 font-medium text-ivory">
+                    {lang === "hi" ? `चंद्र राशि: ${report.avakahada.rashiHi}` : `Moon: ${report.avakahada.rashiEn}`}
+                  </span>
+                  <span className="rounded-full bg-white/10 px-3 py-1 font-medium text-ivory">
+                    {lang === "hi" ? `${report.avakahada.nakshatraHi} (${report.avakahada.pada})` : `${report.avakahada.nakshatraEn} P-${report.avakahada.pada}`}
+                  </span>
+                  <span className="rounded-full bg-white/10 px-3 py-1 font-medium text-ivory">
+                    {lang === "hi" ? report.sadeSati.currentStatusHi : report.sadeSati.currentStatusEn}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2 shrink-0 no-print">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={saveToFamilyHoroscopes}
+                  className="inline-flex items-center gap-2 min-h-[42px] rounded-xl border border-gold/40 bg-white/10 px-4 py-2 text-xs font-semibold text-cream hover:bg-white/20 transition-colors"
+                >
+                  <Bookmark className="h-4 w-4 text-gold-soft" />
+                  <span>{saving ? "Saving..." : lang === "hi" ? "कुंडली सहेजें" : "Save to My Horoscopes"}</span>
+                </button>
+                <Link
+                  href={matchHref}
+                  className="inline-flex items-center gap-2 min-h-[42px] rounded-xl bg-gold-soft px-4 py-2 text-xs font-bold text-maroon-deep hover:bg-gold transition-colors"
+                >
+                  <HeartHandshake className="h-4 w-4" />
+                  <span>{lang === "hi" ? "गुण मिलान करें →" : "Compare in 36-Guna Match →"}</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-2 min-h-[42px] rounded-xl border border-gold/30 px-4 py-2 text-xs font-semibold text-gold-soft hover:bg-white/10"
+                >
+                  <Printer className="h-4 w-4" />
+                  <span>{lang === "hi" ? "प्रिंट / PDF" : "PDF"}</span>
+                </button>
+              </div>
+            </div>
+
+            {saveFeedback && (
+              <p className="mt-3 text-xs font-semibold text-emerald-200 flex items-center gap-1.5">
+                <CheckCircle2 className="h-4 w-4" /> {saveFeedback}
+              </p>
+            )}
+
+            {/* 4 Avakahada Key Strip */}
+            <div className="mt-6 pt-5 border-t border-white/15 grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+              <div>
+                <p className="text-ivory/65">{lang === "hi" ? "नामाक्षर" : "Lucky Syllables"}</p>
+                <p className="mt-0.5 font-serif text-base font-bold text-gold-soft uppercase">{report.avakahada.syllables.join(" · ")}</p>
+              </div>
+              <div>
+                <p className="text-ivory/65">{lang === "hi" ? "भाग्य रत्न" : "Lucky Ratna"}</p>
+                <p className="mt-0.5 font-semibold text-white">{lang === "hi" ? report.avakahada.luckyGemHi : report.avakahada.luckyGemEn}</p>
+              </div>
+              <div>
+                <p className="text-ivory/65">{lang === "hi" ? "इष्ट देव" : "Ishta Devata"}</p>
+                <p className="mt-0.5 font-semibold text-white">{lang === "hi" ? report.avakahada.ishtaDevataHi : report.avakahada.ishtaDevataEn}</p>
+              </div>
+              <div>
+                <p className="text-ivory/65">{lang === "hi" ? "मांगलिक स्थिति" : "Manglik Status"}</p>
+                <p className="mt-0.5 font-semibold text-white">{lang === "hi" ? report.manglik.labelHi : report.manglik.labelEn}</p>
+              </div>
+            </div>
+          </div>
+
+          <VedicReportTabs
+            layoutIdPrefix="fk-tabs"
+            ariaLabel={lang === "hi" ? "जन्म कुंडली अनुभाग" : "Janam Kundli Sections"}
+            activeId={activeTab}
+            onSelect={setActiveTab}
+            tabs={[
+              { id: "charts", label: lang === "hi" ? "कुंडली (D1·D9)" : "Charts (D1·D9)" },
+              { id: "planets", label: lang === "hi" ? "नवग्रह" : "9 Planets" },
+              { id: "panchang", label: lang === "hi" ? "अवकहड़ा व पंचांग" : "Panchang" },
+              { id: "dashas", label: lang === "hi" ? "दशा (विंशोत्तरी)" : "Dashas" },
+              { id: "ashtakavarga", label: lang === "hi" ? "अष्टकवर्ग" : "Ashtakavarga" },
+              { id: "vargas", label: lang === "hi" ? "षोडशवर्ग (12)" : "12 Vargas" },
+              { id: "sadesati", label: lang === "hi" ? "साढ़ेसाती व योग" : "Sade Sati & Yogas" },
+              { id: "gochar", label: lang === "hi" ? "गोचर व विवाह" : "Gochar & Vivah" },
+            ]}
+          />
+
+          {/* Panel 1: D1 + Chandra + D9 + Bhav Chalit */}
+          {activeTab === "charts" && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                <VedicChartCard
+                  title={lang === "hi" ? "लग्न कुंडली (D1)" : "Lagna Chart (D1)"}
+                  subtitle={`${lang === "hi" ? report.lagnaSignHi : report.lagnaSignEn} ${report.lagnaDms}`}
+                  lagnaIndex={report.lagnaSignIndex}
+                  planets={report.planets}
+                  centerDateLabel={report.dob}
+                  lang={lang}
+                />
+                <VedicChartCard
+                  title={lang === "hi" ? "चंद्र कुंडली" : "Chandra Chart (Moon)"}
+                  subtitle={lang === "hi" ? "चंद्र राशि को प्रथम मानकर" : "Moon sign taken as 1st house"}
+                  lagnaIndex={report.avakahada.rashiIndex}
+                  planets={report.planets.map((p) => ({
+                    ...p,
+                    house: ((p.signIndex - report.avakahada.rashiIndex + 12) % 12) + 1,
+                  }))}
+                  showAsc={false}
+                  centerDateLabel={report.dob}
+                  lang={lang}
+                />
+                {d9Chart && (
+                  <VedicChartCard
+                    title={lang === "hi" ? "नवांश कुंडली (D9)" : "Navamsa Chart (D9)"}
+                    subtitle={lang === "hi" ? "विवाह व धर्म बल" : "Marriage, spouse & dharma"}
+                    lagnaIndex={d9Chart.lagnaSignIndex}
+                    planets={report.planets.map((p, idx) => {
+                      const d9Sign = d9Chart.planetSignIndices[idx]!;
+                      return {
+                        ...p,
+                        signIndex: d9Sign,
+                        house: ((d9Sign - d9Chart.lagnaSignIndex + 12) % 12) + 1,
+                      };
+                    })}
+                    centerDateLabel="Navamsa D9"
+                    lang={lang}
+                  />
+                )}
+              </div>
+
+              {/* Bhav Chalit Shifted Note */}
+              <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-2">
+                <h3 className="font-serif text-lg font-bold text-maroon">
+                  {lang === "hi" ? "भाव चलित विश्लेषण (Equal / Midheaven)" : "Bhav Chalit (House Cusps & Shifted Planets)"}
+                </h3>
+                <p className="text-xs text-maroon/75">
+                  MC: <strong className="tabular-nums">{report.chalit.mcDms}</strong> ·{" "}
+                  {report.chalit.shiftedPlanets.length > 0
+                    ? report.chalit.shiftedPlanets
+                        .map((sp) => `${lang === "hi" ? sp.nameHi : sp.nameEn}: House ${sp.rashiHouse} → ${sp.chalitHouse}`)
+                        .join(" · ")
+                    : lang === "hi"
+                    ? "सभी ग्रह अपनी राशि कुंडली के भाव में ही स्थित हैं।"
+                    : "All 9 planets remain in their D1 Rashi house cusps."}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Panel 2: 9 Planets */}
+          {activeTab === "planets" && (
+            <PlanetaryTable
+              caption={`${report.name} Sidereal Planetary Table`}
+              planets={report.planets}
+              lagnaSignEn={report.lagnaSignEn}
+              lagnaSignHi={report.lagnaSignHi}
+              lagnaDms={report.lagnaDms}
+              lang={lang}
+            />
+          )}
+
+          {/* Panel 3: Avakahada & Panchang */}
+          {activeTab === "panchang" && (
+            <div className="space-y-6">
+              <div>
+                <h3 className="font-serif text-xl font-bold text-maroon mb-3">
+                  {lang === "hi" ? "अवकहड़ा चक्र" : "Avakahada Chakra"}
+                </h3>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                  {[
+                    [lang === "hi" ? "चंद्र राशि व स्वामी" : "Moon Sign & Lord", `${lang === "hi" ? report.avakahada.rashiHi : report.avakahada.rashiEn} (${report.avakahada.rashiLordEn})`],
+                    [lang === "hi" ? "नक्षत्र व पद" : "Nakshatra & Pada", `${lang === "hi" ? report.avakahada.nakshatraHi : report.avakahada.nakshatraEn} · P-${report.avakahada.pada}`],
+                    [lang === "hi" ? "नक्षत्र स्वामी" : "Nakshatra Lord", report.avakahada.nakshatraLord],
+                    [lang === "hi" ? "वर्ण / वश्य" : "Varna / Vashya", `${lang === "hi" ? report.avakahada.varnaHi : report.avakahada.varnaEn} · ${lang === "hi" ? report.avakahada.vashyaHi : report.avakahada.vashyaEn}`],
+                    [lang === "hi" ? "गण / नाड़ी / योनि" : "Gana / Nadi / Yoni", `${report.avakahada.ganaEn} · ${report.avakahada.nadiEn} · ${report.avakahada.yoniEn}`],
+                    [lang === "hi" ? "तत्व / पाया" : "Tatva / Paya", `${lang === "hi" ? report.avakahada.tatvaHi : report.avakahada.tatvaEn} · ${lang === "hi" ? report.avakahada.payaHi : report.avakahada.payaEn}`],
+                    [lang === "hi" ? "रज्जु" : "Rajju", lang === "hi" ? report.avakahada.rajjuHi : report.avakahada.rajjuEn],
+                    [lang === "hi" ? "नामाक्षर" : "Name Letters", report.avakahada.syllables.join(", ").toUpperCase()],
+                  ].map(([k, v]) => (
+                    <div key={k} className="rounded-2xl border border-gold/20 bg-cream p-3.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-maroon/60">{k}</p>
+                      <p className="mt-1 text-sm font-bold text-maroon">{v}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <h3 className="font-serif text-xl font-bold text-maroon mb-3">
+                  {lang === "hi" ? "जन्म समय पंचांग व इष्टकाल" : "Birth Panchang & Ishtakaal"}
+                </h3>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                  {[
+                    [lang === "hi" ? "वार" : "Weekday", lang === "hi" ? report.panchang.weekdayHi : report.panchang.weekdayEn],
+                    [lang === "hi" ? "पक्ष एवं तिथि" : "Paksha & Tithi", `${lang === "hi" ? report.panchang.pakshaHi : report.panchang.pakshaEn} ${lang === "hi" ? report.panchang.tithiNameHi : report.panchang.tithiNameEn}`],
+                    [lang === "hi" ? "नित्य योग" : "Nitya Yoga", lang === "hi" ? report.panchang.yogaNameHi : report.panchang.yogaNameEn],
+                    [lang === "hi" ? "करण" : "Karana", lang === "hi" ? report.panchang.karanaNameHi : report.panchang.karanaNameEn],
+                    [lang === "hi" ? "सूर्योदय / सूर्यास्त" : "Sunrise / Sunset", `${report.panchang.sunrise} · ${report.panchang.sunset}`],
+                    [lang === "hi" ? "इष्टकाल (घटी-पल-विपल)" : "Ishtakaal", `${report.panchang.ishtakaal.ghati}g ${report.panchang.ishtakaal.pal}p ${report.panchang.ishtakaal.vipal}v`],
+                    [lang === "hi" ? "चंद्र मास" : "Lunar Masa", `${lang === "hi" ? report.panchang.masaAmantaHi : report.panchang.masaAmantaEn} / ${lang === "hi" ? report.panchang.masaPurnimantaHi : report.panchang.masaPurnimantaEn}`],
+                    [lang === "hi" ? "विक्रम / शक संवत" : "Samvat Years", `VS ${report.panchang.vikramSamvat} · Shaka ${report.panchang.shakaSamvat}`],
+                  ].map(([k, v]) => (
+                    <div key={k} className="rounded-2xl border border-gold/20 bg-cream p-3.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-maroon/60">{k}</p>
+                      <p className="mt-1 text-sm font-bold text-maroon tabular-nums">{v}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Panel 4: Vimshottari, Yogini & Chara Dashas */}
+          {activeTab === "dashas" && (
+            <div className="space-y-6">
+              <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-serif text-xl font-bold text-maroon">
+                    {lang === "hi" ? "विंशोत्तरी महादशा (120 वर्ष)" : "Vimshottari Mahadasha (120-Year Cycle)"}
+                  </h3>
+                  <span className="rounded-full bg-ivory border border-gold/25 px-3 py-1 text-xs font-semibold text-maroon tabular-nums">
+                    Balance at birth: {report.vimshottari.balanceLord} ({report.vimshottari.balanceYears}y {report.vimshottari.balanceMonths}m {report.vimshottari.balanceDays}d)
+                  </span>
+                </div>
+
+                <div className="space-y-2">
+                  {report.vimshottari.periods.map((md) => (
+                    <details
+                      key={md.lord}
+                      open={md.isCurrent}
+                      className={`rounded-2xl border transition-colors ${
+                        md.isCurrent ? "border-maroon bg-ivory/90" : "border-gold/20 bg-ivory/40"
+                      }`}
+                    >
+                      <summary className="cursor-pointer list-none px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <span className="font-serif text-base font-bold text-maroon">{md.lord}</span>
+                          <span className="text-xs text-maroon/65 tabular-nums">({md.years} yrs)</span>
+                          {md.isCurrent && (
+                            <span className="rounded-full bg-maroon px-2 py-0.5 text-[10px] font-bold text-gold-soft uppercase">
+                              Running
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-xs font-mono text-maroon/75 tabular-nums">
+                          {md.startDate} – {md.endDate}
+                        </span>
+                      </summary>
+                      <div className="px-4 pb-4 pt-2 border-t border-gold/15 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                        {md.antardashas.map((ad) => (
+                          <div
+                            key={ad.lord}
+                            className={`rounded-xl border px-3 py-2 flex items-center justify-between ${
+                              ad.isCurrent ? "border-maroon bg-maroon text-gold-soft font-semibold" : "border-gold/20 bg-cream text-maroon/80"
+                            }`}
+                          >
+                            <span>{md.lord}/{ad.lord}</span>
+                            <span className="font-mono text-[10px] tabular-nums">{ad.startDate} – {ad.endDate}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </details>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-3">
+                  <h3 className="font-serif text-lg font-bold text-maroon">
+                    {lang === "hi" ? "योगिनी दशा (36 वर्ष)" : "Yogini Dasha (36-Year Cycle)"}
+                  </h3>
+                  <div className="space-y-1.5 text-xs">
+                    {report.yogini.periods.slice(0, 8).map((y, idx) => (
+                      <div key={idx} className={`flex items-center justify-between rounded-xl px-3 py-2 border ${y.isCurrent ? "border-maroon bg-ivory font-bold text-maroon" : "border-gold/15 text-maroon/80"}`}>
+                        <span>{y.yogini} ({y.lord})</span>
+                        <span className="font-mono tabular-nums">{y.startDate} – {y.endDate}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-3">
+                  <h3 className="font-serif text-lg font-bold text-maroon">
+                    {lang === "hi" ? "जैमिनी चर दशा" : "Jaimini Chara Dasha"}
+                  </h3>
+                  <p className="text-[11px] text-maroon/65">{lang === "hi" ? report.charaDasha.directionHi : report.charaDasha.directionEn}</p>
+                  <div className="space-y-1.5 text-xs">
+                    {report.charaDasha.periods.map((c, idx) => (
+                      <div key={idx} className={`flex items-center justify-between rounded-xl px-3 py-2 border ${c.isCurrent ? "border-maroon bg-ivory font-bold text-maroon" : "border-gold/15 text-maroon/80"}`}>
+                        <span>{lang === "hi" ? c.signHi : c.signEn} ({c.lord}, {c.years}y)</span>
+                        <span className="font-mono tabular-nums">{c.startDate} – {c.endDate}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Panel 5: Ashtakavarga & Panchadha Graha Maitri */}
+          {activeTab === "ashtakavarga" && (
+            <div className="space-y-6">
+              <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-serif text-xl font-bold text-maroon">
+                    {lang === "hi" ? "अष्टकवर्ग एवं सर्वाष्टकवर्ग (337 बिंदु)" : "Bhinnashtakavarga & Sarvashtakavarga"}
+                  </h3>
+                  <span className="text-xs font-bold text-maroon tabular-nums">
+                    Grand Total: {report.ashtakavarga.grandTotal} Bindus
+                  </span>
+                </div>
+                <div tabIndex={0} role="region" aria-label="Ashtakavarga Grid" className="overflow-x-auto">
+                  <table className="w-full min-w-[600px] text-center text-xs border-separate border-spacing-0">
+                    <thead>
+                      <tr className="bg-ivory text-maroon/70">
+                        <th className="text-left px-3 py-2.5">Planet</th>
+                        {RASHIS.map((r) => (
+                          <th key={r.index} className="px-2 py-2.5">{r.en.slice(0, 3)}</th>
+                        ))}
+                        <th className="px-3 py-2.5">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gold/15">
+                      {report.ashtakavarga.bav.map((row) => (
+                        <tr key={row.planet}>
+                          <th scope="row" className="text-left px-3 py-2 font-bold text-maroon">{row.planet}</th>
+                          {row.points.map((pt, sIdx) => (
+                            <td key={sIdx} className={`px-2 py-2 tabular-nums ${pt >= 5 ? "font-bold text-emerald-800 bg-emerald-50/70" : pt <= 2 ? "text-rose-700" : "text-maroon/80"}`}>
+                              {pt}
+                            </td>
+                          ))}
+                          <td className="px-3 py-2 font-bold text-maroon tabular-nums">{row.total}</td>
+                        </tr>
+                      ))}
+                      <tr className="bg-ivory font-bold text-maroon">
+                        <th scope="row" className="text-left px-3 py-2.5">Sarvashtakavarga</th>
+                        {report.ashtakavarga.savTotals.map((tot, i) => (
+                          <td key={i} className={`px-2 py-2.5 tabular-nums ${tot >= 30 ? "text-emerald-800" : ""}`}>{tot}</td>
+                        ))}
+                        <td className="px-3 py-2.5 tabular-nums">{report.ashtakavarga.grandTotal}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-3">
+                <h3 className="font-serif text-xl font-bold text-maroon">
+                  {lang === "hi" ? "पंचधा ग्रह मैत्री चक्र" : "Panchadha Graha Maitri (Compound Friendship)"}
+                </h3>
+                <div tabIndex={0} role="region" aria-label="Graha Maitri Table" className="overflow-x-auto">
+                  <table className="w-full min-w-[540px] text-center text-xs">
+                    <thead>
+                      <tr className="bg-ivory text-maroon/70">
+                        <th className="text-left px-3 py-2">Planet</th>
+                        {report.grahaMaitri.planets.map((p) => (
+                          <th key={p} className="px-2 py-2">{p}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gold/15">
+                      {report.grahaMaitri.compoundMatrix.map((row) => (
+                        <tr key={row.planet}>
+                          <th scope="row" className="text-left px-3 py-2 font-bold text-maroon">{row.planet}</th>
+                          {row.relations.map((rel, i) => (
+                            <td key={i} className={`px-2 py-2 font-medium ${rel.includes("Mitra") ? "text-emerald-800" : rel.includes("Shatru") ? "text-rose-700" : "text-maroon/75"}`}>
+                              {rel}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Panel 6: 12 Shodashvarga */}
+          {activeTab === "vargas" && (
+            <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-3">
+              <h3 className="font-serif text-xl font-bold text-maroon">
+                {lang === "hi" ? "षोडशवर्ग तालिका (D1 से D60)" : "Shodashvarga Divisional Table (D1 – D60)"}
+              </h3>
+              <div tabIndex={0} role="region" aria-label="Divisional Charts" className="overflow-x-auto">
+                <table className="w-full min-w-[700px] text-left text-xs">
+                  <thead>
+                    <tr className="bg-ivory text-maroon/70">
+                      <th className="px-3 py-2.5">{lang === "hi" ? "ग्रह / लग्न" : "Body"}</th>
+                      {report.vargas.map((v) => (
+                        <th key={v.code} className="px-2.5 py-2.5">{v.code}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gold/15">
+                    <tr>
+                      <th scope="row" className="px-3 py-2 font-bold text-maroon">Lagna</th>
+                      {report.vargas.map((v) => (
+                        <td key={v.code} className="px-2.5 py-2 font-medium text-maroon/85">
+                          {RASHIS[v.lagnaSignIndex]!.en.split(" ")[0]}
+                        </td>
+                      ))}
+                    </tr>
+                    {report.planets.map((pl, pIdx) => (
+                      <tr key={pl.key}>
+                        <th scope="row" className="px-3 py-2 font-bold text-maroon">
+                          {lang === "hi" ? pl.nameHi : pl.nameEn}
+                        </th>
+                        {report.vargas.map((v) => (
+                          <td key={v.code} className="px-2.5 py-2 text-maroon/80">
+                            {RASHIS[v.planetSignIndices[pIdx]!]!.en.split(" ")[0]}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* Panel 7: Sade Sati, Yogas & Predictions */}
+          {activeTab === "sadesati" && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {report.predictions.map((pr, idx) => (
+                  <div key={idx} className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-2">
+                    <h3 className="font-serif text-lg font-bold text-maroon">{lang === "hi" ? pr.titleHi : pr.titleEn}</h3>
+                    <p className="text-xs text-maroon/80 leading-relaxed">{lang === "hi" ? pr.textHi : pr.textEn}</p>
+                  </div>
+                ))}
+              </div>
+
+              <div>
+                <h3 className="font-serif text-xl font-bold text-maroon mb-3">
+                  {lang === "hi" ? "कुंडली में प्रमुख योग" : "Classical Vedic Yogas Detected"}
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {report.yogas.map((y, idx) => (
+                    <div key={idx} className={`rounded-2xl border p-4 ${y.present && y.category === "benefic" ? "border-emerald-200 bg-emerald-50/50" : y.present ? "border-amber-300 bg-amber-50/60" : "border-gold/20 bg-cream"}`}>
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="font-serif text-base font-bold text-maroon">{lang === "hi" ? y.nameHi : y.nameEn}</h4>
+                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${y.present ? "bg-maroon text-gold-soft" : "bg-ivory text-maroon/55"}`}>
+                          {y.present ? "Active" : "Absent"}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs text-maroon/75">{lang === "hi" ? y.summaryHi : y.summaryEn}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-4">
+                <h3 className="font-serif text-xl font-bold text-maroon">
+                  {lang === "hi" ? "जीवन भर शनि साढ़ेसाती व ढैय्या काल" : "Lifetime Shani Sade Sati & Dhaiya Cycles"}
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {report.sadeSati.cycles.map((c) => (
+                    <div key={c.cycleNumber} className={`rounded-2xl border p-4 space-y-2 ${c.isCurrent ? "border-maroon bg-ivory" : "border-gold/20 bg-ivory/40"}`}>
+                      <p className="font-bold text-sm text-maroon">Cycle {c.cycleNumber}: {c.startDate} – {c.endDate}</p>
+                      <div className="space-y-1 text-xs text-maroon/80">
+                        {c.phases.map((ph, idx) => (
+                          <div key={idx} className={ph.isCurrent ? "font-bold text-maroon" : ""}>
+                            {lang === "hi" ? ph.phaseHi : ph.phaseEn} ({lang === "hi" ? ph.signHi : ph.signEn}): <span className="font-mono text-[10px] tabular-nums">{ph.startDate}–{ph.endDate}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Panel 8: Gochar & Vivah Timing */}
+          {activeTab === "gochar" && (
+            <GocharAndVivahPanel
+              mode="single"
+              primaryPerson={report}
+              vivahWindows={report.vivahWindows}
+              lang={lang}
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }

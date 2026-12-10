@@ -1,78 +1,242 @@
 "use client";
 
-import React, { useState } from "react";
-import Image from "next/image";
+import React, { useId, useState } from "react";
 import Link from "next/link";
+import { motion } from "motion/react";
+import { BookOpenCheck, CalendarHeart, Compass, Hash, Hand, PhoneCall } from "lucide-react";
 import { BRAND_INFO } from "@justshadi/shared";
 import { LeadEnquiryInlineForm } from "@/components/LeadEnquiryInlineForm";
 
+const DISCIPLINES = [
+  {
+    icon: BookOpenCheck,
+    enTitle: "Vedic Jyotish & Kundli Milan",
+    hiTitle: "वैदिक ज्योतिष एवं कुंडली मिलान",
+    enBody: "Deep 36-Guna Ashtakoot, D9 Navamsa, 10-Porutham, Nadi/Bhakoot Parihara and Manglik review going beyond algorithmic totals.",
+    hiBody: "36-गुण अष्टकूट, नवांश (D9), पोरुथम, नाड़ी/भकूट परिहार तथा मांगलिक संतुलन का शास्त्रीय विश्लेषण।",
+  },
+  {
+    icon: CalendarHeart,
+    enTitle: "Karmkand & Vivah Sanskar",
+    hiTitle: "कर्मकांड एवं विवाह संस्कार",
+    enBody: "Exact Panchang-based Roka, Sagai, Tilak, Haldi and Saptapadi Vivah Muhurat selection factoring Surya Bal and Guru Bal.",
+    hiBody: "रोका, सगाई, तिलक और सप्तपदी विवाह हेतु पंचांग एवं सूर्य/गुरु बल आधारित शुभ लग्न-मुहूर्त निर्धारण।",
+  },
+  {
+    icon: Compass,
+    enTitle: "Vastu Shastra Consultation",
+    hiTitle: "वास्तु शास्त्र परामर्श",
+    enBody: "Practical entrance, directional and kitchen/bedroom harmony reviews for newlywed homes without costly structural demolition.",
+    hiBody: "नवदंपत्ति के घर में बिना तोड़-फोड़ के दिशा संतुलन एवं सुख-शांति हेतु व्यावहारिक वास्तु मार्गदर्शन।",
+  },
+  {
+    icon: Hash,
+    enTitle: "Numerology (Ank Jyotish)",
+    hiTitle: "अंक ज्योतिष (न्यूमेरोलॉजी)",
+    enBody: "Name spelling resonance, Mulank–Bhagyank synergy and auspicious engagement/registration date checks.",
+    hiBody: "मूलांक-भाग्यांक तालमेल, नामाक्षर एवं विवाह पंजीकरण हेतु शुभ अंक विश्लेषण।",
+  },
+  {
+    icon: Hand,
+    enTitle: "Samudrika & Palmistry",
+    hiTitle: "सामुद्रिक एवं हस्तरेखा शास्त्र",
+    enBody: "Hand-line vitality, Vivah Rekha and mount strength assessments when exact birth time is uncertain.",
+    hiBody: "जन्म समय अज्ञात होने की स्थिति में हस्तरेखा व विवाह रेखा के माध्यम से सटीक मार्गदर्शन।",
+  },
+];
+
+export interface PanditGalleryItem {
+  title: string;
+  imageUrl: string;
+  caption: string;
+}
+
 export function PanditJiClient({
-  gallery,
+  gallery = [],
 }: {
-  gallery: { title: string; imageUrl: string; caption: string }[];
+  gallery?: PanditGalleryItem[];
 }) {
+  const langPillId = useId();
   const [lang, setLang] = useState<"en" | "hi">("en");
 
   return (
-    <div className="space-y-10">
-      <div className="bg-maroon-deep jali text-ivory rounded-3xl p-8 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center shadow-lift">
-        <div className="lg:col-span-7 space-y-4">
+    <div className="space-y-12">
+      {/* Hero */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <div className="lg:col-span-7 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs font-bold uppercase tracking-widest text-gold-soft">
-              {lang === "en" ? `Chief Vedic Advisor · Since ${BRAND_INFO.foundedYear}` : "मुख्य वैदिक परामर्शदाता · २००५ से"}
-            </span>
-            <div role="group" aria-label="Language switch" className="inline-flex rounded-full bg-white/10 p-1 text-xs font-bold">
-              <button type="button" onClick={() => setLang("en")} className={`px-3 py-1 rounded-full ${lang === "en" ? "bg-gold text-maroon-deep" : "text-ivory"}`}>
-                English
-              </button>
-              <button type="button" onClick={() => setLang("hi")} className={`px-3 py-1 rounded-full font-dev ${lang === "hi" ? "bg-gold text-maroon-deep" : "text-ivory"}`}>
-                हिन्दी
-              </button>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-dark">
+              {lang === "hi" ? "वरिष्ठ ज्योतिषाचार्य डेस्क · वर्ष 2005 से" : "Chief Vedic Advisory Desk · Est. 2005 Rohini Delhi"}
+            </p>
+            <div className="inline-flex rounded-xl border border-gold/30 bg-cream p-1">
+              {(["en", "hi"] as const).map((l) => {
+                const active = lang === l;
+                return (
+                  <button
+                    key={l}
+                    type="button"
+                    onClick={() => setLang(l)}
+                    className={`relative px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
+                      active ? "text-gold-soft" : "text-maroon/75 hover:text-maroon"
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId={`pj-lang-${langPillId}`}
+                        transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                        className="absolute inset-0 rounded-lg bg-maroon"
+                      />
+                    )}
+                    <span className="relative z-10">{l === "en" ? "English" : "हिन्दी"}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          <h1 className="font-serif text-3xl sm:text-5xl font-bold text-white">
-            {lang === "en" ? BRAND_INFO.advisorName : "पंडित संतोष कुमार शास्त्री"}
+          <h1 className="font-serif text-3xl sm:text-5xl font-bold text-maroon leading-tight tracking-tight">
+            {lang === "hi" ? "पं. संतोष कुमार शास्त्री" : "Pt. Santosh Kumar Shastri"}
           </h1>
-          <p className="text-sm sm:text-base text-ivory/85 leading-relaxed">
-            {lang === "en"
-              ? `Founder & Chief Jyotishacharya at ${BRAND_INFO.legalEntity}. Guiding Delhi NCR, Pan-India & NRI families with accurate 36-Guna Ashtakoot reviews, classical Manglik exception checks & Vivah Muhurat timings since 2005.`
-              : "भाग्योदय मैट्रिमोनियल एवं एस्ट्रोलॉजी सेंटर (रोहिणी, नई दिल्ली) के संस्थापक व मुख्य ज्योतिषाचार्य। २००५ से परिवारों को ३६-गुण मिलान, मांगलिक दोष परिहार व शुभ विवाह मुहूर्त का प्रामाणिक मार्गदर्शन।"}
+
+          <p className="text-base sm:text-lg text-maroon/80 leading-relaxed max-w-2xl">
+            {lang === "hi"
+              ? "20 वर्षों से अधिक अनुभव के साथ दिल्ली एनसीआर एवं प्रवासी भारतीय परिवारों के लिए प्रमाणित अष्टकूट कुंडली मिलान, मांगलिक परिहार, शुभ विवाह मुहूर्त एवं वास्तु परामर्श।"
+              : "For over two decades from Sector 9 Rohini, New Delhi, Pt. Santosh Kumar Shastri has guided Indian and NRI families with unhurried, non-fearmongering Jyotish reviews, Muhurat fixing, and Parashari Parihara."}
           </p>
+
           <div className="flex flex-wrap gap-3 pt-1">
-            <Link href="/kundli-matching" className="min-h-[44px] px-6 rounded-full bg-gold text-maroon-deep text-xs font-bold inline-flex items-center">
-              {lang === "en" ? "Run Free 36-Guna Kundli Match →" : "निःशुल्क ३६-गुण कुंडली मिलान करें →"}
-            </Link>
-            <a href={BRAND_INFO.whatsappHref} target="_blank" rel="noreferrer" className="min-h-[44px] px-5 rounded-full border border-ivory/35 text-ivory text-xs font-semibold inline-flex items-center">
-              WhatsApp {BRAND_INFO.whatsappDisplay}
+            <a
+              href={BRAND_INFO.phoneHref}
+              className="inline-flex items-center gap-2 rounded-xl bg-maroon px-5 py-3 text-sm font-semibold text-gold-soft hover:bg-maroon-deep transition-colors"
+            >
+              <PhoneCall className="h-4 w-4" />
+              <span>{BRAND_INFO.phoneDisplay}</span>
             </a>
+            <Link
+              href="/kundli-matching"
+              className="inline-flex items-center rounded-xl border border-gold/35 bg-cream px-5 py-3 text-sm font-semibold text-maroon hover:bg-ivory transition-colors"
+            >
+              {lang === "hi" ? "36-गुण कुंडली मिलान करें →" : "Open 36-Guna Matchmaker →"}
+            </Link>
           </div>
         </div>
-        <div className="lg:col-span-5 relative aspect-[4/3] rounded-2xl overflow-hidden border-2 border-gold/50">
-          <Image src="/images/vedic-kundli-brass.jpg" alt="Vedic Kundli consultation ledger" fill sizes="420px" className="object-cover" />
-        </div>
-      </div>
 
-      {/* Specialisations & Office Desk Gallery */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-        {gallery.map((g) => (
-          <div key={g.title} className="bg-cream border border-maroon/12 rounded-3xl overflow-hidden shadow-card flex flex-col">
-            <div className="relative aspect-[4/3]">
-              <Image src={g.imageUrl} alt={g.title} fill sizes="320px" className="object-cover" />
-            </div>
-            <div className="p-4 space-y-1 text-xs">
-              <div className="font-serif text-lg font-bold text-maroon-deep">{g.title}</div>
-              <p className="text-ink-muted leading-relaxed">{g.caption}</p>
+        <div className="lg:col-span-5">
+          <div className="overflow-hidden rounded-3xl border border-gold/30 bg-cream p-3 shadow-md">
+            <img
+              src="/images/vedic-kundli-brass.jpg"
+              alt={lang === "hi" ? "वैदिक ज्योतिष और कुंडली परामर्श डेस्क" : "Traditional Vedic Patrika & Jyotish Advisory Desk"}
+              className="w-full h-72 sm:h-80 rounded-2xl object-cover"
+            />
+            <div className="px-2 pt-3 pb-1 flex items-center justify-between text-xs text-maroon/75">
+              <span>Sector 9, Rohini · New Delhi</span>
+              <span className="font-semibold text-maroon">Kashi Parampara · Hindi &amp; English</span>
             </div>
           </div>
-        ))}
-      </div>
+        </div>
+      </section>
 
-      <LeadEnquiryInlineForm
-        source="pandit_ji"
-        heading={lang === "en" ? "Book a Private Kundli / Muhurat Consultation" : "पंडित जी से व्यक्तिगत कुंडली / मुहूर्त परामर्श बुक करें"}
-        buttonLabel={lang === "en" ? "Request Consultation Slot →" : "परामर्श समय बुक करें →"}
-      />
+      {/* 5 Vedic Disciplines */}
+      <section className="space-y-6">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold-dark">
+            {lang === "hi" ? "पाँच शास्त्रीय विशेषज्ञताएँ" : "Five Classical Disciplines"}
+          </p>
+          <h2 className="mt-1 font-serif text-2xl sm:text-3xl font-bold text-maroon">
+            {lang === "hi" ? "व्यक्तिगत परामर्श क्षेत्र" : "Advisory Scope & Services"}
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {DISCIPLINES.map((item) => {
+            const Icon = item.icon;
+            return (
+              <div key={item.enTitle} className="rounded-3xl border border-gold/25 bg-cream p-6 space-y-3 shadow-sm">
+                <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-maroon/10 text-maroon">
+                  <Icon className="h-5 w-5" />
+                </div>
+                <h3 className="font-serif text-lg font-bold text-maroon">
+                  {lang === "hi" ? item.hiTitle : item.enTitle}
+                </h3>
+                <p className="text-xs sm:text-sm text-maroon/75 leading-relaxed">
+                  {lang === "hi" ? item.hiBody : item.enBody}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Free Self-Service Tools Strip */}
+      <section className="rounded-3xl border border-gold/25 bg-ivory/80 p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div className="space-y-2 max-w-xl">
+          <h2 className="font-serif text-2xl font-bold text-maroon">
+            {lang === "hi" ? "परामर्श से पहले निःशुल्क रिपोर्ट देखें" : "Prepare Your Charts Free Before Booking"}
+          </h2>
+          <p className="text-sm text-maroon/75">
+            {lang === "hi"
+              ? "हमारे सभी 36-गुण, 10 पोरुथम, दशमांश व विवाह मुहूर्त उपकरण बिना किसी शुल्क के सीधे ऑनलाइन उपलब्ध हैं।"
+              : "Generate 36-Guna Ashtakoot, 10-Porutham, D9 Navamsa, Ashtakavarga and 24-month Vivah Muhurat PDFs completely free right on our site."}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <Link href="/free-kundli" className="rounded-xl border border-gold/30 bg-cream px-4 py-2.5 text-xs font-semibold text-maroon hover:bg-white">
+            {lang === "hi" ? "निःशुल्क जन्म कुंडली" : "Free Janam Kundli"}
+          </Link>
+          <Link href="/manglik-dosha" className="rounded-xl border border-gold/30 bg-cream px-4 py-2.5 text-xs font-semibold text-maroon hover:bg-white">
+            {lang === "hi" ? "मांगलिक दोष जांच" : "Manglik Checker"}
+          </Link>
+          <Link href="/kundli-matching" className="rounded-xl bg-maroon px-4 py-2.5 text-xs font-semibold text-gold-soft hover:bg-maroon-deep">
+            {lang === "hi" ? "36-गुण मिलान" : "36-Guna Matching"}
+          </Link>
+        </div>
+      </section>
+
+      {gallery.length > 0 && (
+        <section className="space-y-4">
+          <h2 className="font-serif text-2xl font-bold text-maroon">
+            {lang === "hi" ? "कार्यालय एवं परामर्श झलकियाँ" : "Rohini Desk & Advisory Gallery"}
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {gallery.map((g, i) => (
+              <div key={i} className="overflow-hidden rounded-2xl border border-gold/25 bg-cream">
+                <img src={g.imageUrl} alt={g.title} className="w-full h-44 object-cover" />
+                <div className="p-3">
+                  <p className="font-serif text-sm font-bold text-maroon">{g.title}</p>
+                  <p className="text-xs text-maroon/70 mt-0.5">{g.caption}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Consultation Booking Form */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className="lg:col-span-5 space-y-4">
+          <h2 className="font-serif text-2xl font-bold text-maroon">
+            {lang === "hi" ? "व्यक्तिगत परामर्श बुक करें" : "Book a Private Family Session"}
+          </h2>
+          <p className="text-sm text-maroon/75 leading-relaxed">
+            {lang === "hi"
+              ? "रोहिणी सेक्टर-9 कार्यालय में व्यक्तिगत भेंट अथवा ज़ूम/फ़ोन द्वारा परिवार के साथ सुरक्षित परामर्श। जन्म तिथि, समय व स्थान की जानकारी भेजें।"
+              : "Meet in person at Sector 9 Rohini, New Delhi, or connect over Video / Phone with both families present. Share birth details for your session request below."}
+          </p>
+          <img
+            src="/images/concierge-family.jpg"
+            alt="JustShadi family matchmaking consultation desk"
+            className="w-full h-56 rounded-2xl object-cover border border-gold/25"
+          />
+        </div>
+        <div className="lg:col-span-7">
+          <LeadEnquiryInlineForm
+            source="pandit_ji"
+            serviceSlug="pandit-ji"
+            heading={lang === "hi" ? "पं. संतोष कुमार शास्त्री से परामर्श अनुरोध" : "Request Pandit Ji Appointment"}
+            buttonLabel={lang === "hi" ? "अनुरोध भेजें →" : "Request Session →"}
+          />
+        </div>
+      </section>
     </div>
   );
 }

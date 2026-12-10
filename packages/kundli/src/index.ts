@@ -1,3 +1,7 @@
 export * from "./tables.ts";
 export * from "./astronomy.ts";
 export * from "./match.ts";
+
+export * from "./cities.ts";
+export * from "./ephemeris.ts";
+export * from "./advanced.ts";

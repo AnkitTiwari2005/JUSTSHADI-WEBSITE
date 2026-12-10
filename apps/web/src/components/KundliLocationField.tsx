@@ -1,0 +1,244 @@
+"use client";
+
+import React, { useId, useState } from "react";
+import { MapPin, Clock, ChevronDown } from "lucide-react";
+import { searchKundliCities, convertGhatiPalToTime, type KundliCity } from "@justshadi/kundli";
+
+export interface KundliGeoValue {
+  place: string;
+  lat: number;
+  lng: number;
+  tzOffsetHours: number;
+}
+
+export function KundliLocationField({
+  value,
+  onChange,
+  dobForGhati,
+  onTimeConverted,
+  lang = "en",
+  label,
+}: {
+  value: KundliGeoValue;
+  onChange: (next: KundliGeoValue) => void;
+  dobForGhati?: string;
+  onTimeConverted?: (hhmm: string) => void;
+  lang?: "en" | "hi";
+  label?: string;
+}) {
+  const inputId = useId();
+  const listId = useId();
+  const [query, setQuery] = useState(value.place);
+  const [open, setOpen] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [showGhati, setShowGhati] = useState(false);
+
+  const [ghati, setGhati] = useState(12);
+  const [pal, setPal] = useState(30);
+  const [vipal, setVipal] = useState(0);
+  const [ghatiResult, setGhatiResult] = useState<string | null>(null);
+
+  const matches = searchKundliCities(query, 10);
+
+  function pickCity(city: KundliCity) {
+    const placeLabel = `${city.name}, ${city.state}${city.country !== "India" ? `, ${city.country}` : ""}`;
+    setQuery(placeLabel);
+    setOpen(false);
+    onChange({
+      place: placeLabel,
+      lat: city.lat,
+      lng: city.lng,
+      tzOffsetHours: city.tzOffsetHours,
+    });
+  }
+
+  function handleGhatiConvert() {
+    if (!dobForGhati || !/^\d{4}-\d{2}-\d{2}$/.test(dobForGhati)) return;
+    const res = convertGhatiPalToTime({
+      dob: dobForGhati,
+      ghati: Number(ghati) || 0,
+      pal: Number(pal) || 0,
+      vipal: Number(vipal) || 0,
+      lat: value.lat,
+      lng: value.lng,
+      tzOffsetHours: value.tzOffsetHours,
+    });
+    setGhatiResult(
+      lang === "hi"
+        ? `सूर्योदय (${res.sunriseStr}) से ${res.time12}`
+        : `Computed ${res.time12} (Sunrise ${res.sunriseStr})`
+    );
+    onTimeConverted?.(res.time24);
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <label htmlFor={inputId} className="block text-xs font-semibold uppercase tracking-wider text-maroon/70">
+          {label ?? (lang === "hi" ? "जन्म स्थान (शहर / NRI)" : "Birth City / Country")}
+        </label>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowAdvanced((v) => !v)}
+            className="text-[11px] font-semibold text-maroon underline decoration-gold/50 underline-offset-2 hover:text-gold-dark"
+          >
+            {lang === "hi" ? "अक्षांश / रेखांश" : "Lat/Lng/TZ"}
+          </button>
+          {onTimeConverted && (
+            <button
+              type="button"
+              onClick={() => setShowGhati((v) => !v)}
+              className="text-[11px] font-semibold text-maroon underline decoration-gold/50 underline-offset-2 hover:text-gold-dark"
+            >
+              {lang === "hi" ? "घटी-पल से समय" : "Ghati·Pal"}
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="relative">
+        <MapPin className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-maroon/50" />
+        <input
+          id={inputId}
+          type="text"
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-autocomplete="list"
+          value={query}
+          onFocus={() => setOpen(true)}
+          onBlur={() => setTimeout(() => setOpen(false), 180)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setOpen(true);
+            onChange({ ...value, place: e.target.value });
+          }}
+          placeholder={lang === "hi" ? "जैसे Delhi, Mumbai, Jaipur, Toronto..." : "Type Delhi, Mumbai, Varanasi, Toronto, London..."}
+          className="w-full min-h-[44px] rounded-xl border border-gold/25 bg-cream pl-9 pr-8 py-2 text-sm text-maroon focus:outline-none focus:border-maroon"
+        />
+        <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-maroon/40" />
+
+        {open && matches.length > 0 && (
+          <ul
+            id={listId}
+            role="listbox"
+            className="absolute z-40 mt-1 max-h-60 w-full overflow-auto rounded-xl border border-gold/25 bg-cream py-1 shadow-xl"
+          >
+            {matches.map((city) => (
+              <li key={city.id}>
+                <button
+                  type="button"
+                  role="option"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    pickCity(city);
+                  }}
+                  className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs text-maroon hover:bg-ivory transition-colors"
+                >
+                  <span>
+                    <strong className="font-semibold">{city.name}</strong>{" "}
+                    <span className="text-maroon/65">
+                      {city.state}
+                      {city.country !== "India" ? `, ${city.country}` : ""}
+                    </span>
+                  </span>
+                  <span className="shrink-0 font-mono text-[10px] text-maroon/55 tabular-nums">
+                    {city.tzOffsetHours >= 0 ? `+${city.tzOffsetHours}` : city.tzOffsetHours}h
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {showAdvanced && (
+        <div className="grid grid-cols-3 gap-2 rounded-xl border border-gold/20 bg-ivory/75 p-2.5 text-xs">
+          <div>
+            <label className="block text-[10px] uppercase text-maroon/60">Lat</label>
+            <input
+              type="number"
+              step="0.0001"
+              value={value.lat}
+              onChange={(e) => onChange({ ...value, lat: Number(e.target.value) || 0 })}
+              className="mt-0.5 w-full rounded-lg border border-gold/25 bg-cream px-2 py-1 text-xs tabular-nums"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] uppercase text-maroon/60">Lng</label>
+            <input
+              type="number"
+              step="0.0001"
+              value={value.lng}
+              onChange={(e) => onChange({ ...value, lng: Number(e.target.value) || 0 })}
+              className="mt-0.5 w-full rounded-lg border border-gold/25 bg-cream px-2 py-1 text-xs tabular-nums"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] uppercase text-maroon/60">TZ (UTC±)</label>
+            <input
+              type="number"
+              step="0.5"
+              value={value.tzOffsetHours}
+              onChange={(e) => onChange({ ...value, tzOffsetHours: Number(e.target.value) })}
+              className="mt-0.5 w-full rounded-lg border border-gold/25 bg-cream px-2 py-1 text-xs tabular-nums"
+            />
+          </div>
+        </div>
+      )}
+
+      {showGhati && onTimeConverted && (
+        <div className="rounded-xl border border-gold/20 bg-ivory/75 p-3 text-xs space-y-2">
+          <div className="flex items-center gap-1.5 font-semibold text-maroon">
+            <Clock className="h-3.5 w-3.5 text-gold-dark" />
+            <span>{lang === "hi" ? "इष्टकाल (घटी · पल · विपल) से घड़ी समय" : "Ishtakaal (Ghati · Pal · Vipal) to Clock Time"}</span>
+          </div>
+          <div className="grid grid-cols-4 gap-2 items-end">
+            <div>
+              <label className="block text-[10px] text-maroon/60">{lang === "hi" ? "घटी" : "Ghati"}</label>
+              <input
+                type="number"
+                min={0}
+                max={59}
+                value={ghati}
+                onChange={(e) => setGhati(Number(e.target.value))}
+                className="w-full rounded-lg border border-gold/25 bg-cream px-2 py-1.5 text-xs tabular-nums"
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] text-maroon/60">{lang === "hi" ? "पल" : "Pal"}</label>
+              <input
+                type="number"
+                min={0}
+                max={59}
+                value={pal}
+                onChange={(e) => setPal(Number(e.target.value))}
+                className="w-full rounded-lg border border-gold/25 bg-cream px-2 py-1.5 text-xs tabular-nums"
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] text-maroon/60">{lang === "hi" ? "विपल" : "Vipal"}</label>
+              <input
+                type="number"
+                min={0}
+                max={59}
+                value={vipal}
+                onChange={(e) => setVipal(Number(e.target.value))}
+                className="w-full rounded-lg border border-gold/25 bg-cream px-2 py-1.5 text-xs tabular-nums"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={handleGhatiConvert}
+              className="min-h-[32px] rounded-lg bg-maroon px-2.5 py-1.5 text-[11px] font-semibold text-gold-soft hover:bg-maroon-deep"
+            >
+              {lang === "hi" ? "लागू करें" : "Apply"}
+            </button>
+          </div>
+          {ghatiResult && <p className="text-[11px] font-medium text-emerald-800">{ghatiResult}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
