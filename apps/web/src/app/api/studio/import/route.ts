@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import {
@@ -9,7 +10,7 @@ import {
   users,
 } from "@justshadi/db";
 import { COMMUNITY_CANONICAL_MAP } from "@justshadi/shared";
-import { getSessionContext, isStaffRole, normalizeIndianMobile, writeAuditLog } from "@/lib/auth";
+import { getSessionContext, isStaffRole, normalizeIndianMobile, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 
 interface ImportRow {
@@ -28,34 +29,60 @@ interface ImportRow {
   diet?: string;
 }
 
+function parseCsvLine(line: string): string[] {
+  const result: string[] = [];
+  let cur = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]!;
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === "," && !inQuotes) {
+      result.push(cur.trim());
+      cur = "";
+    } else {
+      cur += ch;
+    }
+  }
+  result.push(cur.trim());
+  return result;
+}
+
 function parseCsvRows(csvText: string): ImportRow[] {
   const lines = csvText
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean);
   if (lines.length < 2) return [];
-  const headers = lines[0]!.split(",").map((h) => h.trim().toLowerCase());
+  const headers = parseCsvLine(lines[0]!).map((h) => h.toLowerCase());
   const idx = (key: string) => headers.indexOf(key);
 
   const out: ImportRow[] = [];
-  for (let i = 1; i < lines.length; i++) {
-    const cols = lines[i]!.split(",").map((c) => c.trim());
+  for (let i = 1; i < Math.min(lines.length, 251); i++) {
+    const cols = parseCsvLine(lines[i]!);
     const firstName = cols[idx("first_name")] || cols[idx("firstname")] || "";
     const lastName = cols[idx("last_name")] || cols[idx("lastname")] || "Member";
     const mobile = cols[idx("mobile")] || "";
     if (!firstName || !mobile) continue;
     const rawGender = (cols[idx("gender")] || "bride").toLowerCase();
+    const h = Number(cols[idx("height_cm")] || 0);
+    const w = Number(cols[idx("weight_kg")] || 0);
     out.push({
       firstName,
       lastName,
       gender: rawGender === "groom" ? "groom" : "bride",
-      dob: cols[idx("dob")] || "1998-05-15",
+      dob: /^\d{4}-\d{2}-\d{2}$/.test(cols[idx("dob")] || "") ? cols[idx("dob")]! : "1998-05-15",
       mobile,
       communitySlug: cols[idx("community_slug")] || cols[idx("community")] || "agarwal",
       ownGotra: cols[idx("own_gotra")] || cols[idx("gotra")] || undefined,
       citySlug: cols[idx("city_slug")] || cols[idx("city")] || "new-delhi",
-      heightCm: Number(cols[idx("height_cm")] || 0) || undefined,
-      weightKg: Number(cols[idx("weight_kg")] || 0) || undefined,
+      heightCm: Number.isFinite(h) && h >= 120 && h <= 225 ? Math.round(h) : undefined,
+      weightKg: Number.isFinite(w) && w >= 35 && w <= 160 ? Math.round(w) : undefined,
       educationDetail: cols[idx("education")] || undefined,
       occupationTitle: cols[idx("occupation")] || undefined,
       diet: cols[idx("diet")] || "pure_veg",
@@ -71,7 +98,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Staff RBAC required." }, { status: 403 });
   }
 
-  const body = (await req.json()) as { mode?: "single" | "csv"; csvText?: string; row?: ImportRow };
+  const body = await readJsonBody<{ mode?: "single" | "csv"; csvText?: string; row?: ImportRow }>(req);
+  if (!body) return NextResponse.json({ ok: false, error: "Invalid request payload." }, { status: 400 });
   const rows: ImportRow[] = body.mode === "csv" ? parseCsvRows(body.csvText ?? "") : body.row ? [body.row] : [];
 
   if (rows.length === 0) {
@@ -98,7 +126,7 @@ export async function POST(req: Request) {
     const rawActivationToken = generateRandomHex(24);
     const tokenHash = sha256Hex(rawActivationToken);
     const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
-    const memberCode = `JS-OFF-${Date.now().toString(36).toUpperCase().slice(-5)}${Math.floor(10 + Math.random() * 89)}`;
+    const memberCode = `JS-OFF-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 
     const [u] = await db
       .insert(users)
@@ -115,28 +143,29 @@ export async function POST(req: Request) {
 
     if (!u) continue;
 
-    const comm = COMMUNITY_CANONICAL_MAP[r.communitySlug.toLowerCase()] ?? r.communitySlug.toLowerCase();
-    const citySlug = r.citySlug.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    const rawComm = r.communitySlug.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-");
+    const comm = COMMUNITY_CANONICAL_MAP[rawComm] ?? (rawComm || "agarwal");
+    const citySlug = r.citySlug.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "new-delhi";
 
     await db.insert(profiles).values({
       userId: u.id,
-      createdFor: "son",
+      createdFor: r.gender === "bride" ? "daughter" : "son",
       gender: r.gender,
-      firstName: r.firstName,
-      lastName: r.lastName || "Family",
-      dob: r.dob,
-      religion: comm === "jain" ? "jain" : "hindu",
+      firstName: r.firstName.trim().slice(0, 60),
+      lastName: (r.lastName || "Family").trim().slice(0, 60),
+      dob: /^\d{4}-\d{2}-\d{2}$/.test(r.dob) ? r.dob : "1998-05-15",
+      religion: comm === "jain" ? "jain" : comm === "sikh" ? "sikh" : "hindu",
       communitySlug: comm,
-      ownGotra: r.ownGotra ?? null,
+      ownGotra: r.ownGotra?.trim().slice(0, 60) ?? null,
       citySlug,
       metroCluster: ["delhi", "new-delhi", "rohini", "gurugram", "noida", "faridabad"].includes(citySlug)
         ? "delhi-ncr"
         : null,
       heightCm: r.heightCm ?? null,
       weightKg: r.weightKg ?? null,
-      educationDetail: r.educationDetail ?? null,
-      occupationTitle: r.occupationTitle ?? "Verified Family Profile",
-      diet: r.diet ?? "pure_veg",
+      educationDetail: r.educationDetail?.trim().slice(0, 120) ?? null,
+      occupationTitle: r.occupationTitle?.trim().slice(0, 120) ?? "Verified Family Profile",
+      diet: r.diet?.trim().slice(0, 32) ?? "pure_veg",
       officeBiodataVerified: true,
       onboardingStage: 2,
       profileCompletionPct: 55,

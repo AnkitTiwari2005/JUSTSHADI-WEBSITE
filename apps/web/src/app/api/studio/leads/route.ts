@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { crmLeads } from "@justshadi/db";
-import { getSessionContext, isStaffRole, writeAuditLog } from "@/lib/auth";
+import { getSessionContext, isStaffRole, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function GET(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, leads: [] });
@@ -19,8 +21,10 @@ export async function PATCH(req: Request) {
   const ctx = await getSessionContext(req);
   if (!ctx || !isStaffRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
 
-  const body = (await req.json()) as { leadId?: string; status?: string; staffNotes?: string };
-  if (!body.leadId) return NextResponse.json({ ok: false, error: "leadId required." }, { status: 400 });
+  const body = await readJsonBody<{ leadId?: string; status?: string; staffNotes?: string }>(req);
+  if (!body?.leadId || !UUID_RE.test(body.leadId)) {
+    return NextResponse.json({ ok: false, error: "Valid leadId required." }, { status: 400 });
+  }
 
   const allowedStatus = new Set(["NEW", "CALLED", "SHORTLISTED", "CONVERTED", "CLOSED"]);
   const nextStatus = body.status && allowedStatus.has(body.status) ? body.status : undefined;

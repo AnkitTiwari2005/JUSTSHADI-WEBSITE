@@ -24,10 +24,21 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
     const db = getDb();
     const quotas = await getMemberQuotaSummary(ctx.effectiveUserId, ctx.activePlanCode);
 
-    // Check daily view quota in PAID_ACTIVE mode
-    if (quotas.dailyViewLimit && quotas.viewsUsedToday >= quotas.dailyViewLimit) {
-      quotaExceeded = true;
-    } else if (ctx.effectiveUserId !== id) {
+    // Enforce daily view quota in PAID_ACTIVE mode for other members' profiles
+    if (ctx.effectiveUserId !== id && quotas.dailyViewLimit && quotas.viewsUsedToday >= quotas.dailyViewLimit) {
+      return NextResponse.json(
+        {
+          ok: false,
+          quotaExceeded: true,
+          planName: quotas.planName,
+          dailyViewLimit: quotas.dailyViewLimit,
+          error: `Daily profile view quota (${quotas.dailyViewLimit}) reached on ${quotas.planName}. Upgrade to unlock more full profile inspections.`,
+        },
+        { status: 402 }
+      );
+    }
+
+    if (ctx.effectiveUserId !== id && !id.startsWith("demo-")) {
       const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
       const [recentView] = await db
         .select({ value: count() })
@@ -46,28 +57,30 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
       }
     }
 
-    const [intRow] = await db
-      .select()
-      .from(interests)
-      .where(
-        or(
-          and(eq(interests.senderId, ctx.effectiveUserId), eq(interests.receiverId, id)),
-          and(eq(interests.senderId, id), eq(interests.receiverId, ctx.effectiveUserId))
+    if (!id.startsWith("demo-")) {
+      const [intRow] = await db
+        .select()
+        .from(interests)
+        .where(
+          or(
+            and(eq(interests.senderId, ctx.effectiveUserId), eq(interests.receiverId, id)),
+            and(eq(interests.senderId, id), eq(interests.receiverId, ctx.effectiveUserId))
+          )
         )
-      )
-      .limit(1);
+        .limit(1);
 
-    if (intRow) {
-      interestId = intRow.id;
-      interestState = intRow.status;
+      if (intRow) {
+        interestId = intRow.id;
+        interestState = intRow.status;
+      }
+
+      const [pReq] = await db
+        .select()
+        .from(photoAccessRequests)
+        .where(and(eq(photoAccessRequests.requesterId, ctx.effectiveUserId), eq(photoAccessRequests.ownerId, id)))
+        .limit(1);
+      photoRequestState = pReq?.status ?? null;
     }
-
-    const [pReq] = await db
-      .select()
-      .from(photoAccessRequests)
-      .where(and(eq(photoAccessRequests.requesterId, ctx.effectiveUserId), eq(photoAccessRequests.ownerId, id)))
-      .limit(1);
-    photoRequestState = pReq?.status ?? null;
   }
 
   return NextResponse.json({

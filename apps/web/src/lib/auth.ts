@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import {
@@ -10,6 +11,7 @@ import {
   sessions,
   sha256Hex,
   subscriptions,
+  timingSafeHexEqual,
   users,
 } from "@justshadi/db";
 import { getDb, hasDatabase } from "./db";
@@ -17,11 +19,18 @@ import { getDb, hasDatabase } from "./db";
 export const SESSION_COOKIE_NAME = "js_session";
 export const ACTING_AS_COOKIE_NAME = "js_acting_as";
 
-// Simple sliding-window in-memory limiter (complements DB OTP attempt limits)
+// Bounded sliding-window limiter with periodic expired-entry pruning
+const MAX_RATE_BUCKETS = 4000;
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 
 export function checkRateLimit(key: string, maxRequests: number, windowMs: number): boolean {
   const now = Date.now();
+  if (rateBuckets.size > MAX_RATE_BUCKETS) {
+    for (const [k, v] of rateBuckets.entries()) {
+      if (v.resetAt <= now) rateBuckets.delete(k);
+    }
+    if (rateBuckets.size > MAX_RATE_BUCKETS) rateBuckets.clear();
+  }
   const bucket = rateBuckets.get(key);
   if (!bucket || bucket.resetAt <= now) {
     rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
@@ -32,12 +41,44 @@ export function checkRateLimit(key: string, maxRequests: number, windowMs: numbe
   return true;
 }
 
+export function getClientIp(req: Request): string {
+  const fwd = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const real = req.headers.get("x-real-ip")?.trim();
+  return fwd || real || "local";
+}
+
+export async function readJsonBody<T extends Record<string, unknown>>(req: Request): Promise<T | null> {
+  try {
+    const parsed = (await req.json()) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    return parsed as T;
+  } catch {
+    return null;
+  }
+}
+
+export function isStagingDemoEnabled(): boolean {
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "").toLowerCase();
+  if (siteUrl === "https://justshadi.in" || siteUrl === "https://www.justshadi.in") {
+    return false;
+  }
+  return process.env.ALLOW_DEMO_LOGIN === "true" || process.env.NODE_ENV !== "production";
+}
+
 export function normalizeIndianMobile(raw: string): string {
   return raw.replace(/\s+/g, "").replace(/^\+?91/, "");
 }
 
+function getSessionSecret(): string | undefined {
+  return process.env.SESSION_SECRET || undefined;
+}
+
+function getOtpSecret(): string | undefined {
+  return process.env.OTP_HASH_SECRET || undefined;
+}
+
 export function hashSessionToken(token: string): string {
-  return sha256Hex(token, process.env.SESSION_SECRET ?? "justshadi-session-secret");
+  return sha256Hex(token, getSessionSecret());
 }
 
 export async function createSession(userId: string, deviceLabel: string = "web") {
@@ -86,11 +127,27 @@ export async function revokeAllUserSessions(userId: string) {
     .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
 }
 
-export async function createOtpChallenge(target: string, purpose: "register" | "login" | "reset" | "verify") {
+export async function createOtpChallenge(
+  target: string,
+  purpose: "register" | "login" | "reset" | "verify",
+  options?: { allowPreview?: boolean }
+) {
   const db = getDb();
-  const code = String(Math.floor(100000 + Math.random() * 900000));
-  const otpHash = sha256Hex(`${purpose}:${target}:${code}`, process.env.OTP_HASH_SECRET ?? "justshadi-otp-secret");
+  const code = String(crypto.randomInt(100000, 1000000));
+  const otpHash = sha256Hex(`${purpose}:${target}:${code}`, getOtpSecret());
   const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+  // Invalidate prior active OTPs for same target & purpose
+  await db
+    .update(otpVerifications)
+    .set({ consumedAt: new Date() })
+    .where(
+      and(
+        eq(otpVerifications.target, target),
+        eq(otpVerifications.purpose, purpose),
+        isNull(otpVerifications.consumedAt)
+      )
+    );
 
   await db.insert(otpVerifications).values({
     target,
@@ -100,7 +157,6 @@ export async function createOtpChallenge(target: string, purpose: "register" | "
   });
 
   const provider = process.env.OTP_PROVIDER ?? "console";
-  // When MSG91 / WhatsApp DLT credentials are configured, deliver live SMS; otherwise return preview for console/staging
   if (provider === "msg91" && process.env.MSG91_AUTH_KEY && process.env.MSG91_TEMPLATE_ID) {
     try {
       await fetch("https://control.msg91.com/api/v5/otp", {
@@ -113,15 +169,20 @@ export async function createOtpChallenge(target: string, purpose: "register" | "
         }),
       });
     } catch {
-      // Logged server-side without exposing OTP in response when production SMS active
+      // Logged server-side without exposing OTP when SMS provider active
     }
-  } else {
-    console.info(`[JustShadi OTP][${purpose}] target=${target} code=${code}`);
+  } else if (process.env.NODE_ENV !== "production") {
+    console.info(`[JustShadi OTP][${purpose}] target=****${target.slice(-4)} code=${code}`);
   }
+
+  const canShowPreview =
+    options?.allowPreview !== false &&
+    provider === "console" &&
+    isStagingDemoEnabled();
 
   return {
     expiresAt,
-    previewCode: provider === "console" || process.env.ALLOW_DEMO_LOGIN === "true" ? code : undefined,
+    previewCode: canShowPreview ? code : undefined,
   };
 }
 
@@ -148,8 +209,8 @@ export async function verifyOtpChallenge(
   const row = rows[0];
   if (!row || row.attempts >= 5) return false;
 
-  const expected = sha256Hex(`${purpose}:${target}:${code}`, process.env.OTP_HASH_SECRET ?? "justshadi-otp-secret");
-  if (expected !== row.otpHash) {
+  const expected = sha256Hex(`${purpose}:${target}:${code}`, getOtpSecret());
+  if (!timingSafeHexEqual(expected, row.otpHash)) {
     await db
       .update(otpVerifications)
       .set({ attempts: row.attempts + 1 })
@@ -229,13 +290,16 @@ export async function getSessionContext(req?: Request): Promise<SessionContext |
       .limit(1);
     const del = delRows[0];
     if (del) {
-      const [primaryProf] = await db.select().from(profiles).where(eq(profiles.userId, del.primaryUserId)).limit(1);
-      effectiveUserId = del.primaryUserId;
-      actingAsDelegate = {
-        relationship: del.relationship,
-        permissions: del.permissions,
-        primaryName: primaryProf ? `${primaryProf.firstName} ${primaryProf.lastName[0] ?? ""}.` : "Family Member",
-      };
+      const [primaryUser] = await db.select().from(users).where(eq(users.id, del.primaryUserId)).limit(1);
+      if (primaryUser && primaryUser.accountStatus !== "SUSPENDED" && primaryUser.accountStatus !== "DELETION_PENDING") {
+        const [primaryProf] = await db.select().from(profiles).where(eq(profiles.userId, del.primaryUserId)).limit(1);
+        effectiveUserId = del.primaryUserId;
+        actingAsDelegate = {
+          relationship: del.relationship,
+          permissions: del.permissions,
+          primaryName: primaryProf ? `${primaryProf.firstName} ${primaryProf.lastName[0] ?? ""}.` : "Family Member",
+        };
+      }
     }
   }
 
@@ -283,6 +347,14 @@ export async function writeAuditLog(
   } catch {
     // Non-fatal telemetry guard
   }
+}
+
+export function isSuperAdmin(role: string): boolean {
+  return role === "SUPER_ADMIN";
+}
+
+export function isBillingOrRmRole(role: string): boolean {
+  return role === "SUPER_ADMIN" || role === "RM";
 }
 
 export function isStaffRole(role: string): boolean {

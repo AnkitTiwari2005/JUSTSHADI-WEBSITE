@@ -1,13 +1,65 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { X, CheckCircle2, Sparkles, ShieldCheck } from "lucide-react";
 import { TOP_GOTRAS } from "@justshadi/shared";
+import { useToast } from "@/components/ToastProvider";
+
+const BIRTH_CITY_PRESETS = [
+  { label: "New Delhi / NCR, India", lat: 28.6139, lng: 77.209, tz: 5.5 },
+  { label: "Mumbai, Maharashtra", lat: 19.076, lng: 72.8777, tz: 5.5 },
+  { label: "Bengaluru, Karnataka", lat: 12.9716, lng: 77.5946, tz: 5.5 },
+  { label: "Jaipur, Rajasthan", lat: 26.9124, lng: 75.7873, tz: 5.5 },
+  { label: "Lucknow, Uttar Pradesh", lat: 26.8467, lng: 80.9462, tz: 5.5 },
+  { label: "Chandigarh, Punjab/Haryana", lat: 30.7333, lng: 76.7794, tz: 5.5 },
+  { label: "Ahmedabad, Gujarat", lat: 23.0225, lng: 72.5714, tz: 5.5 },
+  { label: "Kolkata, West Bengal", lat: 22.5726, lng: 88.3639, tz: 5.5 },
+  { label: "Hyderabad, Telangana", lat: 17.385, lng: 78.4867, tz: 5.5 },
+  { label: "Chennai, Tamil Nadu", lat: 13.0827, lng: 80.2707, tz: 5.5 },
+  { label: "London, UK", lat: 51.5072, lng: -0.1276, tz: 0 },
+  { label: "New York / NJ, USA", lat: 40.7128, lng: -74.006, tz: -5 },
+  { label: "Toronto, Canada", lat: 43.6532, lng: -79.3832, tz: -5 },
+  { label: "Dubai, UAE", lat: 25.2048, lng: 55.2708, tz: 4 },
+] as const;
+
+export interface StagePrefillData {
+  heightCm?: number | null;
+  weightKg?: number | null;
+  bodyType?: string | null;
+  ownGotra?: string | null;
+  maternalGotra?: string | null;
+  maritalStatus?: string | null;
+  educationTier?: string | null;
+  educationDetail?: string | null;
+  professionSector?: string | null;
+  occupationTitle?: string | null;
+  employerName?: string | null;
+  bioShort?: string | null;
+  birthTime?: string | null;
+  birthPlace?: string | null;
+  birthTimeUnknown?: boolean | null;
+  manglikStatus?: string | null;
+  familyType?: string | null;
+  familyValues?: string | null;
+  fatherOccupation?: string | null;
+  motherOccupation?: string | null;
+  siblingsSummary?: string | null;
+  incomeBracketPersonal?: string | null;
+  incomeBracketFamily?: string | null;
+  diet?: string | null;
+  smoking?: string | null;
+  drinking?: string | null;
+  ownHouse?: boolean | null;
+  relocationWillingness?: string | null;
+  workingAfterMarriage?: string | null;
+  prompts?: { q: string; a: string }[];
+}
 
 export interface StageCompletionModalProps {
   open: boolean;
   onClose: () => void;
   initialStage?: number;
+  initialData?: StagePrefillData | null;
   onCompleted?: () => void;
 }
 
@@ -15,12 +67,32 @@ export function StageCompletionModal({
   open,
   onClose,
   initialStage = 1,
+  initialData,
   onCompleted,
 }: StageCompletionModalProps) {
+  const { toast } = useToast();
   const [stage, setStage] = useState<number>(Math.max(1, Math.min(5, initialStage)));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
+  const [birthPresetIdx, setBirthPresetIdx] = useState(0);
+
+  useEffect(() => {
+    if (open) {
+      setStage(Math.max(1, Math.min(5, initialStage)));
+      setMsg("");
+      setErr("");
+    }
+  }, [open, initialStage]);
+
+  useEffect(() => {
+    if (!open) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -36,10 +108,14 @@ export function StageCompletionModal({
       });
       const json = (await res.json()) as { ok?: boolean; error?: string; profileCompletionPct?: number };
       if (!res.ok) {
-        setErr(json.error ?? "Please verify all fields.");
+        const message = json.error ?? "Please verify all fields.";
+        setErr(message);
+        toast.error(message);
         return;
       }
-      setMsg(`Stage ${stage} saved! Profile completeness: ${json.profileCompletionPct ?? 100}%`);
+      const okMsg = `Stage ${stage} saved! Profile completeness: ${json.profileCompletionPct ?? 100}%`;
+      setMsg(okMsg);
+      toast.success(okMsg);
       onCompleted?.();
       if (stage < 5) {
         setTimeout(() => {
@@ -50,7 +126,9 @@ export function StageCompletionModal({
         setTimeout(() => onClose(), 800);
       }
     } catch {
-      setErr("Network error while saving profile stage.");
+      const message = "Network error while saving profile stage.";
+      setErr(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -61,6 +139,9 @@ export function StageCompletionModal({
       role="dialog"
       aria-modal="true"
       aria-label="Complete progressive profile details"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !busy) onClose();
+      }}
       className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
     >
       <div className="bg-ivory border-2 border-gold/50 rounded-3xl max-w-xl w-full shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
@@ -127,17 +208,17 @@ export function StageCompletionModal({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold mb-1">Height (cm) *</label>
-                  <input name="heightCm" type="number" min={130} max={215} defaultValue={168} required className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
+                  <input name="heightCm" type="number" min={130} max={215} defaultValue={initialData?.heightCm ?? 168} required className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold mb-1">Weight (kg) *</label>
-                  <input name="weightKg" type="number" min={38} max={140} defaultValue={62} required className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
+                  <input name="weightKg" type="number" min={38} max={140} defaultValue={initialData?.weightKg ?? 62} required className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold mb-1">Body Type *</label>
-                  <select name="bodyType" defaultValue="athletic" className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white">
+                  <select name="bodyType" defaultValue={initialData?.bodyType ?? "athletic"} className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white">
                     <option value="slim">Slim</option>
                     <option value="athletic">Athletic</option>
                     <option value="average">Balanced / Average</option>
@@ -146,7 +227,7 @@ export function StageCompletionModal({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold mb-1">Marital Status *</label>
-                  <select name="maritalStatus" defaultValue="never_married" className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white">
+                  <select name="maritalStatus" defaultValue={initialData?.maritalStatus ?? "never_married"} className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white">
                     <option value="never_married">Never Married</option>
                     <option value="divorced">Divorced</option>
                     <option value="awaiting_divorce">Awaiting Divorce</option>
@@ -157,7 +238,7 @@ export function StageCompletionModal({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold mb-1">Own Gotra *</label>
-                  <select name="ownGotra" defaultValue="Garg" className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white">
+                  <select name="ownGotra" defaultValue={initialData?.ownGotra ?? "Garg"} className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white">
                     {TOP_GOTRAS.map((g) => (
                       <option key={g} value={g}>{g}</option>
                     ))}
@@ -165,7 +246,7 @@ export function StageCompletionModal({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold mb-1">Maternal (Mama) Gotra</label>
-                  <input name="maternalGotra" placeholder="e.g. Bansal" className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
+                  <input name="maternalGotra" defaultValue={initialData?.maternalGotra ?? ""} placeholder="e.g. Bansal" className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
                 </div>
               </div>
               <button disabled={busy} type="submit" className="w-full min-h-[44px] rounded-xl bg-maroon-deep text-ivory font-bold text-xs">
@@ -193,7 +274,7 @@ export function StageCompletionModal({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold mb-1">Qualification Tier *</label>
-                  <select name="educationTier" defaultValue="masters" className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white">
+                  <select name="educationTier" defaultValue={initialData?.educationTier ?? "masters"} className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white">
                     <option value="iit_iim">IIT / IIM / Premier</option>
                     <option value="md_ms">Doctor (MBBS / MD / MS)</option>
                     <option value="ca_cs_cma">CA / CS / CMA</option>
@@ -204,7 +285,7 @@ export function StageCompletionModal({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold mb-1">Sector *</label>
-                  <select name="professionSector" defaultValue="it-software" className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white">
+                  <select name="professionSector" defaultValue={initialData?.professionSector ?? "it-software"} className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white">
                     <option value="it-software">IT &amp; Software</option>
                     <option value="business">Business / Enterprise</option>
                     <option value="doctors">Doctors &amp; Healthcare</option>
@@ -214,10 +295,10 @@ export function StageCompletionModal({
                   </select>
                 </div>
               </div>
-              <input name="educationDetail" required placeholder="Degree & Institution (e.g. B.Tech NSUT, MBA)" className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
-              <input name="occupationTitle" required placeholder="Role Title (e.g. Senior Product Manager)" className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
-              <input name="employerName" placeholder="Employer Name (strictly hidden until mutual consent)" className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
-              <textarea name="bioShort" rows={2} placeholder="Brief warm note about your values & interests..." className="w-full p-3 rounded-xl border border-maroon/20 bg-white" />
+              <input name="educationDetail" defaultValue={initialData?.educationDetail ?? ""} required placeholder="Degree & Institution (e.g. B.Tech NSUT, MBA)" className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
+              <input name="occupationTitle" defaultValue={initialData?.occupationTitle ?? ""} required placeholder="Role Title (e.g. Senior Product Manager)" className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
+              <input name="employerName" defaultValue={initialData?.employerName ?? ""} placeholder="Employer Name (strictly hidden until mutual consent)" className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
+              <textarea name="bioShort" defaultValue={initialData?.bioShort ?? ""} rows={2} placeholder="Brief warm note about your values & interests..." className="w-full p-3 rounded-xl border border-maroon/20 bg-white" />
               <button disabled={busy} type="submit" className="w-full min-h-[44px] rounded-xl bg-maroon-deep text-ivory font-bold text-xs">
                 {busy ? "Saving..." : "Save Stage 2 & Continue →"}
               </button>
@@ -230,13 +311,14 @@ export function StageCompletionModal({
               onSubmit={(e) => {
                 e.preventDefault();
                 const fd = new FormData(e.currentTarget);
+                const preset = BIRTH_CITY_PRESETS[birthPresetIdx] ?? BIRTH_CITY_PRESETS[0];
                 submitStage({
                   birthTimeUnknown: fd.get("birthTimeUnknown") === "on",
                   birthTime: fd.get("birthTime"),
-                  birthPlace: fd.get("birthPlace"),
-                  birthLat: 28.6139,
-                  birthLng: 77.209,
-                  birthTz: 5.5,
+                  birthPlace: (fd.get("birthPlace") as string)?.trim() || preset.label,
+                  birthLat: preset.lat,
+                  birthLng: preset.lng,
+                  birthTz: preset.tz,
                   manglikStatus: fd.get("manglikStatus"),
                 });
               }}
@@ -244,11 +326,11 @@ export function StageCompletionModal({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold mb-1">Birth Time (24h HH:MM)</label>
-                  <input name="birthTime" defaultValue="09:15" placeholder="09:15" className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
+                  <input name="birthTime" defaultValue={initialData?.birthTime ?? "09:15"} placeholder="09:15" className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold mb-1">Manglik Status</label>
-                  <select name="manglikStatus" defaultValue="non_manglik" className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white">
+                  <select name="manglikStatus" defaultValue={initialData?.manglikStatus ?? "non_manglik"} className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white">
                     <option value="non_manglik">Non-Manglik</option>
                     <option value="manglik">Manglik</option>
                     <option value="anshik_manglik">Anshik (Partial) Manglik</option>
@@ -256,9 +338,26 @@ export function StageCompletionModal({
                   </select>
                 </div>
               </div>
-              <input name="birthPlace" required defaultValue="New Delhi, India" placeholder="Birth City / Town" className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Birth City / Timezone Preset</label>
+                  <select
+                    value={birthPresetIdx}
+                    onChange={(e) => setBirthPresetIdx(Number(e.target.value))}
+                    className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white text-xs"
+                  >
+                    {BIRTH_CITY_PRESETS.map((c, idx) => (
+                      <option key={c.label} value={idx}>{c.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Exact Birth Place Label *</label>
+                  <input name="birthPlace" required defaultValue={initialData?.birthPlace ?? "New Delhi, India"} placeholder="Birth City / Town" className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
+                </div>
+              </div>
               <label className="flex items-center gap-2 text-xs text-ink-muted">
-                <input type="checkbox" name="birthTimeUnknown" className="accent-maroon" /> Exact birth time unknown (calculate Moon chart estimate)
+                <input type="checkbox" name="birthTimeUnknown" defaultChecked={Boolean(initialData?.birthTimeUnknown)} className="accent-maroon" /> Exact birth time unknown (calculate Moon chart estimate)
               </label>
               <button disabled={busy} type="submit" className="w-full min-h-[44px] rounded-xl bg-maroon-deep text-ivory font-bold text-xs">
                 {busy ? "Computing..." : "Compute Rashi/Nakshatra & Save →"}
@@ -279,56 +378,71 @@ export function StageCompletionModal({
                   motherOccupation: fd.get("motherOccupation"),
                   siblingsSummary: fd.get("siblingsSummary"),
                   incomeBracketPersonal: fd.get("incomeBracketPersonal"),
+                  incomeBracketFamily: fd.get("incomeBracketFamily"),
                   diet: fd.get("diet"),
-                  smoking: "never",
+                  smoking: fd.get("smoking"),
                   drinking: fd.get("drinking"),
                   ownHouse: fd.get("ownHouse") === "on",
                   relocationWillingness: fd.get("relocationWillingness"),
-                  workingAfterMarriage: "flexible",
+                  workingAfterMarriage: fd.get("workingAfterMarriage"),
                 });
               }}
             >
               <div className="grid grid-cols-2 gap-3">
-                <select name="familyType" defaultValue="joint" className="min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white">
+                <select name="familyType" defaultValue={initialData?.familyType ?? "joint"} className="min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white">
                   <option value="joint">Joint Family</option>
                   <option value="nuclear">Nuclear Family</option>
                   <option value="extended">Extended Family</option>
                 </select>
-                <select name="familyValues" defaultValue="moderate" className="min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white">
+                <select name="familyValues" defaultValue={initialData?.familyValues ?? "moderate"} className="min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white">
                   <option value="moderate">Moderate Values</option>
                   <option value="traditional">Traditional Values</option>
                   <option value="liberal">Modern / Liberal</option>
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <input name="fatherOccupation" required placeholder="Father's Occupation *" className="min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
-                <input name="motherOccupation" required placeholder="Mother's Occupation *" className="min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <input name="siblingsSummary" defaultValue="1 Younger Sibling" placeholder="Siblings" className="min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
-                <input name="incomeBracketPersonal" required defaultValue="15-25 LPA" placeholder="Annual Income *" className="min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
+                <input name="fatherOccupation" defaultValue={initialData?.fatherOccupation ?? ""} required placeholder="Father's Occupation *" className="min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
+                <input name="motherOccupation" defaultValue={initialData?.motherOccupation ?? ""} required placeholder="Mother's Occupation *" className="min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
               </div>
               <div className="grid grid-cols-3 gap-2">
-                <select name="diet" defaultValue="pure_veg" className="min-h-[42px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs">
+                <input name="siblingsSummary" defaultValue={initialData?.siblingsSummary ?? "1 Younger Sibling"} placeholder="Siblings" className="min-h-[42px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs" />
+                <input name="incomeBracketPersonal" required defaultValue={initialData?.incomeBracketPersonal ?? "15-25 LPA"} placeholder="Personal Income *" className="min-h-[42px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs" />
+                <input name="incomeBracketFamily" defaultValue={initialData?.incomeBracketFamily ?? "30-50 LPA"} placeholder="Family Income" className="min-h-[42px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs" />
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <select name="diet" defaultValue={initialData?.diet ?? "pure_veg"} className="min-h-[42px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs">
                   <option value="pure_veg">Pure Veg</option>
                   <option value="jain">Jain</option>
                   <option value="no_onion_garlic">No Onion/Garlic</option>
                   <option value="eggetarian">Eggetarian</option>
                   <option value="non_veg">Non-Veg</option>
                 </select>
-                <select name="drinking" defaultValue="never" className="min-h-[42px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs">
-                  <option value="never">Non-Drinker</option>
-                  <option value="socially">Occasional</option>
+                <select name="smoking" defaultValue={initialData?.smoking ?? "never"} className="min-h-[42px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs">
+                  <option value="never">Non-Smoker</option>
+                  <option value="occasionally">Occasional Smoke</option>
+                  <option value="regularly">Regular Smoke</option>
                 </select>
-                <select name="relocationWillingness" defaultValue="within_india_only" className="min-h-[42px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs">
-                  <option value="within_india_only">Within India</option>
-                  <option value="open_anywhere">Open Globally</option>
-                  <option value="same_city_preferred">Same City</option>
+                <select name="drinking" defaultValue={initialData?.drinking ?? "never"} className="min-h-[42px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs">
+                  <option value="never">Non-Drinker</option>
+                  <option value="socially">Occasional Drink</option>
+                  <option value="regularly">Regular Drink</option>
+                </select>
+                <select name="workingAfterMarriage" defaultValue={initialData?.workingAfterMarriage ?? "flexible"} className="min-h-[42px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs">
+                  <option value="flexible">Career Flexible</option>
+                  <option value="yes">Continue Working</option>
+                  <option value="homemaker">Homemaker</option>
                 </select>
               </div>
-              <label className="flex items-center gap-2 text-xs text-ink-muted">
-                <input type="checkbox" name="ownHouse" defaultChecked className="accent-maroon" /> Family owns residential property
-              </label>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <select name="relocationWillingness" defaultValue={initialData?.relocationWillingness ?? "within_india_only"} className="min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white text-xs">
+                  <option value="within_india_only">Relocate: Within India</option>
+                  <option value="open_anywhere">Relocate: Open Globally</option>
+                  <option value="same_city_preferred">Relocate: Same City Preferred</option>
+                </select>
+                <label className="flex items-center gap-2 text-xs text-ink-muted">
+                  <input type="checkbox" name="ownHouse" defaultChecked={initialData?.ownHouse ?? true} className="accent-maroon" /> Family owns residential property
+                </label>
+              </div>
               <button disabled={busy} type="submit" className="w-full min-h-[44px] rounded-xl bg-maroon-deep text-ivory font-bold text-xs">
                 {busy ? "Saving..." : "Save Stage 4 & Continue →"}
               </button>
@@ -356,15 +470,15 @@ export function StageCompletionModal({
               </div>
               <div>
                 <label className="block text-xs font-semibold mb-1">1. Sunday mornings at home look like</label>
-                <input name="a1" required defaultValue="Adrak chai with parents, brisk morning walk, and family lunch." className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
+                <input name="a1" required defaultValue={initialData?.prompts?.[0]?.a ?? "Adrak chai with parents, brisk morning walk, and family lunch."} className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
               </div>
               <div>
                 <label className="block text-xs font-semibold mb-1">2. What matters most in a marriage</label>
-                <input name="a2" required defaultValue="Calm communication, mutual respect, and shared humour." className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
+                <input name="a2" required defaultValue={initialData?.prompts?.[1]?.a ?? "Calm communication, mutual respect, and shared humour."} className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
               </div>
               <div>
                 <label className="block text-xs font-semibold mb-1">3. Our family traditions we cherish</label>
-                <input name="a3" defaultValue="Celebrating Diwali & Holi with extended family and annual temple visits." className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
+                <input name="a3" defaultValue={initialData?.prompts?.[2]?.a ?? "Celebrating Diwali & Holi with extended family and annual temple visits."} className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
               </div>
               <button disabled={busy} type="submit" className="w-full min-h-[44px] rounded-xl bg-maroon-deep text-ivory font-bold text-xs">
                 {busy ? "Finishing..." : "Complete 100% Profile Setup ✓"}

@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 export const metadata = {
   title: "Couple Success Stories",
   description: "Consented couple celebrations shared transparently from the JustShadi Studio Stories CMS.",
+  alternates: { canonical: "/success-stories" },
 };
 
 export default async function SuccessStoriesPage() {

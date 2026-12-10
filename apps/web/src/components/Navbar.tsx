@@ -30,7 +30,7 @@ const DIRECTORY_QUICK_GROUPS = [
     title: "NCR, States & Professions",
     links: [
       ["Delhi NCR", "/matrimony/state/delhi-ncr"],
-      ["Mumbai", "/matrimony/state/mumbai"],
+      ["Mumbai & Maharashtra", "/matrimony/state/maharashtra"],
       ["Doctors (MBBS/MD)", "/matrimony/profession/doctors"],
       ["IT & Software", "/matrimony/profession/it-software"],
       ["Chartered Accountants", "/matrimony/profession/ca-finance"],
@@ -69,19 +69,36 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
   const pathname = usePathname();
   const [megaOpen, setMegaOpen] = useState(false);
   const [sessionUser, setSessionUser] = useState<{ firstName: string; role: string } | null>(null);
+  const [deskOnlineNow, setDeskOnlineNow] = useState<boolean | null>(null);
   const megaRef = useRef<HTMLDivElement>(null);
   const megaBtnRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
+    try {
+      const istParts = new Intl.DateTimeFormat("en-US", {
+        timeZone: "Asia/Kolkata",
+        weekday: "short",
+        hour: "numeric",
+        hour12: false,
+      }).formatToParts(new Date());
+      const weekday = istParts.find((p) => p.type === "weekday")?.value ?? "Mon";
+      const hour = Number(istParts.find((p) => p.type === "hour")?.value ?? 12);
+      setDeskOnlineNow(weekday !== "Sun" && hour >= 10 && hour < 19);
+    } catch {
+      setDeskOnlineNow(null);
+    }
+  }, []);
+
+  useEffect(() => {
     setMegaOpen(false);
     drawerRef.current?.close();
     let cancelled = false;
-    fetch("/api/profile/me", { cache: "no-store" })
+    fetch("/api/auth/session", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((j: { ok?: boolean; user?: { role: string }; profile?: { firstName: string } } | null) => {
-        if (!cancelled && j?.ok && j.user) {
-          setSessionUser({ firstName: j.profile?.firstName ?? "Member", role: j.user.role });
+      .then((j: { ok?: boolean; signedIn?: boolean; user?: { role: string; firstName: string } | null } | null) => {
+        if (!cancelled && j?.ok && j.signedIn && j.user) {
+          setSessionUser({ firstName: j.user.firstName, role: j.user.role });
         } else if (!cancelled) {
           setSessionUser(null);
         }
@@ -143,10 +160,16 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
           <div className="hidden md:flex items-center gap-4 shrink-0 text-[11px]">
             <span className="inline-flex items-center gap-1.5 text-ivory/80">
               <span className="relative flex h-2 w-2" aria-hidden="true">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
+                {deskOnlineNow ? (
+                  <>
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
+                  </>
+                ) : (
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-gold" />
+                )}
               </span>
-              Matchmakers online — Rohini Desk
+              {deskOnlineNow ? "Matchmakers online — Rohini Desk" : "Rohini Desk · Mon–Sat 10 AM–7 PM IST"}
             </span>
             <Link href="/elite" className="text-gold-soft font-semibold hover:underline">
               JustShadi Elite →
@@ -245,7 +268,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {sessionUser ? (
               <>
-                {["SUPER_ADMIN", "RM", "MODERATOR"].includes(sessionUser.role) && (
+                {["SUPER_ADMIN", "RM_MANAGER", "CONTENT_ADMIN", "BILLING_MODERATOR"].includes(sessionUser.role) && (
                   <Link
                     href="/studio"
                     className="hidden sm:inline-flex items-center justify-center min-h-[40px] px-3.5 rounded-full bg-gold/25 border border-gold text-xs font-bold text-maroon-deep hover:bg-gold/40"
@@ -299,9 +322,9 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
           <div className="px-4 py-3.5 border-b border-maroon/10 flex items-center justify-between shrink-0 bg-ivory">
             <div className="flex items-center gap-2.5">
               <BrandLogoMark size={30} />
-              <h1 id="mobile-drawer-title" className="font-serif font-bold text-xl text-maroon-deep">
+              <h2 id="mobile-drawer-title" className="font-serif font-bold text-xl text-maroon-deep">
                 JustShadi Menu
-              </h1>
+              </h2>
             </div>
             <button
               type="button"
@@ -326,8 +349,10 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
               ["Concierge Services", "/services"],
               ["JustShadi Elite", "/elite"],
               ["Membership Plans", "/membership"],
-              ["Studio Admin CMS", "/studio"],
-            ] as const).map(([label, href]) => (
+              ...(sessionUser && ["SUPER_ADMIN", "RM_MANAGER", "CONTENT_ADMIN", "BILLING_MODERATOR"].includes(sessionUser.role)
+                ? ([["Studio Admin CMS", "/studio"]] as const)
+                : []),
+            ] as readonly (readonly [string, string])[]).map(([label, href]) => (
               <Link
                 key={href}
                 href={href}
@@ -349,22 +374,32 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
             >
               <PhoneCall className="w-3.5 h-3.5 text-gold-dark" /> Rohini Desk · 011-41424098
             </a>
-            <div className="grid grid-cols-2 gap-2">
+            {sessionUser ? (
               <Link
-                href="/login"
+                href="/app"
                 onClick={closeDrawer}
-                className="min-h-[44px] py-2 rounded-xl border border-maroon/25 text-center text-xs font-bold text-maroon-deep flex items-center justify-center"
+                className="w-full min-h-[44px] py-2 rounded-xl bg-maroon-deep text-ivory text-center text-xs font-bold border border-gold/40 flex items-center justify-center"
               >
-                Member Login
+                Open Member Portal ({sessionUser.firstName}) →
               </Link>
-              <Link
-                href="/register"
-                onClick={closeDrawer}
-                className="min-h-[44px] py-2 rounded-xl bg-maroon-deep text-ivory text-center text-xs font-bold border border-gold/40 flex items-center justify-center"
-              >
-                Register Free
-              </Link>
-            </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                <Link
+                  href="/login"
+                  onClick={closeDrawer}
+                  className="min-h-[44px] py-2 rounded-xl border border-maroon/25 text-center text-xs font-bold text-maroon-deep flex items-center justify-center"
+                >
+                  Member Login
+                </Link>
+                <Link
+                  href="/register"
+                  onClick={closeDrawer}
+                  className="min-h-[44px] py-2 rounded-xl bg-maroon-deep text-ivory text-center text-xs font-bold border border-gold/40 flex items-center justify-center"
+                >
+                  Register Free
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       </dialog>

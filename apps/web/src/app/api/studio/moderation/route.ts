@@ -2,8 +2,10 @@ import { NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { notifications, profileMedia, profiles, users } from "@justshadi/db";
 import { COMMUNITY_CANONICAL_MAP } from "@justshadi/shared";
-import { getSessionContext, isStaffRole, writeAuditLog } from "@/lib/auth";
+import { getSessionContext, isStaffRole, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function GET(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, profiles: [], pendingMedia: [] });
@@ -61,7 +63,7 @@ export async function POST(req: Request) {
   const ctx = await getSessionContext(req);
   if (!ctx || !isStaffRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
 
-  const body = (await req.json()) as {
+  const body = await readJsonBody<{
     action?: "approve_blue_shield" | "approve_media" | "reject_media" | "edit_profile";
     userId?: string;
     mediaId?: string;
@@ -70,10 +72,14 @@ export async function POST(req: Request) {
     ownGotra?: string;
     educationDetail?: string;
     occupationTitle?: string;
-  };
+  }>(req);
+  if (!body) return NextResponse.json({ ok: false, error: "Invalid request payload." }, { status: 400 });
   const db = getDb();
 
-  if (body.action === "approve_blue_shield" && body.userId) {
+  if (body.action === "approve_blue_shield" && body.userId && UUID_RE.test(body.userId)) {
+    const [target] = await db.select({ userId: profiles.userId }).from(profiles).where(eq(profiles.userId, body.userId)).limit(1);
+    if (!target) return NextResponse.json({ ok: false, error: "Profile not found." }, { status: 404 });
+
     await db
       .update(profiles)
       .set({ blueShieldVerified: true, updatedAt: new Date() })
@@ -89,15 +95,16 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true });
   }
 
-  if ((body.action === "approve_media" || body.action === "reject_media") && body.mediaId) {
+  if ((body.action === "approve_media" || body.action === "reject_media") && body.mediaId && UUID_RE.test(body.mediaId)) {
     const status = body.action === "approve_media" ? "APPROVED" : "REJECTED";
     const [m] = await db
       .update(profileMedia)
       .set({ approvalStatus: status })
       .where(eq(profileMedia.id, body.mediaId))
       .returning();
+    if (!m) return NextResponse.json({ ok: false, error: "Media item not found." }, { status: 404 });
 
-    if (m && m.mediaType === "GOVT_ID" && status === "APPROVED") {
+    if (m.mediaType === "GOVT_ID" && status === "APPROVED") {
       await db
         .update(profiles)
         .set({ blueShieldVerified: true, updatedAt: new Date() })
@@ -114,18 +121,24 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true });
   }
 
-  if (body.action === "edit_profile" && body.userId) {
-    const cleanComm = body.communitySlug
-      ? COMMUNITY_CANONICAL_MAP[body.communitySlug.toLowerCase()] ?? body.communitySlug.toLowerCase()
-      : undefined;
+  if (body.action === "edit_profile" && body.userId && UUID_RE.test(body.userId)) {
+    const cleanComm =
+      typeof body.communitySlug === "string" && body.communitySlug.trim()
+        ? COMMUNITY_CANONICAL_MAP[body.communitySlug.toLowerCase().trim()] ??
+          body.communitySlug.toLowerCase().trim().replace(/[^a-z0-9-]+/g, "-")
+        : undefined;
+    const cleanCity =
+      typeof body.citySlug === "string" && body.citySlug.trim()
+        ? body.citySlug.toLowerCase().trim().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "")
+        : undefined;
     await db
       .update(profiles)
       .set({
         ...(cleanComm ? { communitySlug: cleanComm } : {}),
-        ...(body.citySlug ? { citySlug: body.citySlug.toLowerCase().trim() } : {}),
-        ...(body.ownGotra !== undefined ? { ownGotra: body.ownGotra.trim() } : {}),
-        ...(body.educationDetail !== undefined ? { educationDetail: body.educationDetail.trim() } : {}),
-        ...(body.occupationTitle !== undefined ? { occupationTitle: body.occupationTitle.trim() } : {}),
+        ...(cleanCity ? { citySlug: cleanCity } : {}),
+        ...(typeof body.ownGotra === "string" ? { ownGotra: body.ownGotra.trim().slice(0, 60) } : {}),
+        ...(typeof body.educationDetail === "string" ? { educationDetail: body.educationDetail.trim().slice(0, 120) } : {}),
+        ...(typeof body.occupationTitle === "string" ? { occupationTitle: body.occupationTitle.trim().slice(0, 120) } : {}),
         updatedAt: new Date(),
       })
       .where(eq(profiles.userId, body.userId));

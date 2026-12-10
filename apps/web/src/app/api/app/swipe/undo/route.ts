@@ -10,6 +10,9 @@ export async function POST(req: Request) {
   }
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  if (ctx.actingAsDelegate && !ctx.actingAsDelegate.permissions.canShortlist) {
+    return NextResponse.json({ ok: false, error: "Delegate permission cannot undo swipes." }, { status: 403 });
+  }
 
   const db = getDb();
   const [lastSwipe] = await db

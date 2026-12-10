@@ -2,9 +2,11 @@ import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { MATRIMONY_DIRECTORIES, findDirectoryBySlugPath } from "@justshadi/shared";
-import { getDirectoryProfiles } from "@/lib/profile-service";
+import { COMMUNITY_CANONICAL_MAP, MATRIMONY_DIRECTORIES, findDirectoryBySlugPath } from "@justshadi/shared";
+import { getSessionContext } from "@/lib/auth";
+import { getDirectoryProfiles, getSeoDirectoryOverride } from "@/lib/profile-service";
 import { ProfileCard } from "@/components/ProfileCard";
+import { JsonLd } from "@/components/JsonLd";
 import { ShieldCheck } from "lucide-react";
 
 type ParamsPromise = Promise<{ slug?: string[] }>;
@@ -19,11 +21,25 @@ export async function generateMetadata({ params }: { params: ParamsPromise }): P
   const { slug = [] } = await params;
   const dir = findDirectoryBySlugPath(slug);
   if (!dir) return {};
+  const override = await getSeoDirectoryOverride(dir.path);
+  const title = override?.seoTitle || dir.seoTitle;
+  const description = override?.seoDescription || dir.seoDescription;
   return {
-    title: dir.seoTitle,
-    description: dir.seoDescription,
+    title: title.includes("JustShadi") ? { absolute: title } : title,
+    description,
     alternates: {
       canonical: dir.canonicalPath ?? dir.path,
+    },
+    openGraph: {
+      title,
+      description,
+      url: dir.path,
+      type: "website",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
     },
   };
 }
@@ -37,26 +53,52 @@ export default async function MatrimonyDirectoryPage({ params }: { params: Param
     (d) => !d.isHub && (dir.group === "hub" || d.group === dir.group)
   );
 
-  const all = await getDirectoryProfiles();
+  const ctx = await getSessionContext();
+  const all = await getDirectoryProfiles({ viewerUserId: ctx?.effectiveUserId ?? null });
   const fp = dir.filterPatch;
   const matching = dir.isHub
     ? all
     : all.filter((p) => {
-        if (fp.religion && p.raw.religion !== fp.religion) return false;
-        if (fp.community && !fp.community.includes(p.raw.communitySlug)) return false;
-        if (fp.motherTongue && p.raw.motherTongue !== fp.motherTongue) return false;
+        if (fp.religion && p.raw.religion.toLowerCase() !== fp.religion.toLowerCase()) return false;
+        if (fp.community) {
+          const allowed = new Set(fp.community.map((c) => COMMUNITY_CANONICAL_MAP[c] ?? c));
+          const candComm = COMMUNITY_CANONICAL_MAP[p.raw.communitySlug] ?? p.raw.communitySlug;
+          if (!allowed.has(candComm)) return false;
+        }
+        if (fp.motherTongue && (p.raw.motherTongue ?? "").toLowerCase() !== fp.motherTongue.toLowerCase()) return false;
         if (fp.metroCluster && p.raw.metroCluster !== fp.metroCluster) return false;
-        if (fp.state && p.raw.stateSlug !== fp.state) return false;
-        if (fp.nriCountry && p.raw.countryCode !== fp.nriCountry) return false;
-        if (fp.professionSector && p.raw.professionSector !== fp.professionSector) return false;
+        if (fp.state && (p.raw.stateSlug ?? "").toLowerCase() !== fp.state.toLowerCase()) return false;
+        if (fp.nriCountry && p.raw.countryCode.toUpperCase() !== fp.nriCountry.toUpperCase()) return false;
+        if (fp.professionSector) {
+          const want = fp.professionSector.toLowerCase();
+          const got = (p.raw.professionSector ?? "").toLowerCase();
+          if (got !== want && !got.startsWith(want) && !want.startsWith(got)) return false;
+        }
+        if (fp.maritalStatus && !fp.maritalStatus.includes(p.raw.maritalStatus)) return false;
+        if (fp.differentlyAbled && p.raw.physicalStatus === "standard") return false;
+        if (fp.minAge && p.age < fp.minAge) return false;
         if (fp.manglikOnly && p.raw.manglikStatus === "non_manglik") return false;
         if (fp.vegetarianOnly && !["pure_veg", "jain", "no_onion_garlic"].includes(p.raw.diet ?? "")) return false;
         if (fp.eliteOnly && !p.isElite) return false;
         return true;
       });
 
+  const baseUrl = "https://justshadi.in";
+  const breadcrumbLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: `${baseUrl}/` },
+      { "@type": "ListItem", position: 2, name: "Matrimony Directory", item: `${baseUrl}/matrimony` },
+      ...(dir.path !== "/matrimony"
+        ? [{ "@type": "ListItem", position: 3, name: dir.label, item: `${baseUrl}${dir.path}` }]
+        : []),
+    ],
+  };
+
   return (
     <div className="py-10 sm:py-14 bg-ivory min-h-[82vh]">
+      <JsonLd data={breadcrumbLd} />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-10">
         {/* Editorial Directory Banner */}
         <div className="bg-maroon-deep jali text-ivory rounded-3xl p-8 sm:p-10 space-y-5 shadow-lift">
@@ -92,7 +134,7 @@ export default async function MatrimonyDirectoryPage({ params }: { params: Param
                 ? "Curated Cross-Community Sample Profiles"
                 : `${matching.length} Matching Verified Profile${matching.length === 1 ? "" : "s"} in ${dir.label}`}
             </h2>
-            <span className="text-xs text-ink-muted">Live filter match · Synthetic preview dataset</span>
+            <span className="text-xs text-ink-muted">Live verified filter · Privacy-gated details</span>
           </div>
 
           {matching.length === 0 ? (
@@ -113,7 +155,7 @@ export default async function MatrimonyDirectoryPage({ params }: { params: Param
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {matching.map((p) => (
-                <ProfileCard key={p.userId} profile={p} />
+                <ProfileCard key={p.userId} profile={p} signedIn={Boolean(ctx)} />
               ))}
             </div>
           )}
@@ -123,14 +165,14 @@ export default async function MatrimonyDirectoryPage({ params }: { params: Param
         <section className="pt-8 border-t border-maroon/12 space-y-5">
           <div className="flex items-center justify-between gap-3">
             <h2 className="font-serif text-2xl sm:text-3xl font-bold text-maroon-deep">
-              Explore {dir.group === "hub" ? "All 86 Directories" : `Related ${dir.group} Portals`}
+              Explore {dir.group === "hub" ? `All ${siblingPages.length} Specialty Portals` : `Related ${dir.group} Portals`}
             </h2>
             <Link href="/matrimony" className="text-xs font-bold text-gold-dark underline">
               All 86 Portals →
             </Link>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 text-xs">
-            {siblingPages.slice(0, 48).map((s) => (
+            {siblingPages.map((s) => (
               <Link
                 key={s.path}
                 href={s.path}

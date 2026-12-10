@@ -61,4 +61,24 @@ test("Supports Name and Nakshatra modes in bilingual Hindi/English", () => {
   assert.equal(res.lang, "hi");
   assert.equal(res.kootas.length, 8);
   assert.ok(res.verdict.titleHi.length > 0);
+  assert.ok(res.kootas[0]!.noteHi && res.kootas[0]!.note.includes("तालमेल"));
+});
+
+test("computePersonChart rejects nonexistent calendar dates and invalid times", () => {
+  assert.throws(() =>
+    computePersonChart({
+      name: "BadDate",
+      mode: "birth",
+      dob: "1995-02-30",
+      time: "10:30",
+    })
+  );
+  assert.throws(() =>
+    computePersonChart({
+      name: "BadTime",
+      mode: "birth",
+      dob: "1995-05-15",
+      time: "25:99",
+    })
+  );
 });

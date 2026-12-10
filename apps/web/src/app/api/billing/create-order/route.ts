@@ -1,19 +1,34 @@
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { generateRandomHex, membershipPlans, platformSettings, razorpayOrders } from "@justshadi/db";
-import { getSessionContext } from "@/lib/auth";
+import { checkRateLimit, getClientIp, getSessionContext, readJsonBody } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
+import { normalizeAndValidateGstin } from "@/lib/gst-invoice";
 
 export async function POST(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Sign in to upgrade membership." }, { status: 401 });
 
-  const body = (await req.json()) as {
+  const ip = getClientIp(req);
+  if (!checkRateLimit(`bill:${ctx.effectiveUserId}:${ip}`, 10, 10 * 60 * 1000)) {
+    return NextResponse.json({ ok: false, error: "Too many checkout requests. Please wait." }, { status: 429 });
+  }
+
+  const body = await readJsonBody<{
     planCode?: string;
     billingCycle?: "monthly" | "annual";
     customerGstin?: string;
-  };
+  }>(req);
+  if (!body) {
+    return NextResponse.json({ ok: false, error: "Invalid JSON checkout payload." }, { status: 400 });
+  }
+
+  const gstCheck = normalizeAndValidateGstin(body.customerGstin);
+  if (!gstCheck.valid) {
+    return NextResponse.json({ ok: false, error: "Enter a valid 15-character Indian GSTIN or leave blank." }, { status: 422 });
+  }
+
   const planCode = (body.planCode ?? "").toUpperCase();
   const cycle = body.billingCycle === "annual" ? "ANNUAL" : "MONTHLY";
 
@@ -34,7 +49,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Select Silver, Gold, or Platinum paid tier." }, { status: 422 });
   }
 
-  // Always compute order total server-side from catalog price
   const priceInr = cycle === "ANNUAL" ? plan.annualInr : plan.monthlyInr;
   const amountPaise = priceInr * 100;
 
@@ -80,6 +94,6 @@ export async function POST(req: Request) {
     amountInr: priceInr,
     planName: plan.name,
     billingCycle: cycle,
-    customerGstin: body.customerGstin?.trim() || null,
+    customerGstin: gstCheck.value,
   });
 }

@@ -2,15 +2,21 @@ import { NextResponse } from "next/server";
 import { and, eq, gt } from "drizzle-orm";
 import { dpdpConsents, hashPassword, profiles, sha256Hex, users } from "@justshadi/db";
 import { getDb, hasDatabase } from "@/lib/db";
-import { createSession, setSessionCookie, writeAuditLog } from "@/lib/auth";
+import { checkRateLimit, createSession, getClientIp, readJsonBody, setSessionCookie, writeAuditLog } from "@/lib/auth";
 
 export async function GET(req: Request) {
   if (!hasDatabase()) {
     return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   }
+  const ip = getClientIp(req);
+  if (!checkRateLimit(`actget:${ip}`, 20, 10 * 60 * 1000)) {
+    return NextResponse.json({ ok: false, error: "Too many lookup attempts." }, { status: 429 });
+  }
   const { searchParams } = new URL(req.url);
   const rawToken = (searchParams.get("token") ?? "").trim();
-  if (!rawToken) return NextResponse.json({ ok: false, error: "Missing activation token." }, { status: 400 });
+  if (!rawToken || rawToken.length < 16) {
+    return NextResponse.json({ ok: false, error: "Missing or malformed activation token." }, { status: 400 });
+  }
 
   const db = getDb();
   const tokenHash = sha256Hex(rawToken);
@@ -39,14 +45,18 @@ export async function POST(req: Request) {
     if (!hasDatabase()) {
       return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
     }
-    const body = (await req.json()) as {
+    const ip = getClientIp(req);
+    if (!checkRateLimit(`actpost:${ip}`, 10, 10 * 60 * 1000)) {
+      return NextResponse.json({ ok: false, error: "Too many activation attempts. Please wait a few minutes." }, { status: 429 });
+    }
+    const body = await readJsonBody<{
       token?: string;
       password?: string;
       acceptedTermsPrivacy?: boolean;
       acceptedOfficeBiodata?: boolean;
-    };
-    if (!body.token || !body.password || body.password.length < 8) {
-      return NextResponse.json({ ok: false, error: "Valid token and password (min 8 chars) are required." }, { status: 422 });
+    }>(req);
+    if (!body?.token || !body.password || body.password.length < 8 || body.password.length > 128) {
+      return NextResponse.json({ ok: false, error: "Valid token and password (8–128 chars) are required." }, { status: 422 });
     }
     if (!body.acceptedTermsPrivacy || !body.acceptedOfficeBiodata) {
       return NextResponse.json({ ok: false, error: "Please accept the DPDP privacy notice and office biodata consent." }, { status: 422 });
@@ -75,7 +85,6 @@ export async function POST(req: Request) {
       })
       .where(eq(users.id, user.id));
 
-    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
     await db.insert(dpdpConsents).values([
       { userId: user.id, consentType: "TERMS_PRIVACY", policyVersion: "2026-12-DPDP", ipHash: sha256Hex(ip) },
       { userId: user.id, consentType: "OFFICE_BIODATA", policyVersion: "2026-12-DPDP", ipHash: sha256Hex(ip) },

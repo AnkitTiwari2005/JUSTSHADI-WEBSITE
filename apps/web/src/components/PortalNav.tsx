@@ -1,9 +1,10 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LayoutDashboard, Heart, MessageCircle, Users, Settings, Crown, LogOut, Sparkles } from "lucide-react";
+import { useToast } from "@/components/ToastProvider";
 
 const TABS = [
   { href: "/app", label: "Dashboard", icon: LayoutDashboard },
@@ -24,25 +25,67 @@ export function PortalNav({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { toast } = useToast();
+  const [detectedDelegateName, setDetectedDelegateName] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (actingAsName !== undefined) return;
+    let cancelled = false;
+    fetch("/api/app/family", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: {
+        ok?: boolean;
+        actingAsPrimaryId?: string | null;
+        managingProfiles?: { primaryUserId: string; displayName: string }[];
+      } | null) => {
+        if (cancelled || !j?.ok || !j.actingAsPrimaryId) return;
+        const match = j.managingProfiles?.find((m) => m.primaryUserId === j.actingAsPrimaryId);
+        if (match) setDetectedDelegateName(match.displayName);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [actingAsName, pathname]);
+
+  const effectiveActingAs = actingAsName !== undefined ? actingAsName : detectedDelegateName;
+
+  async function handleClear() {
+    if (onClearDelegate) {
+      onClearDelegate();
+      return;
+    }
+    const res = await fetch("/api/app/family", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "switch_profile", primaryUserId: null }),
+    });
+    if (res.ok) {
+      setDetectedDelegateName(null);
+      toast.info("Switched back to your own account.");
+      router.refresh();
+    } else {
+      toast.error("Could not switch back right now.");
+    }
+  }
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
+    toast.success("Signed out safely.");
     router.push("/login");
     router.refresh();
   }
 
   return (
     <div className="space-y-3 mb-6">
-      {actingAsName && (
+      {effectiveActingAs && (
         <div className="bg-amber-50 border border-amber-300 text-amber-950 rounded-2xl px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
           <span>
-            <strong>Family Mode Active:</strong> Managing profile &amp; shortlists for <strong>{actingAsName}</strong>.
+            <strong>Family Mode Active:</strong> Managing profile &amp; shortlists for <strong>{effectiveActingAs}</strong>.
           </span>
-          {onClearDelegate && (
-            <button type="button" onClick={onClearDelegate} className="underline font-bold">
-              Switch back to own account
-            </button>
-          )}
+          <button type="button" onClick={handleClear} className="underline font-bold">
+            Switch back to own account
+          </button>
         </div>
       )}
 

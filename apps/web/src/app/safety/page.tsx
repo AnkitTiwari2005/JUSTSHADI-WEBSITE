@@ -3,7 +3,10 @@ import Link from "next/link";
 import { ShieldCheck, Lock, UserCheck, AlertTriangle } from "lucide-react";
 
 export const metadata = {
-  title: "Trust, Safety & Privacy Architecture | JustShadi",
+  title: "Trust, Safety & Privacy Architecture",
+  description:
+    "How JustShadi protects photos with EXIF scrubbing & watermarks, gates member contact details, verifies Blue-Shield IDs, and honours DPDP Act 2023 safety SLAs.",
+  alternates: { canonical: "/safety" },
 };
 
 export default function SafetyPage() {

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { motion, useMotionValue, useTransform, AnimatePresence } from "motion/react";
@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import type { PublicProfileCardDTO } from "@/lib/demo-profiles";
 import { MagnetWrapper } from "@/components/ReactBitsMotion";
+import { useToast } from "@/components/ToastProvider";
 
 interface SwipeActionRecord {
   profile: PublicProfileCardDTO;
@@ -25,6 +26,7 @@ interface SwipeActionRecord {
 }
 
 export function SwipeDeck({ profiles, signedIn = false }: { profiles: PublicProfileCardDTO[]; signedIn?: boolean }) {
+  const { toast } = useToast();
   const [index, setIndex] = useState(0);
   const [history, setHistory] = useState<SwipeActionRecord[]>([]);
   const [showBreakdown, setShowBreakdown] = useState(false);
@@ -40,12 +42,13 @@ export function SwipeDeck({ profiles, signedIn = false }: { profiles: PublicProf
   const current = profiles[index];
   const nextProfile = profiles[index + 1];
 
-  function act(action: "RIGHT_LIKE" | "LEFT_PASS") {
+  async function act(action: "RIGHT_LIKE" | "LEFT_PASS") {
     if (!current) return;
-    if (action === "RIGHT_LIKE" && stagePrompt === "none") {
+    if (action === "RIGHT_LIKE" && stagePrompt === "none" && signedIn) {
       setStagePrompt("stage2");
     }
     const targetId = current.userId;
+    const prevIndex = index;
     const noteToSend = action === "RIGHT_LIKE" ? oneLineNote.trim() : "";
 
     setHistory((prev) => [...prev, { profile: current, action }]);
@@ -54,42 +57,70 @@ export function SwipeDeck({ profiles, signedIn = false }: { profiles: PublicProf
     setShowBreakdown(false);
     setOneLineNote("");
 
-    fetch("/api/app/swipe", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ targetId, action, note: noteToSend }),
-    })
-      .then((r) => {
-        if (r.status === 401) {
-          setSyncNotice("Preview mode active — sign in free to persist interests & sync with mobile app.");
-        } else if (r.ok && action === "RIGHT_LIKE") {
+    try {
+      const r = await fetch("/api/app/swipe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetId, action, note: noteToSend }),
+      });
+      if (r.status === 401) {
+        setSyncNotice("Preview mode active — sign in free to persist interests & sync with mobile app.");
+        return;
+      }
+      const json = (await r.json().catch(() => ({}))) as { error?: string; quotaBlocked?: boolean; interestSent?: boolean };
+      if (!r.ok) {
+        setHistory((prev) => prev.slice(0, -1));
+        setIndex(prevIndex);
+        toast.error(json.error ?? "Could not save swipe. Please try again.");
+        return;
+      }
+      if (action === "RIGHT_LIKE") {
+        if (json.quotaBlocked) {
+          toast.warning("Added to Shortlist! Monthly outreach limit reached — upgrade for more Interests.");
+          setSyncNotice("Shortlisted (monthly Interest cap reached).");
+        } else {
+          toast.success(json.interestSent ? "Interest sent & added to shortlist." : "Shortlisted!");
           setSyncNotice("Interest saved to your account & shortlist.");
         }
-      })
-      .catch(() => {});
+      }
+    } catch {
+      if (signedIn) {
+        setHistory((prev) => prev.slice(0, -1));
+        setIndex(prevIndex);
+        toast.error("Network error saving swipe.");
+      }
+    }
   }
 
-  function undoLast() {
+  async function undoLast() {
     if (history.length === 0) return;
     setHistory((prev) => prev.slice(0, -1));
     setIndex((i) => Math.max(0, i - 1));
     x.set(0);
     setShowBreakdown(false);
-    fetch("/api/app/swipe/undo", { method: "POST" }).catch(() => {});
+    try {
+      const r = await fetch("/api/app/swipe/undo", { method: "POST" });
+      if (signedIn && r.ok) {
+        toast.info("Last swipe undone.");
+      }
+    } catch {}
   }
+
+  const keyActionsRef = useRef({ act, undoLast });
+  keyActionsRef.current = { act, undoLast };
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) {
         return;
       }
-      if (e.key === "ArrowRight") act("RIGHT_LIKE");
-      if (e.key === "ArrowLeft") act("LEFT_PASS");
-      if (e.key.toLowerCase() === "z") undoLast();
+      if (e.key === "ArrowRight") void keyActionsRef.current.act("RIGHT_LIKE");
+      if (e.key === "ArrowLeft") void keyActionsRef.current.act("LEFT_PASS");
+      if (e.key.toLowerCase() === "z") void keyActionsRef.current.undoLast();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  });
+  }, [current?.userId]);
 
   if (!current) {
     return (
@@ -117,10 +148,10 @@ export function SwipeDeck({ profiles, signedIn = false }: { profiles: PublicProf
             Replay Curated Stack
           </button>
           <Link
-            href="/register"
+            href={signedIn ? "/app" : "/register"}
             className="min-h-[44px] px-6 py-2.5 rounded-full border border-maroon/25 text-maroon-deep font-semibold text-sm flex items-center"
           >
-            Register Free to Save →
+            {signedIn ? "Open Member Portal →" : "Register Free to Save →"}
           </Link>
         </div>
       </motion.div>

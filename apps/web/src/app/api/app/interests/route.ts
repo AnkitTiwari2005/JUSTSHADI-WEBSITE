@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { and, desc, eq, or } from "drizzle-orm";
-import { chatThreads, interests, notifications, shortlists } from "@justshadi/db";
-import { getSessionContext, writeAuditLog } from "@/lib/auth";
+import { chatThreads, interests, notifications, profiles, shortlists, userBlocks } from "@justshadi/db";
+import { getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { getDirectoryProfiles, getMemberQuotaSummary } from "@/lib/profile-service";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function GET(req: Request) {
   if (!hasDatabase()) {
@@ -82,12 +84,30 @@ export async function POST(req: Request) {
     );
   }
 
-  const body = (await req.json()) as { targetId?: string; message?: string };
-  if (!body.targetId || body.targetId === ctx.effectiveUserId) {
+  const body = await readJsonBody<{ targetId?: string; message?: string }>(req);
+  if (!body?.targetId || !UUID_RE.test(body.targetId) || body.targetId === ctx.effectiveUserId) {
     return NextResponse.json({ ok: false, error: "Invalid recipient." }, { status: 422 });
   }
 
   const db = getDb();
+  const [targetProfile] = await db.select({ userId: profiles.userId }).from(profiles).where(eq(profiles.userId, body.targetId)).limit(1);
+  if (!targetProfile) {
+    return NextResponse.json({ ok: false, error: "Recipient profile not found." }, { status: 404 });
+  }
+
+  const [blocked] = await db
+    .select({ id: userBlocks.id })
+    .from(userBlocks)
+    .where(
+      or(
+        and(eq(userBlocks.blockerId, ctx.effectiveUserId), eq(userBlocks.blockedId, body.targetId)),
+        and(eq(userBlocks.blockerId, body.targetId), eq(userBlocks.blockedId, ctx.effectiveUserId))
+      )
+    )
+    .limit(1);
+  if (blocked) {
+    return NextResponse.json({ ok: false, error: "Cannot send an interest to a blocked profile." }, { status: 403 });
+  }
   const quotas = await getMemberQuotaSummary(ctx.effectiveUserId, ctx.activePlanCode);
   if (quotas.monthlyInterestLimit && quotas.interestsUsedThisMonth >= quotas.monthlyInterestLimit) {
     return NextResponse.json(
@@ -151,9 +171,13 @@ export async function PATCH(req: Request) {
     );
   }
 
-  const body = (await req.json()) as { interestId?: string; status?: "ACCEPTED" | "DECLINED" | "WITHDRAWN" };
-  if (!body.interestId || !body.status) {
-    return NextResponse.json({ ok: false, error: "interestId and status are required." }, { status: 422 });
+  const body = await readJsonBody<{ interestId?: string; status?: "ACCEPTED" | "DECLINED" | "WITHDRAWN" }>(req);
+  if (
+    !body?.interestId ||
+    !UUID_RE.test(body.interestId) ||
+    (body.status !== "ACCEPTED" && body.status !== "DECLINED" && body.status !== "WITHDRAWN")
+  ) {
+    return NextResponse.json({ ok: false, error: "Valid interestId and status are required." }, { status: 422 });
   }
 
   const db = getDb();

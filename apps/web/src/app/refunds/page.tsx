@@ -1,37 +1,97 @@
-import React from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
 import { BRAND_INFO } from "@justshadi/shared";
+import { JsonLd } from "@/components/JsonLd";
 
-export const metadata = {
-  title: "Refund & Cancellation Policy | JustShadi",
+export const metadata: Metadata = {
+  title: "Cancellation & Refund Policy",
+  description:
+    "Clear refund eligibility, duplicate-charge reversal, GST credit notes, and concierge cancellation SLAs for JustShadi memberships and services.",
+  alternates: { canonical: "/refunds" },
 };
 
 export default function RefundsPage() {
-  return (
-    <div className="py-12 bg-ivory min-h-[82vh]">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-6">
-        <span className="text-xs font-bold uppercase tracking-widest text-gold-dark">Billing Transparency</span>
-        <h1 className="font-serif text-4xl font-bold text-maroon-deep">Refund &amp; Cancellation Policy</h1>
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    name: "JustShadi Cancellation & Refund Policy",
+    url: `${BRAND_INFO.siteUrl}/refunds`,
+    publisher: { "@id": `${BRAND_INFO.siteUrl}/#organization` },
+  };
 
-        <div className="bg-cream border border-gold/35 rounded-3xl p-7 sm:p-9 space-y-5 text-sm text-ink leading-relaxed shadow-card">
-          <section className="space-y-1.5">
-            <h2 className="font-serif text-2xl font-bold text-maroon-deep">1. Membership Plans (Silver, Gold, Platinum)</h2>
-            <p className="text-ink-muted">
-              No charges apply when the platform operates in Promotional Free Mode. For paid memberships purchased via Razorpay or Rohini Cash/UPI, unused full billing cycles may be requested for pro-rata refund within 7 calendar days if zero contact unlocks or relationship manager introductions have been consumed.
-            </p>
-          </section>
-          <section className="space-y-1.5">
-            <h2 className="font-serif text-2xl font-bold text-maroon-deep">2. Concierge &amp; Verification Services</h2>
-            <p className="text-ink-muted">
-              Once Personalised Matchmaking onboarding, Photography shoot bookings, or Background Verification field visits commence, third-party and RM allocation fees become non-refundable.
-            </p>
-          </section>
-          <section className="space-y-1.5">
-            <h2 className="font-serif text-2xl font-bold text-maroon-deep">3. Settlement Timeline</h2>
-            <p className="text-ink-muted">
-              Approved refunds are credited to the original UPI/card payment instrument within 5–7 working days. Write to {BRAND_INFO.supportEmail} with your GST invoice number.
-            </p>
-          </section>
-        </div>
+  return (
+    <div className="mx-auto max-w-[920px] px-4 sm:px-6 lg:px-8 py-12">
+      <JsonLd data={jsonLd} />
+      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-maroon">
+        Billing Transparency · Consumer Protection Compliance
+      </p>
+      <h1 className="font-display text-3xl sm:text-4xl font-semibold text-maroon-deep mt-2">
+        Cancellation &amp; Refund Policy
+      </h1>
+      <div className="mt-6 space-y-5 bg-cream border border-line rounded-3xl p-6 sm:p-8 text-sm text-muted leading-relaxed">
+        <section>
+          <h2 className="font-display text-lg font-semibold text-maroon-deep">1. Self-Serve Membership Subscriptions</h2>
+          <p className="mt-1.5">
+            Self-serve Silver, Gold, and Platinum memberships grant immediate access to verified contact views, higher
+            daily caps, profile boosts, and priority matching upon payment confirmation. Consequently, memberships are
+            non-refundable once plan benefits (contact unlocks, priority boosts, or verified profile views) have been
+            utilised. You may cancel auto-renewal or delete your profile anytime in{" "}
+            <Link href="/app/settings" className="text-maroon underline">
+              Settings
+            </Link>{" "}
+            so no future charges occur.
+          </p>
+        </section>
+
+        <section>
+          <h2 className="font-display text-lg font-semibold text-maroon-deep">
+            2. Exceptions Covered by 100% Refund Guarantee
+          </h2>
+          <ul className="mt-2 list-disc pl-5 space-y-1.5">
+            <li>
+              <strong>Duplicate or Accidental Double Charges:</strong> Verified duplicate Razorpay transactions are
+              refunded in full to the original payment method.
+            </li>
+            <li>
+              <strong>Payment Charged While Free Mode Active:</strong> If an account was erroneously billed while the
+              platform operated in complimentary promotional mode or failed to activate plan entitlements within 24 hours,
+              a full refund is processed.
+            </li>
+            <li>
+              <strong>Unactivated 7-Day Cooling Window:</strong> If zero plan views, boosts, or contact unlocks were
+              consumed and no Relationship Manager briefing began within 7 days of checkout, request a full review via{" "}
+              <a href={`mailto:${BRAND_INFO.supportEmail}`} className="text-maroon underline">
+                {BRAND_INFO.supportEmail}
+              </a>
+              .
+            </li>
+          </ul>
+        </section>
+
+        <section>
+          <h2 className="font-display text-lg font-semibold text-maroon-deep">
+            3. Personalised Matchmaking, Elite &amp; Background Verification
+          </h2>
+          <p className="mt-1.5">
+            Concierge Relationship Manager retainers and Background Verification mandates begin offline human screening
+            immediately after onboarding. Retainers cancelled within <strong>48 hours</strong> before field/family
+            vetting commences qualify for refund after deducting flat ₹1,500 onboarding &amp; KYC processing costs; once
+            the first curated shortlist or verification report is delivered, retainers are non-refundable.
+          </p>
+        </section>
+
+        <section>
+          <h2 className="font-display text-lg font-semibold text-maroon-deep">4. Refund SLA &amp; GST Credit Notes</h2>
+          <p className="mt-1.5">
+            Approved refunds are initiated within <strong>3 business days</strong> back to your original UPI, card, or
+            bank source via Razorpay (settlement takes <strong>5–7 working days</strong> depending on your issuing bank)
+            accompanied by an updated GST Credit Note where applicable. Support desk:{" "}
+            <a href={`mailto:${BRAND_INFO.supportEmail}`} className="text-maroon underline">
+              {BRAND_INFO.supportEmail}
+            </a>{" "}
+            · {BRAND_INFO.phoneDisplay}.
+          </p>
+        </section>
       </div>
     </div>
   );

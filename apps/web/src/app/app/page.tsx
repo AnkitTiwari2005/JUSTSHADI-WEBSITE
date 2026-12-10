@@ -4,15 +4,17 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Sparkles, Eye, Flame, SlidersHorizontal, Star, ShieldCheck, Bell, Compass, Trash2 } from "lucide-react";
 import { PortalNav } from "@/components/PortalNav";
-import { StageCompletionModal } from "@/components/StageCompletionModal";
+import { StageCompletionModal, type StagePrefillData } from "@/components/StageCompletionModal";
 import { ProfileCard } from "@/components/ProfileCard";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { useToast } from "@/components/ToastProvider";
 import type { PublicProfileCardDTO } from "@/lib/demo-profiles";
 
 interface MeResponse {
   ok: boolean;
   user?: { id: string; role: string; mobile: string };
   actingAsDelegate?: { primaryName: string; relationship: string } | null;
-  profile?: {
+  profile?: (StagePrefillData & {
     firstName: string;
     lastName: string;
     onboardingStage: number;
@@ -23,7 +25,8 @@ interface MeResponse {
     ownGotra?: string;
     rashi?: string;
     nakshatra?: string;
-  } | null;
+  }) | null;
+  prompts?: { promptQuestion?: string; promptAnswer?: string; q?: string; a?: string }[];
   preferences?: {
     ageMin: number;
     ageMax: number;
@@ -67,12 +70,14 @@ const STRICT_RULES = [
 ];
 
 export default function MemberDashboardPage() {
+  const { toast: pushToast } = useToast();
   const [loading, setLoading] = useState(true);
   const [unauth, setUnauth] = useState(false);
   const [me, setMe] = useState<MeResponse | null>(null);
   const [matches, setMatches] = useState<PublicProfileCardDTO[]>([]);
   const [tab, setTab] = useState<"matches" | "views" | "kundlis" | "preferences" | "notifications">("matches");
   const [stageModalOpen, setStageModalOpen] = useState(false);
+  const [confirmDeleteKundliId, setConfirmDeleteKundliId] = useState<string | null>(null);
   const [toast, setToast] = useState("");
   const [strictList, setStrictList] = useState<string[]>([]);
   const [prefForm, setPrefForm] = useState({
@@ -128,36 +133,62 @@ export default function MemberDashboardPage() {
   }, [loadDashboard]);
 
   async function activateBoost() {
-    const res = await fetch("/api/app/boost", { method: "POST" });
-    const j = (await res.json()) as { ok?: boolean; error?: string; message?: string };
-    setToast(j.message ?? j.error ?? "Updated boost.");
-    loadDashboard();
+    try {
+      const res = await fetch("/api/app/boost", { method: "POST" });
+      const j = (await res.json()) as { ok?: boolean; error?: string; message?: string };
+      const msg = j.message ?? j.error ?? "Updated boost.";
+      setToast(msg);
+      if (res.ok && j.ok) pushToast.success(msg);
+      else pushToast.error(msg);
+      loadDashboard();
+    } catch {
+      pushToast.error("Network error activating spotlight boost.");
+    }
   }
 
   async function savePreferences(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/profile/preferences", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...prefForm, strictDealbreakers: strictList }),
-    });
-    const j = (await res.json()) as { message?: string; error?: string };
-    setToast(j.message ?? j.error ?? "Saved preferences.");
-    loadDashboard();
+    try {
+      const res = await fetch("/api/profile/preferences", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...prefForm, strictDealbreakers: strictList }),
+      });
+      const j = (await res.json()) as { ok?: boolean; message?: string; error?: string };
+      const msg = j.message ?? j.error ?? "Saved preferences.";
+      setToast(msg);
+      if (res.ok && j.ok) pushToast.success(msg);
+      else pushToast.error(msg);
+      loadDashboard();
+    } catch {
+      pushToast.error("Network error saving preferences.");
+    }
   }
 
   async function deleteSavedKundli(id: string) {
-    await fetch(`/api/kundli/saved?id=${encodeURIComponent(id)}`, { method: "DELETE" });
-    loadDashboard();
+    try {
+      const res = await fetch(`/api/kundli/saved?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (res.ok) pushToast.info("Saved Kundli deleted.");
+      else pushToast.error("Could not delete saved Kundli.");
+      setConfirmDeleteKundliId(null);
+      loadDashboard();
+    } catch {
+      pushToast.error("Network error deleting Kundli.");
+    }
   }
 
   async function switchBackFromDelegate() {
-    await fetch("/api/app/family", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "switch_profile", primaryUserId: null }),
-    });
-    loadDashboard();
+    try {
+      await fetch("/api/app/family", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "switch_profile", primaryUserId: null }),
+      });
+      pushToast.info("Switched back to your own account.");
+      loadDashboard();
+    } catch {
+      pushToast.error("Network error switching accounts.");
+    }
   }
 
   if (loading) {
@@ -310,7 +341,7 @@ export default function MemberDashboardPage() {
         {tab === "matches" && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {matches.map((p) => (
-              <ProfileCard key={p.userId} profile={p} />
+              <ProfileCard key={p.userId} profile={p} signedIn />
             ))}
           </div>
         )}
@@ -365,7 +396,7 @@ export default function MemberDashboardPage() {
                   <button
                     type="button"
                     aria-label="Delete saved kundli"
-                    onClick={() => deleteSavedKundli(k.id)}
+                    onClick={() => setConfirmDeleteKundliId(k.id)}
                     className="p-2 text-rose-700 hover:bg-rose-50 rounded-lg"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -484,8 +515,31 @@ export default function MemberDashboardPage() {
       <StageCompletionModal
         open={stageModalOpen}
         initialStage={(me.profile?.onboardingStage ?? 0) + 1}
+        initialData={
+          me.profile
+            ? {
+                ...me.profile,
+                prompts: (me.prompts ?? []).map((pr) => ({
+                  q: pr.promptQuestion ?? pr.q ?? "",
+                  a: pr.promptAnswer ?? pr.a ?? "",
+                })),
+              }
+            : undefined
+        }
         onClose={() => setStageModalOpen(false)}
         onCompleted={loadDashboard}
+      />
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteKundliId)}
+        title="Delete Saved Kundli?"
+        description="This removes the saved birth chart from your family dashboard permanently."
+        confirmLabel="Delete Chart"
+        tone="danger"
+        onCancel={() => setConfirmDeleteKundliId(null)}
+        onConfirm={() => {
+          if (confirmDeleteKundliId) void deleteSavedKundli(confirmDeleteKundliId);
+        }}
       />
     </div>
   );

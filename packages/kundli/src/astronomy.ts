@@ -71,29 +71,32 @@ export function siderealMarsLongitude(jd: number): number {
 
 /** Local Sidereal Ascendant (Lagna) in Rashi index 0..11. */
 export function siderealLagnaRashi(jd: number, latDeg: number, lngDeg: number): number {
+  const safeLat = Math.max(-89.5, Math.min(89.5, Number.isFinite(latDeg) ? latDeg : 28.6139));
+  const safeLng = Number.isFinite(lngDeg) ? lngDeg : 77.209;
   const T = (jd - 2451545.0) / 36525.0;
   const gmst = normDeg(280.46061837 + 360.98564736629 * (jd - 2451545.0) + 0.000387933 * T * T);
-  const lst = normDeg(gmst + lngDeg) * DEG2RAD;
+  const lst = normDeg(gmst + safeLng) * DEG2RAD;
   const eps = 23.439291 * DEG2RAD;
-  const lat = latDeg * DEG2RAD;
+  const lat = safeLat * DEG2RAD;
   const ascTrop = normDeg(
     Math.atan2(Math.cos(lst), -Math.sin(lst) * Math.cos(eps) - Math.tan(lat) * Math.sin(eps)) * RAD2DEG
   );
   const siderealAsc = normDeg(ascTrop - lahiriAyanamsa(jd));
-  return Math.floor(siderealAsc / 30);
+  return ((Math.floor(siderealAsc / 30) % 12) + 12) % 12;
 }
 
 export function resolveMoonChartPosition(moonSiderealDeg: number) {
-  const rashiIndex = Math.floor(moonSiderealDeg / 30) % 12;
+  const safeDeg = normDeg(moonSiderealDeg);
+  const rashiIndex = Math.floor(safeDeg / 30) % 12;
   const nakshatraSpan = 360 / 27; // 13.333333...
-  const nakIndex = Math.floor(moonSiderealDeg / nakshatraSpan) % 27;
-  const offsetWithinNak = moonSiderealDeg - nakIndex * nakshatraSpan;
-  const charan = Math.floor(offsetWithinNak / (nakshatraSpan / 4)) + 1;
+  const nakIndex = Math.floor(safeDeg / nakshatraSpan) % 27;
+  const offsetWithinNak = safeDeg - nakIndex * nakshatraSpan;
+  const charan = Math.max(1, Math.min(4, Math.floor(offsetWithinNak / (nakshatraSpan / 4)) + 1));
   return {
     rashi: RASHIS[rashiIndex]!,
     nakshatra: NAKSHATRAS[nakIndex]!,
     charan,
-    moonDegInRashi: Number((moonSiderealDeg % 30).toFixed(2)),
+    moonDegInRashi: Number((safeDeg % 30).toFixed(2)),
   };
 }
 

@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, PhoneCall } from "lucide-react";
 import { BRAND_INFO } from "@justshadi/shared";
+import { useToast } from "@/components/ToastProvider";
 
 export function LeadEnquiryInlineForm({
   source,
@@ -16,6 +17,7 @@ export function LeadEnquiryInlineForm({
   heading?: string;
   buttonLabel?: string;
 }) {
+  const { toast } = useToast();
   const [busy, setBusy] = useState(false);
   const [okMsg, setOkMsg] = useState("");
   const [errMsg, setErrMsg] = useState("");
@@ -45,13 +47,19 @@ export function LeadEnquiryInlineForm({
       });
       const j = (await res.json()) as { ok?: boolean; error?: string; message?: string };
       if (!res.ok) {
-        setErrMsg(j.error ?? "Please verify all fields.");
+        const err = j.error ?? "Please verify all fields.";
+        setErrMsg(err);
+        toast.error(err);
         return;
       }
-      setOkMsg(j.message ?? "Submitted cleanly!");
+      const msg = j.message ?? "Submitted cleanly! Our Rohini desk will call you shortly.";
+      setOkMsg(msg);
+      toast.success(msg);
       form.reset();
     } catch {
-      setErrMsg("Connection error — please call 011-41424098.");
+      const err = `Connection error — please call ${BRAND_INFO.phoneDisplay}.`;
+      setErrMsg(err);
+      toast.error(err);
     } finally {
       setBusy(false);
     }
@@ -85,9 +93,9 @@ export function LeadEnquiryInlineForm({
         <span>I consent under JustShadi&apos;s <Link href="/privacy" className="underline text-maroon-deep font-semibold">DPDP Privacy Notice</Link>.</span>
       </label>
 
-      {errMsg && <div className="p-3 rounded-xl bg-rose-50 text-rose-800 text-xs font-semibold">{errMsg}</div>}
+      {errMsg && <div role="alert" className="p-3 rounded-xl bg-rose-50 text-rose-800 text-xs font-semibold">{errMsg}</div>}
       {okMsg && (
-        <div className="p-3 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-semibold flex items-center gap-2">
+        <div role="status" className="p-3 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-semibold flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" /> {okMsg}
         </div>
       )}

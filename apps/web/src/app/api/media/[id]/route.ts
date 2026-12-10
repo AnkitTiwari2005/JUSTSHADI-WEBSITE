@@ -4,33 +4,40 @@ import { interests, mediaBlobs, photoAccessRequests, profileMedia, userBlocks } 
 import { getSessionContext, isStaffRole } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function GET(req: Request, context: { params: Promise<{ id: string }> }) {
   if (!hasDatabase()) {
     return NextResponse.json({ ok: false, error: "Unavailable" }, { status: 503 });
   }
   const { id } = await context.params;
+  if (!UUID_REGEX.test(id)) {
+    return NextResponse.json({ ok: false, error: "Invalid media reference." }, { status: 400 });
+  }
+
+  const ctx = await getSessionContext(req);
+  if (!ctx) {
+    return NextResponse.json({ ok: false, error: "Sign in to view protected member media." }, { status: 401 });
+  }
+
   const db = getDb();
   const [media] = await db.select().from(profileMedia).where(eq(profileMedia.id, id)).limit(1);
   if (!media) {
     return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
   }
 
-  // Strictly require authentication for ALL non-public member blobs
-  const ctx = await getSessionContext(req);
-  if (!ctx) {
-    return NextResponse.json({ ok: false, error: "Sign in to view protected member media." }, { status: 401 });
-  }
-
   const isOwner = ctx.effectiveUserId === media.userId || ctx.user.id === media.userId;
   const isStaff = isStaffRole(ctx.user.role);
 
-  // Government IDs can ONLY be inspected by the owner or approved staff moderators
   if (media.mediaType === "GOVT_ID" && !isOwner && !isStaff) {
     return NextResponse.json({ ok: false, error: "Forbidden: ID verification documents are strictly restricted." }, { status: 403 });
   }
 
   if (!isOwner && !isStaff) {
-    // Block check
+    if (media.approvalStatus !== "APPROVED") {
+      return NextResponse.json({ ok: false, error: "Media awaiting moderation." }, { status: 403 });
+    }
+
     const [blk] = await db
       .select()
       .from(userBlocks)
@@ -80,24 +87,54 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
     }
   }
 
-  const [blob] = await db
-    .select()
-    .from(mediaBlobs)
-    .where(eq(mediaBlobs.mediaKey, media.storageKeyWatermarked ?? media.storageKeyOriginal))
-    .limit(1);
-
+  const keyToServe = isOwner ? media.storageKeyOriginal : (media.storageKeyWatermarked ?? media.storageKeyOriginal);
+  const [blob] = await db.select().from(mediaBlobs).where(eq(mediaBlobs.mediaKey, keyToServe)).limit(1);
   if (!blob) {
     return NextResponse.json({ ok: false, error: "Media object missing." }, { status: 404 });
   }
 
   const binary = Buffer.from(blob.dataBase64, "base64");
+  const isPdf = blob.mimeType === "application/pdf";
+  const safeContentType =
+    blob.mimeType.startsWith("image/") || blob.mimeType.startsWith("video/") || isPdf
+      ? blob.mimeType
+      : "application/octet-stream";
+
   return new NextResponse(binary, {
     status: 200,
     headers: {
-      "Content-Type": blob.mimeType,
+      "Content-Type": safeContentType,
       "Cache-Control": "private, no-store, max-age=0",
       "X-Content-Type-Options": "nosniff",
-      "Content-Disposition": `inline; filename="protected-${media.id.slice(0, 8)}"`,
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+      "Content-Disposition": `${isPdf ? "attachment" : "inline"}; filename="protected-${media.id.slice(0, 8)}"`,
     },
   });
+}
+
+export async function DELETE(req: Request, context: { params: Promise<{ id: string }> }) {
+  if (!hasDatabase()) {
+    return NextResponse.json({ ok: false, error: "Unavailable" }, { status: 503 });
+  }
+  const { id } = await context.params;
+  if (!UUID_REGEX.test(id)) {
+    return NextResponse.json({ ok: false, error: "Invalid media reference." }, { status: 400 });
+  }
+  const ctx = await getSessionContext(req);
+  if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+
+  const db = getDb();
+  const [media] = await db.select().from(profileMedia).where(eq(profileMedia.id, id)).limit(1);
+  if (!media) return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
+  if (media.userId !== ctx.effectiveUserId) {
+    return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
+  }
+
+  await db.delete(profileMedia).where(eq(profileMedia.id, media.id));
+  await db.delete(mediaBlobs).where(eq(mediaBlobs.mediaKey, media.storageKeyOriginal));
+  if (media.storageKeyWatermarked && media.storageKeyWatermarked !== media.storageKeyOriginal) {
+    await db.delete(mediaBlobs).where(eq(mediaBlobs.mediaKey, media.storageKeyWatermarked));
+  }
+
+  return NextResponse.json({ ok: true, message: "Media removed permanently." });
 }

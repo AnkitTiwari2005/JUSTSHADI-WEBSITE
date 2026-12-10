@@ -6,6 +6,23 @@ export interface GstBreakdown {
   sgstInr: number;
 }
 
+const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/i;
+
+export function normalizeAndValidateGstin(raw?: string | null): { valid: boolean; value: string | null } {
+  const clean = (raw ?? "").trim().toUpperCase();
+  if (!clean) return { valid: true, value: null };
+  return { valid: GSTIN_REGEX.test(clean), value: clean };
+}
+
+export function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 /** Calculates inclusive 18% GST breakdown from catalog price in INR. */
 export function computeGstBreakdown(totalInclusiveInr: number): GstBreakdown {
   const subtotalInr = Math.round(totalInclusiveInr / 1.18);
@@ -40,16 +57,24 @@ export function renderGstInvoiceHtml(params: {
   totalInr: number;
   paymentReference?: string | null;
 }): string {
-  const companyName = process.env.COMPANY_LEGAL_NAME ?? "Bhagyodya Matrimonial & Astrology Centre";
-  const companyAddr = process.env.COMPANY_ADDRESS ?? "Office A7/14, Sector 15, Rohini, Delhi 110089";
-  const companyGstin = process.env.COMPANY_GSTIN || "07AABCB9999K1Z5";
+  const companyName = escapeHtml(process.env.COMPANY_LEGAL_NAME || "Bhagyodya Matrimonial & Astrology Centre");
+  const companyAddr = escapeHtml(process.env.COMPANY_ADDRESS || "Office A7/14, Sector 15, Rohini, Delhi 110089");
+  const rawGstin = (process.env.COMPANY_GSTIN || "").trim();
+  const companyGstin = escapeHtml(rawGstin || "Applied / Registration Pending");
+  const invoiceNumber = escapeHtml(params.invoiceNumber);
+  const memberName = escapeHtml(params.memberName);
+  const memberCode = escapeHtml(params.memberCode);
+  const customerGstin = params.customerGstin ? escapeHtml(params.customerGstin) : null;
+  const planName = escapeHtml(params.planName);
+  const billingCycle = escapeHtml(params.billingCycle);
+  const paymentRef = escapeHtml(params.paymentReference || "Verified Settlement");
   const dateStr = params.issuedAt.toISOString().slice(0, 10);
 
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>GST Tax Invoice ${params.invoiceNumber} — JustShadi</title>
+<title>GST Tax Invoice ${invoiceNumber} — JustShadi</title>
 <style>
   body { font-family: system-ui, -apple-system, sans-serif; margin: 40px auto; max-width: 760px; color: #1c1014; line-height: 1.5; }
   .card { border: 2px solid #c8963e; border-radius: 16px; padding: 32px; background: #faf6ef; }
@@ -75,19 +100,19 @@ export function renderGstInvoiceHtml(params: {
         <div class="muted">${companyName}<br/>${companyAddr}<br/>GSTIN: ${companyGstin}</div>
       </div>
       <div style="text-align:right">
-        <strong style="color:#3d0814;">${params.invoiceNumber}</strong>
+        <strong style="color:#3d0814;">${invoiceNumber}</strong>
         <div class="muted">Issued: ${dateStr}<br/>SAC Code: 999799 (Matrimony Portal)</div>
       </div>
     </div>
     <div style="margin-top:20px; display:flex; justify-content:space-between; font-size:14px;">
       <div>
         <strong>Billed To:</strong><br/>
-        ${params.memberName} (Ref: ${params.memberCode})<br/>
-        ${params.customerGstin ? `Customer GSTIN: ${params.customerGstin}` : "Individual / Family Consumer"}
+        ${memberName} (Ref: ${memberCode})<br/>
+        ${customerGstin ? `Customer GSTIN: ${customerGstin}` : "Individual / Family Consumer"}
       </div>
       <div style="text-align:right">
         <strong>Payment Reference:</strong><br/>
-        ${params.paymentReference || "Verified Settlement"}
+        ${paymentRef}
       </div>
     </div>
     <table>
@@ -100,8 +125,8 @@ export function renderGstInvoiceHtml(params: {
       </thead>
       <tbody>
         <tr>
-          <td>JustShadi ${params.planName} Membership Subscription</td>
-          <td>${params.billingCycle}</td>
+          <td>JustShadi ${planName} Membership Subscription</td>
+          <td>${billingCycle}</td>
           <td class="right">₹${params.subtotalInr.toLocaleString("en-IN")}</td>
         </tr>
         <tr>
@@ -115,7 +140,7 @@ export function renderGstInvoiceHtml(params: {
       </tbody>
     </table>
     <p class="muted" style="margin-top:20px;">
-      Computer-generated tax invoice issued automatically under Bhagyodya Matrimonial &amp; Astrology Centre · support@justshadi.in · 011-41424098.
+      Computer-generated tax invoice issued automatically under ${companyName} · support@justshadi.in · 011-41424098.
     </p>
   </div>
 </body>

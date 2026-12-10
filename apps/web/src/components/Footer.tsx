@@ -5,8 +5,10 @@ import Link from "next/link";
 import { PhoneCall, Check, SlidersHorizontal, X, Lock } from "lucide-react";
 import { BRAND_INFO } from "@justshadi/shared";
 import { BrandLogoMark } from "@/components/Navbar";
+import { useToast } from "@/components/ToastProvider";
 
 export function Footer() {
+  const { toast } = useToast();
   const [nlEmail, setNlEmail] = useState("");
   const [nlState, setNlState] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [nlMsg, setNlMsg] = useState("");
@@ -56,22 +58,28 @@ export function Footer() {
       });
       const json = await res.json();
       if (!res.ok) {
+        const msg = json.error ?? "Please enter a valid email address.";
         setNlState("error");
-        setNlMsg(json.error ?? "Please enter a valid email address.");
+        setNlMsg(msg);
+        toast.error(msg);
         return;
       }
       setNlState("done");
       setNlMsg("Subscribed to monthly family insights.");
+      toast.success("Subscribed to monthly family insights.");
       setNlEmail("");
     } catch {
+      const msg = "Could not subscribe right now. Please try again.";
       setNlState("error");
-      setNlMsg("Could not subscribe right now. Please try again.");
+      setNlMsg(msg);
+      toast.error(msg);
     }
   }
 
   async function handleCallback(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const fd = new FormData(e.currentTarget);
+    const formEl = e.currentTarget;
+    const fd = new FormData(formEl);
     setCbStatus("sending");
     setCbMsg("");
     try {
@@ -91,26 +99,36 @@ export function Footer() {
       });
       const json = await res.json();
       if (!res.ok) {
+        const msg = json.error ?? "Please check your name, mobile and privacy consent.";
         setCbStatus("err");
-        setCbMsg(json.error ?? "Please check your name, mobile and privacy consent.");
+        setCbMsg(msg);
+        toast.error(msg);
         return;
       }
+      const okMsg = "Request received. Our Rohini advisor desk will call within 2 working hours.";
       setCbStatus("ok");
-      setCbMsg("Request received. Our Rohini advisor desk will call within 2 working hours.");
-      e.currentTarget.reset();
+      setCbMsg(okMsg);
+      toast.success(okMsg);
+      formEl.reset();
     } catch {
+      const msg = "Connection error. Please try again or call 011-41424098.";
       setCbStatus("err");
-      setCbMsg("Connection error. Please try again or call 011-41424098.");
+      setCbMsg(msg);
+      toast.error(msg);
     }
   }
 
   function saveCookies(mode: "all" | "necessary" | "custom") {
-    const val = mode === "necessary" ? "necessary" : analyticsCookie ? "all" : "necessary";
+    const val = mode === "all" ? "all" : mode === "necessary" ? "necessary" : analyticsCookie ? "all" : "necessary";
+    if (mode === "all") setAnalyticsCookie(true);
+    if (mode === "necessary") setAnalyticsCookie(false);
     try {
       window.localStorage.setItem("js_cookie_pref", val);
+      window.dispatchEvent(new CustomEvent("justshadi:cookie-pref", { detail: val }));
     } catch {}
     setShowCookieBanner(false);
     cookieDialogRef.current?.close();
+    toast.info(val === "all" ? "Analytics & essential cookies enabled." : "Saved: essential security cookies only.");
   }
 
   return (
@@ -168,6 +186,13 @@ export function Footer() {
                   {nlMsg}
                 </p>
               )}
+              <span className="text-[11px] text-ivory/60 block">
+                By joining, you accept our{" "}
+                <Link href="/privacy" className="underline text-gold-soft/85 hover:text-gold-soft">
+                  Privacy Policy (DPDP 2023)
+                </Link>
+                .
+              </span>
             </form>
           </div>
 
@@ -197,7 +222,7 @@ export function Footer() {
               <li><Link href="/success-stories" className="hover:text-gold-soft">Couple Stories</Link></li>
               <li><Link href="/blog" className="hover:text-gold-soft">Guidance &amp; Blog</Link></li>
               <li><Link href="/careers" className="hover:text-gold-soft">Careers</Link></li>
-              <li><Link href="/studio" className="hover:text-gold-soft">Office Studio Admin CMS</Link></li>
+              <li><Link href="/contact" className="hover:text-gold-soft">Rohini Desk &amp; Support</Link></li>
             </ul>
           </div>
 
@@ -240,7 +265,7 @@ export function Footer() {
         type="button"
         onClick={() => callbackDialogRef.current?.showModal()}
         className={`no-print fixed right-4 z-30 min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-full bg-maroon-deep text-ivory text-xs sm:text-sm font-semibold border border-gold shadow-lift hover:bg-maroon transition-all ${
-          showCookieBanner ? "bottom-[116px] md:bottom-16" : "bottom-16 md:bottom-5"
+          showCookieBanner ? "bottom-[152px] sm:bottom-[120px] md:bottom-[70px]" : "bottom-16 md:bottom-5"
         }`}
       >
         <PhoneCall className="w-4 h-4 text-gold-soft shrink-0" />
@@ -253,32 +278,32 @@ export function Footer() {
         <div
           role="region"
           aria-label="Cookie consent"
-          className="no-print fixed bottom-[58px] md:bottom-0 inset-x-0 z-30 bg-maroon-deep/95 text-ivory border-t border-gold/40 px-4 py-2.5 shadow-2xl backdrop-blur-md"
+          className="no-print fixed bottom-[58px] md:bottom-0 inset-x-0 z-30 bg-maroon-deep/95 text-ivory border-t border-gold/40 px-3 sm:px-4 py-2 sm:py-2.5 shadow-2xl backdrop-blur-md"
         >
-          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
+          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
             <p className="text-[11px] sm:text-xs leading-snug text-ivory/90">
               Essential cookies keep sessions secure; optional analytics tune matches.{" "}
               <Link href="/cookies" className="underline text-gold-soft">Cookie Policy</Link>
             </p>
-            <div className="flex items-center gap-2 flex-wrap shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap shrink-0">
               <button
                 type="button"
                 onClick={() => saveCookies("all")}
-                className="min-h-[34px] px-3.5 py-1 rounded-full bg-gold text-maroon-deep text-xs font-bold hover:bg-gold-soft"
+                className="min-h-[34px] px-2.5 sm:px-3.5 py-1 rounded-full bg-gold text-maroon-deep text-[11px] sm:text-xs font-bold hover:bg-gold-soft whitespace-nowrap"
               >
                 Accept all
               </button>
               <button
                 type="button"
                 onClick={() => saveCookies("necessary")}
-                className="min-h-[34px] px-3.5 py-1 rounded-full border border-ivory/30 text-ivory text-xs font-semibold hover:border-gold"
+                className="min-h-[34px] px-2.5 sm:px-3.5 py-1 rounded-full border border-ivory/30 text-ivory text-[11px] sm:text-xs font-semibold hover:border-gold whitespace-nowrap"
               >
                 Necessary only
               </button>
               <button
                 type="button"
                 onClick={() => cookieDialogRef.current?.showModal()}
-                className="min-h-[34px] px-2 text-gold-soft text-xs underline"
+                className="min-h-[34px] px-1.5 sm:px-2 text-gold-soft text-[11px] sm:text-xs underline whitespace-nowrap"
               >
                 Preferences
               </button>
@@ -286,7 +311,7 @@ export function Footer() {
                 type="button"
                 aria-label="Dismiss cookie notice"
                 onClick={() => saveCookies("necessary")}
-                className="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center text-ivory/80"
+                className="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center text-ivory/80 shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -303,9 +328,9 @@ export function Footer() {
         className="m-auto w-[92vw] max-w-md rounded-3xl bg-ivory text-ink p-6 shadow-2xl border border-gold/40"
       >
         <div className="flex items-center justify-between mb-4">
-          <h1 id="cookie-dialog-title" className="font-serif text-2xl font-bold text-maroon-deep flex items-center gap-2">
+          <h2 id="cookie-dialog-title" className="font-serif text-2xl font-bold text-maroon-deep flex items-center gap-2">
             <SlidersHorizontal className="w-5 h-5 text-gold-dark" /> Cookie Preferences
-          </h1>
+          </h2>
           <button
             type="button"
             onClick={() => cookieDialogRef.current?.close()}
@@ -364,9 +389,9 @@ export function Footer() {
         className="m-auto w-[92vw] max-w-md rounded-3xl bg-ivory text-ink p-6 shadow-2xl border border-gold/45"
       >
         <div className="flex items-center justify-between mb-1.5">
-          <h1 id="cb-dialog-title" className="font-serif text-2xl font-bold text-maroon-deep">
+          <h2 id="cb-dialog-title" className="font-serif text-2xl font-bold text-maroon-deep">
             Request Advisor Callback
-          </h1>
+          </h2>
           <button
             type="button"
             onClick={() => callbackDialogRef.current?.close()}

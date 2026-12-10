@@ -1,10 +1,13 @@
 import React from "react";
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { ShieldCheck, Lock, Users, CheckCircle2, Smartphone, Star, ArrowRight } from "lucide-react";
 import { CONCIERGE_SERVICES, MEMBERSHIP_PLANS, BRAND_INFO } from "@justshadi/shared";
 import { getDirectoryProfiles, getSiteRuntimeData } from "@/lib/profile-service";
+import { getSessionContext } from "@/lib/auth";
 import { SwipeDeck } from "@/components/SwipeDeck";
+import { JsonLd } from "@/components/JsonLd";
 import {
   QuickHeroSearch,
   FeaturedProfilesSection,
@@ -61,19 +64,47 @@ const HOME_FAQS = [
 
 export const dynamic = "force-dynamic";
 
+export async function generateMetadata(): Promise<Metadata> {
+  const site = await getSiteRuntimeData();
+  const title = site.siteSeoTitle || "JustShadi | Trusted Family-First Hindu Matrimony & Kundli";
+  const description =
+    site.siteSeoDescription ||
+    "India's family-first luxury matrimony house with Blue-Shield ID verified profiles, bilingual 36-Guna Kundli matching, Gotra exclusion & Family Mode. Est. 2005.";
+  return {
+    title: { absolute: title },
+    description,
+    alternates: { canonical: "/" },
+    openGraph: { title, description, url: BRAND_INFO.siteUrl },
+  };
+}
+
 export default async function HomePage() {
-  const [scoredProfiles, siteData] = await Promise.all([
-    getDirectoryProfiles(),
+  const [sessionCtx, siteData] = await Promise.all([
+    getSessionContext(),
     getSiteRuntimeData(),
   ]);
+  const scoredProfiles = await getDirectoryProfiles({ viewerUserId: sessionCtx?.effectiveUserId ?? null });
+  const signedIn = Boolean(sessionCtx);
   const brideSwipeDeck = scoredProfiles.filter((p) => p.gender === "bride");
   const liveFaqs =
     siteData.faqs.length > 0
       ? siteData.faqs.map((f) => ({ q: f.question, a: f.answer }))
       : HOME_FAQS;
+  const servicesList = siteData.services.length > 0 ? siteData.services : CONCIERGE_SERVICES;
+
+  const faqJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: liveFaqs.map((f) => ({
+      "@type": "Question",
+      name: f.q,
+      acceptedAnswer: { "@type": "Answer", text: f.a },
+    })),
+  };
 
   return (
     <div className="space-y-0">
+      <JsonLd data={faqJsonLd} />
       {/* 1. ARCHITECTURAL HERO ENGINEERED TO FIT ABOVE THE FOLD ALONGSIDE SEARCH BAR */}
       <section className="relative overflow-hidden bg-ivory jali-dark pt-4 pb-6 sm:pt-6 sm:pb-8 lg:pt-6 lg:pb-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
@@ -214,7 +245,7 @@ export default async function HomePage() {
       {/* 4. FEATURED CURATED PROFILES */}
       <section className="py-16 sm:py-20 bg-ivory">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <FeaturedProfilesSection profiles={scoredProfiles} />
+          <FeaturedProfilesSection profiles={scoredProfiles} signedIn={signedIn} />
         </div>
       </section>
 
@@ -263,7 +294,7 @@ export default async function HomePage() {
           </RevealInView>
 
           <div className="lg:col-span-7">
-            <SwipeDeck profiles={brideSwipeDeck} />
+            <SwipeDeck profiles={brideSwipeDeck} signedIn={signedIn} />
           </div>
         </div>
       </section>
@@ -462,7 +493,7 @@ export default async function HomePage() {
             </div>
 
             <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              {CONCIERGE_SERVICES.slice(0, 8).map((svc) => (
+              {servicesList.slice(0, 8).map((svc) => (
                 <SpotlightCard
                   key={svc.slug}
                   className="rounded-2xl bg-cream border border-maroon/10 hover:border-gold transition-colors shadow-sm"

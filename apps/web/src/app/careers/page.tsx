@@ -5,24 +5,14 @@ import { CareersApplyClient } from "@/components/CareersApplyClient";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Careers at JustShadi | Join Our Team",
+  title: "Careers — Join Our Matchmaking & Tech Team",
   description: "Open roles in Senior Relationship Management, NRI Advisory & Engineering at Bhagyodya Matrimonial Centre.",
+  alternates: { canonical: "/careers" },
 };
 
 export default async function CareersPage() {
   const site = await getSiteRuntimeData();
-  const jobs =
-    site.jobs.length > 0
-      ? site.jobs
-      : [
-          {
-            id: "fallback-1",
-            sortOrder: 1,
-            title: "Senior Relationship Manager (Rohini Desk)",
-            locationType: "Sector 15, Rohini, New Delhi · Full-time",
-            description: "Lead curated family introductions and personal advisory for Elite clients.",
-          },
-        ];
+  const jobs = site.jobs;
 
   return (
     <div className="py-12 bg-ivory min-h-[82vh]">

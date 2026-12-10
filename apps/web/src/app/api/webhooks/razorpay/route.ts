@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
-import { gstInvoices, razorpayOrders, subscriptions } from "@justshadi/db";
+import { gstInvoices, razorpayOrders, subscriptions, timingSafeHexEqual } from "@justshadi/db";
 import { writeAuditLog } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { buildInvoiceNumber, computeGstBreakdown } from "@/lib/gst-invoice";
@@ -17,14 +17,19 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Webhook secret missing." }, { status: 400 });
   }
   const expected = crypto.createHmac("sha256", webhookSecret).update(rawBody).digest("hex");
-  if (expected !== signature) {
+  if (!timingSafeHexEqual(expected, signature)) {
     return NextResponse.json({ ok: false, error: "Invalid signature." }, { status: 401 });
   }
 
-  const event = JSON.parse(rawBody) as {
+  let event: {
     event?: string;
     payload?: { payment?: { entity?: { id?: string; order_id?: string } } };
   };
+  try {
+    event = JSON.parse(rawBody) as typeof event;
+  } catch {
+    return NextResponse.json({ ok: false, error: "Invalid webhook JSON." }, { status: 400 });
+  }
 
   if (event.event === "payment.captured") {
     const orderId = event.payload?.payment?.entity?.order_id;
@@ -32,11 +37,13 @@ export async function POST(req: Request) {
     if (orderId) {
       const db = getDb();
       const [order] = await db.select().from(razorpayOrders).where(eq(razorpayOrders.razorpayOrderId, orderId)).limit(1);
-      if (order && order.status !== "PAID") {
+      if (order && order.status !== "PAID" && order.userId) {
         await db
           .update(razorpayOrders)
           .set({ status: "PAID", razorpayPaymentId: paymentId ?? null })
           .where(eq(razorpayOrders.id, order.id));
+
+        await db.update(subscriptions).set({ status: "EXPIRED" }).where(eq(subscriptions.userId, order.userId));
 
         const durationDays = order.billingCycle === "ANNUAL" ? 365 : 30;
         const [sub] = await db

@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 export const metadata = {
   title: "JustShadi Journal | Matrimony, Kundli & Family Guides",
   description: "Articles on 36-Guna Ashtakoot matching, Gotra compatibility, Family Mode & DPDP 2023 safety.",
+  alternates: { canonical: "/blog" },
 };
 
 export default async function BlogPage() {

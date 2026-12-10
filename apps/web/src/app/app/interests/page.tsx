@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, X, MessageCircle, Heart, Phone } from "lucide-react";
 import { PortalNav } from "@/components/PortalNav";
+import { useToast } from "@/components/ToastProvider";
 import type { ScoredProfileWithExtras } from "@/lib/profile-service";
 
 interface InterestItem {
@@ -16,6 +17,7 @@ interface InterestItem {
 }
 
 export default function InterestsHubPage() {
+  const { toast } = useToast();
   const [tab, setTab] = useState<"received" | "sent" | "accepted" | "declined" | "shortlisted">("received");
   const [data, setData] = useState<{
     received: InterestItem[];
@@ -55,12 +57,24 @@ export default function InterestsHubPage() {
   }, [load]);
 
   async function respond(interestId: string, status: "ACCEPTED" | "DECLINED" | "WITHDRAWN") {
-    await fetch("/api/app/interests", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ interestId, status }),
-    });
-    load();
+    try {
+      const res = await fetch("/api/app/interests", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ interestId, status }),
+      });
+      const j = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        toast.error(j.error ?? "Could not update interest status.");
+        return;
+      }
+      if (status === "ACCEPTED") toast.success("Interest accepted! Safe Chat & contact unlocked.");
+      else if (status === "DECLINED") toast.info("Interest declined.");
+      else toast.info("Interest withdrawn.");
+      load();
+    } catch {
+      toast.error("Network error responding to interest.");
+    }
   }
 
   if (unauth) {

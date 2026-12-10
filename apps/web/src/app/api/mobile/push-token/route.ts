@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { notifications, pushTokens } from "@justshadi/db";
-import { getSessionContext } from "@/lib/auth";
+import { getSessionContext, readJsonBody } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 
 export async function GET(req: Request) {
@@ -25,8 +25,8 @@ export async function POST(req: Request) {
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
 
-  const body = (await req.json()) as { expoPushToken?: string; platform?: string };
-  if (!body.expoPushToken || body.expoPushToken.length < 10) {
+  const body = await readJsonBody<{ expoPushToken?: string; platform?: string }>(req);
+  if (!body?.expoPushToken || typeof body.expoPushToken !== "string" || body.expoPushToken.length < 10) {
     return NextResponse.json({ ok: false, error: "Valid push token required." }, { status: 422 });
   }
 

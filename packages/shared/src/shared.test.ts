@@ -17,6 +17,7 @@ test("MATRIMONY_DIRECTORIES contains all 86 unique SEO pages within SEO length b
   for (const d of MATRIMONY_DIRECTORIES) {
     assert.ok(d.seoTitle.length <= 60, `Title too long (${d.seoTitle.length}): ${d.path}`);
     assert.ok(d.seoDescription.length <= 160, `Meta desc too long (${d.seoDescription.length}): ${d.path}`);
+    assert.ok(d.seoDescription.endsWith("."), `Meta desc truncated mid-sentence: ${d.seoDescription}`);
   }
 
   const delhi = findDirectoryBySlugPath(["state", "delhi-ncr"]);

@@ -1,39 +1,50 @@
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
+import { z } from "zod";
 import { profiles, users } from "@justshadi/db";
 import { IndianMobileSchema } from "@justshadi/shared";
 import { getDb, hasDatabase } from "@/lib/db";
 import {
   checkRateLimit,
   createSession,
+  getClientIp,
+  isStaffRole,
   normalizeIndianMobile,
+  readJsonBody,
   setSessionCookie,
   verifyOtpChallenge,
   writeAuditLog,
 } from "@/lib/auth";
+
+const VerifyPurposeSchema = z.enum(["register", "login", "verify"]);
 
 export async function POST(req: Request) {
   try {
     if (!hasDatabase()) {
       return NextResponse.json({ ok: false, error: "Database is not configured." }, { status: 503 });
     }
-    const body = (await req.json()) as {
-      mobile?: string;
-      code?: string;
-      purpose?: "register" | "login" | "verify";
-    };
+    const body = await readJsonBody<{ mobile?: string; code?: string; purpose?: string }>(req);
+    if (!body) {
+      return NextResponse.json({ ok: false, error: "Invalid JSON payload." }, { status: 400 });
+    }
     const parsedMobile = IndianMobileSchema.safeParse(body.mobile ?? "");
     if (!parsedMobile.success) {
       return NextResponse.json({ ok: false, error: "Valid 10-digit Indian mobile number is required." }, { status: 422 });
     }
+    const parsedPurpose = VerifyPurposeSchema.safeParse(body.purpose ?? "login");
+    if (!parsedPurpose.success) {
+      return NextResponse.json({ ok: false, error: "Invalid verification purpose." }, { status: 422 });
+    }
+
     const mobile = normalizeIndianMobile(parsedMobile.data);
     const code = (body.code ?? "").trim();
-    const purpose = body.purpose ?? "login";
+    const purpose = parsedPurpose.data;
+    const ip = getClientIp(req);
 
     if (!/^\d{6}$/.test(code)) {
       return NextResponse.json({ ok: false, error: "Enter the 6-digit verification code." }, { status: 422 });
     }
-    if (!checkRateLimit(`otpverify:${mobile}`, 8, 5 * 60 * 1000)) {
+    if (!checkRateLimit(`otpverify:ip:${ip}`, 15, 5 * 60 * 1000) || !checkRateLimit(`otpverify:${mobile}`, 8, 5 * 60 * 1000)) {
       return NextResponse.json({ ok: false, error: "Too many incorrect attempts. Please request a fresh OTP." }, { status: 429 });
     }
 
@@ -42,10 +53,20 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: "Invalid or expired OTP code." }, { status: 401 });
     }
 
+    if (purpose === "verify") {
+      return NextResponse.json({ ok: true, verified: true, message: "Mobile verified successfully." });
+    }
+
     const db = getDb();
     const [u] = await db.select().from(users).where(eq(users.phoneE164, mobile)).limit(1);
     if (!u) {
       return NextResponse.json({ ok: false, error: "Account not found." }, { status: 404 });
+    }
+    if (isStaffRole(u.role)) {
+      return NextResponse.json(
+        { ok: false, error: "Staff accounts must authenticate using Email/Mobile + Password." },
+        { status: 403 }
+      );
     }
     if (u.accountStatus === "SUSPENDED" || u.accountStatus === "DELETION_PENDING") {
       return NextResponse.json({ ok: false, error: "This account is currently suspended or pending deletion." }, { status: 403 });

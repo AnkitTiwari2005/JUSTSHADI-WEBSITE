@@ -184,7 +184,13 @@ export function QuickHeroSearch() {
   );
 }
 
-export function FeaturedProfilesSection({ profiles }: { profiles: PublicProfileCardDTO[] }) {
+export function FeaturedProfilesSection({
+  profiles,
+  signedIn = false,
+}: {
+  profiles: PublicProfileCardDTO[];
+  signedIn?: boolean;
+}) {
   const [tab, setTab] = useState<"all" | "bride" | "groom">("all");
   const [shortlisted, setShortlisted] = useState<string[]>([]);
   const [liveNote, setLiveNote] = useState("");
@@ -276,6 +282,7 @@ export function FeaturedProfilesSection({ profiles }: { profiles: PublicProfileC
             >
               <ProfileCard
                 profile={p}
+                signedIn={signedIn}
                 isShortlisted={shortlisted.includes(p.userId)}
                 onToggleShortlist={toggleFav}
               />

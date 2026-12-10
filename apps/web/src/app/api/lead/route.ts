@@ -1,35 +1,39 @@
 import { NextResponse } from "next/server";
 import { LeadEnquirySchema } from "@justshadi/shared";
-import { createDb, crmLeads } from "@justshadi/db";
+import { crmLeads } from "@justshadi/db";
+import { checkRateLimit, getClientIp, readJsonBody } from "@/lib/auth";
+import { getDb, hasDatabase } from "@/lib/db";
 
 export async function POST(req: Request) {
-  try {
-    const body = await req.json();
-    const parsed = LeadEnquirySchema.safeParse(body);
-    if (!parsed.success) {
-      const firstErr = parsed.error.issues[0]?.message ?? "Invalid submission details.";
-      return NextResponse.json({ ok: false, error: firstErr }, { status: 422 });
-    }
-
-    const d = parsed.data;
-    if (process.env.DATABASE_URL) {
-      const db = createDb();
-      await db.insert(crmLeads).values({
-        source: d.source,
-        name: d.name ?? null,
-        mobile: d.mobile ?? null,
-        email: d.email || null,
-        profileFor: d.profileFor ?? null,
-        city: d.city ?? null,
-        serviceSlug: d.serviceSlug ?? null,
-        topic: d.topic ?? null,
-        message: d.message ?? null,
-        status: "NEW",
-      });
-    }
-
-    return NextResponse.json({ ok: true, message: "Thank you — your request has been recorded." });
-  } catch {
-    return NextResponse.json({ ok: false, error: "Could not process request." }, { status: 400 });
+  if (!checkRateLimit(`lead:${getClientIp(req)}`, 15, 60 * 60 * 1000)) {
+    return NextResponse.json({ ok: false, error: "Too many enquiry submissions. Please call 011-41424098 directly." }, { status: 429 });
   }
+
+  const body = await readJsonBody<Record<string, unknown>>(req);
+  if (!body) return NextResponse.json({ ok: false, error: "Invalid request payload." }, { status: 400 });
+
+  const parsed = LeadEnquirySchema.safeParse(body);
+  if (!parsed.success) {
+    const firstErr = parsed.error.issues[0]?.message ?? "Invalid submission details.";
+    return NextResponse.json({ ok: false, error: firstErr }, { status: 422 });
+  }
+
+  const d = parsed.data;
+  if (hasDatabase()) {
+    const db = getDb();
+    await db.insert(crmLeads).values({
+      source: d.source,
+      name: d.name ?? null,
+      mobile: d.mobile ?? null,
+      email: d.email || null,
+      profileFor: d.profileFor ?? null,
+      city: d.city ?? null,
+      serviceSlug: d.serviceSlug ?? null,
+      topic: d.topic ?? null,
+      message: d.message ?? null,
+      status: "NEW",
+    });
+  }
+
+  return NextResponse.json({ ok: true, message: "Thank you — your request has been recorded." });
 }

@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { and, asc, desc, eq, or } from "drizzle-orm";
 import { chatMessages, chatThreads, interests, notifications, profiles, userBlocks } from "@justshadi/db";
-import { getSessionContext } from "@/lib/auth";
+import { getSessionContext, readJsonBody } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function GET(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, threads: [], messages: [] });
@@ -11,7 +13,28 @@ export async function GET(req: Request) {
 
   const { searchParams } = new URL(req.url);
   const activeThreadId = searchParams.get("threadId");
+  const requestedPeerId = searchParams.get("peerId");
   const db = getDb();
+
+  if (requestedPeerId && UUID_RE.test(requestedPeerId) && requestedPeerId !== ctx.effectiveUserId) {
+    const [acc] = await db
+      .select()
+      .from(interests)
+      .where(
+        and(
+          eq(interests.status, "ACCEPTED"),
+          or(
+            and(eq(interests.senderId, ctx.effectiveUserId), eq(interests.receiverId, requestedPeerId)),
+            and(eq(interests.senderId, requestedPeerId), eq(interests.receiverId, ctx.effectiveUserId))
+          )
+        )
+      )
+      .limit(1);
+    if (acc) {
+      const [a, b] = [ctx.effectiveUserId, requestedPeerId].sort() as [string, string];
+      await db.insert(chatThreads).values({ userAId: a, userBId: b }).onConflictDoNothing();
+    }
+  }
 
   const threads = await db
     .select()
@@ -41,7 +64,8 @@ export async function GET(req: Request) {
     createdAt: string;
   }[] = [];
 
-  const targetThreadId = activeThreadId || enriched[0]?.id;
+  const peerMatchThread = requestedPeerId ? enriched.find((t) => t.peerId === requestedPeerId)?.id : undefined;
+  const targetThreadId = activeThreadId || peerMatchThread || enriched[0]?.id;
   if (targetThreadId) {
     const allowed = threads.find((t) => t.id === targetThreadId);
     if (allowed) {
@@ -77,15 +101,15 @@ export async function POST(req: Request) {
     );
   }
 
-  const body = (await req.json()) as { threadId?: string; peerId?: string; message?: string };
-  const text = (body.message ?? "").trim();
+  const body = await readJsonBody<{ threadId?: string; peerId?: string; message?: string }>(req);
+  const text = typeof body?.message === "string" ? body.message.trim() : "";
   if (!text || text.length > 2000) {
     return NextResponse.json({ ok: false, error: "Enter a message up to 2000 characters." }, { status: 422 });
   }
 
   const db = getDb();
-  let threadId = body.threadId;
-  let peerId = body.peerId;
+  let threadId = body?.threadId && UUID_RE.test(body.threadId) ? body.threadId : undefined;
+  let peerId = body?.peerId && UUID_RE.test(body.peerId) ? body.peerId : undefined;
 
   if (!threadId && peerId) {
     // Only allow opening chat with mutually accepted matches (or existing thread)

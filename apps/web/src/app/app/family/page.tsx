@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Users, ShieldCheck, Trash2, UserPlus } from "lucide-react";
 import { PortalNav } from "@/components/PortalNav";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { useToast } from "@/components/ToastProvider";
 
 interface DelegateRow {
   id: string;
@@ -20,6 +22,7 @@ interface ManagingRow {
 }
 
 export default function FamilyModePage() {
+  const { toast } = useToast();
   const [delegates, setDelegates] = useState<DelegateRow[]>([]);
   const [managing, setManaging] = useState<ManagingRow[]>([]);
   const [actingId, setActingId] = useState<string | null>(null);
@@ -28,68 +31,103 @@ export default function FamilyModePage() {
   const [canShortlist, setCanShortlist] = useState(true);
   const [canRespond, setCanRespond] = useState(false);
   const [canChat, setCanChat] = useState(false);
+  const [revokeTarget, setRevokeTarget] = useState<DelegateRow | null>(null);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [unauth, setUnauth] = useState(false);
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/app/family", { cache: "no-store" });
-    if (res.status === 401) {
-      setUnauth(true);
-      return;
+    try {
+      const res = await fetch("/api/app/family", { cache: "no-store" });
+      if (res.status === 401) {
+        setUnauth(true);
+        return;
+      }
+      const j = (await res.json()) as {
+        ok: boolean;
+        delegates?: DelegateRow[];
+        managingProfiles?: ManagingRow[];
+        actingAsPrimaryId?: string | null;
+      };
+      if (j.ok) {
+        setDelegates(j.delegates ?? []);
+        setManaging(j.managingProfiles ?? []);
+        setActingId(j.actingAsPrimaryId ?? null);
+      }
+    } catch {
+      toast.error("Failed to load Family Mode delegates.");
     }
-    const j = (await res.json()) as {
-      ok: boolean;
-      delegates?: DelegateRow[];
-      managingProfiles?: ManagingRow[];
-      actingAsPrimaryId?: string | null;
-    };
-    if (j.ok) {
-      setDelegates(j.delegates ?? []);
-      setManaging(j.managingProfiles ?? []);
-      setActingId(j.actingAsPrimaryId ?? null);
-    }
-  }, []);
+  }, [toast]);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   async function invite(e: React.FormEvent) {
     e.preventDefault();
     setMsg("");
     setErr("");
-    const res = await fetch("/api/app/family", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "invite",
-        mobile,
-        relationship: rel,
-        permissions: { canShortlist, canRespondInterest: canRespond, canChat },
-      }),
-    });
-    const j = (await res.json()) as { ok?: boolean; message?: string; error?: string };
-    if (!res.ok) setErr(j.error ?? "Failed to add parent/guardian.");
-    else {
-      setMsg(j.message ?? "Linked!");
-      setMobile("");
-      load();
+    try {
+      const res = await fetch("/api/app/family", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "invite",
+          mobile,
+          relationship: rel,
+          permissions: { canShortlist, canRespondInterest: canRespond, canChat },
+        }),
+      });
+      const j = (await res.json()) as { ok?: boolean; message?: string; error?: string };
+      if (!res.ok) {
+        const m = j.error ?? "Failed to add parent/guardian.";
+        setErr(m);
+        toast.error(m);
+      } else {
+        const m = j.message ?? "Linked!";
+        setMsg(m);
+        toast.success(m);
+        setMobile("");
+        void load();
+      }
+    } catch {
+      const m = "Network error adding family delegate.";
+      setErr(m);
+      toast.error(m);
     }
   }
 
   async function revoke(id: string) {
-    await fetch(`/api/app/family?id=${encodeURIComponent(id)}`, { method: "DELETE" });
-    load();
+    try {
+      const res = await fetch(`/api/app/family?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (res.ok) {
+        toast.info("Family delegate access revoked.");
+      } else {
+        toast.error("Could not revoke delegate.");
+      }
+      setRevokeTarget(null);
+      void load();
+    } catch {
+      toast.error("Network error revoking delegate.");
+    }
   }
 
   async function switchAccount(primaryUserId: string | null) {
-    await fetch("/api/app/family", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "switch_profile", primaryUserId }),
-    });
-    load();
+    try {
+      const res = await fetch("/api/app/family", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "switch_profile", primaryUserId }),
+      });
+      if (res.ok) {
+        toast.info(primaryUserId ? "Switched into Family Mode management view." : "Returned to your own account.");
+      } else {
+        toast.error("Could not switch account view.");
+      }
+      void load();
+    } catch {
+      toast.error("Network error switching account view.");
+    }
   }
 
   if (unauth) {
@@ -169,7 +207,7 @@ export default function FamilyModePage() {
                             .join(" · ")}
                         </div>
                       </div>
-                      <button type="button" onClick={() => revoke(d.id)} aria-label="Revoke delegate" className="p-2 text-rose-700 hover:bg-rose-50 rounded-lg">
+                      <button type="button" onClick={() => setRevokeTarget(d)} aria-label="Revoke delegate" className="p-2 text-rose-700 hover:bg-rose-50 rounded-lg">
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
@@ -206,6 +244,17 @@ export default function FamilyModePage() {
           </div>
         </div>
       </div>
+      <ConfirmDialog
+        open={Boolean(revokeTarget)}
+        title={`Revoke ${revokeTarget?.relationship ?? "delegate"} access?`}
+        description="They will no longer be able to view shortlists or respond on your behalf until invited again."
+        confirmLabel="Revoke Access"
+        tone="danger"
+        onCancel={() => setRevokeTarget(null)}
+        onConfirm={() => {
+          if (revokeTarget) void revoke(revokeTarget.id);
+        }}
+      />
     </div>
   );
 }

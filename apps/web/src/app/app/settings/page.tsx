@@ -3,75 +3,127 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ShieldCheck, Upload, Lock, Trash2, PauseCircle, Check } from "lucide-react";
+import { ShieldCheck, Upload, Lock, Trash2, PauseCircle, Check, Video } from "lucide-react";
 import { PortalNav } from "@/components/PortalNav";
-import { StageCompletionModal } from "@/components/StageCompletionModal";
+import { StageCompletionModal, type StagePrefillData } from "@/components/StageCompletionModal";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { useToast } from "@/components/ToastProvider";
+
+interface MediaEntry {
+  id: string;
+  mediaType: "PHOTO" | "GOVT_ID" | "VIDEO_60S";
+  visibility: "ALL_SIGNED_IN" | "ACCEPTED_ONLY" | "ON_REQUEST";
+  approvalStatus: string;
+  isPrimary: boolean;
+  url: string;
+}
 
 export default function PrivacySettingsPage() {
   const router = useRouter();
+  const { toast } = useToast();
   const [hideEmployer, setHideEmployer] = useState(true);
   const [photoVis, setPhotoVis] = useState<"ALL_SIGNED_IN" | "ACCEPTED_ONLY" | "ON_REQUEST">("ALL_SIGNED_IN");
   const [isPaused, setIsPaused] = useState(false);
   const [blueShield, setBlueShield] = useState(false);
+  const [mediaItems, setMediaItems] = useState<MediaEntry[]>([]);
+  const [profilePrefill, setProfilePrefill] = useState<StagePrefillData | null>(null);
   const [photoReqs, setPhotoReqs] = useState<{ id: string; displayName: string; citySlug: string; status: string }[]>([]);
   const [stageModalOpen, setStageModalOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteText, setDeleteText] = useState("");
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [unauth, setUnauth] = useState(false);
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/profile/me", { cache: "no-store" });
-    if (res.status === 401) {
-      setUnauth(true);
-      return;
-    }
-    const j = (await res.json()) as {
-      profile?: { hideEmployerPublicly: boolean; isPaused: boolean; blueShieldVerified: boolean };
-      media?: { visibility: "ALL_SIGNED_IN" | "ACCEPTED_ONLY" | "ON_REQUEST" }[];
-    };
-    if (j.profile) {
-      setHideEmployer(j.profile.hideEmployerPublicly);
-      setIsPaused(j.profile.isPaused);
-      setBlueShield(j.profile.blueShieldVerified);
-    }
-    if (j.media?.[0]) setPhotoVis(j.media[0].visibility);
+    try {
+      const res = await fetch("/api/profile/me", { cache: "no-store" });
+      if (res.status === 401) {
+        setUnauth(true);
+        return;
+      }
+      const j = (await res.json()) as {
+        profile?: StagePrefillData & { hideEmployerPublicly: boolean; isPaused: boolean; blueShieldVerified: boolean };
+        prompts?: { promptQuestion?: string; promptAnswer?: string; q?: string; a?: string }[];
+        media?: MediaEntry[];
+      };
+      if (j.profile) {
+        setHideEmployer(j.profile.hideEmployerPublicly);
+        setIsPaused(j.profile.isPaused);
+        setBlueShield(j.profile.blueShieldVerified);
+        setProfilePrefill({
+          ...j.profile,
+          prompts: (j.prompts ?? []).map((pr) => ({
+            q: pr.promptQuestion ?? pr.q ?? "",
+            a: pr.promptAnswer ?? pr.a ?? "",
+          })),
+        });
+      }
+      if (j.media) {
+        setMediaItems(j.media);
+        const firstPhoto = j.media.find((m) => m.mediaType === "PHOTO");
+        if (firstPhoto) setPhotoVis(firstPhoto.visibility);
+      }
 
-    const pRes = await fetch("/api/app/photo-access", { cache: "no-store" });
-    if (pRes.ok) {
-      const pJson = (await pRes.json()) as { incoming?: typeof photoReqs };
-      setPhotoReqs(pJson.incoming ?? []);
+      const pRes = await fetch("/api/app/photo-access", { cache: "no-store" });
+      if (pRes.ok) {
+        const pJson = (await pRes.json()) as { incoming?: typeof photoReqs };
+        setPhotoReqs(pJson.incoming ?? []);
+      }
+    } catch {
+      toast.error("Failed to load privacy settings.");
     }
-  }, []);
+  }, [toast]);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   async function savePrivacy() {
     setErr("");
-    const res = await fetch("/api/profile/me", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "update_privacy",
-        hideEmployerPublicly: hideEmployer,
-        photoVisibility: photoVis,
-      }),
-    });
-    const j = (await res.json()) as { message?: string; error?: string };
-    setMsg(j.message ?? j.error ?? "Updated.");
+    try {
+      const res = await fetch("/api/profile/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "update_privacy",
+          hideEmployerPublicly: hideEmployer,
+          photoVisibility: photoVis,
+        }),
+      });
+      const j = (await res.json()) as { ok?: boolean; message?: string; error?: string };
+      const text = j.message ?? j.error ?? "Updated.";
+      if (res.ok && j.ok) {
+        setMsg(text);
+        toast.success(text);
+      } else {
+        setErr(text);
+        toast.error(text);
+      }
+    } catch {
+      toast.error("Network error saving privacy preferences.");
+    }
   }
 
   async function togglePause() {
     const next = !isPaused;
-    await fetch("/api/profile/me", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "pause_toggle", isPaused: next }),
-    });
-    setIsPaused(next);
-    setMsg(next ? "Profile paused safely." : "Profile reactivated in search.");
+    try {
+      const res = await fetch("/api/profile/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "pause_toggle", isPaused: next }),
+      });
+      if (!res.ok) {
+        toast.error("Could not update profile visibility.");
+        return;
+      }
+      setIsPaused(next);
+      const text = next ? "Profile paused safely." : "Profile reactivated in search.";
+      setMsg(text);
+      toast.success(text);
+    } catch {
+      toast.error("Network error toggling profile pause.");
+    }
   }
 
   async function uploadMedia(e: React.ChangeEvent<HTMLInputElement>, mediaType: "PHOTO" | "GOVT_ID" | "VIDEO_60S") {
@@ -84,38 +136,78 @@ export default function PrivacySettingsPage() {
     fd.append("mediaType", mediaType);
     fd.append("visibility", photoVis);
 
-    const res = await fetch("/api/media/upload", { method: "POST", body: fd });
-    const j = (await res.json()) as { ok?: boolean; error?: string; message?: string };
-    if (!res.ok) setErr(j.error ?? "Upload failed.");
-    else {
-      setMsg(j.message ?? "Uploaded safely!");
-      load();
+    try {
+      const res = await fetch("/api/media/upload", { method: "POST", body: fd });
+      const j = (await res.json()) as { ok?: boolean; error?: string; message?: string };
+      if (!res.ok) {
+        const m = j.error ?? "Upload failed.";
+        setErr(m);
+        toast.error(m);
+      } else {
+        const m = j.message ?? "Uploaded safely!";
+        setMsg(m);
+        toast.success(m);
+        void load();
+      }
+    } catch {
+      toast.error("Network error uploading file.");
+    }
+  }
+
+  async function removeMedia(mediaId: string) {
+    try {
+      const res = await fetch(`/api/media/${encodeURIComponent(mediaId)}`, { method: "DELETE" });
+      if (res.ok) {
+        toast.info("Media item removed.");
+        void load();
+      } else {
+        toast.error("Could not delete media item.");
+      }
+    } catch {
+      toast.error("Network error deleting media.");
     }
   }
 
   async function respondPhotoReq(requestId: string, status: "APPROVED" | "DECLINED") {
-    await fetch("/api/app/photo-access", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ requestId, status }),
-    });
-    load();
+    try {
+      const res = await fetch("/api/app/photo-access", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ requestId, status }),
+      });
+      if (res.ok) {
+        toast.success(status === "APPROVED" ? "Photo access granted." : "Photo request declined.");
+      } else {
+        toast.error("Could not update photo request.");
+      }
+      void load();
+    } catch {
+      toast.error("Network error updating photo request.");
+    }
   }
 
   async function deleteAccount() {
     setErr("");
-    const res = await fetch("/api/profile/me", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "delete_account", confirmDelete: deleteText }),
-    });
-    const j = (await res.json()) as { ok?: boolean; error?: string };
-    if (!res.ok) {
-      setErr(j.error ?? "Deletion failed.");
-      return;
+    try {
+      const res = await fetch("/api/profile/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "delete_account", confirmDelete: deleteText }),
+      });
+      const j = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok) {
+        const m = j.error ?? "Deletion failed.";
+        setErr(m);
+        toast.error(m);
+        return;
+      }
+      setDeleteDialogOpen(false);
+      toast.success("Account erased under DPDP 2023 guidelines.");
+      router.push("/");
+      router.refresh();
+    } catch {
+      toast.error("Network error deleting account.");
     }
-    router.push("/");
-    router.refresh();
   }
 
   if (unauth) {
@@ -203,12 +295,42 @@ export default function PrivacySettingsPage() {
 
               <label className="block p-4 rounded-2xl border border-dashed border-maroon/30 bg-white cursor-pointer hover:border-gold">
                 <div className="font-bold text-maroon-deep flex items-center gap-2">
+                  <Video className="w-4 h-4 text-gold-dark" /> Upload 60-Second Video Intro (MP4/WebM)
+                </div>
+                <span className="text-ink-muted block mt-0.5">Optional calm introduction for verified families (max 12MB).</span>
+                <input type="file" accept="video/mp4,video/webm" onChange={(e) => uploadMedia(e, "VIDEO_60S")} className="mt-2 block text-[11px]" />
+              </label>
+
+              <label className="block p-4 rounded-2xl border border-dashed border-maroon/30 bg-white cursor-pointer hover:border-gold">
+                <div className="font-bold text-maroon-deep flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-emerald-700" /> Upload Govt ID (Masked Aadhaar / Passport){blueShield ? " · Verified ✓" : ""}
                 </div>
                 <span className="text-ink-muted block mt-0.5">Never visible to other members; inspected strictly by Rohini moderators.</span>
                 <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => uploadMedia(e, "GOVT_ID")} className="mt-2 block text-[11px]" />
               </label>
             </div>
+
+            {mediaItems.length > 0 && (
+              <div className="pt-3 border-t border-maroon/10 space-y-2 text-xs">
+                <strong className="text-maroon-deep">Your Uploaded Media ({mediaItems.length})</strong>
+                <div className="divide-y divide-maroon/10">
+                  {mediaItems.map((m) => (
+                    <div key={m.id} className="py-2 flex items-center justify-between gap-2">
+                      <span>
+                        <strong>{m.mediaType}</strong> · {m.approvalStatus}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => removeMedia(m.id)}
+                        className="text-rose-700 hover:underline inline-flex items-center gap-1"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" /> Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {photoReqs.length > 0 && (
               <div className="pt-3 border-t border-maroon/10 space-y-2 text-xs">
@@ -245,14 +367,28 @@ export default function PrivacySettingsPage() {
           </div>
           <div className="flex gap-2 shrink-0">
             <input value={deleteText} onChange={(e) => setDeleteText(e.target.value)} placeholder="Type DELETE" className="w-28 min-h-[40px] px-3 rounded-xl border border-rose-300 bg-white" />
-            <button type="button" onClick={deleteAccount} className="min-h-[40px] px-4 rounded-xl bg-rose-700 text-white font-bold">
+            <button
+              type="button"
+              disabled={deleteText !== "DELETE"}
+              onClick={() => setDeleteDialogOpen(true)}
+              className="min-h-[40px] px-4 rounded-xl bg-rose-700 text-white font-bold disabled:opacity-50"
+            >
               Delete Forever
             </button>
           </div>
         </div>
       </div>
 
-      <StageCompletionModal open={stageModalOpen} onClose={() => setStageModalOpen(false)} onCompleted={load} />
+      <StageCompletionModal open={stageModalOpen} initialData={profilePrefill} onClose={() => setStageModalOpen(false)} onCompleted={load} />
+      <ConfirmDialog
+        open={deleteDialogOpen}
+        title="Erase Your JustShadi Account Forever?"
+        description="Under the DPDP Act 2023, all uploaded photos, profile details, messages, and sessions will be erased permanently (statutory GST tax invoices remain anonymized for 8 years)."
+        confirmLabel="Erase Forever"
+        tone="danger"
+        onCancel={() => setDeleteDialogOpen(false)}
+        onConfirm={deleteAccount}
+      />
     </div>
   );
 }

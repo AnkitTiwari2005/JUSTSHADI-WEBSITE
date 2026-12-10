@@ -10,8 +10,16 @@ import {
   cmsStories,
   platformSettings,
 } from "@justshadi/db";
-import { getSessionContext, isStaffRole, writeAuditLog } from "@/lib/auth";
+import { getSessionContext, isStaffRole, isSuperAdmin, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function sanitizeLocalImagePath(raw: unknown, fallback: string): string {
+  const s = typeof raw === "string" ? raw.trim() : "";
+  if (s.startsWith("/images/") && !s.includes("..")) return s.slice(0, 200);
+  return fallback;
+}
 
 export async function GET(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false });
@@ -46,7 +54,8 @@ export async function POST(req: Request) {
   const ctx = await getSessionContext(req);
   if (!ctx || !isStaffRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
 
-  const body = (await req.json()) as { entity?: string; payload?: Record<string, unknown> };
+  const body = await readJsonBody<{ entity?: string; payload?: Record<string, unknown> }>(req);
+  if (!body) return NextResponse.json({ ok: false, error: "Invalid request payload." }, { status: 400 });
   const p = body.payload ?? {};
   const db = getDb();
 
@@ -57,13 +66,18 @@ export async function POST(req: Request) {
         { status: 422 }
       );
     }
+    const coupleNames = String(p.coupleNames ?? "").trim().slice(0, 120);
+    const quote = String(p.quote ?? "").trim().slice(0, 1200);
+    if (!coupleNames || !quote) {
+      return NextResponse.json({ ok: false, error: "Couple names and quote are required." }, { status: 422 });
+    }
     await db.insert(cmsStories).values({
-      coupleNames: String(p.coupleNames ?? "").slice(0, 120),
-      cityLabel: String(p.cityLabel ?? "Delhi NCR").slice(0, 80),
-      marriedDateLabel: String(p.marriedDateLabel ?? "Married 2026").slice(0, 40),
-      quote: String(p.quote ?? ""),
-      photoStorageKey: String(p.photoStorageKey || "/images/hero-story-couple.jpg"),
-      consentDocumentKey: String(p.consentDocumentKey),
+      coupleNames,
+      cityLabel: String(p.cityLabel ?? "Delhi NCR").trim().slice(0, 80),
+      marriedDateLabel: String(p.marriedDateLabel ?? "Married 2026").trim().slice(0, 40),
+      quote,
+      photoStorageKey: sanitizeLocalImagePath(p.photoStorageKey, "/images/hero-story-couple.jpg"),
+      consentDocumentKey: String(p.consentDocumentKey).trim().slice(0, 120),
       isFeatured: true,
       isPublished: true,
     });
@@ -73,18 +87,26 @@ export async function POST(req: Request) {
 
   if (body.entity === "blog") {
     const title = String(p.title ?? "").trim();
+    if (title.length < 4) {
+      return NextResponse.json({ ok: false, error: "Enter a blog post title." }, { status: 422 });
+    }
     const slug =
       String(p.slug ?? title)
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "") || `post-${Date.now()}`;
+        .replace(/^-|-$/g, "")
+        .slice(0, 110) || `post-${Date.now()}`;
+    const [existingSlug] = await db.select({ id: cmsBlogPosts.id }).from(cmsBlogPosts).where(eq(cmsBlogPosts.slug, slug)).limit(1);
+    if (existingSlug) {
+      return NextResponse.json({ ok: false, error: `A blog post with slug "${slug}" already exists.` }, { status: 409 });
+    }
     await db.insert(cmsBlogPosts).values({
       slug,
       title: title.slice(0, 180),
-      excerpt: String(p.excerpt ?? "").slice(0, 400),
-      bodyMarkdown: String(p.bodyMarkdown ?? ""),
+      excerpt: String(p.excerpt ?? "").trim().slice(0, 400),
+      bodyMarkdown: String(p.bodyMarkdown ?? "").trim(),
       seoTitle: title.slice(0, 80),
-      seoDescription: String(p.excerpt ?? "").slice(0, 180),
+      seoDescription: String(p.excerpt ?? "").trim().slice(0, 180),
       isPublished: true,
       publishedAt: new Date(),
     });
@@ -93,11 +115,14 @@ export async function POST(req: Request) {
   }
 
   if (body.entity === "job") {
+    const title = String(p.title ?? "").trim();
+    if (!title) return NextResponse.json({ ok: false, error: "Job title is required." }, { status: 422 });
+    const sortOrder = Number(p.sortOrder ?? 10);
     await db.insert(cmsJobs).values({
-      sortOrder: Number(p.sortOrder ?? 10),
-      title: String(p.title ?? "").slice(0, 120),
-      locationType: String(p.locationType ?? "New Delhi · Full-time").slice(0, 80),
-      description: String(p.description ?? ""),
+      sortOrder: Number.isFinite(sortOrder) ? Math.max(0, Math.min(999, Math.round(sortOrder))) : 10,
+      title: title.slice(0, 120),
+      locationType: String(p.locationType ?? "New Delhi · Full-time").trim().slice(0, 80),
+      description: String(p.description ?? "").trim().slice(0, 4000),
       isActive: true,
     });
     await writeAuditLog(ctx.user.id, "CMS_JOB_ADDED", "cms_jobs");
@@ -105,10 +130,14 @@ export async function POST(req: Request) {
   }
 
   if (body.entity === "faq") {
+    const q = String(p.question ?? "").trim();
+    const a = String(p.answer ?? "").trim();
+    if (!q || !a) return NextResponse.json({ ok: false, error: "FAQ question and answer are required." }, { status: 422 });
+    const sortOrder = Number(p.sortOrder ?? 20);
     await db.insert(cmsFaqs).values({
-      sortOrder: Number(p.sortOrder ?? 20),
-      question: String(p.question ?? "").slice(0, 240),
-      answer: String(p.answer ?? ""),
+      sortOrder: Number.isFinite(sortOrder) ? Math.max(0, Math.min(999, Math.round(sortOrder))) : 20,
+      question: q.slice(0, 240),
+      answer: a.slice(0, 4000),
       isPublished: true,
     });
     await writeAuditLog(ctx.user.id, "CMS_FAQ_ADDED", "cms_faqs");
@@ -116,13 +145,18 @@ export async function POST(req: Request) {
   }
 
   if (body.entity === "service") {
-    const slug = String(p.slug ?? "");
+    if (!isSuperAdmin(ctx.user.role)) {
+      return NextResponse.json({ ok: false, error: "Only Super Admin may edit Concierge Service catalog." }, { status: 403 });
+    }
+    const slug = String(p.slug ?? "").trim();
+    if (!slug) return NextResponse.json({ ok: false, error: "Service slug is required." }, { status: 422 });
+    const priceInr = typeof p.priceInr === "number" && Number.isFinite(p.priceInr) ? Math.max(0, Math.round(p.priceInr)) : null;
     await db
       .update(cmsServices)
       .set({
-        priceLabel: String(p.priceLabel ?? "Custom"),
-        priceInr: typeof p.priceInr === "number" ? p.priceInr : null,
-        tagline: String(p.tagline ?? ""),
+        priceLabel: String(p.priceLabel ?? "Custom").trim().slice(0, 60),
+        priceInr,
+        tagline: String(p.tagline ?? "").trim().slice(0, 1000),
         updatedAt: new Date(),
       })
       .where(eq(cmsServices.slug, slug));
@@ -131,12 +165,18 @@ export async function POST(req: Request) {
   }
 
   if (body.entity === "seo_directory") {
-    const path = String(p.path ?? "");
+    if (!isSuperAdmin(ctx.user.role)) {
+      return NextResponse.json({ ok: false, error: "Only Super Admin may edit directory SEO metadata." }, { status: 403 });
+    }
+    const path = String(p.path ?? "").trim();
+    if (!path.startsWith("/matrimony")) {
+      return NextResponse.json({ ok: false, error: "Invalid directory path." }, { status: 422 });
+    }
     await db
       .update(cmsSeoDirectories)
       .set({
-        seoTitle: String(p.seoTitle ?? "").slice(0, 80),
-        seoDescription: String(p.seoDescription ?? "").slice(0, 180),
+        seoTitle: String(p.seoTitle ?? "").trim().slice(0, 80),
+        seoDescription: String(p.seoDescription ?? "").trim().slice(0, 180),
         updatedAt: new Date(),
       })
       .where(eq(cmsSeoDirectories.path, path));
@@ -145,15 +185,42 @@ export async function POST(req: Request) {
   }
 
   if (body.entity === "site_seo") {
+    if (!isSuperAdmin(ctx.user.role)) {
+      return NextResponse.json({ ok: false, error: "Only Super Admin may edit global site SEO." }, { status: 403 });
+    }
     await db
       .update(platformSettings)
       .set({
-        siteSeoTitle: String(p.siteSeoTitle ?? "").slice(0, 120),
-        siteSeoDescription: String(p.siteSeoDescription ?? "").slice(0, 240),
+        siteSeoTitle: String(p.siteSeoTitle ?? "").trim().slice(0, 120),
+        siteSeoDescription: String(p.siteSeoDescription ?? "").trim().slice(0, 240),
         updatedAt: new Date(),
       })
       .where(eq(platformSettings.id, 1));
     await writeAuditLog(ctx.user.id, "CMS_SITE_SEO_UPDATED", "platform_settings", "1");
+    return NextResponse.json({ ok: true });
+  }
+
+  if (body.entity === "pandit_gallery") {
+    if (!isSuperAdmin(ctx.user.role)) {
+      return NextResponse.json({ ok: false, error: "Only Super Admin may edit Pandit Ji Desk gallery." }, { status: 403 });
+    }
+    const rawGallery = Array.isArray(p.gallery) ? p.gallery : [];
+    const cleaned = rawGallery
+      .slice(0, 12)
+      .map((item) => {
+        const g = (item ?? {}) as { title?: unknown; imageUrl?: unknown; caption?: unknown };
+        return {
+          title: String(g.title ?? "Pandit Desk").trim().slice(0, 80),
+          imageUrl: sanitizeLocalImagePath(g.imageUrl, "/images/vedic-kundli-brass.jpg"),
+          caption: String(g.caption ?? "").trim().slice(0, 200),
+        };
+      })
+      .filter((g) => g.title.length > 0);
+    await db
+      .update(platformSettings)
+      .set({ panditGallery: cleaned, updatedAt: new Date() })
+      .where(eq(platformSettings.id, 1));
+    await writeAuditLog(ctx.user.id, "CMS_PANDIT_GALLERY_UPDATED", "platform_settings", "1");
     return NextResponse.json({ ok: true });
   }
 
@@ -163,18 +230,23 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Unavailable" }, { status: 503 });
   const ctx = await getSessionContext(req);
-  if (!ctx || !isStaffRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
+  if (!ctx || !isSuperAdmin(ctx.user.role)) {
+    return NextResponse.json({ ok: false, error: "Only Super Admin may delete CMS records." }, { status: 403 });
+  }
 
   const { searchParams } = new URL(req.url);
   const entity = searchParams.get("entity");
   const id = searchParams.get("id");
-  if (!entity || !id) return NextResponse.json({ ok: false, error: "entity & id required." }, { status: 400 });
+  if (!entity || !id || !UUID_RE.test(id)) {
+    return NextResponse.json({ ok: false, error: "Valid entity & id required." }, { status: 400 });
+  }
 
   const db = getDb();
   if (entity === "story") await db.delete(cmsStories).where(eq(cmsStories.id, id));
   else if (entity === "blog") await db.delete(cmsBlogPosts).where(eq(cmsBlogPosts.id, id));
   else if (entity === "job") await db.delete(cmsJobs).where(eq(cmsJobs.id, id));
   else if (entity === "faq") await db.delete(cmsFaqs).where(eq(cmsFaqs.id, id));
+  else return NextResponse.json({ ok: false, error: "Unsupported CMS delete entity." }, { status: 400 });
 
   await writeAuditLog(ctx.user.id, `CMS_DELETE_${entity.toUpperCase()}`, `cms_${entity}`, id);
   return NextResponse.json({ ok: true });

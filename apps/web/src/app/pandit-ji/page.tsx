@@ -5,8 +5,9 @@ import { PanditJiClient } from "@/components/PanditJiClient";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Pt. Santosh Kumar Shastri | Vedic Advisor · JustShadi",
+  title: "Pt. Santosh Kumar Shastri | Senior Vedic Advisor",
   description: "Bilingual Hindi & English Kundli readings, Manglik analysis and vivah muhurat consultations since 2005.",
+  alternates: { canonical: "/pandit-ji" },
 };
 
 export default async function PanditJiPage() {

@@ -3,16 +3,19 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ShieldCheck, Lock } from "lucide-react";
+import { ShieldCheck, Lock, Eye, EyeOff } from "lucide-react";
+import { useToast } from "@/components/ToastProvider";
 
 export default function ActivateOfficeProfilePage() {
   const params = useParams<{ token: string }>();
   const router = useRouter();
+  const { toast } = useToast();
   const token = params?.token ?? "";
 
   const [info, setInfo] = useState<{ firstName: string; communitySlug: string; maskedMobile: string } | null>(null);
   const [loadErr, setLoadErr] = useState("");
   const [password, setPassword] = useState("");
+  const [showPw, setShowPw] = useState(false);
   const [c1, setC1] = useState(false);
   const [c2, setC2] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -46,11 +49,18 @@ export default function ActivateOfficeProfilePage() {
       });
       const j = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok) {
-        setSubmitErr(j.error ?? "Activation failed.");
+        const m = j.error ?? "Activation failed.";
+        setSubmitErr(m);
+        toast.error(m);
         return;
       }
+      toast.success("Profile activated cleanly! Welcome to JustShadi.");
       router.push("/app");
       router.refresh();
+    } catch {
+      const m = "Network error activating profile.";
+      setSubmitErr(m);
+      toast.error(m);
     } finally {
       setBusy(false);
     }
@@ -84,14 +94,25 @@ export default function ActivateOfficeProfilePage() {
 
               <div>
                 <label className="block text-xs font-semibold mb-1">Choose Private Password (min 8 characters) *</label>
-                <input
-                  type="password"
-                  minLength={8}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full min-h-[44px] px-3.5 rounded-xl border border-maroon/20 bg-white"
-                />
+                <div className="relative">
+                  <input
+                    type={showPw ? "text" : "password"}
+                    minLength={8}
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 pr-12 rounded-xl border border-maroon/20 bg-white"
+                  />
+                  <button
+                    type="button"
+                    aria-pressed={showPw}
+                    aria-label={showPw ? "Hide password" : "Show password"}
+                    onClick={() => setShowPw(!showPw)}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-ink-muted hover:text-maroon-deep"
+                  >
+                    {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
 
               <label className="flex items-start gap-2 text-xs text-ink-muted">

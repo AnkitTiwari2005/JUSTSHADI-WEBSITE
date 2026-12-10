@@ -1,0 +1,356 @@
+"use client";
+
+import React, { useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Eye, EyeOff, ShieldCheck, CheckCircle2 } from "lucide-react";
+import { Stage0RegisterSchema } from "@justshadi/shared";
+import { useToast } from "@/components/ToastProvider";
+
+export function RegisterClient({ nextPath = "/app" }: { nextPath?: string }) {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [createdFor, setCreatedFor] = useState("myself");
+  const [gender, setGender] = useState<"bride" | "groom">("bride");
+  const [showPw, setShowPw] = useState(false);
+  const [statusMsg, setStatusMsg] = useState("");
+  const [isError, setIsError] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [otpStep, setOtpStep] = useState<{ mobile: string; preview?: string } | null>(null);
+  const [otpCode, setOtpCode] = useState("");
+  const [otpErr, setOtpErr] = useState("");
+
+  const safeDest = nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : "/app";
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const payload = {
+      createdFor,
+      gender,
+      firstName: String(fd.get("firstName") ?? ""),
+      lastName: String(fd.get("lastName") ?? ""),
+      dob: String(fd.get("dob") ?? ""),
+      community: String(fd.get("community") ?? ""),
+      city: String(fd.get("city") ?? ""),
+      mobile: String(fd.get("mobile") ?? ""),
+      email: String(fd.get("email") ?? ""),
+      password: String(fd.get("password") ?? ""),
+      acceptedTermsPrivacy: fd.get("acceptedTermsPrivacy") === "on",
+    };
+
+    const parsed = Stage0RegisterSchema.safeParse(payload);
+    if (!parsed.success) {
+      const m = parsed.error.issues[0]?.message ?? "Please review your registration details.";
+      setIsError(true);
+      setStatusMsg(m);
+      toast.error(m);
+      return;
+    }
+
+    setBusy(true);
+    setIsError(false);
+    setStatusMsg("");
+    try {
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        message?: string;
+        otpPreviewCode?: string;
+        user?: { mobile: string };
+      };
+      if (!res.ok) {
+        const m = json.error ?? "Could not create account.";
+        setIsError(true);
+        setStatusMsg(m);
+        toast.error(m);
+        return;
+      }
+
+      try {
+        const savedDna = window.localStorage.getItem("js_match_dna");
+        if (savedDna) {
+          const vector = JSON.parse(savedDna) as number[];
+          await fetch("/api/profile/match-dna", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ vector }),
+          });
+        }
+      } catch {}
+
+      setOtpStep({ mobile: json.user?.mobile ?? payload.mobile, preview: json.otpPreviewCode });
+      if (json.otpPreviewCode) setOtpCode(json.otpPreviewCode);
+      const okMsg = json.message ?? "Account registered cleanly!";
+      setStatusMsg(okMsg);
+      toast.success(okMsg);
+    } catch {
+      const m = "Connection error during registration.";
+      setIsError(true);
+      setStatusMsg(m);
+      toast.error(m);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleOtpConfirm(e: React.FormEvent) {
+    e.preventDefault();
+    if (!otpStep) return;
+    setBusy(true);
+    setOtpErr("");
+    try {
+      const res = await fetch("/api/auth/otp/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mobile: otpStep.mobile, code: otpCode, purpose: "register" }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!res.ok) {
+        const m = json.error ?? "Incorrect OTP code. Try again or skip for now.";
+        setOtpErr(m);
+        toast.error(m);
+        return;
+      }
+      toast.success("Mobile verified! Entering your matches.");
+      router.push(safeDest);
+      router.refresh();
+    } catch {
+      const m = "Network error verifying OTP.";
+      setOtpErr(m);
+      toast.error(m);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="py-10 sm:py-16 bg-ivory min-h-[85vh]">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className="lg:col-span-5 bg-maroon-deep jali text-ivory rounded-3xl p-7 sm:p-8 space-y-5 shadow-lift">
+          <div className="relative aspect-[4/3] rounded-2xl overflow-hidden border border-gold/40">
+            <Image
+              src="/images/hero-story-couple.jpg"
+              alt="Smiling engaged couple representing verified family matchmaking"
+              fill
+              sizes="(max-width: 1024px) 90vw, 380px"
+              className="object-cover object-top"
+            />
+          </div>
+          <div className="inline-flex items-center gap-1.5 text-xs font-bold text-gold-soft uppercase tracking-wider">
+            <ShieldCheck className="w-4 h-4" /> Progressive Onboarding · Stage 0
+          </div>
+          <h1 className="font-serif text-3xl sm:text-4xl font-bold leading-tight text-white">
+            Create your free profile in <span className="text-gold-soft italic">45 seconds.</span>
+          </h1>
+          <p className="text-sm text-ivory/85 leading-relaxed">
+            No boring 50-field form. Enter 7 essential details now to start browsing and swiping—height, Gotra, family &amp; Kundli unlock gently only when you need them.
+          </p>
+          <ul className="text-xs text-ivory/85 space-y-2 pt-3 border-t border-gold/25">
+            <li>✓ Passwords hidden safely by default</li>
+            <li>✓ Strict 18+ Bride / 21+ Groom legal check</li>
+            <li>✓ Explicit DPDP Act 2023 affirmative consent</li>
+            <li>✓ Private photos stripped of EXIF &amp; watermarked</li>
+          </ul>
+        </div>
+
+        {otpStep ? (
+          <form onSubmit={handleOtpConfirm} className="lg:col-span-7 bg-cream border border-gold/40 rounded-3xl p-6 sm:p-8 shadow-card space-y-5 text-sm">
+            <div className="inline-flex items-center gap-2 text-emerald-800 font-bold text-xs uppercase tracking-wider">
+              <CheckCircle2 className="w-4 h-4" /> Profile Created!
+            </div>
+            <h2 className="font-serif text-3xl font-bold text-maroon-deep">Verify Mobile +91 {otpStep.mobile}</h2>
+            <p className="text-xs text-ink-muted leading-relaxed">
+              {otpStep.preview
+                ? `Staging Console OTP: ${otpStep.preview} (pre-filled cleanly below)`
+                : "Enter the 6-digit SMS code sent to confirm your mobile number."}
+            </p>
+            <input
+              value={otpCode}
+              onChange={(e) => setOtpCode(e.target.value)}
+              maxLength={6}
+              required
+              placeholder="6-digit OTP"
+              className="w-full min-h-[48px] px-4 rounded-xl border border-maroon/20 bg-white font-bold tracking-widest text-base"
+            />
+            {otpErr && (
+              <p role="alert" className="p-3 rounded-xl text-xs font-semibold bg-rose-50 text-rose-800 border border-rose-200">
+                {otpErr}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-3">
+              <button disabled={busy} type="submit" className="min-h-[48px] px-7 rounded-xl bg-maroon-deep text-ivory font-bold text-sm">
+                {busy ? "Verifying..." : "Confirm OTP & Enter Matches →"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  router.push(safeDest);
+                  router.refresh();
+                }}
+                className="min-h-[48px] px-5 rounded-xl border border-maroon/20 text-xs font-bold text-maroon-deep"
+              >
+                Skip for Now →
+              </button>
+            </div>
+          </form>
+        ) : (
+          <form onSubmit={handleSubmit} className="lg:col-span-7 bg-cream border border-gold/40 rounded-3xl p-6 sm:p-8 shadow-card space-y-5 text-sm">
+            <div className="flex items-center justify-between border-b border-maroon/10 pb-3">
+              <span className="text-xs font-bold uppercase tracking-wider text-gold-dark">Step 1 of 1 · Quick Sign-Up</span>
+              <span className="text-xs text-ink-muted">~45 sec</span>
+            </div>
+
+            <fieldset>
+              <legend className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-2">Creating profile for</legend>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  ["myself", "Myself"],
+                  ["son", "My Son"],
+                  ["daughter", "My Daughter"],
+                  ["brother", "Brother"],
+                  ["sister", "Sister"],
+                  ["relative_friend", "Relative"],
+                ].map(([val, lbl]) => (
+                  <button
+                    key={val!}
+                    type="button"
+                    aria-pressed={createdFor === val}
+                    onClick={() => setCreatedFor(val!)}
+                    className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-bold border transition-colors ${
+                      createdFor === val ? "bg-maroon-deep text-ivory border-maroon-deep" : "bg-white border-maroon/20 text-ink hover:border-gold"
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-2">Looking to register a</legend>
+              <div className="grid grid-cols-2 gap-2.5">
+                {(["bride", "groom"] as const).map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    aria-pressed={gender === g}
+                    onClick={() => setGender(g)}
+                    className={`min-h-[44px] py-2.5 rounded-xl font-bold text-xs capitalize border transition-colors ${
+                      gender === g ? "bg-maroon-deep text-ivory border-maroon-deep" : "bg-white border-maroon/20 text-ink hover:border-gold"
+                    }`}
+                  >
+                    {g} ({g === "bride" ? "18+" : "21+"})
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label htmlFor="reg-fn" className="block text-xs font-semibold mb-1">First name *</label>
+                <input id="reg-fn" name="firstName" autoComplete="given-name" required placeholder="First name" className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white" />
+              </div>
+              <div>
+                <label htmlFor="reg-ln" className="block text-xs font-semibold mb-1">Last name * (masked publicly)</label>
+                <input id="reg-ln" name="lastName" autoComplete="family-name" required placeholder="Surname" className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <div>
+                <label htmlFor="reg-dob" className="block text-xs font-semibold mb-1">Date of birth *</label>
+                <input id="reg-dob" name="dob" type="date" autoComplete="bday" required max={new Date().toISOString().slice(0, 10)} className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white" />
+              </div>
+              <div>
+                <label htmlFor="reg-comm" className="block text-xs font-semibold mb-1">Community *</label>
+                <input id="reg-comm" name="community" required placeholder="e.g. Agarwal, Jain" className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white" />
+              </div>
+              <div>
+                <label htmlFor="reg-city" className="block text-xs font-semibold mb-1">City *</label>
+                <input id="reg-city" name="city" autoComplete="address-level2" required placeholder="e.g. New Delhi" className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label htmlFor="reg-mob" className="block text-xs font-semibold mb-1">10-Digit Indian Mobile (+91) *</label>
+                <input id="reg-mob" name="mobile" type="tel" inputMode="numeric" autoComplete="tel" required placeholder="e.g. 9876543210" className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white" />
+              </div>
+              <div>
+                <label htmlFor="reg-em" className="block text-xs font-semibold mb-1">Email (optional)</label>
+                <input id="reg-em" name="email" type="email" autoComplete="email" placeholder="you@example.com" className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white" />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="reg-pw" className="block text-xs font-semibold mb-1">Create Password (min 8 chars) *</label>
+              <div className="relative">
+                <input
+                  id="reg-pw"
+                  name="password"
+                  type={showPw ? "text" : "password"}
+                  autoComplete="new-password"
+                  minLength={8}
+                  required
+                  className="w-full min-h-[44px] px-3.5 py-2 pr-12 rounded-xl border border-maroon/20 bg-white"
+                />
+                <button
+                  type="button"
+                  aria-pressed={showPw}
+                  aria-label={showPw ? "Hide password" : "Show password"}
+                  onClick={() => setShowPw(!showPw)}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-ink-muted hover:text-maroon-deep"
+                >
+                  {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <label className="flex items-start gap-2.5 text-xs text-ink-muted cursor-pointer">
+              <input type="checkbox" name="acceptedTermsPrivacy" required className="mt-0.5 accent-maroon" />
+              <span>
+                I confirm I am legally eligible to marry (18+ Bride / 21+ Groom) and consent to JustShadi&apos;s{" "}
+                <Link href="/terms" className="underline text-maroon-deep font-semibold">Terms</Link> &amp;{" "}
+                <Link href="/privacy" className="underline text-maroon-deep font-semibold">DPDP 2023 Privacy Policy</Link>.
+              </span>
+            </label>
+
+            {statusMsg && (
+              <div
+                role="status"
+                aria-live="polite"
+                className={`p-3 rounded-xl text-xs font-semibold ${
+                  isError ? "bg-rose-50 text-rose-800 border border-rose-200" : "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                }`}
+              >
+                {statusMsg}
+              </div>
+            )}
+
+            <button
+              disabled={busy}
+              type="submit"
+              className="min-h-[48px] w-full py-3 rounded-xl bg-maroon-deep text-ivory font-bold text-sm hover:bg-maroon transition-colors shadow-lift"
+            >
+              {busy ? "Creating Profile..." : "Create Free Account & Browse Matches →"}
+            </button>
+
+            <div className="text-center text-xs text-ink-muted">
+              Already registered?{" "}
+              <Link href={safeDest !== "/app" ? `/login?next=${encodeURIComponent(safeDest)}` : "/login"} className="underline font-bold text-maroon-deep">
+                Sign in here
+              </Link>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}

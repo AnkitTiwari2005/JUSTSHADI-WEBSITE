@@ -3,6 +3,9 @@ import Link from "next/link";
 
 export const metadata = {
   title: "How JustShadi Works | Progressive Sign-Up, 6-Matrix Match & Family Mode",
+  description:
+    "Four clear steps from 45-second free sign-up and Blue-Shield verification to 6-Matrix matching, bilingual Kundli checks & Family Mode co-management.",
+  alternates: { canonical: "/how-it-works" },
 };
 
 export default function HowItWorksPage() {

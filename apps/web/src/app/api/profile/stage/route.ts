@@ -8,7 +8,7 @@ import {
   Stage4FamilyLifestyleSchema,
 } from "@justshadi/shared";
 import { computePersonChart } from "@justshadi/kundli";
-import { getSessionContext, writeAuditLog } from "@/lib/auth";
+import { getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 
 function computeCompletionPct(p: typeof profiles.$inferSelect): number {
@@ -27,8 +27,14 @@ export async function POST(req: Request) {
   }
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Sign in to update your profile." }, { status: 401 });
+  if (ctx.actingAsDelegate && !ctx.actingAsDelegate.permissions.canShortlist) {
+    return NextResponse.json({ ok: false, error: "Your delegate access does not permit profile edits." }, { status: 403 });
+  }
 
-  const body = (await req.json()) as { stage: number; data: Record<string, unknown> };
+  const body = await readJsonBody<{ stage?: number; data?: Record<string, unknown> }>(req);
+  if (!body || typeof body.data !== "object" || body.data === null || Array.isArray(body.data)) {
+    return NextResponse.json({ ok: false, error: "Invalid profile stage payload." }, { status: 400 });
+  }
   const stage = Number(body.stage);
   const db = getDb();
 
@@ -50,11 +56,13 @@ export async function POST(req: Request) {
     if (!parsed.success) {
       return NextResponse.json({ ok: false, error: parsed.error.issues[0]?.message ?? "Invalid Stage 2 inputs." }, { status: 422 });
     }
+    const cleanEmployer =
+      typeof body.data.employerName === "string" ? body.data.employerName.trim().slice(0, 120) || null : undefined;
     await db
       .update(profiles)
       .set({
         ...parsed.data,
-        employerName: typeof body.data.employerName === "string" ? body.data.employerName.trim().slice(0, 120) : undefined,
+        ...(cleanEmployer !== undefined ? { employerName: cleanEmployer } : {}),
         onboardingStage: Math.max(ctx.profile?.onboardingStage ?? 0, 2),
         updatedAt: new Date(),
       })
@@ -122,22 +130,30 @@ export async function POST(req: Request) {
       ? (body.data.prompts as { slot?: number; q?: string; a?: string }[])
       : [];
 
+    let savedCount = 0;
     for (let i = 0; i < Math.min(3, promptsInput.length); i++) {
       const p = promptsInput[i];
-      if (!p?.q || !p?.a) continue;
+      const qText = typeof p?.q === "string" ? p.q.trim().slice(0, 160) : "";
+      const aText = typeof p?.a === "string" ? p.a.trim().slice(0, 500) : "";
+      if (!qText || !aText) continue;
       const slot = i + 1;
       await db
         .insert(profilePrompts)
         .values({
           userId: ctx.effectiveUserId,
           slot,
-          promptQuestion: p.q.slice(0, 160),
-          promptAnswer: p.a.slice(0, 500),
+          promptQuestion: qText,
+          promptAnswer: aText,
         })
         .onConflictDoUpdate({
           target: [profilePrompts.userId, profilePrompts.slot],
-          set: { promptQuestion: p.q.slice(0, 160), promptAnswer: p.a.slice(0, 500) },
+          set: { promptQuestion: qText, promptAnswer: aText },
         });
+      savedCount++;
+    }
+
+    if (savedCount === 0) {
+      return NextResponse.json({ ok: false, error: "Provide at least one profile prompt and answer." }, { status: 422 });
     }
 
     await db

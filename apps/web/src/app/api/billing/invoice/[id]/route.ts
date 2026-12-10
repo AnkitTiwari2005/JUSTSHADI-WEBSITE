@@ -19,8 +19,12 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
     return new NextResponse("Forbidden", { status: 403 });
   }
 
-  const [u] = await db.select().from(users).where(eq(users.id, inv.userId)).limit(1);
-  const [p] = await db.select().from(profiles).where(eq(profiles.userId, inv.userId)).limit(1);
+  const [u] = inv.userId
+    ? await db.select().from(users).where(eq(users.id, inv.userId)).limit(1)
+    : [];
+  const [p] = inv.userId
+    ? await db.select().from(profiles).where(eq(profiles.userId, inv.userId)).limit(1)
+    : [];
   const [sub] = inv.subscriptionId
     ? await db.select().from(subscriptions).where(eq(subscriptions.id, inv.subscriptionId)).limit(1)
     : [];

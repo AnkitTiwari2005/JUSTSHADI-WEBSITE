@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
-import { shortlists } from "@justshadi/db";
-import { getSessionContext } from "@/lib/auth";
+import { profiles, shortlists } from "@justshadi/db";
+import { getSessionContext, readJsonBody } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function POST(req: Request) {
   if (!hasDatabase()) {
@@ -15,10 +17,15 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Delegate does not have shortlist permission." }, { status: 403 });
   }
 
-  const body = (await req.json()) as { targetId?: string };
-  if (!body.targetId) return NextResponse.json({ ok: false, error: "targetId required." }, { status: 400 });
+  const body = await readJsonBody<{ targetId?: string }>(req);
+  if (!body?.targetId || !UUID_RE.test(body.targetId) || body.targetId === ctx.effectiveUserId) {
+    return NextResponse.json({ ok: false, error: "Valid targetId required." }, { status: 400 });
+  }
 
   const db = getDb();
+  const [targetProf] = await db.select({ userId: profiles.userId }).from(profiles).where(eq(profiles.userId, body.targetId)).limit(1);
+  if (!targetProf) return NextResponse.json({ ok: false, error: "Target profile not found." }, { status: 404 });
+
   const [existing] = await db
     .select()
     .from(shortlists)

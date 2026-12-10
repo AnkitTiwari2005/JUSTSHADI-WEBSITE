@@ -1,23 +1,28 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
-import { gstInvoices, notifications, razorpayOrders, subscriptions } from "@justshadi/db";
-import { getSessionContext, writeAuditLog } from "@/lib/auth";
+import { gstInvoices, notifications, razorpayOrders, subscriptions, timingSafeHexEqual } from "@justshadi/db";
+import { getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
-import { buildInvoiceNumber, computeGstBreakdown } from "@/lib/gst-invoice";
+import { buildInvoiceNumber, computeGstBreakdown, normalizeAndValidateGstin } from "@/lib/gst-invoice";
 
 export async function POST(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
 
-  const body = (await req.json()) as {
+  const body = await readJsonBody<{
     razorpayOrderId?: string;
     razorpayPaymentId?: string;
     razorpaySignature?: string;
     customerGstin?: string;
-  };
-  if (!body.razorpayOrderId) return NextResponse.json({ ok: false, error: "Missing order id." }, { status: 400 });
+  }>(req);
+  if (!body?.razorpayOrderId) return NextResponse.json({ ok: false, error: "Missing order id." }, { status: 400 });
+
+  const gstCheck = normalizeAndValidateGstin(body.customerGstin);
+  if (!gstCheck.valid) {
+    return NextResponse.json({ ok: false, error: "Invalid 15-character GSTIN format." }, { status: 422 });
+  }
 
   const db = getDb();
   const [order] = await db
@@ -36,15 +41,24 @@ export async function POST(req: Request) {
   const secret = process.env.RAZORPAY_KEY_SECRET ?? "";
   const isSandboxOrder = order.razorpayOrderId.startsWith("order_sandbox_");
 
-  if (!isSandboxOrder && secret) {
+  // Block sandbox orders whenever live Razorpay secret is active
+  if (isSandboxOrder && secret) {
+    return NextResponse.json(
+      { ok: false, error: "Sandbox payment orders cannot be settled while live Razorpay keys are active." },
+      { status: 400 }
+    );
+  }
+
+  if (!isSandboxOrder) {
+    if (!secret) {
+      return NextResponse.json({ ok: false, error: "Razorpay secret not configured for live order." }, { status: 500 });
+    }
     const payId = body.razorpayPaymentId ?? "";
     const sig = body.razorpaySignature ?? "";
     const expected = crypto.createHmac("sha256", secret).update(`${order.razorpayOrderId}|${payId}`).digest("hex");
-    if (expected !== sig) {
+    if (!timingSafeHexEqual(expected, sig)) {
       return NextResponse.json({ ok: false, error: "Razorpay signature verification failed." }, { status: 400 });
     }
-  } else if (!isSandboxOrder) {
-    return NextResponse.json({ ok: false, error: "Razorpay secret not configured for live order." }, { status: 500 });
   }
 
   const finalPaymentId = body.razorpayPaymentId || `pay_sandbox_${Date.now().toString(36)}`;
@@ -82,7 +96,7 @@ export async function POST(req: Request) {
       subtotalInr: gst.subtotalInr,
       gstAmountInr: gst.gstAmountInr,
       totalInr: gst.totalInr,
-      customerGstin: body.customerGstin?.trim() || null,
+      customerGstin: gstCheck.value,
     })
     .returning();
 

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, or } from "drizzle-orm";
 import {
   familyDelegates,
   mediaBlobs,
@@ -11,7 +11,7 @@ import {
   savedKundlis,
   users,
 } from "@justshadi/db";
-import { clearSessionCookies, getSessionContext, revokeAllUserSessions, writeAuditLog } from "@/lib/auth";
+import { clearSessionCookies, getSessionContext, readJsonBody, revokeAllUserSessions, writeAuditLog } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { getMemberQuotaSummary } from "@/lib/profile-service";
 
@@ -121,14 +121,15 @@ export async function PATCH(req: Request) {
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
 
-  const body = (await req.json()) as {
+  const body = await readJsonBody<{
     action?: "update_privacy" | "pause_toggle" | "delete_account" | "mark_notifications_read";
     hideEmployerPublicly?: boolean;
     photoVisibility?: "ALL_SIGNED_IN" | "ACCEPTED_ONLY" | "ON_REQUEST";
     isPaused?: boolean;
     bioShort?: string;
     confirmDelete?: string;
-  };
+  }>(req);
+  if (!body) return NextResponse.json({ ok: false, error: "Invalid request payload." }, { status: 400 });
 
   const db = getDb();
 
@@ -151,7 +152,16 @@ export async function PATCH(req: Request) {
     const existingMedia = await db.select().from(profileMedia).where(eq(profileMedia.userId, ctx.user.id));
     for (const m of existingMedia) {
       await db.delete(mediaBlobs).where(eq(mediaBlobs.mediaKey, m.storageKeyOriginal));
+      if (m.storageKeyWatermarked && m.storageKeyWatermarked !== m.storageKeyOriginal) {
+        await db.delete(mediaBlobs).where(eq(mediaBlobs.mediaKey, m.storageKeyWatermarked));
+      }
     }
+    await db.delete(profileMedia).where(eq(profileMedia.userId, ctx.user.id));
+    await db.delete(profilePrompts).where(eq(profilePrompts.userId, ctx.user.id));
+    await db.delete(savedKundlis).where(eq(savedKundlis.userId, ctx.user.id));
+    await db
+      .delete(familyDelegates)
+      .where(or(eq(familyDelegates.primaryUserId, ctx.user.id), eq(familyDelegates.delegateUserId, ctx.user.id)));
 
     await db
       .update(users)
@@ -160,6 +170,7 @@ export async function PATCH(req: Request) {
         phoneE164: `del-${ctx.user.id.slice(0, 12)}`,
         email: null,
         passwordHash: null,
+        activationTokenHash: null,
         updatedAt: new Date(),
       })
       .where(eq(users.id, ctx.user.id));
@@ -168,8 +179,25 @@ export async function PATCH(req: Request) {
       .update(profiles)
       .set({
         isPaused: true,
-        lastName: "Redacted",
+        firstName: "Deleted",
+        lastName: "Member",
+        dob: "1970-01-01",
+        ownGotra: null,
+        maternalGotra: null,
+        grandmotherGotra: null,
+        fatherOccupation: null,
+        motherOccupation: null,
+        siblingsSummary: null,
+        birthTime: null,
+        birthPlace: null,
+        birthLat: null,
+        birthLng: null,
+        educationDetail: null,
+        occupationTitle: null,
         employerName: null,
+        familyType: null,
+        incomeBracketPersonal: null,
+        incomeBracketFamily: null,
         bioShort: null,
         updatedAt: new Date(),
       })
@@ -205,7 +233,11 @@ export async function PATCH(req: Request) {
       .where(eq(profiles.userId, ctx.effectiveUserId));
   }
 
-  if (body.photoVisibility) {
+  if (
+    body.photoVisibility === "ALL_SIGNED_IN" ||
+    body.photoVisibility === "ACCEPTED_ONLY" ||
+    body.photoVisibility === "ON_REQUEST"
+  ) {
     await db
       .update(profileMedia)
       .set({ visibility: body.photoVisibility })

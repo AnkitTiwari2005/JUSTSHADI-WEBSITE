@@ -9,9 +9,18 @@ import {
   subscriptions,
   users,
 } from "@justshadi/db";
-import { getSessionContext, isStaffRole, normalizeIndianMobile, writeAuditLog } from "@/lib/auth";
+import {
+  getSessionContext,
+  isBillingOrRmRole,
+  isStaffRole,
+  isSuperAdmin,
+  normalizeIndianMobile,
+  readJsonBody,
+  writeAuditLog,
+} from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
-import { buildInvoiceNumber, computeGstBreakdown } from "@/lib/gst-invoice";
+import { buildInvoiceNumber, computeGstBreakdown, normalizeAndValidateGstin } from "@/lib/gst-invoice";
+import { IndianMobileSchema } from "@justshadi/shared";
 
 export async function GET(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, invoices: [] });
@@ -35,7 +44,7 @@ export async function GET(req: Request) {
       memberCode: users.memberCode,
     })
     .from(gstInvoices)
-    .innerJoin(users, eq(gstInvoices.userId, users.id))
+    .leftJoin(users, eq(gstInvoices.userId, users.id))
     .leftJoin(profiles, eq(gstInvoices.userId, profiles.userId))
     .orderBy(desc(gstInvoices.issuedAt))
     .limit(50);
@@ -48,7 +57,7 @@ export async function POST(req: Request) {
   const ctx = await getSessionContext(req);
   if (!ctx || !isStaffRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
 
-  const body = (await req.json()) as {
+  const body = await readJsonBody<{
     action?: "toggle_pricing_mode" | "manual_activate" | "update_plan_price";
     pricingMode?: "FREE_PROMO" | "PAID_ACTIVE";
     announcementText?: string;
@@ -60,11 +69,12 @@ export async function POST(req: Request) {
     customerGstin?: string;
     monthlyInr?: number;
     annualInr?: number;
-  };
+  }>(req);
+  if (!body) return NextResponse.json({ ok: false, error: "Invalid request payload." }, { status: 400 });
   const db = getDb();
 
   if (body.action === "toggle_pricing_mode") {
-    if (ctx.user.role !== "SUPER_ADMIN") {
+    if (!isSuperAdmin(ctx.user.role)) {
       return NextResponse.json({ ok: false, error: "Only Super Admin may switch global pricing mode." }, { status: 403 });
     }
     const mode = body.pricingMode === "PAID_ACTIVE" ? "PAID_ACTIVE" : "FREE_PROMO";
@@ -72,7 +82,9 @@ export async function POST(req: Request) {
       .update(platformSettings)
       .set({
         pricingMode: mode,
-        ...(body.announcementText ? { announcementText: body.announcementText.trim().slice(0, 180) } : {}),
+        ...(typeof body.announcementText === "string" && body.announcementText.trim()
+          ? { announcementText: body.announcementText.trim().slice(0, 180) }
+          : {}),
         updatedAt: new Date(),
       })
       .where(eq(platformSettings.id, 1));
@@ -81,30 +93,50 @@ export async function POST(req: Request) {
   }
 
   if (body.action === "update_plan_price" && body.planCode) {
-    if (ctx.user.role !== "SUPER_ADMIN") {
+    if (!isSuperAdmin(ctx.user.role)) {
       return NextResponse.json({ ok: false, error: "Only Super Admin may update plan pricing." }, { status: 403 });
     }
+    const monthly = typeof body.monthlyInr === "number" && Number.isFinite(body.monthlyInr) ? Math.max(0, Math.round(body.monthlyInr)) : undefined;
+    const annual = typeof body.annualInr === "number" && Number.isFinite(body.annualInr) ? Math.max(0, Math.round(body.annualInr)) : undefined;
     await db
       .update(membershipPlans)
       .set({
-        ...(typeof body.monthlyInr === "number" ? { monthlyInr: Math.max(0, body.monthlyInr) } : {}),
-        ...(typeof body.annualInr === "number" ? { annualInr: Math.max(0, body.annualInr) } : {}),
+        ...(monthly !== undefined ? { monthlyInr: monthly } : {}),
+        ...(annual !== undefined ? { annualInr: annual } : {}),
         updatedAt: new Date(),
       })
-      .where(eq(membershipPlans.code, body.planCode.toUpperCase()));
-    await writeAuditLog(ctx.user.id, "PLAN_PRICE_UPDATED", "membership_plans", body.planCode.toUpperCase());
+      .where(eq(membershipPlans.code, String(body.planCode).toUpperCase()));
+    await writeAuditLog(ctx.user.id, "PLAN_PRICE_UPDATED", "membership_plans", String(body.planCode).toUpperCase());
     return NextResponse.json({ ok: true });
   }
 
   if (body.action === "manual_activate") {
-    const mobile = normalizeIndianMobile(body.mobile ?? "");
-    const planCode = (body.planCode ?? "GOLD").toUpperCase();
+    if (!isBillingOrRmRole(ctx.user.role)) {
+      return NextResponse.json({ ok: false, error: "Unauthorized role for manual plan activation." }, { status: 403 });
+    }
+    const parsedMob = IndianMobileSchema.safeParse(body.mobile ?? "");
+    if (!parsedMob.success) {
+      return NextResponse.json({ ok: false, error: "Enter a valid 10-digit Indian mobile number." }, { status: 422 });
+    }
+    const gstCheck = normalizeAndValidateGstin(body.customerGstin);
+    if (!gstCheck.valid) {
+      return NextResponse.json({ ok: false, error: "Invalid 15-character GSTIN format." }, { status: 422 });
+    }
+
+    const mobile = normalizeIndianMobile(parsedMob.data);
+    const planCode = String(body.planCode ?? "GOLD").toUpperCase();
+    const [planRow] = await db.select({ code: membershipPlans.code }).from(membershipPlans).where(eq(membershipPlans.code, planCode)).limit(1);
+    if (!planRow) {
+      return NextResponse.json({ ok: false, error: `Unknown plan code ${planCode}.` }, { status: 422 });
+    }
+
     const [target] = await db.select().from(users).where(eq(users.phoneE164, mobile)).limit(1);
     if (!target) {
       return NextResponse.json({ ok: false, error: `No registered member with mobile ${mobile}.` }, { status: 404 });
     }
 
-    const days = Math.max(15, Number(body.durationDays ?? 90));
+    const rawDays = Number(body.durationDays ?? 90);
+    const days = Number.isFinite(rawDays) ? Math.max(15, Math.min(1825, Math.round(rawDays))) : 90;
     const endsAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
     await db.update(subscriptions).set({ status: "EXPIRED" }).where(eq(subscriptions.userId, target.id));
 
@@ -116,12 +148,16 @@ export async function POST(req: Request) {
         billingCycle: "OFFICE_MANUAL",
         status: "ACTIVE",
         activatedManuallyById: ctx.user.id,
-        paymentReference: (body.paymentReference || "ROHINI-DESK-CASH-UPI").slice(0, 120),
+        paymentReference: (typeof body.paymentReference === "string" && body.paymentReference.trim()
+          ? body.paymentReference.trim()
+          : "ROHINI-DESK-CASH-UPI"
+        ).slice(0, 120),
         endsAt,
       })
       .returning();
 
-    const totalInr = Math.max(0, Number(body.amountInr ?? 1499));
+    const rawAmount = Number(body.amountInr ?? 1499);
+    const totalInr = Number.isFinite(rawAmount) ? Math.max(0, Math.min(500000, Math.round(rawAmount))) : 1499;
     const gst = computeGstBreakdown(totalInr);
     const invoiceNumber = buildInvoiceNumber();
 
@@ -134,7 +170,7 @@ export async function POST(req: Request) {
         subtotalInr: gst.subtotalInr,
         gstAmountInr: gst.gstAmountInr,
         totalInr: gst.totalInr,
-        customerGstin: body.customerGstin?.trim() || null,
+        customerGstin: gstCheck.value,
       })
       .returning();
 

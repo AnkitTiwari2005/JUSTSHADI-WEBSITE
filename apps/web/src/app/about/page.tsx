@@ -6,6 +6,7 @@ import { BRAND_INFO } from "@justshadi/shared";
 export const metadata = {
   title: "About JustShadi | Bhagyodya Matrimonial & Astrology Centre (Est. 2005)",
   description: "20+ years of trusted Delhi NCR and Pan-India family matchmaking combined with modern 6-Matrix software.",
+  alternates: { canonical: "/about" },
 };
 
 export default function AboutPage() {

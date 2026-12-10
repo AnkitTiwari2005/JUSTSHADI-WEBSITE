@@ -521,9 +521,7 @@ export const subscriptions = pgTable(
 
 export const razorpayOrders = pgTable("razorpay_orders", {
   id: uuid("id").defaultRandom().primaryKey(),
-  userId: uuid("user_id")
-    .notNull()
-    .references(() => users.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
   planCode: varchar("plan_code", { length: 24 }).notNull(),
   billingCycle: varchar("billing_cycle", { length: 16 }).notNull(),
   razorpayOrderId: varchar("razorpay_order_id", { length: 80 }).notNull().unique(),
@@ -536,9 +534,7 @@ export const razorpayOrders = pgTable("razorpay_orders", {
 export const gstInvoices = pgTable("gst_invoices", {
   id: uuid("id").defaultRandom().primaryKey(),
   invoiceNumber: varchar("invoice_number", { length: 40 }).notNull().unique(),
-  userId: uuid("user_id")
-    .notNull()
-    .references(() => users.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
   subscriptionId: uuid("subscription_id").references(() => subscriptions.id, { onDelete: "set null" }),
   subtotalInr: integer("subtotal_inr").notNull(),
   gstAmountInr: integer("gst_amount_inr").notNull(),

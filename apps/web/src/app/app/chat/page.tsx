@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Send, ShieldAlert, MessageCircle } from "lucide-react";
 import { PortalNav } from "@/components/PortalNav";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { useToast } from "@/components/ToastProvider";
 
 interface ThreadItem {
   id: string;
@@ -24,6 +26,7 @@ interface ChatMsg {
 
 function ChatInner() {
   const sp = useSearchParams();
+  const { toast } = useToast();
   const threadParam = sp.get("threadId");
   const peerParam = sp.get("peerId");
 
@@ -32,66 +35,96 @@ function ChatInner() {
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [draft, setDraft] = useState("");
   const [err, setErr] = useState("");
+  const [confirmBlockOpen, setConfirmBlockOpen] = useState(false);
   const [unauth, setUnauth] = useState(false);
 
-  const loadChat = useCallback(async (tid?: string | null) => {
-    const url = tid ? `/api/app/chat?threadId=${encodeURIComponent(tid)}` : "/api/app/chat";
-    const res = await fetch(url, { cache: "no-store" });
-    if (res.status === 401) {
-      setUnauth(true);
-      return;
-    }
-    const j = (await res.json()) as {
-      ok: boolean;
-      threads?: ThreadItem[];
-      messages?: ChatMsg[];
-      activeThreadId?: string | null;
-    };
-    if (j.ok) {
-      setThreads(j.threads ?? []);
-      setMessages(j.messages ?? []);
-      if (j.activeThreadId) setActiveId(j.activeThreadId);
-    }
+  const loadChat = useCallback(async (tid?: string | null, pid?: string | null) => {
+    const qs = new URLSearchParams();
+    if (tid) qs.set("threadId", tid);
+    if (pid) qs.set("peerId", pid);
+    const url = qs.toString() ? `/api/app/chat?${qs.toString()}` : "/api/app/chat";
+    try {
+      const res = await fetch(url, { cache: "no-store" });
+      if (res.status === 401) {
+        setUnauth(true);
+        return;
+      }
+      const j = (await res.json()) as {
+        ok: boolean;
+        threads?: ThreadItem[];
+        messages?: ChatMsg[];
+        activeThreadId?: string | null;
+      };
+      if (j.ok) {
+        setThreads(j.threads ?? []);
+        setMessages(j.messages ?? []);
+        if (j.activeThreadId) setActiveId(j.activeThreadId);
+      }
+    } catch {}
   }, []);
 
   useEffect(() => {
-    loadChat(threadParam);
-    const id = setInterval(() => loadChat(activeId), 5000);
-    return () => clearInterval(id);
-  }, [threadParam, activeId, loadChat]);
+    void loadChat(threadParam, peerParam);
+    const tick = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+        void loadChat(activeId ?? threadParam, !activeId ? peerParam : null);
+      }
+    };
+    const id = setInterval(tick, 6000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [threadParam, peerParam, activeId, loadChat]);
 
   async function sendMsg(e: React.FormEvent) {
     e.preventDefault();
     if (!draft.trim()) return;
     setErr("");
-    const res = await fetch("/api/app/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        threadId: activeId ?? undefined,
-        peerId: !activeId ? peerParam ?? undefined : undefined,
-        message: draft,
-      }),
-    });
-    const j = (await res.json()) as { ok?: boolean; error?: string };
-    if (!res.ok) {
-      setErr(j.error ?? "Unable to send message.");
-      return;
+    try {
+      const res = await fetch("/api/app/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          threadId: activeId ?? undefined,
+          peerId: !activeId ? peerParam ?? undefined : undefined,
+          message: draft,
+        }),
+      });
+      const j = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok) {
+        const msg = j.error ?? "Unable to send message.";
+        setErr(msg);
+        toast.error(msg);
+        return;
+      }
+      setDraft("");
+      void loadChat(activeId, peerParam);
+    } catch {
+      const msg = "Network error sending message.";
+      setErr(msg);
+      toast.error(msg);
     }
-    setDraft("");
-    loadChat(activeId);
   }
 
   async function blockCurrent() {
     const active = threads.find((t) => t.id === activeId);
     if (!active) return;
-    await fetch("/api/app/safety", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "block_and_report", targetId: active.peerId, reason: "Reported inside chat" }),
-    });
-    setActiveId(null);
-    loadChat(null);
+    try {
+      const res = await fetch("/api/app/safety", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "block_and_report", targetId: active.peerId, reason: "Reported inside chat" }),
+      });
+      if (res.ok) toast.success("Member blocked and escalated to our Rohini safety desk.");
+      else toast.error("Could not block member.");
+      setConfirmBlockOpen(false);
+      setActiveId(null);
+      void loadChat(null, null);
+    } catch {
+      toast.error("Network error blocking member.");
+    }
   }
 
   if (unauth) {
@@ -149,7 +182,7 @@ function ChatInner() {
               {activeThread && (
                 <button
                   type="button"
-                  onClick={blockCurrent}
+                  onClick={() => setConfirmBlockOpen(true)}
                   className="px-3 py-1.5 rounded-full bg-rose-50 text-rose-800 border border-rose-200 text-[11px] font-bold inline-flex items-center gap-1"
                 >
                   <ShieldAlert className="w-3.5 h-3.5" /> Block &amp; Report
@@ -196,6 +229,15 @@ function ChatInner() {
           </section>
         </div>
       </div>
+      <ConfirmDialog
+        open={confirmBlockOpen}
+        title={`Block & report ${activeThread?.peerName ?? "this member"}?`}
+        description="This immediately hides the conversation and escalates the interaction to the Rohini safety moderation desk."
+        confirmLabel="Block & Report"
+        tone="danger"
+        onCancel={() => setConfirmBlockOpen(false)}
+        onConfirm={blockCurrent}
+      />
     </div>
   );
 }

@@ -35,8 +35,22 @@ export interface DirectoryEntry {
 }
 
 function makeSeo(label: string, suffix: string): { seoTitle: string; seoDescription: string } {
-  const cleanTitle = `${label} | Verified Profiles · JustShadi`.slice(0, 60);
-  const cleanDesc = `Explore verified ${label} brides & grooms with Gotra filters, 36-Guna Kundli matching and protected family privacy on JustShadi. ${suffix}`.slice(0, 158);
+  const withBrand = `${label} | Verified Profiles · JustShadi`;
+  const cleanTitle =
+    withBrand.length <= 60
+      ? withBrand
+      : `${label} | Verified Profiles`.length <= 60
+        ? `${label} | Verified Profiles`
+        : label.slice(0, 60);
+
+  const baseDesc = `Explore verified ${label} brides & grooms with Gotra exclusion, 36-Guna Kundli matching & DPDP privacy on JustShadi.`;
+  const withSuffix = suffix ? `${baseDesc} ${suffix}` : baseDesc;
+  const cleanDesc =
+    withSuffix.length <= 160
+      ? withSuffix
+      : baseDesc.length <= 160
+        ? baseDesc
+        : `${baseDesc.slice(0, 156).replace(/\s+\S*$/, "")}.`;
   return { seoTitle: cleanTitle, seoDescription: cleanDesc };
 }
 
@@ -156,18 +170,18 @@ export const MATRIMONY_DIRECTORIES: readonly DirectoryEntry[] = [
   entry("/matrimony/nri/new-zealand", "nri", "new-zealand", "New Zealand NRI Matrimony", { nriCountry: "NZ" }),
 
   // 12 Profession Pages
-  entry("/matrimony/profession/doctors", "profession", "doctors", "Doctor Matrimony", { professionSector: "doctor" }),
-  entry("/matrimony/profession/engineers", "profession", "engineers", "Engineer Matrimony", { professionSector: "engineer" }),
+  entry("/matrimony/profession/doctors", "profession", "doctors", "Doctor Matrimony", { professionSector: "doctors" }),
+  entry("/matrimony/profession/engineers", "profession", "engineers", "Engineer Matrimony", { professionSector: "engineers" }),
   entry("/matrimony/profession/ca-finance", "profession", "ca-finance", "CA & Finance Matrimony", { professionSector: "ca-finance" }),
   entry("/matrimony/profession/civil-services", "profession", "civil-services", "Civil Services Matrimony", { professionSector: "civil-services" }),
   entry("/matrimony/profession/defence", "profession", "defence", "Defence Matrimony", { professionSector: "defence" }),
-  entry("/matrimony/profession/lawyers", "profession", "lawyers", "Lawyer Matrimony", { professionSector: "lawyer" }),
+  entry("/matrimony/profession/lawyers", "profession", "lawyers", "Lawyer Matrimony", { professionSector: "lawyers" }),
   entry("/matrimony/profession/business", "profession", "business", "Business Family Matrimony", { professionSector: "business" }),
   entry("/matrimony/profession/it-software", "profession", "it-software", "IT & Software Matrimony", { professionSector: "it-software" }),
-  entry("/matrimony/profession/teachers", "profession", "teachers", "Teacher & Professor Matrimony", { professionSector: "teacher" }),
+  entry("/matrimony/profession/teachers", "profession", "teachers", "Teacher & Professor Matrimony", { professionSector: "teachers" }),
   entry("/matrimony/profession/government", "profession", "government", "Government Job Matrimony", { professionSector: "government" }),
   entry("/matrimony/profession/mba", "profession", "mba", "MBA & Management Matrimony", { professionSector: "mba" }),
-  entry("/matrimony/profession/pilots", "profession", "pilots", "Pilot & Aviation Matrimony", { professionSector: "pilot" }),
+  entry("/matrimony/profession/pilots", "profession", "pilots", "Pilot & Aviation Matrimony", { professionSector: "pilots" }),
 
   // 8 Special Pages
   entry("/matrimony/special/divorcee", "special", "divorcee", "Divorcee Matrimony", { maritalStatus: ["divorced", "awaiting_divorce"] }),

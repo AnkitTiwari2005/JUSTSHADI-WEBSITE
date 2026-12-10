@@ -49,20 +49,16 @@ function jaccardOverlap(a: string[], b: string[]): number {
   return union === 0 ? 65 : clamp((hits / union) * 100, 35, 100);
 }
 
-function cosineSimilarity(a: number[], b: number[]): number {
+function matchDnaSimilarity(a: number[], b: number[]): number {
   if (a.length === 0 || b.length === 0 || a.length !== b.length) return 72;
-  let dot = 0;
-  let magA = 0;
-  let magB = 0;
+  let sumSq = 0;
   for (let i = 0; i < a.length; i++) {
-    const va = a[i] ?? 0;
-    const vb = b[i] ?? 0;
-    dot += va * vb;
-    magA += va * va;
-    magB += vb * vb;
+    const diff = (a[i] ?? 3) - (b[i] ?? 3);
+    sumSq += diff * diff;
   }
-  if (magA === 0 || magB === 0) return 72;
-  return clamp(((dot / (Math.sqrt(magA) * Math.sqrt(magB)) + 1) / 2) * 100, 30, 100);
+  const maxSq = a.length * 16; // 1..5 Likert max difference squared = 16
+  const agreement = 1 - Math.sqrt(sumSq / maxSq);
+  return clamp(35 + agreement * 65, 35, 100);
 }
 
 function evaluateHardDealbreakers(
@@ -88,6 +84,7 @@ function evaluateHardDealbreakers(
   }
 
   const strict = new Set(seekerPrefs.strictDealbreakers);
+  const candStrict = new Set(candidatePrefs?.strictDealbreakers ?? []);
 
   // Bidirectional Age Preference check
   if (strict.has("age") && (candidate.age < seekerPrefs.ageMin || candidate.age > seekerPrefs.ageMax)) {
@@ -95,25 +92,28 @@ function evaluateHardDealbreakers(
   }
   if (
     candidatePrefs &&
-    candidatePrefs.strictDealbreakers.includes("age") &&
+    candStrict.has("age") &&
     (seeker.age < candidatePrefs.ageMin || seeker.age > candidatePrefs.ageMax)
   ) {
     reasons.push("Your age sits outside candidate's strict range.");
   }
 
-  // Gotra exclusions (Own, Maternal Mama, Grandmother)
+  // Gotra exclusions (Own, Maternal Mama, Grandmother — bidirectional)
   const seekerGotra = norm(seeker.ownGotra);
   const candGotra = norm(candidate.ownGotra);
-  if (seekerPrefs.excludeSameGotra && seekerGotra && candGotra && seekerGotra === candGotra) {
+  if ((seekerPrefs.excludeSameGotra || candidatePrefs?.excludeSameGotra) && seekerGotra && candGotra && seekerGotra === candGotra) {
     reasons.push("Same Gotra excluded by preference.");
   }
-  if (
-    seekerPrefs.excludeMaternalGotra &&
-    seeker.maternalGotra &&
-    candGotra &&
-    norm(seeker.maternalGotra) === candGotra
-  ) {
+  if (seekerPrefs.excludeMaternalGotra && seeker.maternalGotra && candGotra && norm(seeker.maternalGotra) === candGotra) {
     reasons.push("Maternal (Mama) Gotra collision excluded.");
+  }
+  if (
+    candidatePrefs?.excludeMaternalGotra &&
+    candidate.maternalGotra &&
+    seekerGotra &&
+    norm(candidate.maternalGotra) === seekerGotra
+  ) {
+    reasons.push("Candidate's Maternal (Mama) Gotra exclusion applied.");
   }
   if (
     seekerPrefs.excludeSameGotra &&
@@ -125,7 +125,21 @@ function evaluateHardDealbreakers(
     reasons.push("Grandmother Gotra exclusion applied.");
   }
 
-  // Marital Status
+  // Strict Religion check (bidirectional)
+  if (strict.has("religion") && seekerPrefs.acceptedReligions.length > 0) {
+    const allowedRel = new Set(seekerPrefs.acceptedReligions.map(norm));
+    if (!allowedRel.has("any") && !allowedRel.has("inter-faith") && !allowedRel.has(norm(candidate.religion))) {
+      reasons.push("Religion outside strict preference.");
+    }
+  }
+  if (candidatePrefs && candStrict.has("religion") && candidatePrefs.acceptedReligions.length > 0) {
+    const allowedRel = new Set(candidatePrefs.acceptedReligions.map(norm));
+    if (!allowedRel.has("any") && !allowedRel.has("inter-faith") && !allowedRel.has(norm(seeker.religion))) {
+      reasons.push("Your religion sits outside candidate's strict preference.");
+    }
+  }
+
+  // Marital Status (bidirectional)
   if (
     strict.has("marital_status") &&
     seekerPrefs.acceptedMaritalStatuses.length > 0 &&
@@ -133,8 +147,16 @@ function evaluateHardDealbreakers(
   ) {
     reasons.push("Marital status mismatch.");
   }
+  if (
+    candidatePrefs &&
+    candStrict.has("marital_status") &&
+    candidatePrefs.acceptedMaritalStatuses.length > 0 &&
+    !candidatePrefs.acceptedMaritalStatuses.includes(seeker.maritalStatus)
+  ) {
+    reasons.push("Marital status outside candidate's strict preference.");
+  }
 
-  // Strict Community
+  // Strict Community (bidirectional)
   if (strict.has("community") && seekerPrefs.acceptedCommunities.length > 0) {
     const allowed = new Set(seekerPrefs.acceptedCommunities.map(canonicalCommunity));
     const candComm = canonicalCommunity(candidate.communitySlug);
@@ -142,18 +164,35 @@ function evaluateHardDealbreakers(
       reasons.push("Community outside strict preference.");
     }
   }
+  if (candidatePrefs && candStrict.has("community") && candidatePrefs.acceptedCommunities.length > 0) {
+    const allowed = new Set(candidatePrefs.acceptedCommunities.map(canonicalCommunity));
+    const sComm = canonicalCommunity(seeker.communitySlug);
+    if (!allowed.has("caste-no-bar") && !allowed.has(sComm)) {
+      reasons.push("Community outside candidate's strict preference.");
+    }
+  }
 
-  // Strict Diet (critical for Pure Veg / Jain families)
+  // Strict Diet (bidirectional — critical for Pure Veg / Jain families)
   if (strict.has("diet") && seekerPrefs.acceptedDiets.length > 0 && candidate.diet) {
     if (!seekerPrefs.acceptedDiets.includes(candidate.diet)) {
       reasons.push("Dietary preference mismatch.");
     }
   }
+  if (candidatePrefs && candStrict.has("diet") && candidatePrefs.acceptedDiets.length > 0 && seeker.diet) {
+    if (!candidatePrefs.acceptedDiets.includes(seeker.diet)) {
+      reasons.push("Dietary preference outside candidate's strict filter.");
+    }
+  }
 
-  // Strict Physical bounds (Height & Weight)
+  // Strict Physical bounds (Height & Weight — bidirectional)
   if (strict.has("height") && candidate.heightCm != null) {
     if (candidate.heightCm < seekerPrefs.heightMinCm || candidate.heightCm > seekerPrefs.heightMaxCm) {
       reasons.push("Height outside strict bounds.");
+    }
+  }
+  if (candidatePrefs && candStrict.has("height") && seeker.heightCm != null) {
+    if (seeker.heightCm < candidatePrefs.heightMinCm || seeker.heightCm > candidatePrefs.heightMaxCm) {
+      reasons.push("Your height sits outside candidate's strict bounds.");
     }
   }
   if (strict.has("weight") && candidate.weightKg != null) {
@@ -162,6 +201,14 @@ function evaluateHardDealbreakers(
       (seekerPrefs.weightMaxKg != null && candidate.weightKg > seekerPrefs.weightMaxKg)
     ) {
       reasons.push("Weight outside strict bounds.");
+    }
+  }
+  if (candidatePrefs && candStrict.has("weight") && seeker.weightKg != null) {
+    if (
+      (candidatePrefs.weightMinKg != null && seeker.weightKg < candidatePrefs.weightMinKg) ||
+      (candidatePrefs.weightMaxKg != null && seeker.weightKg > candidatePrefs.weightMaxKg)
+    ) {
+      reasons.push("Your weight sits outside candidate's strict bounds.");
     }
   }
 
@@ -186,6 +233,13 @@ export function evaluateMatch(
   // Matrix 1: Cultural, Identity & Marital (20%)
   // -------------------------------------------------------------------------
   let cultural = 75;
+  if (seekerPrefs.acceptedReligions.length > 0) {
+    const rels = seekerPrefs.acceptedReligions.map(norm);
+    if (!rels.includes("any") && !rels.includes("inter-faith") && !rels.includes(norm(candidate.religion))) {
+      cultural -= 20;
+      gaps.push("Different religious preference");
+    }
+  }
   const sComm = canonicalCommunity(seeker.communitySlug);
   const cComm = canonicalCommunity(candidate.communitySlug);
   if (seekerPrefs.acceptedCommunities.length === 0 || seekerPrefs.acceptedCommunities.map(canonicalCommunity).includes(cComm)) {
@@ -316,7 +370,7 @@ export function evaluateMatch(
       highlights.push("Manglik compatible");
     }
   }
-  const dnaScore = cosineSimilarity(seeker.matchDnaVector, candidate.matchDnaVector);
+  const dnaScore = matchDnaSimilarity(seeker.matchDnaVector, candidate.matchDnaVector);
   familyAstro = Math.round(familyAstro * 0.75 + dnaScore * 0.25);
 
   // Verification, profile quality & Swipe behavioral reinforcement

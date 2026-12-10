@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { eq, or } from "drizzle-orm";
 import {
@@ -15,7 +16,9 @@ import {
   checkRateLimit,
   createOtpChallenge,
   createSession,
+  getClientIp,
   normalizeIndianMobile,
+  readJsonBody,
   setSessionCookie,
   writeAuditLog,
 } from "@/lib/auth";
@@ -25,12 +28,15 @@ export async function POST(req: Request) {
     if (!hasDatabase()) {
       return NextResponse.json({ ok: false, error: "Database is not configured." }, { status: 503 });
     }
-    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+    const ip = getClientIp(req);
     if (!checkRateLimit(`reg:${ip}`, 10, 10 * 60 * 1000)) {
       return NextResponse.json({ ok: false, error: "Too many attempts. Please wait a few minutes." }, { status: 429 });
     }
 
-    const body = await req.json();
+    const body = await readJsonBody<Record<string, unknown>>(req);
+    if (!body) {
+      return NextResponse.json({ ok: false, error: "Invalid JSON payload." }, { status: 400 });
+    }
     const parsed = Stage0RegisterSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
@@ -57,7 +63,8 @@ export async function POST(req: Request) {
       );
     }
 
-    const memberCode = `JS-${Date.now().toString(36).toUpperCase().slice(-5)}${Math.floor(10 + Math.random() * 89)}`;
+    const suffix = crypto.randomBytes(3).toString("hex").toUpperCase();
+    const memberCode = `JS-${Date.now().toString(36).toUpperCase().slice(-5)}${suffix}`;
     const citySlug = d.city.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "new-delhi";
     const commSlug =
       COMMUNITY_CANONICAL_MAP[d.community.trim().toLowerCase()] ??

@@ -3,8 +3,10 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { ShieldCheck, KeyRound, Eye, EyeOff } from "lucide-react";
+import { useToast } from "@/components/ToastProvider";
 
 export default function ForgotPasswordPage() {
+  const { toast } = useToast();
   const [step, setStep] = useState<"request" | "reset" | "done">("request");
   const [mobile, setMobile] = useState("");
   const [code, setCode] = useState("");
@@ -27,12 +29,20 @@ export default function ForgotPasswordPage() {
       });
       const json = (await res.json()) as { ok?: boolean; error?: string; message?: string; otpPreviewCode?: string };
       if (!res.ok) {
-        setErr(json.error ?? "Unable to send reset code.");
+        const m = json.error ?? "Unable to send reset code.";
+        setErr(m);
+        toast.error(m);
         return;
       }
       if (json.otpPreviewCode) setCode(json.otpPreviewCode);
-      setMsg(json.message ?? "Reset OTP generated.");
+      const okMsg = json.message ?? "Reset OTP generated.";
+      setMsg(okMsg);
+      toast.info(okMsg);
       setStep("reset");
+    } catch {
+      const m = "Network error requesting password reset code.";
+      setErr(m);
+      toast.error(m);
     } finally {
       setBusy(false);
     }
@@ -50,11 +60,19 @@ export default function ForgotPasswordPage() {
       });
       const json = (await res.json()) as { ok?: boolean; error?: string; message?: string };
       if (!res.ok) {
-        setErr(json.error ?? "Could not reset password.");
+        const m = json.error ?? "Could not reset password.";
+        setErr(m);
+        toast.error(m);
         return;
       }
-      setMsg(json.message ?? "Password updated cleanly.");
+      const okMsg = json.message ?? "Password updated cleanly.";
+      setMsg(okMsg);
+      toast.success(okMsg);
       setStep("done");
+    } catch {
+      const m = "Network error resetting password.";
+      setErr(m);
+      toast.error(m);
     } finally {
       setBusy(false);
     }
@@ -119,6 +137,8 @@ export default function ForgotPasswordPage() {
                   />
                   <button
                     type="button"
+                    aria-pressed={showPw}
+                    aria-label={showPw ? "Hide password" : "Show password"}
                     onClick={() => setShowPw(!showPw)}
                     className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-ink-muted"
                   >

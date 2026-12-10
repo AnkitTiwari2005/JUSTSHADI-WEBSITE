@@ -1,17 +1,35 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { CheckCircle2, Briefcase } from "lucide-react";
+import { useToast } from "@/components/ToastProvider";
 
 export function CareersApplyClient({
   jobs,
 }: {
   jobs: { id: string; sortOrder: number; title: string; locationType: string; description: string }[];
 }) {
+  const { toast } = useToast();
   const [selectedJobId, setSelectedJobId] = useState(jobs[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
   const [okMsg, setOkMsg] = useState("");
   const [errMsg, setErrMsg] = useState("");
+
+  if (jobs.length === 0) {
+    return (
+      <div className="bg-cream border border-gold/40 rounded-3xl p-8 text-center space-y-3 shadow-card max-w-2xl">
+        <Briefcase className="w-8 h-8 text-gold-dark mx-auto" />
+        <h2 className="font-serif text-2xl font-bold text-maroon-deep">No Active Openings Published Today</h2>
+        <p className="text-sm text-ink-muted">
+          We periodically hire Relationship Managers, Kundli Scholars, and Engineers for our Rohini desk. You may share an introductory note via Contact Us or check back soon.
+        </p>
+        <Link href="/contact" className="inline-flex min-h-[44px] px-6 rounded-full bg-maroon-deep text-ivory text-xs font-bold items-center">
+          Contact Our Rohini Office →
+        </Link>
+      </div>
+    );
+  }
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -34,11 +52,20 @@ export function CareersApplyClient({
         }),
       });
       const j = (await res.json()) as { ok?: boolean; message?: string; error?: string };
-      if (!res.ok) setErrMsg(j.error ?? "Please verify application fields.");
-      else {
-        setOkMsg(j.message ?? "Application received!");
+      if (!res.ok) {
+        const m = j.error ?? "Please verify application fields.";
+        setErrMsg(m);
+        toast.error(m);
+      } else {
+        const m = j.message ?? "Application received!";
+        setOkMsg(m);
+        toast.success(m);
         form.reset();
       }
+    } catch {
+      const m = "Network error submitting job application.";
+      setErrMsg(m);
+      toast.error(m);
     } finally {
       setBusy(false);
     }

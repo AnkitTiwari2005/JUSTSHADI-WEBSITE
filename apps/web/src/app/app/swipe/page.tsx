@@ -8,7 +8,7 @@ import { PortalNav } from "@/components/PortalNav";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Swipe Discovery | JustShadi",
+  title: "Swipe Discovery",
   description: "Swipe right to express interest or shortlist, swipe left to pass — ranked by the 6-Matrix Match Engine.",
 };
 

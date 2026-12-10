@@ -6,7 +6,10 @@ import { getDb, hasDatabase } from "@/lib/db";
 import {
   checkRateLimit,
   createOtpChallenge,
+  getClientIp,
+  isStaffRole,
   normalizeIndianMobile,
+  readJsonBody,
   revokeAllUserSessions,
   verifyOtpChallenge,
   writeAuditLog,
@@ -17,37 +20,53 @@ export async function POST(req: Request) {
     if (!hasDatabase()) {
       return NextResponse.json({ ok: false, error: "Database is not configured." }, { status: 503 });
     }
-    const body = (await req.json()) as {
+    const body = await readJsonBody<{
       action?: "request_otp" | "reset_password";
       mobile?: string;
       code?: string;
       newPassword?: string;
-    };
+    }>(req);
+    if (!body) {
+      return NextResponse.json({ ok: false, error: "Invalid JSON payload." }, { status: 400 });
+    }
 
     const parsedMobile = IndianMobileSchema.safeParse(body.mobile ?? "");
     if (!parsedMobile.success) {
       return NextResponse.json({ ok: false, error: "Enter a valid 10-digit Indian mobile number." }, { status: 422 });
     }
     const mobile = normalizeIndianMobile(parsedMobile.data);
+    const ip = getClientIp(req);
     const db = getDb();
 
-    const [user] = await db.select().from(users).where(eq(users.phoneE164, mobile)).limit(1);
-    if (!user) {
-      return NextResponse.json({ ok: false, error: "No account is registered with this mobile number." }, { status: 404 });
-    }
-
     if (body.action === "request_otp" || !body.action) {
-      if (!checkRateLimit(`fp:${mobile}`, 4, 10 * 60 * 1000)) {
+      if (!checkRateLimit(`fp:ip:${ip}`, 10, 10 * 60 * 1000) || !checkRateLimit(`fp:${mobile}`, 4, 10 * 60 * 1000)) {
         return NextResponse.json({ ok: false, error: "Please wait before requesting another reset OTP." }, { status: 429 });
       }
-      const otp = await createOtpChallenge(mobile, "reset");
+      const [user] = await db.select().from(users).where(eq(users.phoneE164, mobile)).limit(1);
+      if (!user) {
+        // Uniform message to prevent phone registration enumeration
+        return NextResponse.json({
+          ok: true,
+          message: "If an account is registered with this mobile number, a 6-digit password reset OTP has been sent.",
+        });
+      }
+      const otp = await createOtpChallenge(mobile, "reset", { allowPreview: !isStaffRole(user.role) });
       return NextResponse.json({
         ok: true,
         otpPreviewCode: otp.previewCode,
         message: otp.previewCode
-          ? `Reset OTP generated (Preview Mode): ${otp.previewCode}`
-          : "6-digit password reset OTP sent to your mobile.",
+          ? `Reset OTP generated (Staging Preview): ${otp.previewCode}`
+          : "If an account is registered with this mobile number, a 6-digit password reset OTP has been sent.",
       });
+    }
+
+    if (!checkRateLimit(`fpreset:ip:${ip}`, 12, 10 * 60 * 1000) || !checkRateLimit(`fpreset:${mobile}`, 6, 10 * 60 * 1000)) {
+      return NextResponse.json({ ok: false, error: "Too many reset attempts. Please wait 10 minutes." }, { status: 429 });
+    }
+
+    const [user] = await db.select().from(users).where(eq(users.phoneE164, mobile)).limit(1);
+    if (!user) {
+      return NextResponse.json({ ok: false, error: "Invalid or expired OTP code." }, { status: 401 });
     }
 
     const code = (body.code ?? "").trim();
@@ -55,8 +74,8 @@ export async function POST(req: Request) {
     if (!/^\d{6}$/.test(code)) {
       return NextResponse.json({ ok: false, error: "Enter the 6-digit OTP code." }, { status: 422 });
     }
-    if (newPassword.length < 8) {
-      return NextResponse.json({ ok: false, error: "New password must be at least 8 characters." }, { status: 422 });
+    if (newPassword.length < 8 || newPassword.length > 128) {
+      return NextResponse.json({ ok: false, error: "New password must be 8–128 characters." }, { status: 422 });
     }
 
     const valid = await verifyOtpChallenge(mobile, "reset", code);

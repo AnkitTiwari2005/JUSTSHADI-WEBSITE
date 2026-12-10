@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Crown, FileText, ShieldCheck, CheckCircle2 } from "lucide-react";
 import { PortalNav } from "@/components/PortalNav";
+import { useToast } from "@/components/ToastProvider";
 import { BRAND_INFO, MEMBERSHIP_PLANS } from "@justshadi/shared";
 
 interface InvoiceRow {
@@ -14,8 +15,36 @@ interface InvoiceRow {
   issuedAt: string;
 }
 
+declare global {
+  interface Window {
+    Razorpay?: new (options: Record<string, unknown>) => { open: () => void };
+  }
+}
+
+function loadRazorpayCheckoutScript(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (typeof window !== "undefined" && window.Razorpay) {
+      resolve(true);
+      return;
+    }
+    const existing = document.querySelector('script[src="https://checkout.razorpay.com/v1/checkout.js"]');
+    if (existing) {
+      existing.addEventListener("load", () => resolve(true));
+      existing.addEventListener("error", () => resolve(false));
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.async = true;
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
+
 function UpgradeInner() {
   const sp = useSearchParams();
+  const { toast } = useToast();
   const initialPlan = (sp.get("plan") ?? "gold").toUpperCase();
   const initialCycle = sp.get("cycle") === "annual" ? "annual" : "monthly";
 
@@ -26,26 +55,67 @@ function UpgradeInner() {
   const [invoices, setInvoices] = useState<InvoiceRow[]>([]);
   const [activeSub, setActiveSub] = useState<{ planCode: string; endsAt: string } | null>(null);
   const [sandboxOrder, setSandboxOrder] = useState<{ orderId: string; amountInr: number; planName: string } | null>(null);
+  const [unauth, setUnauth] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
 
   const loadBilling = useCallback(async () => {
-    const res = await fetch("/api/billing/status", { cache: "no-store" });
-    if (!res.ok) return;
-    const j = (await res.json()) as {
-      pricingMode: "FREE_PROMO" | "PAID_ACTIVE";
-      activeSubscription: { planCode: string; endsAt: string } | null;
-      invoices: InvoiceRow[];
-    };
-    setPricingMode(j.pricingMode);
-    setActiveSub(j.activeSubscription);
-    setInvoices(j.invoices ?? []);
-  }, []);
+    try {
+      const res = await fetch("/api/billing/status", { cache: "no-store" });
+      if (res.status === 401) {
+        setUnauth(true);
+        return;
+      }
+      if (!res.ok) return;
+      const j = (await res.json()) as {
+        pricingMode: "FREE_PROMO" | "PAID_ACTIVE";
+        activeSubscription: { planCode: string; endsAt: string } | null;
+        invoices: InvoiceRow[];
+      };
+      setPricingMode(j.pricingMode);
+      setActiveSub(j.activeSubscription);
+      setInvoices(j.invoices ?? []);
+    } catch {
+      toast.error("Failed to load membership billing status.");
+    }
+  }, [toast]);
 
   useEffect(() => {
-    loadBilling();
+    void loadBilling();
   }, [loadBilling]);
+
+  async function verifyAndActivate(payload: {
+    razorpayOrderId: string;
+    razorpayPaymentId?: string;
+    razorpaySignature?: string;
+  }) {
+    setBusy(true);
+    setErr("");
+    try {
+      const res = await fetch("/api/billing/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...payload, customerGstin: gstin }),
+      });
+      const j = (await res.json()) as { ok?: boolean; error?: string; invoiceNumber?: string };
+      if (!res.ok) {
+        const m = j.error ?? "Verification failed.";
+        setErr(m);
+        toast.error(m);
+        return;
+      }
+      setSandboxOrder(null);
+      const okMsg = `Membership upgraded! GST Invoice ${j.invoiceNumber} generated below.`;
+      setMsg(okMsg);
+      toast.success(okMsg);
+      void loadBilling();
+    } catch {
+      toast.error("Network error verifying payment.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function startCheckout() {
     setBusy(true);
@@ -61,17 +131,55 @@ function UpgradeInner() {
         ok?: boolean;
         error?: string;
         sandboxMode?: boolean;
+        keyId?: string;
         orderId?: string;
         amountInr?: number;
+        amountPaise?: number;
+        currency?: string;
         planName?: string;
+        description?: string;
       };
       if (!res.ok) {
-        setErr(j.error ?? "Could not start checkout.");
+        const m = j.error ?? "Could not start checkout.";
+        setErr(m);
+        toast.error(m);
         return;
       }
       if (j.sandboxMode && j.orderId) {
         setSandboxOrder({ orderId: j.orderId, amountInr: j.amountInr ?? 1499, planName: j.planName ?? selectedPlan });
+        toast.info("Sandbox payment order created for verification.");
+      } else if (j.keyId && j.orderId) {
+        const loaded = await loadRazorpayCheckoutScript();
+        if (!loaded || !window.Razorpay) {
+          const m = "Could not load Razorpay Checkout right now. Please try again or pay at our Rohini desk.";
+          setErr(m);
+          toast.error(m);
+          return;
+        }
+        const rzp = new window.Razorpay({
+          key: j.keyId,
+          amount: j.amountPaise ?? (j.amountInr ?? 1499) * 100,
+          currency: j.currency ?? "INR",
+          name: "JustShadi · Bhagyodya Matrimonial",
+          description: j.description ?? `${j.planName ?? selectedPlan} Membership`,
+          order_id: j.orderId,
+          theme: { color: "#2D0812" },
+          handler: (response: {
+            razorpay_order_id: string;
+            razorpay_payment_id: string;
+            razorpay_signature: string;
+          }) => {
+            void verifyAndActivate({
+              razorpayOrderId: response.razorpay_order_id,
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpaySignature: response.razorpay_signature,
+            });
+          },
+        });
+        rzp.open();
       }
+    } catch {
+      toast.error("Network error starting checkout.");
     } finally {
       setBusy(false);
     }
@@ -79,25 +187,21 @@ function UpgradeInner() {
 
   async function confirmSandboxPayment() {
     if (!sandboxOrder) return;
-    setBusy(true);
-    setErr("");
-    try {
-      const res = await fetch("/api/billing/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ razorpayOrderId: sandboxOrder.orderId, customerGstin: gstin }),
-      });
-      const j = (await res.json()) as { ok?: boolean; error?: string; invoiceNumber?: string };
-      if (!res.ok) {
-        setErr(j.error ?? "Verification failed.");
-        return;
-      }
-      setSandboxOrder(null);
-      setMsg(`Membership upgraded! GST Invoice ${j.invoiceNumber} generated below.`);
-      loadBilling();
-    } finally {
-      setBusy(false);
-    }
+    await verifyAndActivate({ razorpayOrderId: sandboxOrder.orderId });
+  }
+
+  if (unauth) {
+    return (
+      <div className="py-16 bg-ivory min-h-[82vh] text-center space-y-4">
+        <div className="max-w-md mx-auto px-4 bg-cream border border-gold/40 rounded-3xl p-8 space-y-4">
+          <h1 className="font-serif text-3xl font-bold text-maroon-deep">Sign In to Manage Membership</h1>
+          <p className="text-xs text-ink-muted">Upgrade plans, view GST tax invoices, or download past receipts from your member account.</p>
+          <Link href="/login?next=/app/upgrade" className="inline-flex min-h-[44px] px-6 rounded-full bg-maroon-deep text-ivory text-xs font-bold items-center">
+            Sign In to Continue →
+          </Link>
+        </div>
+      </div>
+    );
   }
 
   const paidPlans = MEMBERSHIP_PLANS.filter((p) => p.monthlyInr > 0);
@@ -125,7 +229,7 @@ function UpgradeInner() {
           <div className="bg-emerald-50 border border-emerald-200 rounded-3xl p-6 space-y-2 text-sm text-emerald-950">
             <strong className="flex items-center gap-2"><ShieldCheck className="w-5 h-5 text-emerald-700" /> Promotional Free Mode is Active Site-Wide</strong>
             <p className="text-xs leading-relaxed">
-              The Rohini admin panel currently has <strong>Promotional Free Mode</strong> switched ON — meaning all members enjoy chat, interests &amp; discovery free. Paid Razorpay orders pause automatically until Super Admin enables Paid Mode inside <Link href="/studio" className="underline font-bold">/studio</Link>.
+              JustShadi is currently operating in <strong>Promotional Free Mode</strong> — meaning all verified members enjoy chat, interests &amp; discovery free. Paid checkouts remain paused automatically while launch pricing is active.
             </p>
           </div>
         ) : (

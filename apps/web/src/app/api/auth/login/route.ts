@@ -5,7 +5,9 @@ import { getDb, hasDatabase } from "@/lib/db";
 import {
   checkRateLimit,
   createSession,
+  getClientIp,
   normalizeIndianMobile,
+  readJsonBody,
   setSessionCookie,
   writeAuditLog,
 } from "@/lib/auth";
@@ -15,7 +17,10 @@ export async function POST(req: Request) {
     if (!hasDatabase()) {
       return NextResponse.json({ ok: false, error: "Database is not configured." }, { status: 503 });
     }
-    const body = (await req.json()) as { identifier?: string; password?: string };
+    const body = await readJsonBody<{ identifier?: string; password?: string }>(req);
+    if (!body) {
+      return NextResponse.json({ ok: false, error: "Invalid JSON payload." }, { status: 400 });
+    }
     const rawId = (body.identifier ?? "").trim();
     const password = body.password ?? "";
 
@@ -23,7 +28,6 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: "Mobile/email and password are required." }, { status: 422 });
     }
 
-    // Security policy: explicitly reject Member ID (JS-...) authentication attempts
     if (/^js[-_0-9]/i.test(rawId)) {
       return NextResponse.json(
         { ok: false, error: "Sign in with your registered mobile number or email address—never Member IDs." },
@@ -31,8 +35,8 @@ export async function POST(req: Request) {
       );
     }
 
-    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
-    if (!checkRateLimit(`pwlogin:${ip}:${rawId.toLowerCase()}`, 10, 10 * 60 * 1000)) {
+    const ip = getClientIp(req);
+    if (!checkRateLimit(`pwlogin:ip:${ip}`, 25, 10 * 60 * 1000) || !checkRateLimit(`pwlogin:${ip}:${rawId.toLowerCase()}`, 10, 10 * 60 * 1000)) {
       return NextResponse.json({ ok: false, error: "Too many sign-in attempts. Wait 10 minutes or use Mobile OTP." }, { status: 429 });
     }
 

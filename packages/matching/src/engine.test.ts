@@ -130,3 +130,56 @@ test("evaluateMatch enforces strict height, weight, and diet bounds", () => {
   assert.equal(res.eligible, false);
   assert.ok(res.disqualificationReasons.length >= 3);
 });
+
+test("evaluateMatch distinguishes opposite Match DNA vectors and enforces bidirectional preferences & religion", () => {
+  const highDnaCand: MatchMemberProfile = {
+    ...baseSeeker,
+    userId: "u-dna-match",
+    gender: "bride",
+    age: 26,
+    ownGotra: "Mittal",
+    maternalGotra: "Jindal",
+    heightCm: 162,
+    weightKg: 54,
+    matchDnaVector: [5, 4, 4, 3, 5, 4],
+  };
+  const oppDnaCand: MatchMemberProfile = {
+    ...highDnaCand,
+    userId: "u-dna-opp",
+    matchDnaVector: [1, 1, 1, 1, 1, 1],
+  };
+  const rSame = evaluateMatch(baseSeeker, basePrefs, highDnaCand);
+  const rOpp = evaluateMatch(baseSeeker, basePrefs, oppDnaCand);
+  assert.ok(rSame.matrixScores.familyAstro > rOpp.matrixScores.familyAstro);
+
+  const strictReligionPrefs: MemberPreferences = {
+    ...basePrefs,
+    strictDealbreakers: [...basePrefs.strictDealbreakers, "religion"],
+  };
+  const sikhCand: MatchMemberProfile = { ...highDnaCand, userId: "u-rel", religion: "sikh" };
+  const rRel = evaluateMatch(baseSeeker, strictReligionPrefs, sikhCand);
+  assert.equal(rRel.eligible, false);
+  assert.ok(rRel.disqualificationReasons.some((d) => d.includes("Religion")));
+
+  // Bidirectional candidate preference check: candidate excludes Garg/Jindal as maternal gotra
+  const groomCompatCandPrefs: MemberPreferences = {
+    ...basePrefs,
+    preferredGender: "groom",
+    ageMin: 26,
+    ageMax: 33,
+    heightMinCm: 170,
+    heightMaxCm: 185,
+    weightMinKg: 65,
+    weightMaxKg: 85,
+    excludeMaternalGotra: true,
+  };
+  const rBi = evaluateMatch(baseSeeker, basePrefs, highDnaCand, groomCompatCandPrefs);
+  const blockedBi = evaluateMatch(
+    { ...baseSeeker, ownGotra: "Jindal" },
+    basePrefs,
+    { ...highDnaCand, ownGotra: "Goyal", maternalGotra: "Jindal" },
+    groomCompatCandPrefs
+  );
+  assert.equal(rBi.eligible, true);
+  assert.equal(blockedBi.eligible, false);
+});

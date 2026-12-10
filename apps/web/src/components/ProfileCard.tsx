@@ -23,11 +23,13 @@ export function ProfileCard({
   isShortlisted,
   onToggleShortlist,
   compact = false,
+  signedIn = false,
 }: {
   profile: PublicProfileCardDTO;
   isShortlisted?: boolean;
   onToggleShortlist?: (userId: string) => void;
   compact?: boolean;
+  signedIn?: boolean;
 }) {
   const modalRef = useRef<HTMLDialogElement>(null);
   const score = profile.match?.overallScore ?? 90;
@@ -142,7 +144,7 @@ export function ProfileCard({
                   Quick Biodata
                 </button>
                 <Link
-                  href={`/register?next=/app/profile/${profile.userId}`}
+                  href={signedIn ? `/app/profile/${profile.userId}` : `/register?next=/app/profile/${profile.userId}`}
                   className="btn-shimmer min-h-[44px] px-3 py-2 rounded-xl bg-maroon-deep text-ivory font-semibold text-xs flex items-center justify-center hover:bg-maroon transition-colors"
                 >
                   Connect →
@@ -168,9 +170,9 @@ export function ProfileCard({
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h1 id={`modal-title-${profile.userId}`} className="font-serif text-2xl sm:text-3xl font-bold text-white">
+                  <h2 id={`modal-title-${profile.userId}`} className="font-serif text-2xl sm:text-3xl font-bold text-white">
                     {profile.displayName}
-                  </h1>
+                  </h2>
                   {profile.blueShieldVerified && (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-500/30 border border-blue-200/40 text-blue-100 text-[11px] font-bold">
                       <ShieldCheck className="w-3.5 h-3.5" /> Blue-Shield
@@ -225,7 +227,7 @@ export function ProfileCard({
 
             {profile.prompts.length > 0 && (
               <div className="space-y-2.5">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-gold-dark">Personal Q&amp;A Prompts</h2>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-gold-dark">Personal Q&amp;A Prompts</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {profile.prompts.map((pr) => (
                     <div key={pr.q} className="p-4 rounded-2xl bg-cream border border-maroon/10">

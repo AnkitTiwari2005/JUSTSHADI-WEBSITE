@@ -3,60 +3,173 @@ import { Fraunces, DM_Sans, Noto_Serif_Devanagari } from "next/font/google";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { MotionRoot } from "@/components/ReactBitsMotion";
+import { ToastProvider } from "@/components/ToastProvider";
+import { AnalyticsLoader } from "@/components/AnalyticsLoader";
+import { JsonLd } from "@/components/JsonLd";
+import { getSiteRuntimeData } from "@/lib/profile-service";
+import { BRAND_INFO } from "@justshadi/shared";
 import "./globals.css";
 
 const fraunces = Fraunces({
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  style: ["normal", "italic"],
   variable: "--font-fraunces",
+  display: "swap",
+  axes: ["SOFT", "WONK", "opsz"],
 });
 
 const dmSans = DM_Sans({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-dm-sans",
+  display: "swap",
 });
 
 const devanagari = Noto_Serif_Devanagari({
-  subsets: ["devanagari"],
-  weight: ["500", "700"],
+  subsets: ["devanagari", "latin"],
+  weight: ["400", "600", "700"],
   variable: "--font-devanagari",
+  display: "swap",
 });
 
 export const viewport: Viewport = {
-  themeColor: "#2D0812",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  themeColor: "#2D0812",
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL(BRAND_INFO.siteUrl),
   title: {
     default: "JustShadi | Trusted Family-First Hindu Matrimony & Kundli",
     template: "%s | JustShadi",
   },
   description:
     "India's family-first luxury matrimony house with Blue-Shield ID verified profiles, bilingual 36-Guna Kundli matching, Gotra exclusion & Family Mode. Est. 2005.",
+  keywords: [
+    "Hindu matrimony",
+    "verified Indian matrimony",
+    "36 Guna Kundli matching",
+    "family matrimony Delhi NCR",
+    "JustShadi",
+    "Gotra exclusion matrimony",
+    "Family Mode matchmaking",
+    "Bhagyodya Matrimonial",
+  ],
+  authors: [{ name: BRAND_INFO.legalEntity, url: BRAND_INFO.siteUrl }],
+  creator: BRAND_INFO.brandName,
+  publisher: BRAND_INFO.legalEntity,
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    locale: "en_IN",
+    url: BRAND_INFO.siteUrl,
+    siteName: BRAND_INFO.brandName,
+    title: "JustShadi | Trusted Family-First Hindu Matrimony & Kundli",
+    description:
+      "Blue-Shield ID verified matrimony profiles, bilingual 36-Guna Kundli Milan, Gotra exclusion & Family Mode. Operated by Bhagyodya Matrimonial & Astrology Centre (Est. 2005).",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "JustShadi | Trusted Family-First Hindu Matrimony & Kundli",
+    description:
+      "Verified Hindu matrimony with bilingual 36-Guna Kundli matching, Gotra protection, watermarked photos & Family Mode.",
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
+  },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const site = await getSiteRuntimeData();
+
+  const globalJsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": `${BRAND_INFO.siteUrl}/#organization`,
+        name: BRAND_INFO.brandName,
+        legalName: BRAND_INFO.legalEntity,
+        url: BRAND_INFO.siteUrl,
+        foundingDate: "2005",
+        email: BRAND_INFO.supportEmail,
+        telephone: "+91-11-41424098",
+        address: {
+          "@type": "PostalAddress",
+          streetAddress: "Office A7/14, Sector 15, Rohini",
+          addressLocality: "New Delhi",
+          addressRegion: "DL",
+          postalCode: "110089",
+          addressCountry: "IN",
+        },
+        contactPoint: [
+          {
+            "@type": "ContactPoint",
+            contactType: "customer support",
+            telephone: "+91-11-41424098",
+            email: BRAND_INFO.supportEmail,
+            areaServed: "IN",
+            availableLanguage: ["English", "Hindi"],
+          },
+          {
+            "@type": "ContactPoint",
+            contactType: "grievance officer",
+            email: BRAND_INFO.grievanceEmail,
+            areaServed: "IN",
+            availableLanguage: ["English", "Hindi"],
+          },
+        ],
+      },
+      {
+        "@type": "WebSite",
+        "@id": `${BRAND_INFO.siteUrl}/#website`,
+        name: BRAND_INFO.brandName,
+        url: BRAND_INFO.siteUrl,
+        publisher: { "@id": `${BRAND_INFO.siteUrl}/#organization` },
+        inLanguage: ["en-IN", "hi-IN"],
+        potentialAction: {
+          "@type": "SearchAction",
+          target: {
+            "@type": "EntryPoint",
+            urlTemplate: `${BRAND_INFO.siteUrl}/search?q={search_term_string}`,
+          },
+          "query-input": "required name=search_term_string",
+        },
+      },
+    ],
+  };
+
   return (
     <html lang="en-IN" className={`${fraunces.variable} ${dmSans.variable} ${devanagari.variable}`}>
       <body className="font-sans bg-ivory text-ink antialiased min-h-screen flex flex-col leading-[1.5]">
+        <JsonLd data={globalJsonLd} />
         <MotionRoot>
-          <a
-            href="#main"
-            className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2.5 focus:bg-maroon-deep focus:text-gold-soft focus:font-semibold focus:rounded-xl focus:shadow-lg"
-          >
-            Skip to main content
-          </a>
-          <Navbar />
-          <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
-            {children}
-          </main>
-          <Footer />
+          <ToastProvider>
+            <a
+              href="#main"
+              className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2.5 focus:bg-maroon-deep focus:text-gold-soft focus:font-semibold focus:rounded-xl focus:shadow-lg"
+            >
+              Skip to main content
+            </a>
+            <Navbar pricingBanner={site.announcementText} />
+            <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
+              {children}
+            </main>
+            <Footer />
+          </ToastProvider>
         </MotionRoot>
+        <AnalyticsLoader />
       </body>
     </html>
   );

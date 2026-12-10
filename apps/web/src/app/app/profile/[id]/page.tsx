@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {
   ShieldCheck,
   Heart,
@@ -16,14 +16,18 @@ import {
   Video,
 } from "lucide-react";
 import { PortalNav } from "@/components/PortalNav";
+import { useToast } from "@/components/ToastProvider";
 import type { ScoredProfileWithExtras } from "@/lib/profile-service";
 
 export default function FullProfileViewPage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
+  const { toast } = useToast();
   const targetId = params?.id ?? "";
 
   const [profile, setProfile] = useState<ScoredProfileWithExtras | null>(null);
   const [signedIn, setSignedIn] = useState(false);
+  const [quotaBanner, setQuotaBanner] = useState("");
   const [interestState, setInterestState] = useState<string | null>(null);
   const [photoReqState, setPhotoReqState] = useState<string | null>(null);
   const [note, setNote] = useState("");
@@ -36,8 +40,16 @@ export default function FullProfileViewPage() {
   const load = useCallback(async () => {
     if (!targetId) return;
     setLoading(true);
+    setQuotaBanner("");
     try {
       const res = await fetch(`/api/profiles/${encodeURIComponent(targetId)}`, { cache: "no-store" });
+      if (res.status === 402) {
+        const j = (await res.json().catch(() => ({}))) as { error?: string };
+        setQuotaBanner(j.error ?? "Daily profile view quota reached on your current plan.");
+        setSignedIn(true);
+        setProfile(null);
+        return;
+      }
       if (!res.ok) {
         setProfile(null);
         return;
@@ -62,79 +74,145 @@ export default function FullProfileViewPage() {
   }, [load]);
 
   async function sendInterest() {
-    const res = await fetch("/api/app/interests", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ targetId, message: note }),
-    });
-    const j = (await res.json()) as { ok?: boolean; error?: string };
-    setStatusMsg(j.ok ? "Interest sent cleanly!" : (j.error ?? "Sign in to send interest."));
-    if (j.ok) setInterestState("PENDING");
+    try {
+      const res = await fetch("/api/app/interests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetId, message: note }),
+      });
+      const j = (await res.json()) as { ok?: boolean; error?: string };
+      const msg = j.ok ? "Interest sent cleanly!" : (j.error ?? "Sign in to send interest.");
+      setStatusMsg(msg);
+      if (j.ok) {
+        setInterestState("PENDING");
+        toast.success(msg);
+      } else {
+        toast.error(msg);
+      }
+    } catch {
+      toast.error("Network error sending interest.");
+    }
   }
 
   async function requestPhoto() {
-    const res = await fetch("/api/app/photo-access", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ownerId: targetId }),
-    });
-    const j = (await res.json()) as { ok?: boolean; error?: string };
-    if (j.ok) {
-      setPhotoReqState("PENDING");
-      setStatusMsg("Private photo access request sent.");
-    } else {
-      setStatusMsg(j.error ?? "Please sign in first.");
+    try {
+      const res = await fetch("/api/app/photo-access", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ownerId: targetId }),
+      });
+      const j = (await res.json()) as { ok?: boolean; error?: string };
+      if (j.ok) {
+        setPhotoReqState("PENDING");
+        setStatusMsg("Private photo access request sent.");
+        toast.success("Private photo access request sent.");
+      } else {
+        const m = j.error ?? "Please sign in first.";
+        setStatusMsg(m);
+        toast.error(m);
+      }
+    } catch {
+      toast.error("Network error sending photo request.");
     }
   }
 
   async function toggleShortlist() {
-    const res = await fetch("/api/app/shortlist", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ targetId }),
-    });
-    const j = (await res.json()) as { ok?: boolean; shortlisted?: boolean; error?: string };
-    if (j.ok && profile) {
-      setProfile({ ...profile, isShortlisted: Boolean(j.shortlisted) });
-      setStatusMsg(j.shortlisted ? "Added to Shortlist." : "Removed from Shortlist.");
-    } else {
-      setStatusMsg(j.error ?? "Sign in to shortlist.");
+    try {
+      const res = await fetch("/api/app/shortlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetId }),
+      });
+      const j = (await res.json()) as { ok?: boolean; shortlisted?: boolean; error?: string };
+      if (j.ok && profile) {
+        setProfile({ ...profile, isShortlisted: Boolean(j.shortlisted) });
+        const m = j.shortlisted ? "Added to Shortlist." : "Removed from Shortlist.";
+        setStatusMsg(m);
+        toast.success(m);
+      } else {
+        const m = j.error ?? "Sign in to shortlist.";
+        setStatusMsg(m);
+        toast.error(m);
+      }
+    } catch {
+      toast.error("Network error updating shortlist.");
     }
   }
 
   async function runQuickKundliCompare() {
     if (!profile) return;
-    const res = await fetch("/api/kundli", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        lang: "en",
-        groom: { mode: "birth", name: "Member", dob: "1997-04-12", time: "09:15", place: "New Delhi", lat: 28.61, lng: 77.2, tz: 5.5 },
-        bride: { mode: "birth", name: profile.displayName, dob: "1999-03-11", time: "10:30", place: profile.cityLabel, lat: 28.61, lng: 77.2, tz: 5.5 },
-      }),
-    });
-    const j = (await res.json()) as {
-      ok?: boolean;
-      result?: { totalScore: number; maxScore: number; verdict: { titleEn: string } };
-    };
-    if (j.ok && j.result) {
-      setKundliGuna({ totalScore: j.result.totalScore, maxScore: j.result.maxScore, label: j.result.verdict.titleEn });
+    if (!signedIn) {
+      toast.info("Sign in free to compare your chart with this member.");
+      router.push(`/login?next=${encodeURIComponent(`/app/profile/${targetId}`)}`);
+      return;
+    }
+    try {
+      const res = await fetch("/api/kundli", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "profile_pair",
+          targetUserId: targetId,
+          lang: "en",
+        }),
+      });
+      const j = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        result?: { totalScore: number; maxScore: number; verdict: { titleEn: string } };
+      };
+      if (j.ok && j.result) {
+        setKundliGuna({ totalScore: j.result.totalScore, maxScore: j.result.maxScore, label: j.result.verdict.titleEn });
+        toast.success(`Kundli computed: ${j.result.totalScore}/${j.result.maxScore} Gunas`);
+      } else {
+        toast.error(j.error ?? "Could not compare Ashtakoot charts right now.");
+      }
+    } catch {
+      toast.error("Network error comparing Ashtakoot charts.");
     }
   }
 
   async function blockOrReport() {
-    const res = await fetch("/api/app/safety", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "block_and_report", targetId, reason: reportReason }),
-    });
-    const j = (await res.json()) as { message?: string; error?: string };
-    setReportOpen(false);
-    setStatusMsg(j.message ?? j.error ?? "Reported.");
+    try {
+      const res = await fetch("/api/app/safety", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "block_and_report", targetId, reason: reportReason }),
+      });
+      const j = (await res.json()) as { ok?: boolean; message?: string; error?: string };
+      setReportOpen(false);
+      if (res.ok && j.ok) {
+        toast.success(j.message ?? "Blocked and reported safely.");
+        router.push("/app");
+      } else {
+        toast.error(j.error ?? "Could not submit report.");
+      }
+    } catch {
+      toast.error("Network error submitting safety report.");
+    }
   }
 
   if (loading) {
     return <div className="py-16 max-w-5xl mx-auto px-4 text-sm text-ink-muted">Loading verified profile...</div>;
+  }
+
+  if (quotaBanner) {
+    return (
+      <div className="py-16 max-w-xl mx-auto px-4 text-center space-y-4">
+        <div className="bg-cream border border-gold/45 rounded-3xl p-8 space-y-4 shadow-card">
+          <h1 className="font-serif text-3xl font-bold text-maroon-deep">Daily View Limit Reached</h1>
+          <p className="text-sm text-ink-muted">{quotaBanner}</p>
+          <div className="flex justify-center gap-3">
+            <Link href="/app/upgrade" className="min-h-[44px] px-6 rounded-full bg-maroon-deep text-ivory text-xs font-bold inline-flex items-center">
+              Upgrade Plan &amp; Unlock Views →
+            </Link>
+            <Link href="/app" className="min-h-[44px] px-5 rounded-full border border-maroon/20 text-maroon-deep text-xs font-bold inline-flex items-center">
+              Back to Portal
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   if (!profile) {
@@ -191,13 +269,11 @@ export default function FullProfileViewPage() {
             </div>
 
             {profile.videoUrl && (
-              <div className="bg-cream border border-gold/35 rounded-2xl p-4 flex items-center justify-between gap-3 text-xs">
+              <div className="bg-cream border border-gold/35 rounded-2xl p-4 space-y-2.5 text-xs">
                 <div className="flex items-center gap-2 font-bold text-maroon-deep">
                   <Video className="w-4 h-4 text-gold-dark" /> 60-Second Video Introduction
                 </div>
-                <a href={profile.videoUrl} target="_blank" rel="noreferrer" className="underline font-bold text-maroon-deep">
-                  Watch Clip →
-                </a>
+                <video src={profile.videoUrl} controls playsInline preload="metadata" className="w-full rounded-xl bg-black aspect-video" />
               </div>
             )}
 
@@ -313,7 +389,7 @@ export default function FullProfileViewPage() {
               ) : (
                 <div className="p-4 rounded-2xl bg-maroon-deep text-ivory flex flex-wrap items-center justify-between gap-3 text-xs">
                   <span className="flex items-center gap-2"><Lock className="w-4 h-4 text-gold-soft" /> Surname, employer &amp; contact stay hidden until you sign in &amp; match.</span>
-                  <Link href="/register" className="px-5 py-2 rounded-full bg-gold text-maroon-deep font-bold">
+                  <Link href={`/register?next=${encodeURIComponent(`/app/profile/${targetId}`)}`} className="px-5 py-2 rounded-full bg-gold text-maroon-deep font-bold">
                     Register Free in 45s →
                   </Link>
                 </div>

@@ -1,49 +1,61 @@
 import { NextResponse } from "next/server";
-import { cmsJobApplications } from "@justshadi/db";
+import { and, eq } from "drizzle-orm";
+import { cmsJobApplications, cmsJobs } from "@justshadi/db";
 import { IndianMobileSchema } from "@justshadi/shared";
-import { normalizeIndianMobile } from "@/lib/auth";
+import { checkRateLimit, getClientIp, normalizeIndianMobile, readJsonBody } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function POST(req: Request) {
-  try {
-    const body = (await req.json()) as {
-      jobId?: string;
-      applicantName?: string;
-      mobile?: string;
-      email?: string;
-      note?: string;
-      website?: string;
-    };
-    if (body.website) {
-      return NextResponse.json({ ok: false, error: "Invalid submission." }, { status: 400 });
-    }
-    if (!body.jobId || !body.applicantName || body.applicantName.trim().length < 2) {
-      return NextResponse.json({ ok: false, error: "Select a role and enter your full name." }, { status: 422 });
-    }
-    const parsedMobile = IndianMobileSchema.safeParse(body.mobile ?? "");
-    if (!parsedMobile.success) {
-      return NextResponse.json({ ok: false, error: "Valid 10-digit Indian mobile number is required." }, { status: 422 });
-    }
-    if (!body.email || !body.email.includes("@")) {
-      return NextResponse.json({ ok: false, error: "Enter a valid email address." }, { status: 422 });
-    }
-
-    if (hasDatabase()) {
-      const db = getDb();
-      await db.insert(cmsJobApplications).values({
-        jobId: body.jobId,
-        applicantName: body.applicantName.trim().slice(0, 100),
-        mobile: normalizeIndianMobile(parsedMobile.data),
-        email: body.email.trim().toLowerCase().slice(0, 160),
-        note: body.note?.trim().slice(0, 1500) ?? null,
-      });
-    }
-
-    return NextResponse.json({
-      ok: true,
-      message: "Application submitted! Our Rohini HR desk reviews applications weekly.",
-    });
-  } catch {
-    return NextResponse.json({ ok: false, error: "Could not submit job application." }, { status: 400 });
+  if (!checkRateLimit(`career:${getClientIp(req)}`, 10, 60 * 60 * 1000)) {
+    return NextResponse.json({ ok: false, error: "Too many applications submitted. Please try again later." }, { status: 429 });
   }
+
+  const body = await readJsonBody<{
+    jobId?: string;
+    applicantName?: string;
+    mobile?: string;
+    email?: string;
+    note?: string;
+    website?: string;
+  }>(req);
+  if (!body || body.website) {
+    return NextResponse.json({ ok: false, error: "Invalid submission." }, { status: 400 });
+  }
+  if (!body.jobId || !UUID_RE.test(body.jobId) || !body.applicantName || body.applicantName.trim().length < 2) {
+    return NextResponse.json({ ok: false, error: "Select an open role and enter your full name." }, { status: 422 });
+  }
+  const parsedMobile = IndianMobileSchema.safeParse(body.mobile ?? "");
+  if (!parsedMobile.success) {
+    return NextResponse.json({ ok: false, error: "Valid 10-digit Indian mobile number is required." }, { status: 422 });
+  }
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return NextResponse.json({ ok: false, error: "Enter a valid email address." }, { status: 422 });
+  }
+
+  if (hasDatabase()) {
+    const db = getDb();
+    const [job] = await db
+      .select({ id: cmsJobs.id })
+      .from(cmsJobs)
+      .where(and(eq(cmsJobs.id, body.jobId), eq(cmsJobs.isActive, true)))
+      .limit(1);
+    if (!job) {
+      return NextResponse.json({ ok: false, error: "Selected position is no longer active." }, { status: 404 });
+    }
+    await db.insert(cmsJobApplications).values({
+      jobId: job.id,
+      applicantName: body.applicantName.trim().slice(0, 100),
+      mobile: normalizeIndianMobile(parsedMobile.data),
+      email: email.slice(0, 160),
+      note: typeof body.note === "string" ? body.note.trim().slice(0, 1500) || null : null,
+    });
+  }
+
+  return NextResponse.json({
+    ok: true,
+    message: "Application submitted! Our Rohini HR desk reviews applications weekly.",
+  });
 }

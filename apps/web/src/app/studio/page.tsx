@@ -14,6 +14,8 @@ import {
   Activity,
   Trash2,
 } from "lucide-react";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { useToast } from "@/components/ToastProvider";
 
 const TABS = [
   { key: "overview", label: "Overview & Logs" },
@@ -26,10 +28,21 @@ const TABS = [
 ] as const;
 
 export default function StudioAdminPage() {
+  const { toast: pushToast } = useToast();
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("overview");
   const [authError, setAuthError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState("");
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    tone?: "primary" | "danger";
+    requireText?: string;
+    action: () => Promise<void>;
+  } | null>(null);
+  const [editingProfile, setEditingProfile] = useState<Record<string, unknown> | null>(null);
+  const [selectedDirPath, setSelectedDirPath] = useState("");
   const [overview, setOverview] = useState<{
     staffUser?: { role: string; email?: string };
     settings?: { pricingMode: "FREE_PROMO" | "PAID_ACTIVE"; announcementText: string; siteSeoTitle: string; siteSeoDescription: string };
@@ -106,53 +119,70 @@ export default function StudioAdminPage() {
   }, [tab, authError, loadModule]);
 
   async function importCsv() {
-    const res = await fetch("/api/studio/import", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mode: "csv", csvText }),
-    });
-    const j = await res.json();
-    if (!res.ok) {
-      setToast(j.error ?? "Import failed");
-      return;
+    try {
+      const res = await fetch("/api/studio/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "csv", csvText }),
+      });
+      const j = await res.json();
+      if (!res.ok) {
+        const m = j.error ?? "Import failed";
+        setToast(m);
+        pushToast.error(m);
+        return;
+      }
+      setImportLinks(j.createdLinks ?? []);
+      const okMsg = `Imported ${j.importedCount} office profiles cleanly with 48h 1-time activation links.`;
+      setToast(okMsg);
+      pushToast.success(okMsg);
+      void loadOverview();
+    } catch {
+      pushToast.error("Network error during CSV import.");
     }
-    setImportLinks(j.createdLinks ?? []);
-    setToast(`Imported ${j.importedCount} office profiles cleanly with 48h 1-time activation links.`);
-    loadOverview();
   }
 
   async function singleImport(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    const res = await fetch("/api/studio/import", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        mode: "single",
-        row: {
-          firstName: String(fd.get("firstName")),
-          lastName: String(fd.get("lastName")),
-          gender: fd.get("gender") === "groom" ? "groom" : "bride",
-          dob: String(fd.get("dob")),
-          mobile: String(fd.get("mobile")),
-          communitySlug: String(fd.get("community")),
-          ownGotra: String(fd.get("gotra")),
-          citySlug: String(fd.get("city")),
-          heightCm: Number(fd.get("heightCm")),
-          educationDetail: String(fd.get("education")),
-          occupationTitle: String(fd.get("occupation")),
-        },
-      }),
-    });
-    const j = await res.json();
-    if (!res.ok) {
-      setToast(j.error ?? "Error importing biodata");
-      return;
+    const formEl = e.currentTarget;
+    const fd = new FormData(formEl);
+    try {
+      const res = await fetch("/api/studio/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "single",
+          row: {
+            firstName: String(fd.get("firstName")),
+            lastName: String(fd.get("lastName")),
+            gender: fd.get("gender") === "groom" ? "groom" : "bride",
+            dob: String(fd.get("dob")),
+            mobile: String(fd.get("mobile")),
+            communitySlug: String(fd.get("community")),
+            ownGotra: String(fd.get("gotra")),
+            citySlug: String(fd.get("city")),
+            heightCm: Number(fd.get("heightCm")),
+            educationDetail: String(fd.get("education")),
+            occupationTitle: String(fd.get("occupation")),
+          },
+        }),
+      });
+      const j = await res.json();
+      if (!res.ok) {
+        const m = j.error ?? "Error importing biodata";
+        setToast(m);
+        pushToast.error(m);
+        return;
+      }
+      setImportLinks(j.createdLinks ?? []);
+      const okMsg = "Single office biodata imported + activation link generated!";
+      setToast(okMsg);
+      pushToast.success(okMsg);
+      formEl.reset();
+      void loadOverview();
+    } catch {
+      pushToast.error("Network error importing single biodata.");
     }
-    setImportLinks(j.createdLinks ?? []);
-    setToast("Single office biodata imported + activation link generated!");
-    e.currentTarget.reset();
-    loadOverview();
   }
 
   if (loading) {
@@ -318,8 +348,10 @@ export default function StudioAdminPage() {
                       <button
                         type="button"
                         onClick={async () => {
-                          await fetch("/api/studio/moderation", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "approve_media", mediaId: m.id }) });
-                          loadModule("verification");
+                          const r = await fetch("/api/studio/moderation", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "approve_media", mediaId: m.id }) });
+                          if (r.ok) pushToast.success("Media approved.");
+                          else pushToast.error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? "Failed to approve media.");
+                          void loadModule("verification");
                         }}
                         className="px-3.5 py-1.5 rounded-full bg-emerald-700 text-white font-bold"
                       >
@@ -328,8 +360,10 @@ export default function StudioAdminPage() {
                       <button
                         type="button"
                         onClick={async () => {
-                          await fetch("/api/studio/moderation", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "reject_media", mediaId: m.id }) });
-                          loadModule("verification");
+                          const r = await fetch("/api/studio/moderation", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "reject_media", mediaId: m.id }) });
+                          if (r.ok) pushToast.info("Media rejected.");
+                          else pushToast.error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? "Failed to reject media.");
+                          void loadModule("verification");
                         }}
                         className="px-3.5 py-1.5 rounded-full bg-rose-100 text-rose-800 font-bold"
                       >
@@ -345,25 +379,74 @@ export default function StudioAdminPage() {
               <h2 className="font-serif text-2xl font-bold text-maroon-deep">Member Verification &amp; Data Quality ({modData.profiles.length})</h2>
               <div className="divide-y divide-maroon/10 text-xs">
                 {modData.profiles.map((p) => (
-                  <div key={String(p.userId)} className="py-3 flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <strong className="text-maroon-deep">{String(p.firstName)} {String(p.lastName)}</strong> ({String(p.memberCode)}) · {String(p.communitySlug)} · {String(p.citySlug)}
+                  <div key={String(p.userId)} className="py-3 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <strong className="text-maroon-deep">{String(p.firstName)} {String(p.lastName)}</strong> ({String(p.memberCode)}) · {String(p.communitySlug)} · {String(p.citySlug)}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setEditingProfile(editingProfile?.userId === p.userId ? null : p)}
+                          className="px-3 py-1 rounded-full border border-maroon/20 bg-white font-bold text-maroon-deep"
+                        >
+                          {editingProfile?.userId === p.userId ? "Cancel Edit" : "Edit Profile"}
+                        </button>
+                        {p.blueShieldVerified ? (
+                          <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold inline-flex items-center gap-1">
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Blue-Shield Active
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const r = await fetch("/api/studio/moderation", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "approve_blue_shield", userId: p.userId }) });
+                              if (r.ok) pushToast.success("Blue-Shield granted.");
+                              else pushToast.error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? "Failed to grant Blue-Shield.");
+                              void loadModule("verification");
+                            }}
+                            className="px-4 py-1.5 rounded-full bg-maroon-deep text-ivory font-bold"
+                          >
+                            Grant Blue-Shield ID
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    {p.blueShieldVerified ? (
-                      <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold inline-flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Blue-Shield Active
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await fetch("/api/studio/moderation", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "approve_blue_shield", userId: p.userId }) });
-                          loadModule("verification");
+                    {editingProfile?.userId === p.userId && (
+                      <form
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          const fd = new FormData(e.currentTarget);
+                          const r = await fetch("/api/studio/moderation", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              action: "edit_profile",
+                              userId: p.userId,
+                              communitySlug: fd.get("communitySlug"),
+                              citySlug: fd.get("citySlug"),
+                              ownGotra: fd.get("ownGotra"),
+                              educationDetail: fd.get("educationDetail"),
+                              occupationTitle: fd.get("occupationTitle"),
+                            }),
+                          });
+                          if (r.ok) {
+                            pushToast.success("Profile normalized cleanly.");
+                            setEditingProfile(null);
+                            void loadModule("verification");
+                          } else {
+                            pushToast.error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? "Failed to update profile.");
+                          }
                         }}
-                        className="px-4 py-1.5 rounded-full bg-maroon-deep text-ivory font-bold"
+                        className="p-3 rounded-2xl bg-white border border-gold/40 grid grid-cols-2 sm:grid-cols-6 gap-2"
                       >
-                        Grant Blue-Shield ID
-                      </button>
+                        <input name="communitySlug" defaultValue={String(p.communitySlug ?? "")} placeholder="Community slug" className="min-h-[36px] px-2.5 rounded-lg border" />
+                        <input name="citySlug" defaultValue={String(p.citySlug ?? "")} placeholder="City slug" className="min-h-[36px] px-2.5 rounded-lg border" />
+                        <input name="ownGotra" defaultValue={String(p.ownGotra ?? "")} placeholder="Own Gotra" className="min-h-[36px] px-2.5 rounded-lg border" />
+                        <input name="educationDetail" defaultValue={String(p.educationDetail ?? "")} placeholder="Education" className="min-h-[36px] px-2.5 rounded-lg border" />
+                        <input name="occupationTitle" defaultValue={String(p.occupationTitle ?? "")} placeholder="Occupation" className="min-h-[36px] px-2.5 rounded-lg border" />
+                        <button type="submit" className="min-h-[36px] px-3 rounded-lg bg-maroon-deep text-ivory font-bold">Save</button>
+                      </form>
                     )}
                   </div>
                 ))}
@@ -389,8 +472,10 @@ export default function StudioAdminPage() {
                         <button
                           type="button"
                           onClick={async () => {
-                            await fetch("/api/studio/safety", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "resolve_report", reportId: r.id }) });
-                            loadModule("safety");
+                            const res = await fetch("/api/studio/safety", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "resolve_report", reportId: r.id }) });
+                            if (res.ok) pushToast.success("Safety report marked resolved.");
+                            else pushToast.error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Failed to resolve.");
+                            void loadModule("safety");
                           }}
                           className="px-3 py-1.5 rounded-full bg-emerald-700 text-white font-bold"
                         >
@@ -398,10 +483,21 @@ export default function StudioAdminPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={async () => {
-                            await fetch("/api/studio/safety", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "suspend_user", reportId: r.id, targetUserId: r.reportedUserId }) });
-                            loadModule("safety");
-                          }}
+                          onClick={() =>
+                            setConfirmState({
+                              title: "Suspend Reported User?",
+                              description: "Immediately pauses their public profile, revokes active sessions, and marks the report suspended.",
+                              confirmLabel: "Suspend User",
+                              tone: "danger",
+                              action: async () => {
+                                const res = await fetch("/api/studio/safety", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "suspend_user", reportId: r.id, targetUserId: r.reportedUserId }) });
+                                if (res.ok) pushToast.success("Account suspended cleanly.");
+                                else pushToast.error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Suspension failed.");
+                                setConfirmState(null);
+                                void loadModule("safety");
+                              },
+                            })
+                          }
                           className="px-3 py-1.5 rounded-full bg-rose-700 text-white font-bold"
                         >
                           Suspend User
@@ -421,10 +517,22 @@ export default function StudioAdminPage() {
                     <span>Member Ref: {String(u.memberCode)}</span>
                     <button
                       type="button"
-                      onClick={async () => {
-                        await fetch("/api/studio/safety", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "purge_deleted_user", targetUserId: u.id }) });
-                        loadModule("safety");
-                      }}
+                      onClick={() =>
+                        setConfirmState({
+                          title: `Permanently Purge ${String(u.memberCode)}?`,
+                          description: "Removes all user rows and media blobs under DPDP Act 2023 while anonymizing GST tax invoices. Requires Super Admin role.",
+                          confirmLabel: "Purge Permanently",
+                          tone: "danger",
+                          requireText: "PURGE",
+                          action: async () => {
+                            const res = await fetch("/api/studio/safety", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "purge_deleted_user", targetUserId: u.id }) });
+                            if (res.ok) pushToast.success("DPDP purge executed cleanly.");
+                            else pushToast.error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Purge failed.");
+                            setConfirmState(null);
+                            void loadModule("safety");
+                          },
+                        })
+                      }
                       className="px-3 py-1 rounded-full bg-rose-700 text-white font-bold"
                     >
                       Purge Permanently
@@ -451,8 +559,13 @@ export default function StudioAdminPage() {
                     <select
                       defaultValue={String(l.status)}
                       onChange={async (e) => {
-                        await fetch("/api/studio/leads", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ leadId: l.id, status: e.target.value }) });
-                        setToast("Lead status updated.");
+                        const r = await fetch("/api/studio/leads", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ leadId: l.id, status: e.target.value }) });
+                        if (r.ok) {
+                          setToast("Lead status updated.");
+                          pushToast.success("Lead status updated.");
+                        } else {
+                          pushToast.error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? "Failed to update lead.");
+                        }
                       }}
                       className="min-h-[36px] px-3 rounded-full border bg-white font-bold text-maroon-deep"
                     >
@@ -488,12 +601,30 @@ export default function StudioAdminPage() {
               </div>
               <button
                 type="button"
-                onClick={async () => {
+                onClick={() => {
                   const nextMode = paidActive ? "FREE_PROMO" : "PAID_ACTIVE";
-                  await fetch("/api/studio/billing", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "toggle_pricing_mode", pricingMode: nextMode }) });
-                  setToast(`Switched platform pricing to ${nextMode}`);
-                  loadOverview();
-                  loadModule("billing");
+                  setConfirmState({
+                    title: `Switch Site-Wide Mode to ${nextMode}?`,
+                    description:
+                      nextMode === "PAID_ACTIVE"
+                        ? "Paid membership quotas and Razorpay checkouts will become active across the entire site."
+                        : "All verified members will enjoy Free Launch Mode without Razorpay checkouts.",
+                    confirmLabel: `Activate ${nextMode}`,
+                    tone: "primary",
+                    action: async () => {
+                      const r = await fetch("/api/studio/billing", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "toggle_pricing_mode", pricingMode: nextMode }) });
+                      const j = (await r.json().catch(() => ({}))) as { error?: string };
+                      if (r.ok) {
+                        setToast(`Switched platform pricing to ${nextMode}`);
+                        pushToast.success(`Switched platform pricing to ${nextMode}`);
+                      } else {
+                        pushToast.error(j.error ?? "Only Super Admin may switch pricing mode.");
+                      }
+                      setConfirmState(null);
+                      void loadOverview();
+                      void loadModule("billing");
+                    },
+                  });
                 }}
                 className={`min-h-[44px] px-6 rounded-full font-bold ${paidActive ? "bg-maroon-deep text-ivory" : "bg-emerald-700 text-white"}`}
               >
@@ -501,10 +632,53 @@ export default function StudioAdminPage() {
               </button>
             </div>
 
+            {billingData.plans.length > 0 && (
+              <div className="bg-cream border border-gold/35 rounded-3xl p-6 space-y-3">
+                <h2 className="font-serif text-2xl font-bold text-maroon-deep">Membership Plan Price Editor (Super Admin)</h2>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {billingData.plans
+                    .filter((pl) => String(pl.code) !== "FREE")
+                    .map((pl) => (
+                      <form
+                        key={String(pl.code)}
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          const fd = new FormData(e.currentTarget);
+                          const r = await fetch("/api/studio/billing", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              action: "update_plan_price",
+                              planCode: pl.code,
+                              monthlyInr: Number(fd.get("monthlyInr")),
+                              annualInr: Number(fd.get("annualInr")),
+                            }),
+                          });
+                          if (r.ok) pushToast.success(`${String(pl.name)} plan pricing updated.`);
+                          else pushToast.error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? "Price update failed.");
+                          void loadModule("billing");
+                        }}
+                        className="p-4 rounded-2xl bg-white border border-maroon/12 space-y-2"
+                      >
+                        <div className="font-bold text-maroon-deep">{String(pl.name)} ({String(pl.code)})</div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <input name="monthlyInr" type="number" min={0} defaultValue={Number(pl.monthlyInr ?? 0)} className="min-h-[36px] px-2.5 rounded-lg border" placeholder="Monthly ₹" />
+                          <input name="annualInr" type="number" min={0} defaultValue={Number(pl.annualInr ?? 0)} className="min-h-[36px] px-2.5 rounded-lg border" placeholder="Annual ₹" />
+                        </div>
+                        <button type="submit" className="w-full min-h-[36px] rounded-lg bg-maroon-deep text-ivory font-bold">
+                          Update Prices
+                        </button>
+                      </form>
+                    ))}
+                </div>
+              </div>
+            )}
+
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
-                const fd = new FormData(e.currentTarget);
+                const formEl = e.currentTarget;
+                const fd = new FormData(formEl);
                 const r = await fetch("/api/studio/billing", {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
@@ -518,8 +692,15 @@ export default function StudioAdminPage() {
                   }),
                 });
                 const j = await r.json();
-                setToast(r.ok ? `Activated! Invoice ${j.invoiceNumber} issued.` : (j.error ?? "Activation error"));
-                loadModule("billing");
+                const m = r.ok ? `Activated! Invoice ${j.invoiceNumber} issued.` : (j.error ?? "Activation error");
+                setToast(m);
+                if (r.ok) {
+                  pushToast.success(m);
+                  formEl.reset();
+                } else {
+                  pushToast.error(m);
+                }
+                void loadModule("billing");
               }}
               className="bg-cream border border-gold/35 rounded-3xl p-6 space-y-3"
             >
@@ -546,7 +727,7 @@ export default function StudioAdminPage() {
               {billingData.invoices.map((inv) => (
                 <div key={String(inv.id)} className="py-2.5 border-b border-maroon/10 flex justify-between items-center">
                   <span>
-                    <strong>{String(inv.invoiceNumber)}</strong> · {String(inv.firstName || inv.memberCode)} · ₹{Number(inv.totalInr).toLocaleString("en-IN")} (GST ₹{Number(inv.gstAmountInr)})
+                    <strong>{String(inv.invoiceNumber)}</strong> · {String(inv.firstName || inv.memberCode || "Purged Member")} · ₹{Number(inv.totalInr).toLocaleString("en-IN")} (GST ₹{Number(inv.gstAmountInr)})
                   </span>
                   <a href={`/api/billing/invoice/${String(inv.id)}`} target="_blank" rel="noreferrer" className="underline font-bold text-maroon-deep">
                     Print GST PDF →
@@ -562,7 +743,8 @@ export default function StudioAdminPage() {
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
-                const fd = new FormData(e.currentTarget);
+                const formEl = e.currentTarget;
+                const fd = new FormData(formEl);
                 const r = await fetch("/api/studio/cms", {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
@@ -578,10 +760,14 @@ export default function StudioAdminPage() {
                   }),
                 });
                 const j = await r.json();
-                setToast(r.ok ? "Success Story published to Homepage & /success-stories!" : (j.error ?? "Failed"));
+                const msg = r.ok ? "Success Story published to Homepage & /success-stories!" : (j.error ?? "Failed");
+                setToast(msg);
                 if (r.ok) {
-                  e.currentTarget.reset();
-                  loadModule("cms");
+                  pushToast.success(msg);
+                  formEl.reset();
+                  void loadModule("cms");
+                } else {
+                  pushToast.error(msg);
                 }
               }}
               className="bg-cream border border-gold/35 rounded-3xl p-6 space-y-3"
@@ -601,10 +787,21 @@ export default function StudioAdminPage() {
                     <span>{String(s.coupleNames)} ({String(s.marriedDateLabel)})</span>
                     <button
                       type="button"
-                      onClick={async () => {
-                        await fetch(`/api/studio/cms?entity=story&id=${String(s.id)}`, { method: "DELETE" });
-                        loadModule("cms");
-                      }}
+                      onClick={() =>
+                        setConfirmState({
+                          title: `Delete Story: ${String(s.coupleNames)}?`,
+                          description: "Removes this couple story permanently.",
+                          confirmLabel: "Delete Story",
+                          tone: "danger",
+                          action: async () => {
+                            const res = await fetch(`/api/studio/cms?entity=story&id=${String(s.id)}`, { method: "DELETE" });
+                            if (res.ok) pushToast.info("Story removed.");
+                            else pushToast.error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Delete failed.");
+                            setConfirmState(null);
+                            void loadModule("cms");
+                          },
+                        })
+                      }
                       className="text-rose-700"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -617,8 +814,9 @@ export default function StudioAdminPage() {
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
-                const fd = new FormData(e.currentTarget);
-                await fetch("/api/studio/cms", {
+                const formEl = e.currentTarget;
+                const fd = new FormData(formEl);
+                const r = await fetch("/api/studio/cms", {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({
@@ -630,9 +828,15 @@ export default function StudioAdminPage() {
                     },
                   }),
                 });
-                setToast("Blog post published live at /blog!");
-                e.currentTarget.reset();
-                loadModule("cms");
+                const j = (await r.json().catch(() => ({}))) as { error?: string };
+                if (r.ok) {
+                  setToast("Blog post published live at /blog!");
+                  pushToast.success("Blog post published live at /blog!");
+                  formEl.reset();
+                  void loadModule("cms");
+                } else {
+                  pushToast.error(j.error ?? "Could not publish article.");
+                }
               }}
               className="bg-cream border border-gold/35 rounded-3xl p-6 space-y-3"
             >
@@ -647,10 +851,21 @@ export default function StudioAdminPage() {
                     <span className="truncate">{String(p.title)}</span>
                     <button
                       type="button"
-                      onClick={async () => {
-                        await fetch(`/api/studio/cms?entity=blog&id=${String(p.id)}`, { method: "DELETE" });
-                        loadModule("cms");
-                      }}
+                      onClick={() =>
+                        setConfirmState({
+                          title: "Delete Blog Article?",
+                          description: `Removes "${String(p.title)}" from /blog and sitemap.`,
+                          confirmLabel: "Delete Post",
+                          tone: "danger",
+                          action: async () => {
+                            const res = await fetch(`/api/studio/cms?entity=blog&id=${String(p.id)}`, { method: "DELETE" });
+                            if (res.ok) pushToast.info("Blog post removed.");
+                            else pushToast.error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Delete failed.");
+                            setConfirmState(null);
+                            void loadModule("cms");
+                          },
+                        })
+                      }
                       className="text-rose-700 ml-2 shrink-0"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -660,13 +875,200 @@ export default function StudioAdminPage() {
               </div>
             </form>
 
-            <div className="lg:col-span-2 bg-cream border border-gold/35 rounded-3xl p-6 space-y-3">
-              <h2 className="font-serif text-2xl font-bold text-maroon-deep">86 SEO Directories &amp; Service Prices ({cmsData.directories.length} SEO routes)</h2>
-              <p className="text-ink-muted">Every `/matrimony/*` directory route, `/services/*` pricing label, and global metadata syncs live from PostgreSQL (`cms_seo_directories`, `cms_services`).</p>
+            {/* FAQs CMS */}
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const formEl = e.currentTarget;
+                const fd = new FormData(formEl);
+                const r = await fetch("/api/studio/cms", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ entity: "faq", payload: { question: fd.get("q"), answer: fd.get("a") } }),
+                });
+                if (r.ok) {
+                  pushToast.success("FAQ added live to /faq.");
+                  formEl.reset();
+                  void loadModule("cms");
+                } else {
+                  pushToast.error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? "Could not add FAQ.");
+                }
+              }}
+              className="bg-cream border border-gold/35 rounded-3xl p-6 space-y-3"
+            >
+              <h2 className="font-serif text-2xl font-bold text-maroon-deep">FAQ Knowledge Base ({cmsData.faqs.length})</h2>
+              <input name="q" required placeholder="Question *" className="w-full min-h-[40px] px-3 rounded-xl border bg-white" />
+              <textarea name="a" required rows={2} placeholder="Answer..." className="w-full p-3 rounded-xl border bg-white" />
+              <button type="submit" className="min-h-[40px] px-5 rounded-full bg-maroon-deep text-ivory font-bold">Add FAQ →</button>
+              <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                {cmsData.faqs.map((f) => (
+                  <div key={String(f.id)} className="flex justify-between items-center p-2 rounded-lg bg-white border">
+                    <span className="truncate">{String(f.question)}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConfirmState({
+                          title: "Delete FAQ?",
+                          description: String(f.question),
+                          confirmLabel: "Delete FAQ",
+                          tone: "danger",
+                          action: async () => {
+                            const res = await fetch(`/api/studio/cms?entity=faq&id=${String(f.id)}`, { method: "DELETE" });
+                            if (res.ok) pushToast.info("FAQ removed.");
+                            setConfirmState(null);
+                            void loadModule("cms");
+                          },
+                        })
+                      }
+                      className="text-rose-700 ml-2 shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </form>
+
+            {/* Careers Job CMS */}
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const formEl = e.currentTarget;
+                const fd = new FormData(formEl);
+                const r = await fetch("/api/studio/cms", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    entity: "job",
+                    payload: { title: fd.get("title"), locationType: fd.get("loc"), description: fd.get("desc") },
+                  }),
+                });
+                if (r.ok) {
+                  pushToast.success("Job role published to /careers.");
+                  formEl.reset();
+                  void loadModule("cms");
+                } else {
+                  pushToast.error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? "Could not add job.");
+                }
+              }}
+              className="bg-cream border border-gold/35 rounded-3xl p-6 space-y-3"
+            >
+              <h2 className="font-serif text-2xl font-bold text-maroon-deep">Careers Openings ({cmsData.jobs.length})</h2>
+              <div className="grid grid-cols-2 gap-2">
+                <input name="title" required placeholder="Role Title *" className="min-h-[40px] px-3 rounded-xl border bg-white" />
+                <input name="loc" required defaultValue="New Delhi · Full-time" className="min-h-[40px] px-3 rounded-xl border bg-white" />
+              </div>
+              <textarea name="desc" required rows={2} placeholder="Role summary..." className="w-full p-3 rounded-xl border bg-white" />
+              <button type="submit" className="min-h-[40px] px-5 rounded-full bg-maroon-deep text-ivory font-bold">Post Job →</button>
+              <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                {cmsData.jobs.map((jb) => (
+                  <div key={String(jb.id)} className="flex justify-between items-center p-2 rounded-lg bg-white border">
+                    <span className="truncate">{String(jb.title)}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConfirmState({
+                          title: "Close Job Opening?",
+                          description: `Removes "${String(jb.title)}" from /careers.`,
+                          confirmLabel: "Delete Job",
+                          tone: "danger",
+                          action: async () => {
+                            const res = await fetch(`/api/studio/cms?entity=job&id=${String(jb.id)}`, { method: "DELETE" });
+                            if (res.ok) pushToast.info("Job removed.");
+                            setConfirmState(null);
+                            void loadModule("cms");
+                          },
+                        })
+                      }
+                      className="text-rose-700 ml-2 shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </form>
+
+            {/* Site SEO & Directory Meta Overrides */}
+            <div className="lg:col-span-2 bg-cream border border-gold/35 rounded-3xl p-6 space-y-4">
+              <h2 className="font-serif text-2xl font-bold text-maroon-deep">86 SEO Directories &amp; Global Site Meta ({cmsData.directories.length} SEO routes)</h2>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const fd = new FormData(e.currentTarget);
+                  const r = await fetch("/api/studio/cms", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      entity: "site_seo",
+                      payload: { siteSeoTitle: fd.get("siteSeoTitle"), siteSeoDescription: fd.get("siteSeoDescription") },
+                    }),
+                  });
+                  if (r.ok) pushToast.success("Global SEO metadata saved.");
+                  else pushToast.error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? "Only Super Admin may edit global SEO.");
+                }}
+                className="grid grid-cols-1 sm:grid-cols-5 gap-2"
+              >
+                <input name="siteSeoTitle" defaultValue={overview?.settings?.siteSeoTitle ?? ""} placeholder="Global Title" className="sm:col-span-2 min-h-[38px] px-3 rounded-xl border bg-white" />
+                <input name="siteSeoDescription" defaultValue={overview?.settings?.siteSeoDescription ?? ""} placeholder="Global Description" className="sm:col-span-2 min-h-[38px] px-3 rounded-xl border bg-white" />
+                <button type="submit" className="min-h-[38px] px-4 rounded-xl bg-maroon-deep text-ivory font-bold">Save Site SEO</button>
+              </form>
+
+              {cmsData.directories.length > 0 && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const fd = new FormData(e.currentTarget);
+                    const path = String(fd.get("path") ?? "");
+                    const r = await fetch("/api/studio/cms", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        entity: "seo_directory",
+                        payload: { path, seoTitle: fd.get("seoTitle"), seoDescription: fd.get("seoDescription") },
+                      }),
+                    });
+                    if (r.ok) {
+                      pushToast.success(`Updated SEO meta for ${path}`);
+                      void loadModule("cms");
+                    } else {
+                      pushToast.error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? "Update failed.");
+                    }
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-6 gap-2 pt-2 border-t border-maroon/10"
+                >
+                  <select
+                    name="path"
+                    value={selectedDirPath || String(cmsData.directories[0]?.path ?? "")}
+                    onChange={(e) => setSelectedDirPath(e.target.value)}
+                    className="sm:col-span-2 min-h-[38px] px-3 rounded-xl border bg-white"
+                  >
+                    {cmsData.directories.map((d) => (
+                      <option key={String(d.path)} value={String(d.path)}>{String(d.path)}</option>
+                    ))}
+                  </select>
+                  <input name="seoTitle" required placeholder="Directory SEO Title (max 60c)" className="sm:col-span-1 min-h-[38px] px-3 rounded-xl border bg-white" />
+                  <input name="seoDescription" required placeholder="Directory SEO Description (max 158c)" className="sm:col-span-2 min-h-[38px] px-3 rounded-xl border bg-white" />
+                  <button type="submit" className="min-h-[38px] px-4 rounded-xl border border-maroon/20 bg-white font-bold text-maroon-deep">Override Meta</button>
+                </form>
+              )}
             </div>
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        title={confirmState?.title ?? "Confirm Action"}
+        description={confirmState?.description ?? ""}
+        confirmLabel={confirmState?.confirmLabel ?? "Confirm"}
+        tone={confirmState?.tone ?? "primary"}
+        requireConfirmText={confirmState?.requireText}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={() => {
+          if (confirmState) void confirmState.action();
+        }}
+      />
     </div>
   );
 }

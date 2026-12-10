@@ -7,6 +7,7 @@ import { LeadEnquiryInlineForm } from "@/components/LeadEnquiryInlineForm";
 export const metadata = {
   title: "JustShadi Elite | Confidential HNI Matchmaking",
   description: "Invitation-only off-directory family introductions guided personally from Sector 15, Rohini.",
+  alternates: { canonical: "/elite" },
 };
 
 export default function ElitePage() {
