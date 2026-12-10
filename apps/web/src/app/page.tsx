@@ -2,12 +2,13 @@ import React from "react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { Heart, ArrowRight, Smartphone } from "lucide-react";
+import { ArrowRight, Smartphone } from "lucide-react";
 import { CONCIERGE_SERVICES, MEMBERSHIP_PLANS, BRAND_INFO } from "@justshadi/shared";
 import { getDirectoryProfiles, getSiteRuntimeData } from "@/lib/profile-service";
 import { getSessionContext } from "@/lib/auth";
 import { SwipeDeck } from "@/components/SwipeDeck";
 import { JsonLd } from "@/components/JsonLd";
+import { HeroArchShowcase } from "@/components/HeroArchShowcase";
 import {
   QuickHeroSearch,
   FeaturedProfilesSection,
@@ -172,64 +173,7 @@ export default async function HomePage() {
 
             {/* Right Framed Editorial Portrait Composition */}
             <div className="lg:col-span-6 relative flex justify-center">
-              <div className="relative w-full max-w-[336px] sm:max-w-[360px] lg:max-w-[348px] xl:max-w-[368px]">
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 200 200"
-                  className="pointer-events-none absolute -right-8 -top-8 w-44 h-44 text-gold/55 animate-spin-slow"
-                >
-                  <circle cx="100" cy="100" r="88" fill="none" stroke="currentColor" strokeWidth="1" strokeDasharray="4 7" />
-                  <circle cx="100" cy="100" r="68" fill="none" stroke="currentColor" strokeWidth="0.75" strokeOpacity="0.5" />
-                </svg>
-
-                <div className="relative z-10">
-                  <div className="absolute -inset-2.5 arch border border-gold/45 pointer-events-none" aria-hidden="true" />
-                  <div className="arch relative aspect-[4/5] overflow-hidden shadow-lift border-4 border-cream bg-ivory-deep">
-                    <Image
-                      src="/images/hero-mandap.jpg"
-                      alt="Indian bride and groom smiling beneath a sunlit floral mandap arch"
-                      fill
-                      priority
-                      sizes="(max-width: 768px) 88vw, 370px"
-                      className="object-cover object-top"
-                    />
-                    <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-maroon-deep/75 via-transparent to-transparent" />
-                    <div className="font-dev absolute bottom-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap px-3.5 py-1 rounded-full bg-ivory/95 text-maroon-deep text-xs font-semibold shadow-card backdrop-blur">
-                      सा वरदा · सः पत्नी · सौभाग्यम्
-                    </div>
-                  </div>
-                </div>
-
-                <ScrollParallaxLayer
-                  offsetPx={-12}
-                  fromZero
-                  className="hidden sm:block absolute -left-11 bottom-8 z-20 w-[102px] aspect-[3/4] arch overflow-hidden border-4 border-cream shadow-lift -rotate-6"
-                >
-                  <Image
-                    src="/images/hero-story-couple.jpg"
-                    alt="Happy engaged couple in sunlit sandstone courtyard"
-                    loading="lazy"
-                    fill
-                    sizes="115px"
-                    className="object-cover object-top"
-                  />
-                </ScrollParallaxLayer>
-
-                <div className="absolute z-20 -right-2 sm:-right-6 top-10 animate-floaty">
-                  <div className="flex items-center gap-2 rounded-full bg-cream px-3.5 py-1.5 shadow-lift border border-gold/40">
-                    <Heart className="w-4 h-4 fill-gold text-gold shrink-0" />
-                    <div>
-                      <div className="font-serif text-base font-bold leading-none text-maroon-deep tabular-nums">94%</div>
-                      <div className="text-[9px] font-bold uppercase tracking-wider text-ink-muted">6-Matrix Fit</div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="hidden sm:flex absolute z-20 -right-4 bottom-20 items-center gap-2 rounded-full bg-cream px-3.5 py-1.5 shadow-lift border border-maroon/12">
-                  <BlueShieldHeritageBadge size={15} />
-                  <span className="text-[11px] font-bold text-maroon-deep">Blue-Shield ID</span>
-                </div>
-              </div>
+              <HeroArchShowcase />
             </div>
           </div>
 
