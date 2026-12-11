@@ -14,7 +14,7 @@ import {
   Info,
   Lock,
 } from "lucide-react";
-import type { PublicProfileCardDTO } from "@/lib/demo-profiles";
+import { getDisplayMatchScore, type PublicProfileCardDTO } from "@/lib/demo-profiles";
 import { MagnetWrapper } from "@/components/ReactBitsMotion";
 import { ProtectedPortrait } from "@/components/ProtectedPortrait";
 import { useShortlist } from "@/components/ShortlistContext";
@@ -171,7 +171,7 @@ export function SwipeDeck({ profiles, signedIn = false }: { profiles: PublicProf
     );
   }
 
-  const score = current.match?.overallScore ?? 90;
+  const score = getDisplayMatchScore(current, signedIn);
 
   return (
     <div className="max-w-[660px] mx-auto relative">

@@ -13,7 +13,7 @@ import {
   X,
   Ruler,
 } from "lucide-react";
-import type { PublicProfileCardDTO } from "@/lib/demo-profiles";
+import { getDisplayMatchScore, type PublicProfileCardDTO } from "@/lib/demo-profiles";
 import { SpotlightCard, TiltedCard } from "@/components/ReactBitsMotion";
 import { BlueShieldHeritageBadge, CompatibilityFitArc } from "@/components/BespokeSvgElements";
 import { ProtectedPortrait } from "@/components/ProtectedPortrait";
@@ -35,7 +35,7 @@ export function ProfileCard({
   const modalRef = useRef<HTMLDialogElement>(null);
   const shortlistCtx = useShortlist();
   const fav = typeof isShortlisted === "boolean" ? isShortlisted : shortlistCtx.isSaved(profile.userId);
-  const score = profile.match?.overallScore ?? 90;
+  const score = getDisplayMatchScore(profile, signedIn);
 
   function handleBackdropClick(e: React.PointerEvent<HTMLDialogElement>) {
     const d = e.currentTarget;

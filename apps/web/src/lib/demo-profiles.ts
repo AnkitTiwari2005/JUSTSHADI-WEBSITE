@@ -894,3 +894,12 @@ export function getScoredDemoProfiles(seekerGenderView?: "bride" | "groom"): Pub
     };
   });
 }
+
+/** Avoids confusing 0/100 scores in public anonymous previews caused by demo-seeker Garg gotra defaults. */
+export function getDisplayMatchScore(profile: Pick<PublicProfileCardDTO, "match">, signedIn: boolean): number {
+  const rawOverall = profile.match?.overallScore ?? 90;
+  if (signedIn || rawOverall > 0) return rawOverall;
+  const m = profile.match?.matrixScores;
+  if (!m) return 90;
+  return Math.round((m.cultural + m.physical + m.geography + m.career + m.lifestyle + m.familyAstro) / 6);
+}
