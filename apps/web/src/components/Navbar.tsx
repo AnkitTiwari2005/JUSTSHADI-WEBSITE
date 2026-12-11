@@ -49,6 +49,37 @@ const DIRECTORY_QUICK_GROUPS = [
   },
 ] as const;
 
+const TOOLS_QUICK_GROUPS = [
+  {
+    title: "Vedic Horoscope & Kundli",
+    links: [
+      ["Free Janam Kundli", "D1/D9/D10 · 337 Bindus", "/free-kundli"],
+      ["36-Guna Ashtakoot Match", "8-Koota & 10-Porutham", "/kundli-matching"],
+      ["Manglik Dosha & Parihara", "Lagna, Moon & Venus check", "/manglik-dosha"],
+      ["Pt. Santosh Kumar Shastri", "Manual Vedic desk consult", "/pandit-ji"],
+    ],
+  },
+  {
+    title: "Family & Wedding Planning",
+    links: [
+      ["Marriage Biodata Maker", "22-field PDF & auto-draft", "/biodata-maker"],
+      ["Wedding Budget Planner", "10 categories & family split", "/wedding-budget"],
+      ["Match DNA Quiz (6 Qs)", "Calibrate 6-Matrix fit", "/compatibility-quiz"],
+      ["View All 7 Tools Suite →", "Complete free family studio", "/tools"],
+    ],
+  },
+] as const;
+
+const TOOL_ROUTES = [
+  "/tools",
+  "/kundli-matching",
+  "/free-kundli",
+  "/manglik-dosha",
+  "/biodata-maker",
+  "/wedding-budget",
+  "/compatibility-quiz",
+];
+
 export function BrandLogoMark({ size = 38 }: { size?: number }) {
   return (
     <span
@@ -71,11 +102,16 @@ export function BrandLogoMark({ size = 38 }: { size?: number }) {
 export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
   const pathname = usePathname();
   const [megaOpen, setMegaOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [sessionUser, setSessionUser] = useState<{ firstName: string; role: string } | null>(null);
   const [deskOnlineNow, setDeskOnlineNow] = useState<boolean | null>(null);
   const megaRef = useRef<HTMLDivElement>(null);
   const megaBtnRef = useRef<HTMLButtonElement>(null);
+  const toolsRef = useRef<HTMLDivElement>(null);
+  const toolsBtnRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLDialogElement>(null);
+
+  const toolsActive = TOOL_ROUTES.some((r) => pathname === r || pathname.startsWith(`${r}/`));
 
   useEffect(() => {
     try {
@@ -95,6 +131,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
 
   useEffect(() => {
     setMegaOpen(false);
+    setToolsOpen(false);
     drawerRef.current?.close();
     let cancelled = false;
     fetch("/api/auth/session", { cache: "no-store" })
@@ -113,16 +150,25 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
   }, [pathname]);
 
   useEffect(() => {
-    if (!megaOpen) return;
+    if (!megaOpen && !toolsOpen) return;
     function onPointerDown(e: PointerEvent) {
-      if (megaRef.current && !megaRef.current.contains(e.target as Node)) {
+      if (megaOpen && megaRef.current && !megaRef.current.contains(e.target as Node)) {
         setMegaOpen(false);
+      }
+      if (toolsOpen && toolsRef.current && !toolsRef.current.contains(e.target as Node)) {
+        setToolsOpen(false);
       }
     }
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
-        setMegaOpen(false);
-        megaBtnRef.current?.focus();
+        if (megaOpen) {
+          setMegaOpen(false);
+          megaBtnRef.current?.focus();
+        }
+        if (toolsOpen) {
+          setToolsOpen(false);
+          toolsBtnRef.current?.focus();
+        }
       }
     }
     document.addEventListener("pointerdown", onPointerDown);
@@ -131,7 +177,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [megaOpen]);
+  }, [megaOpen, toolsOpen]);
 
   function openDrawer() {
     drawerRef.current?.showModal();
@@ -235,7 +281,10 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
                 type="button"
                 aria-expanded={megaOpen}
                 aria-controls="matrimony-mega-menu"
-                onClick={() => setMegaOpen((o) => !o)}
+                onClick={() => {
+                  setToolsOpen(false);
+                  setMegaOpen((o) => !o);
+                }}
                 className={`relative py-2 inline-flex items-center gap-1 hover:text-maroon transition-colors ${
                   pathname.startsWith("/matrimony") ? "text-maroon" : ""
                 }`}
@@ -277,9 +326,80 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
               )}
             </div>
 
+            <Link
+              href="/services"
+              className={`relative py-2 hover:text-maroon transition-colors ${
+                pathname === "/services" || pathname.startsWith("/services/") ? "text-maroon" : ""
+              }`}
+            >
+              <span>Services</span>
+              {(pathname === "/services" || pathname.startsWith("/services/")) && (
+                <motion.span
+                  layoutId="navActiveUnderline"
+                  transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                  className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-gold"
+                />
+              )}
+            </Link>
+
+            {/* Accessible Kundli & Tools Mega Menu Trigger */}
+            <div ref={toolsRef} className="relative">
+              <button
+                ref={toolsBtnRef}
+                type="button"
+                aria-expanded={toolsOpen}
+                aria-controls="kundli-tools-menu"
+                onClick={() => {
+                  setMegaOpen(false);
+                  setToolsOpen((o) => !o);
+                }}
+                className={`relative py-2 inline-flex items-center gap-1 hover:text-maroon transition-colors ${
+                  toolsActive ? "text-maroon" : ""
+                }`}
+              >
+                <span>Kundli &amp; Tools</span>
+                <ChevronDown className={`w-3.5 h-3.5 text-gold-dark transition-transform ${toolsOpen ? "rotate-180" : ""}`} />
+                {toolsActive && (
+                  <motion.span
+                    layoutId="navActiveUnderline"
+                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                    className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-gold"
+                  />
+                )}
+              </button>
+              {toolsOpen && (
+                <div
+                  id="kundli-tools-menu"
+                  className="absolute left-1/2 -translate-x-1/2 top-full mt-2 w-[540px] rounded-3xl bg-cream border border-gold/40 shadow-lift p-5 z-50 space-y-4"
+                >
+                  <div className="grid grid-cols-2 gap-5">
+                    {TOOLS_QUICK_GROUPS.map((grp) => (
+                      <div key={grp.title} className="space-y-2">
+                        <div className="text-[11px] font-bold uppercase tracking-widest text-gold-dark">{grp.title}</div>
+                        <ul className="space-y-1">
+                          {grp.links.map(([lbl, sub, href]) => (
+                            <li key={href}>
+                              <Link
+                                href={href}
+                                onClick={() => setToolsOpen(false)}
+                                className="block rounded-xl px-2.5 py-1.5 hover:bg-ivory-deep/80 transition-colors group"
+                              >
+                                <div className="text-xs font-bold text-maroon-deep group-hover:text-maroon group-hover:underline decoration-gold">
+                                  {lbl}
+                                </div>
+                                <div className="text-[11px] text-ink-muted">{sub}</div>
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
             {([
-              ["/services", "Services"],
-              ["/kundli-matching", "Kundli & Tools"],
               ["/pandit-ji", "Pandit Ji"],
               ["/membership", "Plans"],
             ] as const).map(([href, label]) => {
@@ -379,10 +499,13 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
               ["Search Profiles", "/search"],
               ["Swipe Discovery Deck", "/app/swipe"],
               ["86 Community & City Portals", "/matrimony"],
+              ["All Kundli & Marriage Tools", "/tools"],
               ["36-Guna Kundli Matching", "/kundli-matching"],
               ["Free Janam Kundli", "/free-kundli"],
               ["Manglik Dosha Check", "/manglik-dosha"],
               ["Marriage Biodata Maker", "/biodata-maker"],
+              ["Wedding Budget Planner", "/wedding-budget"],
+              ["Match DNA Quiz (6 Qs)", "/compatibility-quiz"],
               ["Pt. Santosh Kumar Shastri", "/pandit-ji"],
               ["Concierge Services", "/services"],
               ["JustShadi Elite", "/elite"],
@@ -451,10 +574,10 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
           { label: "Home", href: "/", Icon: Compass },
           { label: "Search", href: "/search", Icon: Search },
           { label: "Swipe", href: "/app/swipe", Icon: Heart, highlight: true },
-          { label: "Kundli", href: "/kundli-matching", Icon: ShieldCheck },
+          { label: "Tools", href: "/tools", Icon: ShieldCheck },
           { label: sessionUser ? "Portal" : "Join", href: sessionUser ? "/app" : "/register", Icon: User },
         ].map(({ label, href, Icon, highlight }) => {
-          const active = pathname === href;
+          const active = pathname === href || (href === "/tools" && toolsActive);
           return (
             <Link
               key={href}

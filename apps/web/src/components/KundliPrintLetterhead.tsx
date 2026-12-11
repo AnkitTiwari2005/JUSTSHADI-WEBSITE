@@ -20,7 +20,7 @@ export function KundliPrintLetterhead({
   });
 
   return (
-    <div className="hidden print:block mb-6 pb-4 border-b-2 border-[#B58934]">
+    <div className="hidden print:block pb-4 border-b-2 border-[#B58934]">
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <img
@@ -34,7 +34,8 @@ export function KundliPrintLetterhead({
             </p>
             <h2 className="font-serif text-xl font-bold text-[#2D0812]">{reportTitle}</h2>
             <p className="text-[11px] text-[#5C3A21]">
-              Est. 2005 · Sector 9 Rohini, New Delhi · {ayanamsa === "raman" ? "B.V. Raman" : "N.C. Lahiri"} Ayanamsa · {rahuMode === "mean" ? "Mean Node" : "True Node"}
+              Est. 2005 · Sector 9 Rohini, New Delhi · {ayanamsa === "raman" ? "B.V. Raman" : "N.C. Lahiri"} Ayanamsa ·{" "}
+              {rahuMode === "mean" ? "Mean Node" : "True Node"}
             </p>
           </div>
         </div>
@@ -45,5 +46,55 @@ export function KundliPrintLetterhead({
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * Repeats header letterhead and advisory footer cleanly on every printed PDF page
+ * while behaving like a normal block container on screen (`block print:table`).
+ */
+export function KundliPrintShell({
+  reportTitle,
+  lang = "en",
+  ayanamsa = "lahiri",
+  rahuMode = "true",
+  children,
+}: {
+  reportTitle: string;
+  lang?: "en" | "hi";
+  ayanamsa?: "lahiri" | "raman";
+  rahuMode?: "true" | "mean";
+  children: React.ReactNode;
+}) {
+  return (
+    <table className="w-full block print:table border-collapse">
+      <thead className="hidden print:table-header-group">
+        <tr>
+          <td className="pb-4">
+            <KundliPrintLetterhead
+              reportTitle={reportTitle}
+              lang={lang}
+              ayanamsa={ayanamsa}
+              rahuMode={rahuMode}
+            />
+          </td>
+        </tr>
+      </thead>
+      <tbody className="block print:table-row-group">
+        <tr className="block print:table-row">
+          <td className="block print:table-cell">{children}</td>
+        </tr>
+      </tbody>
+      <tfoot className="hidden print:table-footer-group">
+        <tr>
+          <td className="pt-4 border-t border-[#B58934]/60 text-[10px] text-[#5C3A21]">
+            <div className="flex items-center justify-between gap-4">
+              <span>Bhagyodya Matrimonial &amp; Astrology Centre · Rohini Sec-9, New Delhi</span>
+              <span>justshadi.in · +91-11-41424098 · Vedic Calculations Unlocked</span>
+            </div>
+          </td>
+        </tr>
+      </tfoot>
+    </table>
   );
 }

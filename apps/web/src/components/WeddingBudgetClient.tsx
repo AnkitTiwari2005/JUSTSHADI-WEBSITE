@@ -1,67 +1,215 @@
 "use client";
 
 import React, { useState } from "react";
-import { Printer } from "lucide-react";
+import { Printer, RotateCcw } from "lucide-react";
 import { useToast } from "@/components/ToastProvider";
+import { ToolsQuickSwitch } from "@/components/ToolsQuickSwitch";
+
+interface BudgetCategory {
+  id: string;
+  label: string;
+  weight: number;
+  defaultSide: "shared" | "bride" | "groom";
+}
+
+const CATEGORIES: BudgetCategory[] = [
+  { id: "venue", label: "Venue, Mandap & Stay", weight: 24, defaultSide: "shared" },
+  { id: "food", label: "Catering & Hospitality", weight: 22, defaultSide: "shared" },
+  { id: "decor", label: "Decor, Lighting & Flowers", weight: 10, defaultSide: "shared" },
+  { id: "photo", label: "Photography & Cinema", weight: 7, defaultSide: "shared" },
+  { id: "bride", label: "Bride Attire & Bridal Makeup", weight: 8, defaultSide: "bride" },
+  { id: "groom", label: "Groom Attire, Ghodi & Barat", weight: 6, defaultSide: "groom" },
+  { id: "jewel", label: "Jewellery & Gifts", weight: 10, defaultSide: "shared" },
+  { id: "music", label: "Sangeet, DJ & Folk Artists", weight: 4, defaultSide: "shared" },
+  { id: "invite", label: "Invitations, Shagun & Rituals", weight: 4, defaultSide: "shared" },
+  { id: "honey", label: "Honeymoon & Contingency", weight: 5, defaultSide: "shared" },
+];
+
+const DEFAULT_WEIGHTS: Record<string, number> = Object.fromEntries(
+  CATEGORIES.map((c) => [c.id, c.weight])
+);
 
 export function WeddingBudgetClient() {
   const { toast } = useToast();
-  const [totalBudget, setTotalBudget] = useState(1800000);
-  const [guests, setGuests] = useState(250);
+  const [totalBudget, setTotalBudget] = useState(2500000);
+  const [guests, setGuests] = useState(300);
+  const [weights, setWeights] = useState<Record<string, number>>(DEFAULT_WEIGHTS);
+  const [brideSharedSharePct, setBrideSharedSharePct] = useState(50);
 
-  const items = [
-    ["Venue & Mandap (40%)", Math.round(totalBudget * 0.4)],
-    ["Catering & Hospitality (28%)", Math.round(totalBudget * 0.28)],
-    ["Attire, Jewellery & Makeup (16%)", Math.round(totalBudget * 0.16)],
-    ["Photography & Entertainment (8%)", Math.round(totalBudget * 0.08)],
-    ["Invitations, Rituals & Buffer (8%)", Math.round(totalBudget * 0.08)],
-  ] as const;
+  const totalWeight = Math.max(1, CATEGORIES.reduce((sum, c) => sum + (weights[c.id] ?? 0), 0));
+
+  const computedRows = CATEGORIES.map((c) => {
+    const w = weights[c.id] ?? 0;
+    const pct = Math.round((w / totalWeight) * 1000) / 10;
+    const amount = Math.round((totalBudget * w) / totalWeight);
+    return { ...c, w, pct, amount };
+  });
+
+  const brideTotal = computedRows.reduce((sum, row) => {
+    if (row.defaultSide === "bride") return sum + row.amount;
+    if (row.defaultSide === "groom") return sum;
+    return sum + Math.round((row.amount * brideSharedSharePct) / 100);
+  }, 0);
+  const groomTotal = totalBudget - brideTotal;
+
+  function resetDefaults() {
+    setTotalBudget(2500000);
+    setGuests(300);
+    setWeights(DEFAULT_WEIGHTS);
+    setBrideSharedSharePct(50);
+    toast.success("Budget weights reset cleanly.");
+  }
 
   return (
-    <div className="py-12 bg-ivory min-h-[80vh]">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-8">
-        <div>
-          <span className="text-xs font-bold uppercase tracking-widest text-gold-dark">Free Family Planning Tool</span>
-          <h1 className="font-serif text-4xl font-bold text-maroon-deep mt-1">Wedding Budget Planner</h1>
+    <div className="py-10 sm:py-12 bg-ivory min-h-[82vh]">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 space-y-8">
+        <ToolsQuickSwitch currentPath="/wedding-budget" />
+
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 no-print">
+          <div>
+            <span className="text-xs font-bold uppercase tracking-widest text-gold-dark">
+              10-Category Indian Family Budget Planner
+            </span>
+            <h1 className="font-serif text-3xl sm:text-5xl font-bold text-maroon-deep mt-1">
+              Wedding Budget &amp; Family Split
+            </h1>
+            <p className="text-sm text-ink-muted mt-1">
+              Customize every celebration bucket and compare transparent Bride vs Groom family cost shares.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={resetDefaults}
+            className="min-h-[40px] px-4 py-2 rounded-full border border-maroon/20 bg-cream text-xs font-semibold text-maroon inline-flex items-center gap-1.5 self-start"
+          >
+            <RotateCcw className="w-3.5 h-3.5" /> Reset Weights
+          </button>
         </div>
 
-        <div className="bg-cream border border-gold/40 rounded-3xl p-6 sm:p-8 space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-            <div>
-              <label htmlFor="wb-budget" className="block text-xs font-bold uppercase mb-2">
-                Total Target Budget: ₹{totalBudget.toLocaleString("en-IN")}
-              </label>
-              <input id="wb-budget" type="range" min={500000} max={10000000} step={100000} value={totalBudget} onChange={(e) => setTotalBudget(Number(e.target.value))} className="w-full accent-maroon" />
-            </div>
-            <div>
-              <label htmlFor="wb-guests" className="block text-xs font-bold uppercase mb-2">
-                Estimated Guests: {guests}
-              </label>
-              <input id="wb-guests" type="range" min={50} max={1200} step={25} value={guests} onChange={(e) => setGuests(Number(e.target.value))} className="w-full accent-maroon" />
-            </div>
+        {/* Summary Split Strip */}
+        <div className="rounded-3xl bg-maroon-deep text-ivory p-6 sm:p-8 shadow-lift border border-gold/30 grid grid-cols-1 sm:grid-cols-4 gap-5">
+          <div>
+            <p className="text-[11px] uppercase tracking-wider text-gold-soft font-semibold">Total Budget</p>
+            <p className="mt-1 font-serif text-2xl sm:text-3xl font-bold text-white tabular-nums">
+              ₹{totalBudget.toLocaleString("en-IN")}
+            </p>
+            <p className="text-xs text-ivory/75 mt-0.5 tabular-nums">
+              ₹{Math.round(totalBudget / Math.max(1, guests)).toLocaleString("en-IN")} per guest
+            </p>
           </div>
-
-          <div className="space-y-3 pt-2">
-            {items.map(([lbl, val]) => (
-              <div key={lbl} className="p-3.5 rounded-xl bg-white border border-maroon/10 flex justify-between text-sm">
-                <span className="font-medium text-ink">{lbl}</span>
-                <span className="font-bold text-maroon-deep">₹{val.toLocaleString("en-IN")}</span>
-              </div>
-            ))}
+          <div>
+            <p className="text-[11px] uppercase tracking-wider text-gold-soft font-semibold">Bride Family Share</p>
+            <p className="mt-1 font-serif text-2xl font-bold text-gold-soft tabular-nums">
+              ₹{brideTotal.toLocaleString("en-IN")}
+            </p>
+            <p className="text-xs text-ivory/75 mt-0.5 tabular-nums">
+              {Math.round((brideTotal / Math.max(1, totalBudget)) * 100)}% of total
+            </p>
           </div>
-
-          <div className="flex flex-wrap justify-between items-center gap-3 pt-2 text-xs text-ink-muted">
-            <span>Est. per-guest allocation: ₹{Math.round(totalBudget / guests).toLocaleString("en-IN")}</span>
+          <div>
+            <p className="text-[11px] uppercase tracking-wider text-gold-soft font-semibold">Groom Family Share</p>
+            <p className="mt-1 font-serif text-2xl font-bold text-gold-soft tabular-nums">
+              ₹{groomTotal.toLocaleString("en-IN")}
+            </p>
+            <p className="text-xs text-ivory/75 mt-0.5 tabular-nums">
+              {Math.round((groomTotal / Math.max(1, totalBudget)) * 100)}% of total
+            </p>
+          </div>
+          <div className="flex sm:items-center sm:justify-end no-print">
             <button
               type="button"
               onClick={() => {
-                toast.info("Opening print/PDF preview for your wedding budget breakdown.");
+                toast.info("Opening print / A4 PDF preview...");
                 window.print();
               }}
-              className="px-5 py-2.5 rounded-full bg-maroon-deep text-ivory font-bold flex items-center gap-2 hover:bg-maroon transition-colors"
+              className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-full bg-gold-soft text-maroon-deep font-bold text-xs inline-flex items-center justify-center gap-2 hover:bg-gold transition-colors"
             >
-              <Printer className="w-4 h-4 text-gold" /> Save / Print Budget Summary
+              <Printer className="w-4 h-4" /> Save / Print PDF
             </button>
+          </div>
+        </div>
+
+        <div className="bg-cream border border-gold/40 rounded-3xl p-6 sm:p-8 space-y-6 shadow-card">
+          {/* Top Master Controls */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pb-5 border-b border-maroon/10 no-print">
+            <div>
+              <label htmlFor="wb-budget" className="block text-xs font-bold uppercase mb-2 text-maroon-deep tabular-nums">
+                Target Budget: ₹{totalBudget.toLocaleString("en-IN")}
+              </label>
+              <input
+                id="wb-budget"
+                type="range"
+                min={500000}
+                max={15000000}
+                step={100000}
+                value={totalBudget}
+                onChange={(e) => setTotalBudget(Number(e.target.value))}
+                className="w-full accent-maroon"
+              />
+            </div>
+            <div>
+              <label htmlFor="wb-guests" className="block text-xs font-bold uppercase mb-2 text-maroon-deep tabular-nums">
+                Guest Count: {guests} guests
+              </label>
+              <input
+                id="wb-guests"
+                type="range"
+                min={50}
+                max={1200}
+                step={25}
+                value={guests}
+                onChange={(e) => setGuests(Number(e.target.value))}
+                className="w-full accent-maroon"
+              />
+            </div>
+            <div>
+              <label htmlFor="wb-split" className="block text-xs font-bold uppercase mb-2 text-maroon-deep tabular-nums">
+                Shared Host Split (Bride {brideSharedSharePct}% / Groom {100 - brideSharedSharePct}%)
+              </label>
+              <input
+                id="wb-split"
+                type="range"
+                min={20}
+                max={80}
+                step={5}
+                value={brideSharedSharePct}
+                onChange={(e) => setBrideSharedSharePct(Number(e.target.value))}
+                className="w-full accent-maroon"
+              />
+            </div>
+          </div>
+
+          {/* 10 Category Sliders */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {computedRows.map((row) => (
+              <div key={row.id} className="p-4 rounded-2xl bg-white border border-maroon/10 space-y-2">
+                <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
+                  <span className="font-semibold text-maroon-deep">
+                    {row.label}
+                    {row.defaultSide !== "shared" && (
+                      <span className="ml-1.5 rounded bg-ivory-deep px-1.5 py-0.5 text-[10px] font-bold uppercase text-maroon">
+                        {row.defaultSide}
+                      </span>
+                    )}
+                  </span>
+                  <span className="font-bold text-maroon-deep tabular-nums">
+                    ₹{row.amount.toLocaleString("en-IN")} · {row.pct}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  aria-label={row.label}
+                  min={0}
+                  max={50}
+                  step={1}
+                  value={row.w}
+                  onChange={(e) =>
+                    setWeights((prev) => ({ ...prev, [row.id]: Number(e.target.value) }))
+                  }
+                  className="w-full accent-maroon no-print"
+                />
+              </div>
+            ))}
           </div>
         </div>
       </div>

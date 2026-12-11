@@ -8,6 +8,7 @@ import { PortalNav } from "@/components/PortalNav";
 import { StageCompletionModal, type StagePrefillData } from "@/components/StageCompletionModal";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/ToastProvider";
+import { compressPhotoForUpload } from "@/lib/client-photo";
 
 interface MediaEntry {
   id: string;
@@ -127,12 +128,27 @@ export default function PrivacySettingsPage() {
   }
 
   async function uploadMedia(e: React.ChangeEvent<HTMLInputElement>, mediaType: "PHOTO" | "GOVT_ID" | "VIDEO_60S") {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const rawFile = e.target.files?.[0];
+    if (!rawFile) return;
     setErr("");
     setMsg("");
+
+    let uploadFile = rawFile;
+    if (mediaType === "PHOTO" || mediaType === "GOVT_ID") {
+      try {
+        toast.info("Optimizing portrait orientation & size safely...");
+        const prepared = await compressPhotoForUpload(rawFile);
+        uploadFile = prepared.file;
+      } catch (compErr) {
+        const m = compErr instanceof Error ? compErr.message : "Could not process image.";
+        setErr(m);
+        toast.error(m);
+        return;
+      }
+    }
+
     const fd = new FormData();
-    fd.append("file", file);
+    fd.append("file", uploadFile);
     fd.append("mediaType", mediaType);
     fd.append("visibility", photoVis);
 

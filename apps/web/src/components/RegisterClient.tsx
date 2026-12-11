@@ -13,7 +13,34 @@ export function RegisterClient({ nextPath = "/app" }: { nextPath?: string }) {
   const { toast } = useToast();
   const [createdFor, setCreatedFor] = useState("myself");
   const [gender, setGender] = useState<"bride" | "groom">("bride");
+  const [mobileVal, setMobileVal] = useState("");
+  const [pwVal, setPwVal] = useState("");
   const [showPw, setShowPw] = useState(false);
+
+  function selectCreatedFor(val: string) {
+    setCreatedFor(val);
+    if (val === "son" || val === "brother") setGender("groom");
+    else if (val === "daughter" || val === "sister") setGender("bride");
+  }
+
+  function handleMobileInput(raw: string) {
+    let digits = raw.replace(/\D+/g, "");
+    if (digits.length > 10 && /^(91|0)/.test(digits)) {
+      digits = digits.replace(/^(91|0)+/, "");
+    }
+    setMobileVal(digits.slice(0, 10));
+  }
+
+  const pwScore =
+    (pwVal.length >= 8 ? 1 : 0) +
+    (pwVal.length >= 10 ? 1 : 0) +
+    (/\d/.test(pwVal) && /[a-z]/i.test(pwVal) ? 1 : 0) +
+    (/[^a-z0-9]/i.test(pwVal) || (/[A-Z]/.test(pwVal) && /[a-z]/.test(pwVal)) ? 1 : 0);
+  const pwLabel = !pwVal
+    ? "Use at least 8 characters (letters + numbers)"
+    : pwVal.length < 8
+    ? "Too short (minimum 8 characters)"
+    : ["Weak", "Fair", "Good", "Strong", "Very Strong"][pwScore] + " password";
   const [statusMsg, setStatusMsg] = useState("");
   const [isError, setIsError] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -222,7 +249,7 @@ export function RegisterClient({ nextPath = "/app" }: { nextPath?: string }) {
                     key={val!}
                     type="button"
                     aria-pressed={createdFor === val}
-                    onClick={() => setCreatedFor(val!)}
+                    onClick={() => selectCreatedFor(val!)}
                     className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-bold border transition-colors ${
                       createdFor === val ? "bg-maroon-deep text-ivory border-maroon-deep" : "bg-white border-maroon/20 text-ink hover:border-gold"
                     }`}
@@ -281,7 +308,18 @@ export function RegisterClient({ nextPath = "/app" }: { nextPath?: string }) {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
                 <label htmlFor="reg-mob" className="block text-xs font-semibold mb-1">10-Digit Indian Mobile (+91) *</label>
-                <input id="reg-mob" name="mobile" type="tel" inputMode="numeric" autoComplete="tel" required placeholder="e.g. 9876543210" className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white" />
+                <input
+                  id="reg-mob"
+                  name="mobile"
+                  type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel"
+                  required
+                  value={mobileVal}
+                  onChange={(e) => handleMobileInput(e.target.value)}
+                  placeholder="e.g. 9876543210"
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white tabular-nums"
+                />
               </div>
               <div>
                 <label htmlFor="reg-em" className="block text-xs font-semibold mb-1">Email (optional)</label>
@@ -299,6 +337,8 @@ export function RegisterClient({ nextPath = "/app" }: { nextPath?: string }) {
                   autoComplete="new-password"
                   minLength={8}
                   required
+                  value={pwVal}
+                  onChange={(e) => setPwVal(e.target.value)}
                   className="w-full min-h-[44px] px-3.5 py-2 pr-12 rounded-xl border border-maroon/20 bg-white"
                 />
                 <button
@@ -310,6 +350,23 @@ export function RegisterClient({ nextPath = "/app" }: { nextPath?: string }) {
                 >
                   {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
+              </div>
+              <div className="mt-1.5 space-y-1">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-maroon/10">
+                  <div
+                    className={`h-full transition-all duration-300 ${
+                      pwVal.length < 8
+                        ? "bg-rose-500"
+                        : pwScore >= 4
+                        ? "bg-emerald-700"
+                        : pwScore >= 3
+                        ? "bg-emerald-500"
+                        : "bg-amber-500"
+                    }`}
+                    style={{ width: pwVal ? `${Math.max(15, pwScore * 25)}%` : "0%" }}
+                  />
+                </div>
+                <p className="text-[11px] font-medium text-ink-muted">{pwLabel}</p>
               </div>
             </div>
 

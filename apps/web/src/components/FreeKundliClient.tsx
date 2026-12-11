@@ -15,8 +15,9 @@ import {
 } from "@justshadi/kundli";
 import { GocharAndVivahPanel } from "@/components/GocharAndVivahPanel";
 import { KundliLocationField, type KundliGeoValue } from "@/components/KundliLocationField";
-import { KundliPrintLetterhead } from "@/components/KundliPrintLetterhead";
+import { KundliPrintShell } from "@/components/KundliPrintLetterhead";
 import { PlanetaryTable } from "@/components/PlanetaryTable";
+import { ToolsQuickSwitch } from "@/components/ToolsQuickSwitch";
 import { useToast } from "@/components/ToastProvider";
 import { VedicChartCard } from "@/components/VedicChartCard";
 import { VedicReportTabs } from "@/components/VedicReportTabs";
@@ -156,13 +157,15 @@ export function FreeKundliClient() {
     : "/kundli-matching";
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
-      <KundliPrintLetterhead
+    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+      <KundliPrintShell
         reportTitle={lang === "hi" ? `संपूर्ण जन्म कुंडली — ${name}` : `Complete Janam Kundli — ${name}`}
         lang={lang}
         ayanamsa={ayanamsa}
         rahuMode={rahuMode}
-      />
+      >
+        <div className="space-y-8">
+          <ToolsQuickSwitch currentPath="/free-kundli" />
 
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 no-print">
@@ -931,6 +934,8 @@ export function FreeKundliClient() {
           )}
         </div>
       )}
+        </div>
+      </KundliPrintShell>
     </div>
   );
 }

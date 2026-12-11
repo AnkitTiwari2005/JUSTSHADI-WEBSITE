@@ -22,6 +22,7 @@ export async function GET() {
     "- **Watermarked & Gated Portraits**: All uploaded photos undergo server-side EXIF stripping and SVG diagonal watermarking; employer details, surnames, and Gotras remain hidden from logged-out visitors.",
     "",
     "## Free Public Vedic & Planning Tools",
+    `- [Full Kundli & Family Planning Tools Hub](${BRAND_INFO.siteUrl}/tools)`,
     `- [36-Guna Ashtakoot Kundli Matching (Bilingual EN/HI)](${BRAND_INFO.siteUrl}/kundli-matching)`,
     `- [Free Janam Kundli & Nakshatra Calculator](${BRAND_INFO.siteUrl}/free-kundli)`,
     `- [Manglik Dosha Analysis Tool](${BRAND_INFO.siteUrl}/manglik-dosha)`,

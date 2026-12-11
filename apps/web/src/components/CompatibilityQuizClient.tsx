@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useToast } from "@/components/ToastProvider";
+import { ToolsQuickSwitch } from "@/components/ToolsQuickSwitch";
 
 const QUESTIONS = [
   "1. Ideal weekend together: Quiet family brunch vs Exploring a new city?",
@@ -53,6 +54,8 @@ export function CompatibilityQuizClient() {
   return (
     <div className="py-12 bg-ivory min-h-[80vh]">
       <div className="max-w-3xl mx-auto px-4 sm:px-6 space-y-8">
+        <ToolsQuickSwitch currentPath="/compatibility-quiz" />
+
         <div>
           <span className="text-xs font-bold uppercase tracking-widest text-gold-dark">6-Question Match DNA</span>
           <h1 className="font-serif text-4xl font-bold text-maroon-deep mt-1">Match DNA Compatibility Quiz</h1>

@@ -26,9 +26,10 @@ import {
 import { CompatibilityFitArc } from "@/components/BespokeSvgElements";
 import { GocharAndVivahPanel } from "@/components/GocharAndVivahPanel";
 import { KundliLocationField, type KundliGeoValue } from "@/components/KundliLocationField";
-import { KundliPrintLetterhead } from "@/components/KundliPrintLetterhead";
+import { KundliPrintShell } from "@/components/KundliPrintLetterhead";
 import { PlanetaryTable } from "@/components/PlanetaryTable";
 import { useToast } from "@/components/ToastProvider";
+import { ToolsQuickSwitch } from "@/components/ToolsQuickSwitch";
 import { VedicChartCard } from "@/components/VedicChartCard";
 import { VedicReportTabs } from "@/components/VedicReportTabs";
 
@@ -249,8 +250,8 @@ export function KundliMatchingClient() {
   const report = computation.report;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
-      <KundliPrintLetterhead
+    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+      <KundliPrintShell
         reportTitle={
           lang === "hi"
             ? `अष्टकूट व पोरुथम गुण मिलान — ${groom.name} एवं ${bride.name}`
@@ -259,7 +260,9 @@ export function KundliMatchingClient() {
         lang={lang}
         ayanamsa={ayanamsa}
         rahuMode={rahuMode}
-      />
+      >
+        <div className="space-y-8">
+          <ToolsQuickSwitch currentPath="/kundli-matching" />
 
       {/* Editorial Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 no-print">
@@ -1045,6 +1048,8 @@ export function KundliMatchingClient() {
           )}
         </div>
       )}
+        </div>
+      </KundliPrintShell>
     </div>
   );
 }

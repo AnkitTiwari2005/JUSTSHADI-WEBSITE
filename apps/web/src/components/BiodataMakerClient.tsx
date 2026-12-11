@@ -1,10 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Image from "next/image";
-import { Printer, Share2, Upload } from "lucide-react";
+import { Printer, RotateCcw, Share2, Upload } from "lucide-react";
 import { useToast } from "@/components/ToastProvider";
+import { ToolsQuickSwitch } from "@/components/ToolsQuickSwitch";
 import { SacredWeddingRingsEmblem } from "@/components/BespokeSvgElements";
+import { compressPhotoForUpload } from "@/lib/client-photo";
 
 const THEMES = {
   ivory: {
@@ -27,139 +29,362 @@ const THEMES = {
   },
 } as const;
 
+interface BiodataFields {
+  invocation: string;
+  fullName: string;
+  dob: string;
+  tob: string;
+  pob: string;
+  height: string;
+  community: string;
+  gotra: string;
+  rashi: string;
+  manglik: string;
+  education: string;
+  occupation: string;
+  income: string;
+  father: string;
+  mother: string;
+  siblings: string;
+  familyType: string;
+  nativePlace: string;
+  hobbies: string;
+  expectations: string;
+  contact: string;
+  address: string;
+}
+
+const DEFAULT_FIELDS: BiodataFields = {
+  invocation: "॥ श्री गणेशाय नमः ॥",
+  fullName: "Aarav Gupta",
+  dob: "1997-04-12",
+  tob: "10:15 AM",
+  pob: "New Delhi, Delhi",
+  height: "5'10\"",
+  community: "Hindu · Agarwal",
+  gotra: "Garg (Maternal: Bansal)",
+  rashi: "Mithuna · Ardra",
+  manglik: "Non-Manglik",
+  education: "B.Tech (NSUT), MBA (IIM)",
+  occupation: "Senior Product Manager",
+  income: "₹32 LPA+",
+  father: "Rajesh Gupta (Textile Business, Rohini)",
+  mother: "Sunita Gupta (Homemaker)",
+  siblings: "1 Younger Sister (CA, Unmarried)",
+  familyType: "Joint · Moderate Values",
+  nativePlace: "Hisar, Haryana",
+  hobbies: "Classical music, badminton & family travel",
+  expectations: "Well-educated, warm, family-oriented partner settled in Delhi NCR or metro.",
+  contact: "Available on mutual family consent (+91 Rohini Desk)",
+  address: "Sector 9, Rohini, New Delhi (Masked for Privacy)",
+};
+
+const DRAFT_STORAGE_KEY = "js_biodata_draft_v1";
+
 export function BiodataMakerClient() {
   const { toast } = useToast();
   const [theme, setTheme] = useState<keyof typeof THEMES>("ivory");
-  const [invocation, setInvocation] = useState("॥ श्री गणेशाय नमः ॥");
-  const [fullName, setFullName] = useState("Aarav Gupta");
-  const [dob, setDob] = useState("1997-04-12");
-  const [height, setHeight] = useState("5'10\"");
-  const [community, setCommunity] = useState("Agarwal · Garg Gotra");
-  const [education, setEducation] = useState("B.Tech (NSUT), MBA");
-  const [occupation, setOccupation] = useState("Product Manager · New Delhi");
-  const [father, setFather] = useState("Businessman (Rohini, New Delhi)");
-  const [contact, setContact] = useState("Available on family request");
+  const [fields, setFields] = useState<BiodataFields>(DEFAULT_FIELDS);
   const [photoPreview, setPhotoPreview] = useState<string>("/images/profile-pranav.jpg");
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(DRAFT_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<BiodataFields>;
+        setFields((prev) => ({ ...prev, ...parsed }));
+      }
+    } catch {}
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(fields));
+    } catch {}
+  }, [fields, hydrated]);
+
+  function updateField<K extends keyof BiodataFields>(key: K, val: string) {
+    setFields((prev) => ({ ...prev, [key]: val }));
+  }
+
+  function resetDraft() {
+    setFields(DEFAULT_FIELDS);
+    setPhotoPreview("/images/profile-pranav.jpg");
+    try {
+      window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+    } catch {}
+    toast.success("Biodata reset cleanly to default template.");
+  }
 
   const activeTheme = THEMES[theme];
 
-  function handlePhotoFile(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handlePhotoFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) {
-      toast.error("Please choose a JPEG, PNG, or WebP portrait under 5 MB.");
-      return;
+    try {
+      const prepared = await compressPhotoForUpload(file, { maxSide: 900, targetBytes: 450 * 1024 });
+      setPhotoPreview(prepared.dataUrl);
+      toast.success(`Portrait optimized (${prepared.sizeLabel}) on your A4 card.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not process portrait image.");
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setPhotoPreview(reader.result);
-        toast.success("Portrait preview updated on your A4 card.");
-      }
-    };
-    reader.readAsDataURL(file);
   }
 
   function shareOnWhatsApp() {
+    const f = fields;
     const summary = [
-      invocation,
-      `*Marriage Biodata · ${fullName}*`,
-      `Date of Birth: ${dob}`,
-      `Height: ${height}`,
-      `Community & Gotra: ${community}`,
-      `Education: ${education}`,
-      `Profession: ${occupation}`,
-      `Family Background: ${father}`,
-      `Contact: ${contact}`,
+      f.invocation,
+      `*Marriage Biodata · ${f.fullName}*`,
+      `DOB / TOB / POB: ${[f.dob, f.tob, f.pob].filter(Boolean).join(" · ")}`,
+      `Height: ${f.height} | ${f.manglik}`,
+      `Community & Gotra: ${[f.community, f.gotra].filter(Boolean).join(" · ")}`,
+      `Rashi / Nakshatra: ${f.rashi}`,
+      `Education: ${f.education}`,
+      `Profession & Income: ${[f.occupation, f.income].filter(Boolean).join(" · ")}`,
+      `Father: ${f.father}`,
+      `Mother: ${f.mother}`,
+      f.siblings ? `Siblings: ${f.siblings}` : "",
+      f.familyType ? `Family Type: ${f.familyType}` : "",
+      f.nativePlace ? `Native Place: ${f.nativePlace}` : "",
+      f.hobbies ? `Hobbies: ${f.hobbies}` : "",
+      f.expectations ? `Partner Preferences: ${f.expectations}` : "",
+      `Contact: ${f.contact}`,
+      f.address ? `Residence: ${f.address}` : "",
       ``,
       `Created on JustShadi · https://justshadi.in/biodata-maker`,
     ]
       .filter(Boolean)
       .join("\n");
-    toast.info("Opening WhatsApp with your formatted family biodata...");
+    toast.info("Opening WhatsApp with your complete 22-field family biodata...");
     window.open(`https://wa.me/?text=${encodeURIComponent(summary)}`, "_blank", "noopener,noreferrer");
   }
 
+  const sections: { title: string; pairs: [string, string][] }[] = [
+    {
+      title: "Personal & Horoscope",
+      pairs: [
+        ["Date of Birth", fields.dob],
+        ["Time & Place of Birth", [fields.tob, fields.pob].filter(Boolean).join(" · ")],
+        ["Height", fields.height],
+        ["Community", fields.community],
+        ["Gotra", fields.gotra],
+        ["Rashi / Nakshatra", fields.rashi],
+        ["Manglik Status", fields.manglik],
+      ],
+    },
+    {
+      title: "Education & Career",
+      pairs: [
+        ["Education", fields.education],
+        ["Occupation / Role", fields.occupation],
+        ["Annual Income", fields.income],
+      ],
+    },
+    {
+      title: "Family Heritage",
+      pairs: [
+        ["Father", fields.father],
+        ["Mother", fields.mother],
+        ["Siblings", fields.siblings],
+        ["Family Type", fields.familyType],
+        ["Native Place", fields.nativePlace],
+      ],
+    },
+    {
+      title: "Lifestyle, Preferences & Contact",
+      pairs: [
+        ["Hobbies & Interests", fields.hobbies],
+        ["Partner Expectations", fields.expectations],
+        ["Contact", fields.contact],
+        ["Address", fields.address],
+      ],
+    },
+  ];
+
   return (
-    <div className="py-12 bg-ivory min-h-[82vh]">
+    <div className="py-10 sm:py-12 bg-ivory min-h-[82vh]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-8">
+        <ToolsQuickSwitch currentPath="/biodata-maker" />
+
         <div className="no-print flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <span className="text-xs font-bold uppercase tracking-widest text-gold-dark">Free Family Stationery Tool</span>
-            <h1 className="font-serif text-4xl sm:text-5xl font-bold text-maroon-deep mt-1">Marriage Biodata Studio</h1>
+            <span className="text-xs font-bold uppercase tracking-widest text-gold-dark">
+              Free 22-Field Stationery Studio · Draft Auto-Saved
+            </span>
+            <h1 className="font-serif text-3xl sm:text-5xl font-bold text-maroon-deep mt-1">
+              Marriage Biodata Maker
+            </h1>
             <p className="text-sm text-ink-muted mt-1">
-              Edit details on the left and download an A4-ready designer JustShadi letterhead PDF in 1 click.
+              Complete 22-field Indian family biodata with auto-saved browser drafts, compressed photo preview, WhatsApp summary &amp; A4 PDF.
             </p>
           </div>
-          <div role="group" aria-label="Letterhead style" className="flex flex-wrap gap-2">
-            {(Object.keys(THEMES) as (keyof typeof THEMES)[]).map((k) => (
-              <button
-                key={k}
-                type="button"
-                aria-pressed={theme === k}
-                onClick={() => setTheme(k)}
-                className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-bold border transition-colors ${
-                  theme === k ? "bg-maroon-deep text-ivory border-maroon-deep" : "bg-cream border-maroon/15 text-ink"
-                }`}
-              >
-                {THEMES[k].name}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-2">
+            <div role="group" aria-label="Letterhead style" className="flex flex-wrap gap-2">
+              {(Object.keys(THEMES) as (keyof typeof THEMES)[]).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={theme === k}
+                  onClick={() => setTheme(k)}
+                  className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-bold border transition-colors ${
+                    theme === k ? "bg-maroon-deep text-ivory border-maroon-deep" : "bg-cream border-maroon/15 text-ink"
+                  }`}
+                >
+                  {THEMES[k].name}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={resetDraft}
+              className="min-h-[38px] px-3 py-1.5 rounded-full border border-maroon/20 bg-cream text-xs font-semibold text-maroon inline-flex items-center gap-1 hover:bg-ivory"
+            >
+              <RotateCcw className="w-3.5 h-3.5" /> Reset
+            </button>
           </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <div className="no-print lg:col-span-5 bg-cream border border-gold/35 rounded-3xl p-6 shadow-card space-y-4 text-sm">
-            <div>
-              <label htmlFor="bd-inv" className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">Invocation</label>
-              <select id="bd-inv" value={invocation} onChange={(e) => setInvocation(e.target.value)} className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-maroon/20 bg-white">
-                <option value="॥ श्री गणेशाय नमः ॥">॥ श्री गणेशाय नमः ॥</option>
-                <option value="ॐ">ॐ (Om)</option>
-                <option value="">None</option>
-              </select>
-            </div>
-            <div>
-              <label htmlFor="bd-name" className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">Full Name</label>
-              <input id="bd-name" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-maroon/20 bg-white" />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
+          {/* 22-Field Form */}
+          <div className="no-print lg:col-span-5 bg-cream border border-gold/35 rounded-3xl p-5 sm:p-6 shadow-card space-y-4 text-xs sm:text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label htmlFor="bd-dob" className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">Date of Birth</label>
-                <input id="bd-dob" type="date" value={dob} onChange={(e) => setDob(e.target.value)} className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-maroon/20 bg-white" />
+                <label htmlFor="bd-inv" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">Invocation</label>
+                <select id="bd-inv" value={fields.invocation} onChange={(e) => updateField("invocation", e.target.value)} className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-maroon/20 bg-white">
+                  <option value="॥ श्री गणेशाय नमः ॥">॥ श्री गणेशाय नमः ॥</option>
+                  <option value="॥ शुभ विवाह ॥">॥ शुभ विवाह ॥</option>
+                  <option value="ॐ">ॐ (Om)</option>
+                  <option value="ੴ सति नामु">ੴ सति नामु</option>
+                  <option value="">None</option>
+                </select>
               </div>
               <div>
-                <label htmlFor="bd-ht" className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">Height</label>
-                <input id="bd-ht" value={height} onChange={(e) => setHeight(e.target.value)} className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-maroon/20 bg-white" />
+                <label htmlFor="bd-name" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">Full Name</label>
+                <input id="bd-name" value={fields.fullName} onChange={(e) => updateField("fullName", e.target.value)} className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-maroon/20 bg-white" />
               </div>
             </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label htmlFor="bd-dob" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">Birth Date</label>
+                <input id="bd-dob" type="date" value={fields.dob} onChange={(e) => updateField("dob", e.target.value)} className="w-full min-h-[40px] px-2 py-1.5 rounded-xl border border-maroon/20 bg-white text-xs" />
+              </div>
+              <div>
+                <label htmlFor="bd-tob" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">Birth Time</label>
+                <input id="bd-tob" value={fields.tob} onChange={(e) => updateField("tob", e.target.value)} placeholder="10:15 AM" className="w-full min-h-[40px] px-2.5 py-1.5 rounded-xl border border-maroon/20 bg-white text-xs" />
+              </div>
+              <div>
+                <label htmlFor="bd-ht" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">Height</label>
+                <input id="bd-ht" value={fields.height} onChange={(e) => updateField("height", e.target.value)} className="w-full min-h-[40px] px-2.5 py-1.5 rounded-xl border border-maroon/20 bg-white text-xs" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="bd-pob" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">Place of Birth</label>
+                <input id="bd-pob" value={fields.pob} onChange={(e) => updateField("pob", e.target.value)} className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-maroon/20 bg-white" />
+              </div>
+              <div>
+                <label htmlFor="bd-manglik" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">Manglik Status</label>
+                <select id="bd-manglik" value={fields.manglik} onChange={(e) => updateField("manglik", e.target.value)} className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-maroon/20 bg-white">
+                  <option value="Non-Manglik">Non-Manglik</option>
+                  <option value="Anshik Manglik">Anshik Manglik</option>
+                  <option value="Manglik">Manglik</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div>
+                <label htmlFor="bd-comm" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">Community</label>
+                <input id="bd-comm" value={fields.community} onChange={(e) => updateField("community", e.target.value)} className="w-full min-h-[40px] px-2.5 py-1.5 rounded-xl border border-maroon/20 bg-white text-xs" />
+              </div>
+              <div>
+                <label htmlFor="bd-gotra" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">Gotra</label>
+                <input id="bd-gotra" value={fields.gotra} onChange={(e) => updateField("gotra", e.target.value)} className="w-full min-h-[40px] px-2.5 py-1.5 rounded-xl border border-maroon/20 bg-white text-xs" />
+              </div>
+              <div>
+                <label htmlFor="bd-rashi" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">Rashi / Nakshatra</label>
+                <input id="bd-rashi" value={fields.rashi} onChange={(e) => updateField("rashi", e.target.value)} className="w-full min-h-[40px] px-2.5 py-1.5 rounded-xl border border-maroon/20 bg-white text-xs" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="bd-edu" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">Education</label>
+                <input id="bd-edu" value={fields.education} onChange={(e) => updateField("education", e.target.value)} className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-maroon/20 bg-white" />
+              </div>
+              <div>
+                <label htmlFor="bd-occ" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">Profession</label>
+                <input id="bd-occ" value={fields.occupation} onChange={(e) => updateField("occupation", e.target.value)} className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-maroon/20 bg-white" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="bd-inc" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">Annual Income</label>
+                <input id="bd-inc" value={fields.income} onChange={(e) => updateField("income", e.target.value)} className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-maroon/20 bg-white" />
+              </div>
+              <div>
+                <label htmlFor="bd-nat" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">Native Place</label>
+                <input id="bd-nat" value={fields.nativePlace} onChange={(e) => updateField("nativePlace", e.target.value)} className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-maroon/20 bg-white" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="bd-fat" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">Father&apos;s Details</label>
+                <input id="bd-fat" value={fields.father} onChange={(e) => updateField("father", e.target.value)} className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-maroon/20 bg-white" />
+              </div>
+              <div>
+                <label htmlFor="bd-mot" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">Mother&apos;s Details</label>
+                <input id="bd-mot" value={fields.mother} onChange={(e) => updateField("mother", e.target.value)} className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-maroon/20 bg-white" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="bd-sib" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">Siblings</label>
+                <input id="bd-sib" value={fields.siblings} onChange={(e) => updateField("siblings", e.target.value)} className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-maroon/20 bg-white" />
+              </div>
+              <div>
+                <label htmlFor="bd-ftype" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">Family Type</label>
+                <input id="bd-ftype" value={fields.familyType} onChange={(e) => updateField("familyType", e.target.value)} className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-maroon/20 bg-white" />
+              </div>
+            </div>
+
             <div>
-              <label htmlFor="bd-comm" className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">Community &amp; Gotra</label>
-              <input id="bd-comm" value={community} onChange={(e) => setCommunity(e.target.value)} className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-maroon/20 bg-white" />
+              <label htmlFor="bd-hob" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">Hobbies &amp; Interests</label>
+              <input id="bd-hob" value={fields.hobbies} onChange={(e) => updateField("hobbies", e.target.value)} className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-maroon/20 bg-white" />
             </div>
             <div>
-              <label htmlFor="bd-edu" className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">Education</label>
-              <input id="bd-edu" value={education} onChange={(e) => setEducation(e.target.value)} className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-maroon/20 bg-white" />
+              <label htmlFor="bd-exp" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">Partner Expectations</label>
+              <textarea id="bd-exp" rows={2} value={fields.expectations} onChange={(e) => updateField("expectations", e.target.value)} className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-white" />
             </div>
-            <div>
-              <label htmlFor="bd-occ" className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">Occupation &amp; City</label>
-              <input id="bd-occ" value={occupation} onChange={(e) => setOccupation(e.target.value)} className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-maroon/20 bg-white" />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="bd-cnt" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">Contact Note</label>
+                <input id="bd-cnt" value={fields.contact} onChange={(e) => updateField("contact", e.target.value)} className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-maroon/20 bg-white" />
+              </div>
+              <div>
+                <label htmlFor="bd-addr" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">Address / Locality</label>
+                <input id="bd-addr" value={fields.address} onChange={(e) => updateField("address", e.target.value)} className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-maroon/20 bg-white" />
+              </div>
             </div>
+
             <div>
-              <label htmlFor="bd-fat" className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">Father&apos;s Background</label>
-              <input id="bd-fat" value={father} onChange={(e) => setFather(e.target.value)} className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-maroon/20 bg-white" />
-            </div>
-            <div>
-              <label htmlFor="bd-cnt" className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">Contact Privacy Note</label>
-              <input id="bd-cnt" value={contact} onChange={(e) => setContact(e.target.value)} className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-maroon/20 bg-white" />
-            </div>
-            <div>
-              <label htmlFor="bd-photo" className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">Portrait Photo (Optional)</label>
-              <label htmlFor="bd-photo" className="min-h-[44px] px-3.5 py-2 rounded-xl border border-dashed border-maroon/25 bg-white text-xs text-maroon-deep font-semibold flex items-center gap-2 cursor-pointer">
+              <label htmlFor="bd-photo" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">Portrait Photo (Auto-Resized JPEG)</label>
+              <label htmlFor="bd-photo" className="min-h-[42px] px-3.5 py-2 rounded-xl border border-dashed border-maroon/25 bg-white text-xs text-maroon-deep font-semibold flex items-center gap-2 cursor-pointer">
                 <Upload className="w-4 h-4 text-gold-dark" /> Choose portrait from device
-                <input id="bd-photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhotoFile} className="hidden" />
+                <input id="bd-photo" type="file" accept="image/jpeg,image/png,image/webp,.heic,.heif" onChange={handlePhotoFile} className="hidden" />
               </label>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
               <button
                 type="button"
                 onClick={() => {
@@ -168,7 +393,7 @@ export function BiodataMakerClient() {
                 }}
                 className="min-h-[46px] py-3 px-4 rounded-xl bg-maroon-deep text-ivory font-bold text-xs flex items-center justify-center gap-2 hover:bg-maroon transition-colors"
               >
-                <Printer className="w-4 h-4 text-gold-soft" /> Save / Print PDF
+                <Printer className="w-4 h-4 text-gold-soft" /> Save / Print A4 PDF
               </button>
               <button
                 type="button"
@@ -180,49 +405,82 @@ export function BiodataMakerClient() {
             </div>
           </div>
 
-          <div className={`lg:col-span-7 border-4 border-double rounded-3xl p-8 sm:p-12 shadow-lift space-y-6 ${activeTheme.shell}`}>
-            {invocation && <div className="font-dev text-center text-base font-bold text-gold-dark">{invocation}</div>}
-            <div className={`text-center border-b pb-5 ${activeTheme.divider}`}>
-              {photoPreview ? (
-                <Image
-                  src={photoPreview}
-                  alt={fullName}
-                  width={96}
-                  height={96}
-                  unoptimized
-                  className="w-24 h-24 rounded-full object-cover object-top border-2 border-gold mx-auto mb-3 shadow-sm"
-                />
-              ) : (
-                <div className="w-16 h-16 rounded-full bg-maroon-deep border-2 border-gold mx-auto mb-3 flex items-center justify-center font-serif text-2xl font-bold text-gold-soft">
-                  {(fullName.trim()[0] ?? "J").toUpperCase()}
-                </div>
-              )}
-              <h2 className={`font-serif text-3xl sm:text-4xl font-bold ${activeTheme.accent}`}>
-                {fullName || "Your Name"}
-              </h2>
-              <div className="text-xs uppercase tracking-[0.22em] text-gold-dark mt-1 inline-flex items-center gap-1.5">
-                <SacredWeddingRingsEmblem size={18} /> Marriage Biodata
-              </div>
-            </div>
-            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-              {[
-                ["Date of Birth", dob],
-                ["Height", height],
-                ["Community & Gotra", community],
-                ["Education", education],
-                ["Profession", occupation],
-                ["Family Background", father],
-                ["Contact Privacy", contact],
-              ].map(([k, v]) => (
-                <div key={k} className={`border-b pb-2.5 ${activeTheme.divider}`}>
-                  <dt className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">{k}</dt>
-                  <dd className="font-medium mt-0.5">{v || "—"}</dd>
-                </div>
-              ))}
-            </dl>
-            <div className="pt-4 text-center text-[11px] text-ink-muted">
-              Prepared cleanly with JustShadi · Bhagyodya Matrimonial &amp; Astrology Centre (Est. 2005)
-            </div>
+          {/* Printable Multi-Page Letterhead Preview */}
+          <div className="lg:col-span-7">
+            <table className="w-full border-collapse">
+              <thead className="hidden print:table-header-group">
+                <tr>
+                  <td className="pb-3 border-b border-gold/50">
+                    <div className="flex items-center justify-between text-[11px] text-maroon-deep">
+                      <span className="font-serif font-bold text-sm">JustShadi · Bhagyodya Matrimonial House</span>
+                      <span>Est. 2005 · Sector 9, Rohini, New Delhi</span>
+                    </div>
+                  </td>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>
+                    <div className={`border-4 border-double rounded-3xl p-6 sm:p-10 shadow-lift space-y-6 ${activeTheme.shell}`}>
+                      {fields.invocation && (
+                        <div className="font-dev text-center text-base font-bold text-gold-dark">{fields.invocation}</div>
+                      )}
+                      <div className={`text-center border-b pb-5 ${activeTheme.divider}`}>
+                        {photoPreview ? (
+                          <Image
+                            src={photoPreview}
+                            alt={fields.fullName}
+                            width={104}
+                            height={104}
+                            unoptimized
+                            className="w-24 h-24 rounded-2xl object-cover object-top border-2 border-gold mx-auto mb-3 shadow-sm"
+                          />
+                        ) : null}
+                        <h2 className={`font-serif text-3xl sm:text-4xl font-bold ${activeTheme.accent}`}>
+                          {fields.fullName || "Your Name"}
+                        </h2>
+                        <div className="text-xs uppercase tracking-[0.22em] text-gold-dark mt-1 inline-flex items-center gap-1.5">
+                          <SacredWeddingRingsEmblem size={18} /> Marriage Biodata
+                        </div>
+                      </div>
+
+                      <div className="space-y-5">
+                        {sections.map((sec) => {
+                          const visible = sec.pairs.filter(([, v]) => v.trim() !== "");
+                          if (!visible.length) return null;
+                          return (
+                            <div key={sec.title} className="space-y-2.5">
+                              <h3 className={`font-serif text-base font-bold border-b pb-1 ${activeTheme.accent} ${activeTheme.divider}`}>
+                                {sec.title}
+                              </h3>
+                              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-xs sm:text-sm">
+                                {visible.map(([k, v]) => (
+                                  <div key={k}>
+                                    <dt className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">{k}</dt>
+                                    <dd className="font-medium mt-0.5 text-ink">{v}</dd>
+                                  </div>
+                                ))}
+                              </dl>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <div className="pt-2 text-center text-[11px] text-ink-muted">
+                        Prepared cleanly with JustShadi · Bhagyodya Matrimonial &amp; Astrology Centre (justshadi.in)
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+              <tfoot className="hidden print:table-footer-group">
+                <tr>
+                  <td className="pt-3 border-t border-gold/40 text-center text-[10px] text-ink-muted">
+                    JustShadi · 011-41424098 · Family Privacy Protected Biodata Sheet
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
           </div>
         </div>
       </div>

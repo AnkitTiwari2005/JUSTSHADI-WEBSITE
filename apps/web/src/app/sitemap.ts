@@ -14,6 +14,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: "/matrimony", priority: 0.9, changeFrequency: "weekly" },
     { path: "/membership", priority: 0.9, changeFrequency: "weekly" },
     { path: "/services", priority: 0.85, changeFrequency: "weekly" },
+    { path: "/tools", priority: 0.9, changeFrequency: "weekly" },
     { path: "/kundli-matching", priority: 0.9, changeFrequency: "monthly" },
     { path: "/free-kundli", priority: 0.85, changeFrequency: "monthly" },
     { path: "/manglik-dosha", priority: 0.85, changeFrequency: "monthly" },

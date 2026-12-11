@@ -12,6 +12,7 @@ import {
 } from "@justshadi/kundli";
 import { KundliLocationField, type KundliGeoValue } from "@/components/KundliLocationField";
 import { KundliPrintLetterhead } from "@/components/KundliPrintLetterhead";
+import { ToolsQuickSwitch } from "@/components/ToolsQuickSwitch";
 import { VedicChartCard } from "@/components/VedicChartCard";
 
 export function ManglikDoshaClient() {
@@ -63,6 +64,8 @@ export function ManglikDoshaClient() {
         ayanamsa={ayanamsa}
         rahuMode={rahuMode}
       />
+
+      <ToolsQuickSwitch currentPath="/manglik-dosha" />
 
       {/* Editorial Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 no-print">

@@ -15,6 +15,29 @@ export const metadata: Metadata = {
   },
 };
 
+const MEMBERSHIP_FAQS = [
+  {
+    q: "Which payment methods do you accept?",
+    a: "All major UPI apps, Visa/Mastercard/RuPay debit and credit cards, net banking via Razorpay, or direct UPI/cash payment at our Sector 9 Rohini office desk.",
+  },
+  {
+    q: "Do plans auto-renew automatically without notice?",
+    a: "No. Plans never auto-renew silently unless you explicitly opt in—your family retains complete billing control.",
+  },
+  {
+    q: "Can I upgrade mid-cycle and receive a GST invoice?",
+    a: "Yes. Unused balance is adjusted on upgrades, and every paid order automatically generates a downloadable 18% GST tax invoice inside your Member Portal.",
+  },
+  {
+    q: "What is JustShadi's Promotional Free Mode?",
+    a: "When the master Free Mode is active, verified members can send interests and chat without checkout gates; switch toggles dynamically without locking existing conversations.",
+  },
+  {
+    q: "What is your refund policy?",
+    a: "Unactivated membership purchases or duplicate billing errors are reviewed within 7 days cleanly under our published Refund Policy.",
+  },
+];
+
 export default function MembershipPage() {
   const offerCatalog = {
     "@context": "https://schema.org",
@@ -30,10 +53,21 @@ export default function MembershipPage() {
     })),
   };
 
+  const faqSchema = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: MEMBERSHIP_FAQS.map((f) => ({
+      "@type": "Question",
+      name: f.q,
+      acceptedAnswer: { "@type": "Answer", text: f.a },
+    })),
+  };
+
   return (
     <>
       <JsonLd data={offerCatalog} />
-      <MembershipClient />
+      <JsonLd data={faqSchema} />
+      <MembershipClient faqs={MEMBERSHIP_FAQS} />
     </>
   );
 }

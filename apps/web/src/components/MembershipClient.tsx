@@ -25,7 +25,11 @@ function CellBadge({ val }: { val: boolean | string }) {
   return <span className="font-semibold text-maroon-deep">{val}</span>;
 }
 
-export function MembershipClient() {
+export function MembershipClient({
+  faqs = [],
+}: {
+  faqs?: { q: string; a: string }[];
+}) {
   const [annual, setAnnual] = useState(false);
   const [pricingMode, setPricingMode] = useState<"FREE_PROMO" | "PAID_ACTIVE">("FREE_PROMO");
 
@@ -227,6 +231,25 @@ export function MembershipClient() {
             </table>
           </div>
         </section>
+
+        {faqs.length > 0 && (
+          <section className="bg-cream border border-gold/35 rounded-3xl p-6 sm:p-8 shadow-card space-y-4">
+            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-maroon-deep">
+              Membership, Billing &amp; GST FAQ
+            </h2>
+            <div className="divide-y divide-maroon/10">
+              {faqs.map((item) => (
+                <details key={item.q} className="group py-3.5">
+                  <summary className="cursor-pointer font-semibold text-sm text-maroon-deep flex items-center justify-between gap-4 list-none">
+                    <span>{item.q}</span>
+                    <span className="text-gold-dark text-lg leading-none group-open:rotate-45 transition-transform">+</span>
+                  </summary>
+                  <p className="mt-2 text-xs sm:text-sm text-ink-muted leading-relaxed">{item.a}</p>
+                </details>
+              ))}
+            </div>
+          </section>
+        )}
 
         <div className="bg-maroon-deep jali text-ivory border border-gold/40 rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5 shadow-card mb-6">
           <div className="flex items-start sm:items-center gap-4">

@@ -70,12 +70,12 @@ function labelManglik(status: string | null | undefined): string {
 
 function parseIncomeRank(bracket: string | null | undefined): number | null {
   if (!bracket) return null;
-  const b = bracket.toLowerCase();
+  const b = bracket.toLowerCase().replace(/[-–_]+/g, "_");
   if (b.includes("50") || b.includes("cr") || b.includes("1_crore") || b.includes("high")) return 9;
-  if (b.includes("30") || b.includes("25_50")) return 8;
-  if (b.includes("18") || b.includes("20") || b.includes("15_25")) return 7;
-  if (b.includes("10_15") || b.includes("12")) return 6;
-  if (b.includes("6_10") || b.includes("8")) return 5;
+  if (b.includes("30") || b.includes("25_50") || b.includes("35") || b.includes("40")) return 8;
+  if (b.includes("18") || b.includes("20") || b.includes("15_25") || b.includes("22")) return 7;
+  if (b.includes("10_15") || b.includes("12") || b.includes("15 lpa")) return 6;
+  if (b.includes("6_10") || b.includes("8") || b.includes("10 lpa")) return 5;
   if (b.includes("3_6") || b.includes("5")) return 4;
   return 6;
 }
@@ -185,13 +185,31 @@ export interface ScoredProfileWithExtras extends PublicProfileCardDTO {
   photoAccessGranted?: boolean;
 }
 
+function applyDemoIncomeOptions(
+  list: ScoredProfileWithExtras[],
+  minIncomeRank?: number,
+  sortByIncome?: boolean
+): ScoredProfileWithExtras[] {
+  const filtered = minIncomeRank
+    ? list.filter((p) => (p.raw.incomeRank ?? 0) >= minIncomeRank)
+    : list;
+  if (!sortByIncome) return filtered;
+  return [...filtered].sort((a, b) => (b.raw.incomeRank ?? 0) - (a.raw.incomeRank ?? 0));
+}
+
 export async function getDirectoryProfiles(options?: {
   viewerUserId?: string | null;
   seekerGenderView?: "bride" | "groom";
   excludeSwiped?: boolean;
+  minIncomeRank?: number;
+  sortByIncome?: boolean;
 }): Promise<ScoredProfileWithExtras[]> {
   if (!hasDatabase()) {
-    return getScoredDemoProfiles(options?.seekerGenderView);
+    return applyDemoIncomeOptions(
+      getScoredDemoProfiles(options?.seekerGenderView),
+      options?.minIncomeRank,
+      options?.sortByIncome
+    );
   }
 
   try {
@@ -288,7 +306,11 @@ export async function getDirectoryProfiles(options?: {
       );
 
     if (rows.length === 0) {
-      return getScoredDemoProfiles(options?.seekerGenderView);
+      return applyDemoIncomeOptions(
+        getScoredDemoProfiles(options?.seekerGenderView),
+        options?.minIncomeRank,
+        options?.sortByIncome
+      );
     }
 
     const targetIds = rows.map((r) => r.profile.userId);
@@ -335,6 +357,7 @@ export async function getDirectoryProfiles(options?: {
     }
 
     const cards: ScoredProfileWithExtras[] = [];
+    const serverIncomeRanks = new Map<string, number>();
 
     for (const { user, profile } of rows) {
       if (viewerId && user.id === viewerId) continue;
@@ -365,6 +388,9 @@ export async function getDirectoryProfiles(options?: {
       }
 
       const raw = dbProfileToMatchMember(profile, user.lastLoginAt);
+      const rawIncomeRank = raw.incomeRank ?? 0;
+      if (options?.minIncomeRank && rawIncomeRank < options.minIncomeRank) continue;
+      serverIncomeRanks.set(user.id, rawIncomeRank);
       const effectivePrefs =
         options?.seekerGenderView || viewerId
           ? { ...seekerPrefs, preferredGender: options?.seekerGenderView === "bride" ? ("groom" as const) : viewerId ? seekerPrefs.preferredGender : profile.gender }
@@ -437,9 +463,17 @@ export async function getDirectoryProfiles(options?: {
       });
     }
 
+    if (options?.sortByIncome) {
+      cards.sort((a, b) => (serverIncomeRanks.get(b.userId) ?? 0) - (serverIncomeRanks.get(a.userId) ?? 0));
+    }
+
     return cards;
   } catch {
-    return getScoredDemoProfiles(options?.seekerGenderView);
+    return applyDemoIncomeOptions(
+      getScoredDemoProfiles(options?.seekerGenderView),
+      options?.minIncomeRank,
+      options?.sortByIncome
+    );
   }
 }
 

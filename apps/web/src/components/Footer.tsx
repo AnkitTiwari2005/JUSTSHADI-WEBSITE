@@ -207,6 +207,7 @@ export function Footer() {
               <li><Link href="/search" className="hover:text-gold-soft">Search Profiles</Link></li>
               <li><Link href="/app/swipe" className="hover:text-gold-soft">Swipe Discovery</Link></li>
               <li><Link href="/matrimony" className="hover:text-gold-soft">86 Directory Portals</Link></li>
+              <li><Link href="/tools" className="hover:text-gold-soft">All Kundli &amp; Tools</Link></li>
               <li><Link href="/kundli-matching" className="hover:text-gold-soft">36-Guna Kundli Match</Link></li>
               <li><Link href="/free-kundli" className="hover:text-gold-soft">Free Janam Kundli</Link></li>
               <li><Link href="/manglik-dosha" className="hover:text-gold-soft">Manglik Dosha Check</Link></li>

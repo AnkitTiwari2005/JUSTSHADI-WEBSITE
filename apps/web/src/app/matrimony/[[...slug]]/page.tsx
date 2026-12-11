@@ -96,9 +96,39 @@ export default async function MatrimonyDirectoryPage({ params }: { params: Param
     ],
   };
 
+  const faqs = [
+    {
+      q: `How are ${dir.label} profiles verified on JustShadi?`,
+      a: `Every member inside ${dir.label} verifies their Indian mobile via OTP and submits government ID documents checked by our Rohini desk before receiving the Blue-Shield badge.`,
+    },
+    {
+      q: `Can I exclude my Own and Maternal Gotra when searching ${dir.label}?`,
+      a: `Yes. JustShadi's 6-Matrix Match Engine enforces Own Gotra and Maternal Gotra exclusion cleanly across both Search filters and the Swipe Deck.`,
+    },
+    {
+      q: `Can families check 36-Guna Kundli and co-manage accounts together?`,
+      a: `Yes. Parents can link via Family Mode with their own login and run unlimited unlocked 36-Guna Ashtakoot, 10-Porutham, and Manglik checks on any ${dir.label} match.`,
+    },
+    {
+      q: `Are surnames, photos, and mobile numbers kept private?`,
+      a: `All portrait uploads are stripped of EXIF GPS data, watermarked, and masked alongside surnames, employers, and phone numbers until mutual interest consent.`,
+    },
+  ];
+
+  const faqSchema = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((f) => ({
+      "@type": "Question",
+      name: f.q,
+      acceptedAnswer: { "@type": "Answer", text: f.a },
+    })),
+  };
+
   return (
     <div className="py-10 sm:py-14 bg-ivory min-h-[82vh]">
       <JsonLd data={breadcrumbLd} />
+      <JsonLd data={faqSchema} />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-10">
         {/* Editorial Directory Banner */}
         <div className="bg-maroon-deep jali text-ivory rounded-3xl p-8 sm:p-10 space-y-5 shadow-lift">
@@ -159,6 +189,32 @@ export default async function MatrimonyDirectoryPage({ params }: { params: Param
               ))}
             </div>
           )}
+        </section>
+
+        {/* Directory FAQ Accordion */}
+        <section className="bg-cream border border-gold/35 rounded-3xl p-6 sm:p-8 shadow-card space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h2 className="font-serif text-2xl font-bold text-maroon-deep">
+              Frequently Asked About {dir.label}
+            </h2>
+            <Link
+              href="/contact"
+              className="text-xs font-bold text-gold-dark underline hover:text-maroon-deep"
+            >
+              Get {dir.label} matches by phone →
+            </Link>
+          </div>
+          <div className="divide-y divide-maroon/10">
+            {faqs.map((item) => (
+              <details key={item.q} className="group py-3">
+                <summary className="cursor-pointer font-semibold text-sm text-maroon-deep flex items-center justify-between gap-4 list-none">
+                  <span>{item.q}</span>
+                  <span className="text-gold-dark text-lg leading-none group-open:rotate-45 transition-transform">+</span>
+                </summary>
+                <p className="mt-2 text-xs sm:text-sm text-ink-muted leading-relaxed">{item.a}</p>
+              </details>
+            ))}
+          </div>
         </section>
 
         {/* Cross-Navigation Directory Matrix */}
