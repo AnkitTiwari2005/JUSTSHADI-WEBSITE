@@ -216,29 +216,54 @@ export function BrandSignatureEffects() {
     return () => mo.disconnect();
   }, [pathname]);
 
+  // Effect I (Part A): Sync active step data attribute without restarting listeners/timers
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const cards = Array.from(document.querySelectorAll<HTMLElement>("[data-fx-step-idx]"));
+    if (cards.length === 0) return;
+    const activeIdx = stepFocus % cards.length;
+    cards.forEach((c, i) => {
+      c.dataset.fxStepActive = i === activeIdx ? "1" : "0";
+    });
+  }, [pathname, stepFocus, stepsEpoch]);
+
+  // Effect I (Part B): Bind hover/focus/mobile-scroll & idle cadence once per route mount
   useEffect(() => {
     if (typeof window === "undefined") return;
     const cards = Array.from(document.querySelectorAll<HTMLElement>("[data-fx-step-idx]"));
     if (cards.length === 0) return;
 
-    cards.forEach((c, i) => {
-      c.dataset.fxStepActive = i === stepFocus % cards.length ? "1" : "0";
-    });
-
+    let pausedByHover = false;
     const cleanups: Array<() => void> = [];
+
     cards.forEach((card, idx) => {
-      const onEnter = () => setStepFocus(idx);
+      const onEnter = () => {
+        pausedByHover = true;
+        setStepFocus(idx);
+      };
+      const onLeave = () => {
+        pausedByHover = false;
+      };
+      const onFocus = () => setStepFocus(idx);
       card.addEventListener("mouseenter", onEnter);
-      card.addEventListener("focusin", onEnter);
+      card.addEventListener("mouseleave", onLeave);
+      card.addEventListener("focusin", onFocus);
       cleanups.push(() => {
         card.removeEventListener("mouseenter", onEnter);
-        card.removeEventListener("focusin", onEnter);
+        card.removeEventListener("mouseleave", onLeave);
+        card.removeEventListener("focusin", onFocus);
       });
     });
 
     if (typeof IntersectionObserver !== "undefined") {
       const io = new IntersectionObserver(
         (entries) => {
+          if (pausedByHover || cards.length < 2) return;
+          // Only drive step focus from scroll on stacked mobile layout where cards sit vertically
+          const isStackedVertical =
+            Math.abs(cards[0]!.getBoundingClientRect().top - cards[1]!.getBoundingClientRect().top) > 40;
+          if (!isStackedVertical) return;
+
           const topVisible = entries
             .filter((en) => en.isIntersecting)
             .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
@@ -247,7 +272,7 @@ export function BrandSignatureEffects() {
             if (!Number.isNaN(idxAttr)) setStepFocus(idxAttr);
           }
         },
-        { threshold: [0.45, 0.75] }
+        { threshold: [0.55, 0.8], rootMargin: "-20% 0px -20% 0px" }
       );
       cards.forEach((c) => io.observe(c));
       cleanups.push(() => io.disconnect());
@@ -256,8 +281,10 @@ export function BrandSignatureEffects() {
     const timer = reducedMotion
       ? undefined
       : window.setInterval(() => {
-          setStepFocus((s) => (s + 1) % cards.length);
-        }, 2800);
+          if (!pausedByHover) {
+            setStepFocus((s) => (s + 1) % cards.length);
+          }
+        }, 2600);
 
     return () => {
       if (timer) window.clearInterval(timer);
@@ -266,7 +293,7 @@ export function BrandSignatureEffects() {
         delete c.dataset.fxStepActive;
       });
     };
-  }, [pathname, stepFocus, stepsEpoch, reducedMotion]);
+  }, [pathname, stepsEpoch, reducedMotion]);
 
   // Effect K: Resolve active View Transition once Next.js App Router commits the new pathname
   useEffect(() => {
