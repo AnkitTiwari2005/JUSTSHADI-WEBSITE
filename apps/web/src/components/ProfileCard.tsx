@@ -68,10 +68,10 @@ export function ProfileCard({
                 if (onToggleShortlist) onToggleShortlist(profile.userId);
                 else shortlistCtx.toggleProfile(profile);
               }}
-              className={`active:scale-90 transition-all duration-200 absolute top-2.5 right-2.5 w-10 h-10 rounded-full border backdrop-blur-md flex items-center justify-center ${
+              className={`active:scale-90 transition-all duration-200 absolute top-2.5 right-2.5 w-10 h-10 rounded-full border flex items-center justify-center ${
                 fav
                   ? "bg-gold text-maroon-deep border-gold shadow-gold"
-                  : "bg-maroon-deep/65 border-ivory/35 text-ivory hover:border-gold"
+                  : "bg-maroon-deep/80 border-ivory/35 text-ivory hover:border-gold"
               }`}
             >
               <Heart className={`w-4 h-4 ${fav ? "fill-current" : ""}`} />

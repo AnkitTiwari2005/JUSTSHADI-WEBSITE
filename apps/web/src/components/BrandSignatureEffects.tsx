@@ -168,7 +168,7 @@ export function BrandSignatureEffects() {
     return () => window.removeEventListener("justshadi:celebrate", onCelebrate);
   }, [triggerLotusBurst]);
 
-  // Effect E + J: Desktop pointer coordinates for metallic card rim glint & cursor halo
+  // Effect J: Desktop pointer coordinates for brass cursor halo
   useEffect(() => {
     if (typeof window === "undefined") return;
 
@@ -183,12 +183,6 @@ export function BrandSignatureEffects() {
         setHaloVisible(true);
         const target = e.target as HTMLElement | null;
         setHaloHot(Boolean(target?.closest("a, button, summary, [role='button']")));
-      }
-      const card = (e.target as HTMLElement | null)?.closest(".rounded-3xl, .rounded-2xl") as HTMLElement | null;
-      if (card) {
-        const r = card.getBoundingClientRect();
-        card.style.setProperty("--fx-mx", `${((e.clientX - r.left) / Math.max(1, r.width)) * 100}%`);
-        card.style.setProperty("--fx-my", `${((e.clientY - r.top) / Math.max(1, r.height)) * 100}%`);
       }
     }
 

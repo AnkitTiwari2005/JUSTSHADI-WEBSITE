@@ -378,36 +378,18 @@ dialog::backdrop {
   }
 }
 
-/* Effect E: Pointer-Reactive Directional Conic Metallic Rim Glint */
+/* Effect E: Metallic Gold Rim Glow (seam-free across fractional browser zoom & 3D tilt) */
 .rounded-3xl:not(.sticky):not(.fixed):not(.absolute):not([role="dialog"]),
 .rounded-2xl:not(.sticky):not(.fixed):not(.absolute):not([role="dialog"]) {
-  position: relative;
   transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
-.rounded-3xl:not(.sticky):not(.fixed):not(.absolute):not([role="dialog"])::after,
-.rounded-2xl:not(.sticky):not(.fixed):not(.absolute):not([role="dialog"])::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1.5px;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.28s ease;
-  background: radial-gradient(
-    240px circle at var(--fx-mx, 50%) var(--fx-my, 50%),
-    rgba(231, 201, 131, 0.95),
-    rgba(200, 150, 62, 0.52) 45%,
-    transparent 76%
-  );
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  z-index: 4;
-}
-.rounded-3xl:not(.sticky):not(.fixed):not(.absolute):not([role="dialog"]):hover::after,
-.rounded-2xl:not(.sticky):not(.fixed):not(.absolute):not([role="dialog"]):hover::after {
-  opacity: 1;
+.rounded-3xl:not(.sticky):not(.fixed):not(.absolute):not([role="dialog"]):hover,
+.rounded-2xl:not(.sticky):not(.fixed):not(.absolute):not([role="dialog"]):hover {
+  border-color: rgba(200, 150, 62, 0.72);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 248, 224, 0.85),
+    0 0 0 1px rgba(231, 201, 131, 0.35),
+    0 14px 30px -12px rgba(45, 8, 18, 0.14);
 }
 
 /* Effect I: Interactive Scrollytelling Step Spotlight (Steps 01..03) */

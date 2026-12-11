@@ -65,7 +65,7 @@ export function ProtectedPortrait({
       {showCornerSeal && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-2.5 left-2.5 z-10 px-2 py-0.5 rounded-md bg-maroon-deep/55 backdrop-blur-[2px] border border-gold/30 text-[9px] font-bold uppercase tracking-[0.16em] text-ivory/90 shadow-xs"
+          className="pointer-events-none absolute top-2.5 left-2.5 z-10 px-2 py-0.5 rounded-md bg-maroon-deep/75 border border-gold/30 text-[9px] font-bold uppercase tracking-[0.16em] text-ivory/90 shadow-xs"
         >
           JustShadi · Protected
         </span>

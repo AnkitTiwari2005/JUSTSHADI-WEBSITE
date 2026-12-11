@@ -178,7 +178,15 @@ export function TiltedCard({
 
   return (
     <motion.div
-      style={{ rotateX, rotateY, transformPerspective: 1000 }}
+      style={{
+        rotateX,
+        rotateY,
+        transformPerspective: 1000,
+        backfaceVisibility: "hidden",
+        isolation: "isolate",
+        outline: "1px solid transparent",
+        willChange: "transform",
+      }}
       onPointerMove={(e) => {
         if (e.pointerType !== "mouse") return;
         const rect = e.currentTarget.getBoundingClientRect();
