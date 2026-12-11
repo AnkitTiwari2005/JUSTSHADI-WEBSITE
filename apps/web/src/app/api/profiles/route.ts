@@ -62,6 +62,8 @@ export async function GET(req: Request) {
     seekerGenderView: g === "groom" ? "bride" : g === "bride" ? "groom" : undefined,
     minIncomeRank: incomeMin > 0 ? incomeMin : undefined,
     sortByIncome: sort === "income_desc",
+    excludeOwnGotra: excludeOwnGotra && gotra ? gotra : undefined,
+    excludeMaternalGotra: excludeMaternalGotra && gotra ? gotra : undefined,
   });
 
   const canonicalComm = comm ? (COMMUNITY_CANONICAL_MAP[comm] ?? comm) : "";
@@ -89,9 +91,7 @@ export async function GET(req: Request) {
       if (motherTongue && (p.raw.motherTongue ?? "").toLowerCase() !== motherTongue) return false;
       if (nriCountry && p.raw.countryCode.toUpperCase() !== nriCountry) return false;
       if (verifiedOnly && !p.blueShieldVerified) return false;
-      if (withPhotoOnly && (!p.photoUrl || p.photoUrl.includes("placeholder"))) return false;
-      if (excludeOwnGotra && gotra && ctx && p.ownGotra.toLowerCase() === gotra) return false;
-      if (excludeMaternalGotra && gotra && ctx && p.maternalGotra.toLowerCase() === gotra) return false;
+      if (withPhotoOnly && (!p.photoUrl || p.photoUrl.includes("placeholder") || p.photoAccessGranted === false)) return false;
       if (manglikOnly && p.raw.manglikStatus === "non_manglik") return false;
       if (q) {
         const hay = `${p.displayName} ${p.cityLabel} ${p.communityLabel} ${p.educationLabel} ${p.professionLabel}`.toLowerCase();

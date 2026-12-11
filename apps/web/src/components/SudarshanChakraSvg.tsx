@@ -84,10 +84,10 @@ export function SudarshanChakraSvg({
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+      <div className="grid grid-cols-1 lg:grid-cols-12 print:grid-cols-12 gap-6 print:gap-3 items-center print:items-start">
         {/* Left: Concentric Bespoke Interactive Dial */}
-        <div className="lg:col-span-7 flex flex-col items-center">
-          <div className="w-full max-w-[440px]">
+        <div className="lg:col-span-7 print:col-span-6 flex flex-col items-center">
+          <div className="w-full max-w-[440px] print:max-w-[320px]">
             <svg
               viewBox="0 0 500 500"
               role="img"
@@ -322,8 +322,8 @@ export function SudarshanChakraSvg({
         </div>
 
         {/* Right: Sector Triple-Ring Inspector & Marriage Highlights */}
-        <div className="lg:col-span-5 space-y-4">
-          <div className="rounded-3xl bg-cream border border-gold/40 p-5 sm:p-6 shadow-card space-y-4">
+        <div className="lg:col-span-5 print:col-span-6 space-y-4 print:space-y-2.5">
+          <div className="rounded-3xl print:rounded-xl bg-cream print:bg-white border border-gold/40 p-5 sm:p-6 print:p-3 shadow-card space-y-4 print:space-y-2">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-widest text-gold-dark">
@@ -380,14 +380,14 @@ export function SudarshanChakraSvg({
               ))}
             </div>
 
-            <p className="text-[11px] text-ink-muted">
+            <p className="text-[11px] text-ink-muted no-print">
               {lang === "hi"
                 ? "किसी भी भाव H1–H12 पर क्लिक करें ताकि लग्न, चंद्र और सूर्य से समान भाव की तुलना देख सकें।"
                 : "Click any sector H1–H12 on the wheel to compare Lagna, Chandra, and Surya perspectives simultaneously."}
             </p>
           </div>
 
-          <div className="rounded-3xl bg-ivory-deep/75 border border-gold/30 p-5 space-y-2.5">
+          <div className="rounded-3xl print:rounded-xl bg-ivory-deep/75 print:bg-[#FAF6EF] border border-gold/30 p-5 print:p-3 space-y-2.5 print:space-y-1.5">
             <h4 className="font-serif text-base font-bold text-maroon-deep">
               {lang === "hi" ? "सुदर्शन चक्र वैवाहिक व भाग्य निष्कर्ष" : "Sudarshan Marriage & Destiny Reading"}
             </h4>

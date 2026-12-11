@@ -11,7 +11,7 @@ import {
   type RahuNodeMode,
 } from "@justshadi/kundli";
 import { KundliLocationField, type KundliGeoValue } from "@/components/KundliLocationField";
-import { KundliPrintLetterhead } from "@/components/KundliPrintLetterhead";
+import { KundliPrintShell } from "@/components/KundliPrintLetterhead";
 import { ToolsQuickSwitch } from "@/components/ToolsQuickSwitch";
 import { VedicChartCard } from "@/components/VedicChartCard";
 
@@ -57,15 +57,10 @@ export function ManglikDoshaClient() {
   const marsGochar = report?.personalGochar.rows[2];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
-      <KundliPrintLetterhead
-        reportTitle={lang === "hi" ? `मांगलिक दोष व परिहार रिपोर्ट — ${name}` : `Manglik Dosha & Parashari Review — ${name}`}
-        lang={lang}
-        ayanamsa={ayanamsa}
-        rahuMode={rahuMode}
-      />
-
-      <ToolsQuickSwitch currentPath="/manglik-dosha" />
+    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 print:py-0 print:px-0 space-y-8 print:space-y-4">
+      <div className="no-print">
+        <ToolsQuickSwitch currentPath="/manglik-dosha" />
+      </div>
 
       {/* Editorial Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 no-print">
@@ -203,10 +198,15 @@ export function ManglikDoshaClient() {
         {computed.error && <p className="text-xs font-semibold text-rose-700">{computed.error}</p>}
       </div>
 
-      {/* Results Grid */}
+      {/* Results Grid (Locks crisp 1-Page Side-by-Side A4 Print) */}
       {report && m && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-5">
+        <KundliPrintShell
+          reportTitle={`${lang === "hi" ? "मांगलिक दोष एवं परिहार विश्लेषण" : "Manglik Dosha & Exception Analysis"} — ${report.name}`}
+          lang={lang}
+          ayanamsa={ayanamsa}
+        >
+        <div className="grid grid-cols-1 lg:grid-cols-12 print:grid-cols-12 gap-6 print:gap-4 items-start print-avoid">
+          <div className="lg:col-span-5 print:col-span-5">
             <VedicChartCard
               title={`${report.name} — ${lang === "hi" ? "मंगल (कुज) भाव चक्र" : "Kuja Placement Chart"}`}
               subtitle={lang === "hi" ? "गुलाबी चिन्हित भाव = 1, 2, 4, 7, 8, 12" : "Tinted zones highlight Kuja Bhavas (1, 2, 4, 7, 8, 12)"}
@@ -219,7 +219,7 @@ export function ManglikDoshaClient() {
             />
           </div>
 
-          <div className="lg:col-span-7 space-y-5">
+          <div className="lg:col-span-7 print:col-span-7 space-y-5 print:space-y-3">
             {/* Primary Status Card */}
             <div
               className={`rounded-3xl border p-6 space-y-4 ${
@@ -341,6 +341,7 @@ export function ManglikDoshaClient() {
             </div>
           </div>
         </div>
+        </KundliPrintShell>
       )}
     </div>
   );

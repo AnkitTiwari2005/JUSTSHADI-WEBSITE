@@ -304,21 +304,21 @@ export default async function HomePage() {
               {
                 num: "01" as const,
                 title: "Register in 45 Seconds",
-                img: "/images/step-01-graphic.jpg",
+                img: "/images/step-01-graphic.webp",
                 alt: "Heirloom cream marriage ledger with burgundy fountain pen and antique gold chronometer on warm ivory",
                 body: "Start with 7 core details instead of an exhausting 50-field form. Deeper details open only when you use Kundli, Gotra, or verified chat.",
               },
               {
                 num: "02" as const,
                 title: "Verify & Filter Automatically",
-                img: "/images/step-02-graphic.jpg",
+                img: "/images/step-02-graphic.webp",
                 alt: "Faceted royal sapphire-blue Blue-Shield crest beside interlocking matte gold Gotra rings on warm ivory",
                 body: "Confirm your mobile via OTP and encrypted ID. Set Own/Maternal Gotra rules, physical preferences, and diet boundaries in one step.",
               },
               {
                 num: "03" as const,
                 title: "Match, Co-Manage & Meet",
-                img: "/images/step-03-graphic.jpg",
+                img: "/images/step-03-graphic.webp",
                 alt: "North-Indian geometric Kundli chart plaque beside sculpted gold wedding bands and carved jali arch on warm ivory",
                 body: "Swipe or filter across 6 matrices, inspect 36-Guna Ashtakoot scores in Hindi or English, and involve parents cleanly via Family Mode.",
               },
@@ -431,7 +431,7 @@ export default async function HomePage() {
             />
             <div className="relative z-10 lg:col-span-5 aspect-[4/3] rounded-2xl overflow-hidden border border-gold/35">
               <Image
-                src="/images/vedic-kundli-brass.jpg"
+                src="/images/vedic-kundli-brass.webp"
                 alt="Traditional brass Vedic astrolabe, handmade parchment horoscope scroll, and diya"
                 fill
                 sizes="(max-width: 1024px) 92vw, 480px"
@@ -518,7 +518,7 @@ export default async function HomePage() {
               </h2>
               <div className="relative aspect-[4/3] rounded-3xl overflow-hidden border border-gold/40 shadow-card">
                 <Image
-                  src="/images/concierge-family.jpg"
+                  src="/images/concierge-family.webp"
                   alt="Warm Indian family discussing matches over tea in a sunlit living room"
                   fill
                   sizes="(max-width: 1024px) 92vw, 480px"
@@ -639,7 +639,7 @@ export default async function HomePage() {
           <RevealInView className="bg-cream border border-gold/40 rounded-3xl p-6 sm:p-10 shadow-card grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-6 relative aspect-[16/10] rounded-2xl overflow-hidden border border-gold/45 shadow-sm">
               <Image
-                src="/images/story-haveli-couple.jpg"
+                src="/images/story-haveli-couple.webp"
                 alt="Happy newlywed Indian couple in silk attire laughing beneath carved Rajasthani sandstone arches"
                 fill
                 sizes="(max-width: 1024px) 92vw, 560px"

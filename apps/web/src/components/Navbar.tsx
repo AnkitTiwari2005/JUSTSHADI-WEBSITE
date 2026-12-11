@@ -89,7 +89,7 @@ export function BrandLogoMark({ size = 38 }: { size?: number }) {
       className="inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[11px] border border-gold/70 bg-[#2D0812] shadow-xs transition-transform duration-300 group-hover:scale-[1.04]"
     >
       <img
-        src="/images/justshadi-logo.png"
+        src="/images/justshadi-logo.webp"
         alt=""
         width={size}
         height={size}
@@ -200,7 +200,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
   return (
     <>
       {/* Top Heritage Utility Strip */}
-      <div className="bg-maroon-deep text-ivory/90 text-xs border-b border-gold/25">
+      <div className="no-print print:hidden bg-maroon-deep text-ivory/90 text-xs border-b border-gold/25">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-1.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 truncate">
             <ShieldCheck className="w-3.5 h-3.5 text-gold shrink-0" />
@@ -231,8 +231,8 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
 
       {/* Main Sticky Header */}
       <header className="sticky top-0 z-40 sticky-header-scroll bg-ivory/95 backdrop-blur-xl border-b border-maroon/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 sm:h-[60px] flex items-center justify-between gap-3 relative">
-          <Link href="/" className="group flex items-center gap-2.5 shrink-0">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 sm:h-[60px] flex items-center justify-between gap-2 sm:gap-3 relative">
+          <Link href="/" className="group flex items-center gap-2 sm:gap-2.5 shrink-0">
             <BrandLogoMark />
             <div className="leading-none">
               <div className="text-xl tracking-tight text-maroon-deep">
@@ -425,12 +425,12 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
             })}
           </nav>
 
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
             <button
               type="button"
               onClick={openShortlistDrawer}
               aria-label={`Open saved shortlist drawer (${shortlistedItems.length} saved)`}
-              className={`relative inline-flex items-center justify-center min-h-[40px] px-2.5 sm:px-3 rounded-full border transition-colors text-xs font-bold ${
+              className={`relative inline-flex items-center justify-center min-h-[40px] px-2 sm:px-3 rounded-full border transition-colors text-xs font-bold ${
                 shortlistedItems.length > 0
                   ? "bg-gold/20 border-gold text-maroon-deep hover:bg-gold/30"
                   : "bg-cream border-maroon/15 text-maroon-deep hover:border-gold"
@@ -456,7 +456,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
                 )}
                 <Link
                   href="/app"
-                  className="inline-flex items-center justify-center min-h-[44px] px-4 sm:px-5 rounded-full bg-maroon-deep text-ivory text-xs sm:text-sm font-semibold border border-gold/50 hover:bg-maroon transition-all shadow-sm whitespace-nowrap"
+                  className="inline-flex items-center justify-center min-h-[40px] sm:min-h-[44px] px-3 sm:px-5 rounded-full bg-maroon-deep text-ivory text-[11px] sm:text-sm font-semibold border border-gold/50 hover:bg-maroon transition-all shadow-sm whitespace-nowrap"
                 >
                   {sessionUser.firstName} · Portal →
                 </Link>
@@ -471,7 +471,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
                 </Link>
                 <Link
                   href="/register"
-                  className="inline-flex items-center justify-center min-h-[44px] px-4 sm:px-5 rounded-full bg-maroon-deep text-ivory text-xs sm:text-sm font-semibold border border-gold/50 hover:bg-maroon transition-all shadow-sm whitespace-nowrap"
+                  className="inline-flex items-center justify-center min-h-[40px] sm:min-h-[44px] px-3 sm:px-5 rounded-full bg-maroon-deep text-ivory text-[11px] sm:text-sm font-semibold border border-gold/50 hover:bg-maroon transition-all shadow-sm whitespace-nowrap"
                 >
                   Register Free
                 </Link>
@@ -481,7 +481,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
               type="button"
               aria-label="Open navigation menu"
               onClick={openDrawer}
-              className="lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-full border border-maroon/20 bg-cream text-maroon-deep shrink-0 hover:border-gold"
+              className="lg:hidden inline-flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-full border border-maroon/20 bg-cream text-maroon-deep shrink-0 hover:border-gold"
             >
               <Menu className="w-5 h-5" />
             </button>

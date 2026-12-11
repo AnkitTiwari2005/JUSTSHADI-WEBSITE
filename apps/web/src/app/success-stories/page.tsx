@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { getSiteRuntimeData } from "@/lib/profile-service";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 120;
 
 export const metadata = {
   title: "Couple Success Stories",
@@ -32,10 +32,10 @@ export default async function SuccessStoriesPage() {
           </div>
           <div className="lg:col-span-5 grid grid-cols-2 gap-3">
             <div className="relative aspect-[3/4] arch overflow-hidden border-2 border-gold/50">
-              <Image src="/images/hero-mandap.jpg" alt="Mandap wedding portrait" fill sizes="260px" className="object-cover object-top" />
+              <Image src="/images/hero-mandap.webp" alt="Mandap wedding portrait" fill sizes="260px" className="object-cover object-top" />
             </div>
             <div className="relative aspect-[3/4] arch overflow-hidden border-2 border-gold/50 mt-6">
-              <Image src="/images/hero-story-couple.jpg" alt="Couple celebration portrait" fill sizes="260px" className="object-cover object-top" />
+              <Image src="/images/hero-story-couple.webp" alt="Couple celebration portrait" fill sizes="260px" className="object-cover object-top" />
             </div>
           </div>
         </div>
@@ -44,7 +44,7 @@ export default async function SuccessStoriesPage() {
           {site.stories.map((st) => (
             <article key={st.id} className="bg-cream border border-gold/35 rounded-3xl overflow-hidden shadow-card flex flex-col sm:flex-row">
               <div className="relative sm:w-44 aspect-[4/3] sm:aspect-auto shrink-0">
-                <Image src={st.photoStorageKey || "/images/hero-story-couple.jpg"} alt={st.coupleNames} fill sizes="220px" className="object-cover object-top" />
+                <Image src={st.photoStorageKey || "/images/hero-story-couple.webp"} alt={st.coupleNames} fill sizes="220px" className="object-cover object-top" />
               </div>
               <div className="p-6 space-y-2">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-gold-dark">

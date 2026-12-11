@@ -234,21 +234,55 @@ dialog::backdrop {
   }
 }
 
+@keyframes shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(400%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
 }
 
+@page {
+  size: A4 portrait;
+  margin: 11mm 10mm 13mm 10mm;
+}
+
 @media print {
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    box-shadow: none !important;
+  }
   header,
   footer,
-  nav[aria-label="Mobile quick navigation"],
+  nav,
+  dialog:not([open]),
+  [role="region"][aria-label="Cookie consent"],
   .no-print {
     display: none !important;
   }
+  html,
   body {
     background: #ffffff !important;
-    color: #000000 !important;
+    color: #1f0a10 !important;
+  }
+  main {
+    padding-top: 0 !important;
+    margin-top: 0 !important;
+  }
+  .print-avoid {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .print-break-before {
+    break-before: page;
+    page-break-before: always;
   }
 }

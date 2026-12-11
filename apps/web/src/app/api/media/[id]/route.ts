@@ -87,7 +87,9 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
     }
   }
 
-  const keyToServe = isOwner ? media.storageKeyOriginal : (media.storageKeyWatermarked ?? media.storageKeyOriginal);
+  const reqVariant = new URL(req.url).searchParams.get("variant");
+  const wantOwnerOriginal = isOwner && reqVariant === "original";
+  const keyToServe = wantOwnerOriginal ? media.storageKeyOriginal : (media.storageKeyWatermarked ?? media.storageKeyOriginal);
   const [blob] = await db.select().from(mediaBlobs).where(eq(mediaBlobs.mediaKey, keyToServe)).limit(1);
   if (!blob) {
     return NextResponse.json({ ok: false, error: "Media object missing." }, { status: 404 });

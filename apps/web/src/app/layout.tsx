@@ -104,7 +104,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         name: BRAND_INFO.brandName,
         legalName: BRAND_INFO.legalEntity,
         url: BRAND_INFO.siteUrl,
-        logo: `${BRAND_INFO.siteUrl}/images/justshadi-logo-full.png`,
+        logo: `${BRAND_INFO.siteUrl}/images/justshadi-logo-full.webp`,
         foundingDate: "2005",
         email: BRAND_INFO.supportEmail,
         telephone: "+91-11-41424098",

@@ -313,7 +313,7 @@ export default function PrivacySettingsPage() {
                 <div className="font-bold text-maroon-deep flex items-center gap-2">
                   <Video className="w-4 h-4 text-gold-dark" /> Upload 60-Second Video Intro (MP4/WebM)
                 </div>
-                <span className="text-ink-muted block mt-0.5">Optional calm introduction for verified families (max 12MB).</span>
+                <span className="text-ink-muted block mt-0.5">Optional calm introduction for verified families (max 3.5 MB).</span>
                 <input type="file" accept="video/mp4,video/webm" onChange={(e) => uploadMedia(e, "VIDEO_60S")} className="mt-2 block text-[11px]" />
               </label>
 
@@ -331,14 +331,26 @@ export default function PrivacySettingsPage() {
                 <strong className="text-maroon-deep">Your Uploaded Media ({mediaItems.length})</strong>
                 <div className="divide-y divide-maroon/10">
                   {mediaItems.map((m) => (
-                    <div key={m.id} className="py-2 flex items-center justify-between gap-2">
-                      <span>
-                        <strong>{m.mediaType}</strong> · {m.approvalStatus}
-                      </span>
+                    <div key={m.id} className="py-2.5 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        {m.mediaType === "PHOTO" && (
+                          <img
+                            src={m.url.startsWith("/images/") ? m.url : `/api/media/${m.id}?variant=wm`}
+                            alt="Watermarked member portrait preview"
+                            className="w-11 h-14 rounded-lg object-cover border border-gold/45 shrink-0"
+                          />
+                        )}
+                        <div className="min-w-0">
+                          <div className="font-bold text-maroon-deep">{m.mediaType} · {m.approvalStatus}</div>
+                          {m.mediaType === "PHOTO" && (
+                            <div className="text-[11px] text-ink-muted">EXIF scrubbed · Watermark active</div>
+                          )}
+                        </div>
+                      </div>
                       <button
                         type="button"
                         onClick={() => removeMedia(m.id)}
-                        className="text-rose-700 hover:underline inline-flex items-center gap-1"
+                        className="text-rose-700 hover:underline inline-flex items-center gap-1 shrink-0"
                       >
                         <Trash2 className="w-3.5 h-3.5" /> Remove
                       </button>

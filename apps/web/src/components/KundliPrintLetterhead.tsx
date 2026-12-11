@@ -7,11 +7,15 @@ export function KundliPrintLetterhead({
   lang = "en",
   ayanamsa = "lahiri",
   rahuMode = "true",
+  subtitle,
+  advisoryText,
 }: {
   reportTitle: string;
   lang?: "en" | "hi";
   ayanamsa?: "lahiri" | "raman";
   rahuMode?: "true" | "mean";
+  subtitle?: string;
+  advisoryText?: string;
 }) {
   const generatedOn = new Date().toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN", {
     day: "2-digit",
@@ -19,30 +23,33 @@ export function KundliPrintLetterhead({
     year: "numeric",
   });
 
+  const subLine =
+    subtitle ??
+    `Est. 2005 · Sector 9 Rohini, New Delhi · ${ayanamsa === "raman" ? "B.V. Raman" : "N.C. Lahiri"} Ayanamsa · ${
+      rahuMode === "mean" ? "Mean Node" : "True Node"
+    }`;
+
   return (
-    <div className="hidden print:block pb-4 border-b-2 border-[#B58934]">
-      <div className="flex items-center justify-between gap-4">
+    <div className="hidden print:block pb-3 border-b-2 border-[#C8963E]">
+      <div className="flex items-center justify-between gap-4 pb-2 border-b border-[#C8963E]/35">
         <div className="flex items-center gap-3">
           <img
-            src="/images/justshadi-logo.png"
+            src="/images/justshadi-logo.webp"
             alt="JustShadi Heritage Seal"
-            className="h-14 w-14 rounded-xl object-contain"
+            className="h-12 w-12 rounded-xl object-contain border border-[#C8963E]/50"
           />
           <div>
-            <p className="text-xs font-semibold tracking-widest uppercase text-[#8B1D24]">
-              {lang === "hi" ? "॥ श्री गणेशाय नमः · शुभ विवाह ॥" : "JustShadi Vedic Jyotish & Matchmaking Desk"}
+            <p className="text-[10px] font-bold tracking-[0.2em] uppercase text-[#8B1D24]">
+              {lang === "hi" ? "॥ श्री गणेशाय नमः · शुभ विवाह ॥" : "JustShadi · Bhagyodya Matrimonial & Jyotish House"}
             </p>
-            <h2 className="font-serif text-xl font-bold text-[#2D0812]">{reportTitle}</h2>
-            <p className="text-[11px] text-[#5C3A21]">
-              Est. 2005 · Sector 9 Rohini, New Delhi · {ayanamsa === "raman" ? "B.V. Raman" : "N.C. Lahiri"} Ayanamsa ·{" "}
-              {rahuMode === "mean" ? "Mean Node" : "True Node"}
-            </p>
+            <h2 className="font-serif text-lg font-bold text-[#2D0812] leading-snug">{reportTitle}</h2>
+            <p className="text-[10.5px] text-[#5C3A21]">{subLine}</p>
           </div>
         </div>
-        <div className="text-right text-[11px] text-[#5C3A21]">
-          <p className="font-semibold text-[#2D0812]">justshadi.in</p>
+        <div className="text-right text-[10.5px] text-[#5C3A21] shrink-0">
+          <p className="font-bold text-[#2D0812]">justshadi.in</p>
           <p>{lang === "hi" ? `प्रिंट तिथि: ${generatedOn}` : `Generated: ${generatedOn}`}</p>
-          <p>{lang === "hi" ? "परामर्श: पं. संतोष कुमार शास्त्री" : "Advisory: Pt. Santosh Kumar Shastri"}</p>
+          <p>{advisoryText ?? (lang === "hi" ? "परामर्श: पं. संतोष कुमार शास्त्री" : "Advisory: Pt. Santosh Kumar Shastri")}</p>
         </div>
       </div>
     </div>
@@ -58,24 +65,32 @@ export function KundliPrintShell({
   lang = "en",
   ayanamsa = "lahiri",
   rahuMode = "true",
+  subtitle,
+  advisoryText,
+  footerRightText,
   children,
 }: {
   reportTitle: string;
   lang?: "en" | "hi";
   ayanamsa?: "lahiri" | "raman";
   rahuMode?: "true" | "mean";
+  subtitle?: string;
+  advisoryText?: string;
+  footerRightText?: string;
   children: React.ReactNode;
 }) {
   return (
     <table className="w-full block print:table border-collapse">
       <thead className="hidden print:table-header-group">
         <tr>
-          <td className="pb-4">
+          <td className="pb-3.5">
             <KundliPrintLetterhead
               reportTitle={reportTitle}
               lang={lang}
               ayanamsa={ayanamsa}
               rahuMode={rahuMode}
+              subtitle={subtitle}
+              advisoryText={advisoryText}
             />
           </td>
         </tr>
@@ -87,10 +102,10 @@ export function KundliPrintShell({
       </tbody>
       <tfoot className="hidden print:table-footer-group">
         <tr>
-          <td className="pt-4 border-t border-[#B58934]/60 text-[10px] text-[#5C3A21]">
+          <td className="pt-3 border-t border-[#C8963E]/60 text-[9.5px] text-[#5C3A21]">
             <div className="flex items-center justify-between gap-4">
               <span>Bhagyodya Matrimonial &amp; Astrology Centre · Rohini Sec-9, New Delhi</span>
-              <span>justshadi.in · +91-11-41424098 · Vedic Calculations Unlocked</span>
+              <span>{footerRightText ?? "justshadi.in · +91-11-41424098 · Vedic Calculations Unlocked"}</span>
             </div>
           </td>
         </tr>

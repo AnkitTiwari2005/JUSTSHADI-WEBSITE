@@ -8,7 +8,7 @@ import { BRAND_INFO } from "@justshadi/shared";
 import { getDb, hasDatabase } from "@/lib/db";
 import { JsonLd } from "@/components/JsonLd";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 120;
 
 export async function generateMetadata({
   params,

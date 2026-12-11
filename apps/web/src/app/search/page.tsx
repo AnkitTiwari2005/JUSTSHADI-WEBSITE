@@ -128,6 +128,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
     seekerGenderView: g === "groom" ? "bride" : undefined,
     minIncomeRank: incomeMin > 0 ? incomeMin : undefined,
     sortByIncome: sortBy === "income_desc",
+    excludeOwnGotra: excludeGotra && gotra ? gotra : undefined,
+    excludeMaternalGotra: excludeMaternalGotra && gotra ? gotra : undefined,
   });
 
   // Base pool matching gender for clean live facet counters
@@ -157,9 +159,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
       if (professions.length > 0 && !professions.includes((p.raw.professionSector ?? "").toLowerCase())) return false;
       if (educations.length > 0 && !educations.includes((p.raw.educationTier ?? "").toLowerCase())) return false;
       if (verifiedOnly && !p.blueShieldVerified) return false;
-      if (withPhotoOnly && (!p.photoUrl || p.photoUrl.includes("placeholder"))) return false;
-      if (excludeGotra && gotra && ctx && p.ownGotra.toLowerCase() === gotra) return false;
-      if (excludeMaternalGotra && gotra && ctx && p.maternalGotra.toLowerCase() === gotra) return false;
+      if (withPhotoOnly && (!p.photoUrl || p.photoUrl.includes("placeholder") || p.photoAccessGranted === false)) return false;
       if (manglikFilter === "manglik_anshik" && p.raw.manglikStatus === "non_manglik") return false;
       if (manglikFilter === "non_manglik" && p.raw.manglikStatus !== "non_manglik") return false;
       if (q) {

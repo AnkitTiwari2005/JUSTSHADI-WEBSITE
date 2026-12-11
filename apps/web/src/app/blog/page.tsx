@@ -3,7 +3,7 @@ import Link from "next/link";
 import { BookOpen } from "lucide-react";
 import { getSiteRuntimeData } from "@/lib/profile-service";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 120;
 
 export const metadata = {
   title: "JustShadi Journal | Matrimony, Kundli & Family Guides",

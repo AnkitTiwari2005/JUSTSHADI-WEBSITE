@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { getSiteRuntimeData } from "@/lib/profile-service";
 import { JsonLd } from "@/components/JsonLd";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 120;
 
 export const metadata: Metadata = {
   title: "Frequently Asked Questions",

@@ -20,6 +20,7 @@ export interface PublicProfileCardDTO {
   blueShieldVerified: boolean;
   officeBiodataVerified: boolean;
   isElite: boolean;
+  photoAccessGranted?: boolean;
   prompts: { q: string; a: string }[];
   hobbies: string[];
   raw: MatchMemberProfile;
@@ -94,7 +95,7 @@ const RAW_SYNTHETIC_PROFILES: Omit<PublicProfileCardDTO, "match">[] = [
   {
     userId: "syn-1",
     displayName: "Anika G.",
-    photoUrl: "/images/profile-anika.jpg",
+    photoUrl: "/images/profile-anika.webp",
     gender: "bride",
     age: 26,
     heightLabel: "5'4\"",
@@ -160,7 +161,7 @@ const RAW_SYNTHETIC_PROFILES: Omit<PublicProfileCardDTO, "match">[] = [
   {
     userId: "syn-2",
     displayName: "Dr. Rashi M.",
-    photoUrl: "/images/profile-rashi.jpg",
+    photoUrl: "/images/profile-rashi.webp",
     gender: "bride",
     age: 28,
     heightLabel: "5'3\"",
@@ -225,7 +226,7 @@ const RAW_SYNTHETIC_PROFILES: Omit<PublicProfileCardDTO, "match">[] = [
   {
     userId: "syn-3",
     displayName: "Samriddhi J.",
-    photoUrl: "/images/profile-samriddhi.jpg",
+    photoUrl: "/images/profile-samriddhi.webp",
     gender: "bride",
     age: 25,
     heightLabel: "5'5\"",
@@ -290,7 +291,7 @@ const RAW_SYNTHETIC_PROFILES: Omit<PublicProfileCardDTO, "match">[] = [
   {
     userId: "syn-4",
     displayName: "Vikramaditya J.",
-    photoUrl: "/images/profile-vikram.jpg",
+    photoUrl: "/images/profile-vikram.webp",
     gender: "groom",
     age: 29,
     heightLabel: "5'11\"",
@@ -354,7 +355,7 @@ const RAW_SYNTHETIC_PROFILES: Omit<PublicProfileCardDTO, "match">[] = [
   {
     userId: "syn-5",
     displayName: "Pranav S.",
-    photoUrl: "/images/profile-pranav.jpg",
+    photoUrl: "/images/profile-pranav.webp",
     gender: "groom",
     age: 30,
     heightLabel: "6'0\"",
@@ -418,7 +419,7 @@ const RAW_SYNTHETIC_PROFILES: Omit<PublicProfileCardDTO, "match">[] = [
   {
     userId: "syn-6",
     displayName: "Niharika K.",
-    photoUrl: "/images/profile-niharika.jpg",
+    photoUrl: "/images/profile-niharika.webp",
     gender: "bride",
     age: 27,
     heightLabel: "5'5\"",
@@ -482,7 +483,7 @@ const RAW_SYNTHETIC_PROFILES: Omit<PublicProfileCardDTO, "match">[] = [
   {
     userId: "syn-7",
     displayName: "Rohan G.",
-    photoUrl: "/images/profile-rohan.jpg",
+    photoUrl: "/images/profile-rohan.webp",
     gender: "groom",
     age: 29,
     heightLabel: "5'10\"",
@@ -548,7 +549,7 @@ const RAW_SYNTHETIC_PROFILES: Omit<PublicProfileCardDTO, "match">[] = [
   {
     userId: "syn-8",
     displayName: "Devika D.",
-    photoUrl: "/images/profile-devika.jpg",
+    photoUrl: "/images/profile-devika.webp",
     gender: "bride",
     age: 27,
     heightLabel: "5'4\"",
@@ -613,7 +614,7 @@ const RAW_SYNTHETIC_PROFILES: Omit<PublicProfileCardDTO, "match">[] = [
   {
     userId: "syn-9",
     displayName: "Siddharth V.",
-    photoUrl: "/images/profile-siddharth.jpg",
+    photoUrl: "/images/profile-siddharth.webp",
     gender: "groom",
     age: 28,
     heightLabel: "6'0\"",
@@ -678,7 +679,7 @@ const RAW_SYNTHETIC_PROFILES: Omit<PublicProfileCardDTO, "match">[] = [
   {
     userId: "syn-10",
     displayName: "Kavya B.",
-    photoUrl: "/images/profile-kavya.jpg",
+    photoUrl: "/images/profile-kavya.webp",
     gender: "bride",
     age: 26,
     heightLabel: "5'5\"",
@@ -743,7 +744,7 @@ const RAW_SYNTHETIC_PROFILES: Omit<PublicProfileCardDTO, "match">[] = [
   {
     userId: "syn-11",
     displayName: "Harpreet S.",
-    photoUrl: "/images/profile-harpreet.jpg",
+    photoUrl: "/images/profile-harpreet.webp",
     gender: "groom",
     age: 29,
     heightLabel: "5'11\"",
@@ -808,7 +809,7 @@ const RAW_SYNTHETIC_PROFILES: Omit<PublicProfileCardDTO, "match">[] = [
   {
     userId: "syn-12",
     displayName: "Aarav P.",
-    photoUrl: "/images/profile-aarav.jpg",
+    photoUrl: "/images/profile-aarav.webp",
     gender: "groom",
     age: 30,
     heightLabel: "5'10\"",

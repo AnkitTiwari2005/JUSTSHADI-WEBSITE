@@ -2,7 +2,7 @@ import React from "react";
 import { getSiteRuntimeData } from "@/lib/profile-service";
 import { CareersApplyClient } from "@/components/CareersApplyClient";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 120;
 
 export const metadata = {
   title: "Careers — Join Our Matchmaking & Tech Team",

@@ -2,7 +2,7 @@ import React from "react";
 import { getSiteRuntimeData } from "@/lib/profile-service";
 import { PanditJiClient } from "@/components/PanditJiClient";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 120;
 
 export const metadata = {
   title: "Pt. Santosh Kumar Shastri | Senior Vedic Advisor",

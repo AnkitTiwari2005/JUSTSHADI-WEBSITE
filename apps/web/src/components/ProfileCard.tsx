@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useRef } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import {
   Lock,
@@ -17,6 +16,7 @@ import {
 import type { PublicProfileCardDTO } from "@/lib/demo-profiles";
 import { SpotlightCard, TiltedCard } from "@/components/ReactBitsMotion";
 import { BlueShieldHeritageBadge, CompatibilityFitArc } from "@/components/BespokeSvgElements";
+import { ProtectedPortrait } from "@/components/ProtectedPortrait";
 import { useShortlist } from "@/components/ShortlistContext";
 
 export function ProfileCard({
@@ -49,16 +49,16 @@ export function ProfileCard({
     <TiltedCard maxTilt={3.5} className="h-full">
       <SpotlightCard className="h-full bg-cream border border-maroon/12 rounded-2xl shadow-card hover:shadow-lift hover:border-gold/60 transition-shadow duration-300 flex flex-col">
         <article className="h-full flex flex-col">
-          {/* Compact Editorial Portrait — Clean framing tailored for multi-card viewport fit */}
+          {/* Compact Editorial Portrait — Watermarked & copy-guarded */}
           <div className={`relative ${compact ? "aspect-[4/3]" : "aspect-[5/4]"} w-full bg-ivory-deep overflow-hidden`}>
-            <Image
+            <ProtectedPortrait
               src={profile.photoUrl}
               alt={`${profile.displayName} studio portrait`}
-              fill
               sizes="(max-width: 640px) 92vw, (max-width: 1024px) 46vw, 290px"
+              locked={profile.photoAccessGranted === false}
               className="object-cover object-top transition-transform duration-500 hover:scale-[1.03]"
             />
-            <div className="absolute inset-x-0 bottom-0 h-22 bg-gradient-to-t from-maroon-deep/92 via-maroon-deep/45 to-transparent" />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-22 bg-gradient-to-t from-maroon-deep/92 via-maroon-deep/45 to-transparent" />
 
             <button
               type="button"
@@ -168,7 +168,14 @@ export function ProfileCard({
           <div className="bg-maroon-deep jali text-ivory p-5 sm:p-6 flex items-start justify-between gap-4">
             <div className="flex items-center gap-4 min-w-0">
               <div className="relative w-16 h-20 rounded-2xl overflow-hidden border border-gold/60 shrink-0">
-                <Image src={profile.photoUrl} alt={profile.displayName} fill sizes="80px" className="object-cover object-top" />
+                <ProtectedPortrait
+                  src={profile.photoUrl}
+                  alt={profile.displayName}
+                  sizes="80px"
+                  locked={profile.photoAccessGranted === false}
+                  showCornerSeal={false}
+                  lockLabel="Protected"
+                />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">

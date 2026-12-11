@@ -31,7 +31,7 @@ export function VedicChartCard({
   const pillId = useId();
 
   return (
-    <div className="rounded-3xl border border-gold/25 bg-cream p-5 shadow-sm flex flex-col">
+    <div className="rounded-3xl print:rounded-xl border border-gold/25 bg-cream print:bg-white p-5 print:p-3 shadow-sm flex flex-col print-avoid">
       <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
         <div>
           <h3 className="font-serif text-lg font-bold text-maroon leading-snug">{title}</h3>

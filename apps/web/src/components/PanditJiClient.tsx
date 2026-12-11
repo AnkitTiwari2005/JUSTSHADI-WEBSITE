@@ -124,7 +124,7 @@ export function PanditJiClient({
         <div className="lg:col-span-5">
           <div className="overflow-hidden rounded-3xl border border-gold/30 bg-cream p-3 shadow-md">
             <img
-              src="/images/vedic-kundli-brass.jpg"
+              src="/images/vedic-kundli-brass.webp"
               alt={lang === "hi" ? "वैदिक ज्योतिष और कुंडली परामर्श डेस्क" : "Traditional Vedic Patrika & Jyotish Advisory Desk"}
               className="w-full h-72 sm:h-80 rounded-2xl object-cover"
             />
@@ -223,7 +223,7 @@ export function PanditJiClient({
               : "Meet in person at Sector 9 Rohini, New Delhi, or connect over Video / Phone with both families present. Share birth details for your session request below."}
           </p>
           <img
-            src="/images/concierge-family.jpg"
+            src="/images/concierge-family.webp"
             alt="JustShadi family matchmaking consultation desk"
             className="w-full h-56 rounded-2xl object-cover border border-gold/25"
           />

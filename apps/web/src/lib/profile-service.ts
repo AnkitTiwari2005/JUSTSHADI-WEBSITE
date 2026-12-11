@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
 import { and, count, desc, eq, gte, inArray, or } from "drizzle-orm";
 import {
   cmsBlogPosts,
@@ -185,30 +186,41 @@ export interface ScoredProfileWithExtras extends PublicProfileCardDTO {
   photoAccessGranted?: boolean;
 }
 
-function applyDemoIncomeOptions(
+function applyDemoOptions(
   list: ScoredProfileWithExtras[],
   minIncomeRank?: number,
-  sortByIncome?: boolean
+  sortByIncome?: boolean,
+  excludeOwnGotra?: string,
+  excludeMaternalGotra?: string
 ): ScoredProfileWithExtras[] {
-  const filtered = minIncomeRank
-    ? list.filter((p) => (p.raw.incomeRank ?? 0) >= minIncomeRank)
-    : list;
+  const exOwn = excludeOwnGotra?.trim().toLowerCase() ?? "";
+  const exMat = excludeMaternalGotra?.trim().toLowerCase() ?? "";
+  const filtered = list.filter((p) => {
+    if (minIncomeRank && (p.raw.incomeRank ?? 0) < minIncomeRank) return false;
+    if (exOwn && p.ownGotra.trim().toLowerCase() === exOwn) return false;
+    if (exMat && p.maternalGotra.trim().toLowerCase() === exMat) return false;
+    return true;
+  });
   if (!sortByIncome) return filtered;
   return [...filtered].sort((a, b) => (b.raw.incomeRank ?? 0) - (a.raw.incomeRank ?? 0));
 }
 
-export async function getDirectoryProfiles(options?: {
+async function fetchDirectoryProfilesCore(options?: {
   viewerUserId?: string | null;
   seekerGenderView?: "bride" | "groom";
   excludeSwiped?: boolean;
   minIncomeRank?: number;
   sortByIncome?: boolean;
+  excludeOwnGotra?: string;
+  excludeMaternalGotra?: string;
 }): Promise<ScoredProfileWithExtras[]> {
   if (!hasDatabase()) {
-    return applyDemoIncomeOptions(
+    return applyDemoOptions(
       getScoredDemoProfiles(options?.seekerGenderView),
       options?.minIncomeRank,
-      options?.sortByIncome
+      options?.sortByIncome,
+      options?.excludeOwnGotra,
+      options?.excludeMaternalGotra
     );
   }
 
@@ -238,62 +250,7 @@ export async function getDirectoryProfiles(options?: {
         ? { ...DEMO_SEEKER_PREFS, preferredGender: "groom", heightMinCm: 170, heightMaxCm: 192 }
         : DEMO_SEEKER_PREFS;
 
-    if (viewerId) {
-      const [viewerProf] = await db.select().from(profiles).where(eq(profiles.userId, viewerId)).limit(1);
-      const [viewerUser] = await db.select().from(users).where(eq(users.id, viewerId)).limit(1);
-      const [viewerPrefsRow] = await db
-        .select()
-        .from(partnerPreferences)
-        .where(eq(partnerPreferences.userId, viewerId))
-        .limit(1);
-
-      if (viewerProf) {
-        seekerMember = dbProfileToMatchMember(viewerProf, viewerUser?.lastLoginAt ?? null);
-        const opposite = viewerProf.gender === "groom" ? "bride" : "groom";
-        seekerPrefs = dbPrefsToEnginePrefs(viewerPrefsRow ?? null, opposite);
-      }
-
-      const blocks = await db
-        .select()
-        .from(userBlocks)
-        .where(or(eq(userBlocks.blockerId, viewerId), eq(userBlocks.blockedId, viewerId)));
-      for (const b of blocks) {
-        blockedIds.add(b.blockerId === viewerId ? b.blockedId : b.blockerId);
-      }
-
-      const sl = await db.select().from(shortlists).where(eq(shortlists.userId, viewerId));
-      for (const s of sl) shortlistedIds.add(s.targetId);
-
-      const accepted = await db
-        .select()
-        .from(interests)
-        .where(
-          and(
-            eq(interests.status, "ACCEPTED"),
-            or(eq(interests.senderId, viewerId), eq(interests.receiverId, viewerId))
-          )
-        );
-      for (const i of accepted) {
-        acceptedPartnerIds.add(i.senderId === viewerId ? i.receiverId : i.senderId);
-      }
-
-      const pReqs = await db
-        .select()
-        .from(photoAccessRequests)
-        .where(and(eq(photoAccessRequests.requesterId, viewerId), eq(photoAccessRequests.status, "APPROVED")));
-      for (const pr of pReqs) grantedPhotoOwnerIds.add(pr.ownerId);
-
-      const userSwipes = await db
-        .select()
-        .from(swipes)
-        .where(and(eq(swipes.actorId, viewerId), eq(swipes.isUndone, false)));
-      for (const sw of userSwipes) {
-        if (sw.action === "LEFT_PASS") swipedLeftIds.add(sw.targetId);
-        if (sw.action === "RIGHT_LIKE") swipedRightIds.add(sw.targetId);
-      }
-    }
-
-    const rows = await db
+    const rowsPromise = db
       .select({ user: users, profile: profiles })
       .from(profiles)
       .innerJoin(users, eq(profiles.userId, users.id))
@@ -305,23 +262,96 @@ export async function getDirectoryProfiles(options?: {
         )
       );
 
+    let rows: { user: typeof users.$inferSelect; profile: typeof profiles.$inferSelect }[];
+
+    if (viewerId) {
+      const [
+        viewerProfs,
+        viewerUsers,
+        viewerPrefsRows,
+        blocks,
+        sl,
+        accepted,
+        pReqs,
+        userSwipes,
+        fetchedRows,
+      ] = await Promise.all([
+        db.select().from(profiles).where(eq(profiles.userId, viewerId)).limit(1),
+        db.select().from(users).where(eq(users.id, viewerId)).limit(1),
+        db.select().from(partnerPreferences).where(eq(partnerPreferences.userId, viewerId)).limit(1),
+        db
+          .select()
+          .from(userBlocks)
+          .where(or(eq(userBlocks.blockerId, viewerId), eq(userBlocks.blockedId, viewerId))),
+        db.select().from(shortlists).where(eq(shortlists.userId, viewerId)),
+        db
+          .select()
+          .from(interests)
+          .where(
+            and(
+              eq(interests.status, "ACCEPTED"),
+              or(eq(interests.senderId, viewerId), eq(interests.receiverId, viewerId))
+            )
+          ),
+        db
+          .select()
+          .from(photoAccessRequests)
+          .where(and(eq(photoAccessRequests.requesterId, viewerId), eq(photoAccessRequests.status, "APPROVED"))),
+        db
+          .select()
+          .from(swipes)
+          .where(and(eq(swipes.actorId, viewerId), eq(swipes.isUndone, false))),
+        rowsPromise,
+      ]);
+
+      rows = fetchedRows;
+      const viewerProf = viewerProfs[0];
+      const viewerUser = viewerUsers[0];
+      const viewerPrefsRow = viewerPrefsRows[0];
+
+      if (viewerProf) {
+        seekerMember = dbProfileToMatchMember(viewerProf, viewerUser?.lastLoginAt ?? null);
+        const opposite = viewerProf.gender === "groom" ? "bride" : "groom";
+        seekerPrefs = dbPrefsToEnginePrefs(viewerPrefsRow ?? null, opposite);
+      }
+
+      for (const b of blocks) {
+        blockedIds.add(b.blockerId === viewerId ? b.blockedId : b.blockerId);
+      }
+      for (const s of sl) shortlistedIds.add(s.targetId);
+      for (const i of accepted) {
+        acceptedPartnerIds.add(i.senderId === viewerId ? i.receiverId : i.senderId);
+      }
+      for (const pr of pReqs) grantedPhotoOwnerIds.add(pr.ownerId);
+      for (const sw of userSwipes) {
+        if (sw.action === "LEFT_PASS") swipedLeftIds.add(sw.targetId);
+        if (sw.action === "RIGHT_LIKE") swipedRightIds.add(sw.targetId);
+      }
+    } else {
+      rows = await rowsPromise;
+    }
+
     if (rows.length === 0) {
-      return applyDemoIncomeOptions(
+      return applyDemoOptions(
         getScoredDemoProfiles(options?.seekerGenderView),
         options?.minIncomeRank,
-        options?.sortByIncome
+        options?.sortByIncome,
+        options?.excludeOwnGotra,
+        options?.excludeMaternalGotra
       );
     }
 
     const targetIds = rows.map((r) => r.profile.userId);
-    const allMedia = await db
-      .select()
-      .from(profileMedia)
-      .where(and(inArray(profileMedia.userId, targetIds), eq(profileMedia.approvalStatus, "APPROVED")));
-    const allPrompts = await db.select().from(profilePrompts).where(inArray(profilePrompts.userId, targetIds));
-    const candPrefsRows = viewerId
-      ? await db.select().from(partnerPreferences).where(inArray(partnerPreferences.userId, targetIds))
-      : [];
+    const [allMedia, allPrompts, candPrefsRows] = await Promise.all([
+      db
+        .select()
+        .from(profileMedia)
+        .where(and(inArray(profileMedia.userId, targetIds), eq(profileMedia.approvalStatus, "APPROVED"))),
+      db.select().from(profilePrompts).where(inArray(profilePrompts.userId, targetIds)),
+      viewerId
+        ? db.select().from(partnerPreferences).where(inArray(partnerPreferences.userId, targetIds))
+        : Promise.resolve([]),
+    ]);
     const candPrefsByUser = new Map(candPrefsRows.map((p) => [p.userId, p]));
 
     // Build swipe behavioral signals (positive + negative) from historical swipes
@@ -358,11 +388,15 @@ export async function getDirectoryProfiles(options?: {
 
     const cards: ScoredProfileWithExtras[] = [];
     const serverIncomeRanks = new Map<string, number>();
+    const excludeOwnNorm = options?.excludeOwnGotra?.trim().toLowerCase() ?? "";
+    const excludeMaternalNorm = options?.excludeMaternalGotra?.trim().toLowerCase() ?? "";
 
     for (const { user, profile } of rows) {
       if (viewerId && user.id === viewerId) continue;
       if (blockedIds.has(user.id)) continue;
       if (options?.excludeSwiped && (swipedLeftIds.has(user.id) || swipedRightIds.has(user.id))) continue;
+      if (excludeOwnNorm && (profile.ownGotra ?? "").trim().toLowerCase() === excludeOwnNorm) continue;
+      if (excludeMaternalNorm && (profile.maternalGotra ?? "").trim().toLowerCase() === excludeMaternalNorm) continue;
 
       const mediaRows = mediaByUser.get(user.id) ?? [];
       const primaryPhoto = mediaRows.find((m) => m.mediaType === "PHOTO" && m.isPrimary) ?? mediaRows.find((m) => m.mediaType === "PHOTO");
@@ -378,7 +412,7 @@ export async function getDirectoryProfiles(options?: {
             (primaryPhoto.visibility === "ACCEPTED_ONLY" && isAccepted) ||
             grantedPhotoOwnerIds.has(user.id);
 
-      let photoUrl = "/images/profile-anika.jpg";
+      let photoUrl = "/images/profile-anika.webp";
       if (primaryPhoto) {
         if (isSeedShowcase && primaryPhoto.storageKeyWatermarked) {
           photoUrl = primaryPhoto.storageKeyWatermarked;
@@ -427,7 +461,7 @@ export async function getDirectoryProfiles(options?: {
       cards.push({
         userId: user.id,
         displayName: `${profile.firstName} ${surnameInitial}`.trim(),
-        photoUrl: photoAccessGranted ? photoUrl : "/images/hero-mandap.jpg",
+        photoUrl: photoAccessGranted ? photoUrl : "/images/hero-mandap.webp",
         gender: profile.gender,
         age: raw.age,
         heightLabel: formatHeightFeetInches(profile.heightCm),
@@ -469,12 +503,55 @@ export async function getDirectoryProfiles(options?: {
 
     return cards;
   } catch {
-    return applyDemoIncomeOptions(
+    return applyDemoOptions(
       getScoredDemoProfiles(options?.seekerGenderView),
       options?.minIncomeRank,
-      options?.sortByIncome
+      options?.sortByIncome,
+      options?.excludeOwnGotra,
+      options?.excludeMaternalGotra
     );
   }
+}
+
+const getPublicDirectoryCached = unstable_cache(
+  async (
+    seekerGenderView: "bride" | "groom" | null,
+    minIncomeRank: number | null,
+    sortByIncome: boolean,
+    excludeOwnGotra: string | null,
+    excludeMaternalGotra: string | null
+  ) =>
+    fetchDirectoryProfilesCore({
+      viewerUserId: null,
+      seekerGenderView: seekerGenderView ?? undefined,
+      minIncomeRank: minIncomeRank ?? undefined,
+      sortByIncome,
+      excludeOwnGotra: excludeOwnGotra ?? undefined,
+      excludeMaternalGotra: excludeMaternalGotra ?? undefined,
+    }),
+  ["public-directory-v4"],
+  { revalidate: 60, tags: ["directory-profiles"] }
+);
+
+export async function getDirectoryProfiles(options?: {
+  viewerUserId?: string | null;
+  seekerGenderView?: "bride" | "groom";
+  excludeSwiped?: boolean;
+  minIncomeRank?: number;
+  sortByIncome?: boolean;
+  excludeOwnGotra?: string;
+  excludeMaternalGotra?: string;
+}): Promise<ScoredProfileWithExtras[]> {
+  if (!options?.viewerUserId && !options?.excludeSwiped) {
+    return getPublicDirectoryCached(
+      options?.seekerGenderView ?? null,
+      options?.minIncomeRank ?? null,
+      Boolean(options?.sortByIncome),
+      options?.excludeOwnGotra?.trim().toLowerCase() || null,
+      options?.excludeMaternalGotra?.trim().toLowerCase() || null
+    );
+  }
+  return fetchDirectoryProfilesCore(options);
 }
 
 export interface MemberQuotaSummary {
@@ -504,24 +581,24 @@ export async function getMemberQuotaSummary(userId: string, planCode: string): P
     };
   }
   const db = getDb();
-  const [settings] = await db.select().from(platformSettings).where(eq(platformSettings.id, 1)).limit(1);
-  const pricingMode = settings?.pricingMode ?? "FREE_PROMO";
-
-  const [plan] = await db.select().from(membershipPlans).where(eq(membershipPlans.code, planCode)).limit(1);
-  const [prof] = await db.select().from(profiles).where(eq(profiles.userId, userId)).limit(1);
-
   const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const monthStart = new Date(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1);
 
-  const [viewsRow] = await db
-    .select({ value: count() })
-    .from(profileViews)
-    .where(and(eq(profileViews.viewerId, userId), gte(profileViews.viewedAt, dayAgo)));
+  const [[settings], [plan], [prof], [viewsRow], [intRow]] = await Promise.all([
+    db.select().from(platformSettings).where(eq(platformSettings.id, 1)).limit(1),
+    db.select().from(membershipPlans).where(eq(membershipPlans.code, planCode)).limit(1),
+    db.select().from(profiles).where(eq(profiles.userId, userId)).limit(1),
+    db
+      .select({ value: count() })
+      .from(profileViews)
+      .where(and(eq(profileViews.viewerId, userId), gte(profileViews.viewedAt, dayAgo))),
+    db
+      .select({ value: count() })
+      .from(interests)
+      .where(and(eq(interests.senderId, userId), gte(interests.createdAt, monthStart))),
+  ]);
 
-  const [intRow] = await db
-    .select({ value: count() })
-    .from(interests)
-    .where(and(eq(interests.senderId, userId), gte(interests.createdAt, monthStart)));
+  const pricingMode = settings?.pricingMode ?? "FREE_PROMO";
 
   return {
     pricingMode,
@@ -536,68 +613,83 @@ export async function getMemberQuotaSummary(userId: string, planCode: string): P
   };
 }
 
-export const getSiteRuntimeData = cache(async () => {
-  const fallback = {
-    pricingMode: "FREE_PROMO" as const,
-    announcementText: "Blue-Shield verified profiles · Free registration in 45 seconds",
-    panditGallery: [
-      { title: "Kundli Desk", imageUrl: "/images/vedic-kundli-brass.jpg", caption: "Bilingual Ashtakoot & Muhurat review" },
-      { title: "Mandap Ceremony", imageUrl: "/images/hero-mandap.jpg", caption: "Respectful Vedic blessings since 2005" },
-    ],
-    stories: [
-      {
-        id: "demo-s1",
-        coupleNames: "Rohan & Ananya",
-        cityLabel: "New Delhi & Gurugram",
-        marriedDateLabel: "Married Nov 2026",
-        quote:
-          "Our families compared the 36-Guna Ashtakoot chart first, then met calmly with Pt. Shastri ji's desk at Rohini. Everything felt transparent and respectful.",
-        photoStorageKey: "/images/hero-story-couple.jpg",
-      },
-    ],
-    faqs: [] as { id: string; question: string; answer: string }[],
-    services: [...CONCIERGE_SERVICES],
-    jobs: [] as { id: string; sortOrder: number; title: string; locationType: string; description: string }[],
-    posts: [] as { id: string; slug: string; title: string; excerpt: string; publishedAt: Date | null }[],
-    siteSeoTitle: "JustShadi | Trusted Family-First Hindu Matrimony & Kundli",
-    siteSeoDescription:
-      "Delhi NCR and Pan-India verified matrimonial profiles, 36-Guna Kundli matching, Gotra exclusion & Family Mode.",
-    verifiedMemberCount: 6,
-  };
-
-  if (!hasDatabase()) return fallback;
-  try {
-    const db = getDb();
-    const [[settings], stories, faqs, services, jobs, posts, [profCount]] = await Promise.all([
-      db.select().from(platformSettings).where(eq(platformSettings.id, 1)).limit(1),
-      db.select().from(cmsStories).where(eq(cmsStories.isPublished, true)).orderBy(desc(cmsStories.createdAt)),
-      db.select().from(cmsFaqs).where(eq(cmsFaqs.isPublished, true)).orderBy(cmsFaqs.sortOrder),
-      db.select().from(cmsServices).orderBy(cmsServices.sortOrder),
-      db.select().from(cmsJobs).where(eq(cmsJobs.isActive, true)).orderBy(cmsJobs.sortOrder),
-      db
-        .select()
-        .from(cmsBlogPosts)
-        .where(eq(cmsBlogPosts.isPublished, true))
-        .orderBy(desc(cmsBlogPosts.publishedAt)),
-      db.select({ value: count() }).from(profiles),
-    ]);
-
-    return {
-      pricingMode: settings?.pricingMode ?? fallback.pricingMode,
-      announcementText: settings?.announcementText ?? fallback.announcementText,
-      panditGallery: settings?.panditGallery?.length ? settings.panditGallery : fallback.panditGallery,
-      siteSeoTitle: settings?.siteSeoTitle ?? fallback.siteSeoTitle,
-      siteSeoDescription: settings?.siteSeoDescription ?? fallback.siteSeoDescription,
-      stories: stories.length ? stories : fallback.stories,
-      faqs,
-      services: services.length ? services : fallback.services,
-      jobs,
-      posts,
-      verifiedMemberCount: Number(profCount?.value ?? 6),
+const fetchSiteRuntimeDataCached = unstable_cache(
+  async () => {
+    const fallback = {
+      pricingMode: "FREE_PROMO" as const,
+      announcementText: "Blue-Shield verified profiles · Free registration in 45 seconds",
+      panditGallery: [
+        { title: "Kundli Desk", imageUrl: "/images/vedic-kundli-brass.webp", caption: "Bilingual Ashtakoot & Muhurat review" },
+        { title: "Mandap Ceremony", imageUrl: "/images/hero-mandap.webp", caption: "Respectful Vedic blessings since 2005" },
+      ],
+      stories: [
+        {
+          id: "demo-s1",
+          coupleNames: "Rohan & Ananya",
+          cityLabel: "New Delhi & Gurugram",
+          marriedDateLabel: "Married Nov 2026",
+          quote:
+            "Our families compared the 36-Guna Ashtakoot chart first, then met calmly with Pt. Shastri ji's desk at Rohini. Everything felt transparent and respectful.",
+          photoStorageKey: "/images/hero-story-couple.webp",
+        },
+      ],
+      faqs: [] as { id: string; question: string; answer: string }[],
+      services: [...CONCIERGE_SERVICES],
+      jobs: [] as { id: string; sortOrder: number; title: string; locationType: string; description: string }[],
+      posts: [] as { id: string; slug: string; title: string; excerpt: string; publishedAt: Date | null }[],
+      siteSeoTitle: "JustShadi | Trusted Family-First Hindu Matrimony & Kundli",
+      siteSeoDescription:
+        "Delhi NCR and Pan-India verified matrimonial profiles, 36-Guna Kundli matching, Gotra exclusion & Family Mode.",
+      verifiedMemberCount: 6,
     };
-  } catch {
-    return fallback;
-  }
+
+    if (!hasDatabase()) return fallback;
+    try {
+      const db = getDb();
+      const [[settings], stories, faqs, services, jobs, posts, [profCount]] = await Promise.all([
+        db.select().from(platformSettings).where(eq(platformSettings.id, 1)).limit(1),
+        db.select().from(cmsStories).where(eq(cmsStories.isPublished, true)).orderBy(desc(cmsStories.createdAt)),
+        db.select().from(cmsFaqs).where(eq(cmsFaqs.isPublished, true)).orderBy(cmsFaqs.sortOrder),
+        db.select().from(cmsServices).orderBy(cmsServices.sortOrder),
+        db.select().from(cmsJobs).where(eq(cmsJobs.isActive, true)).orderBy(cmsJobs.sortOrder),
+        db
+          .select()
+          .from(cmsBlogPosts)
+          .where(eq(cmsBlogPosts.isPublished, true))
+          .orderBy(desc(cmsBlogPosts.publishedAt)),
+        db.select({ value: count() }).from(profiles),
+      ]);
+
+      return {
+        pricingMode: settings?.pricingMode ?? fallback.pricingMode,
+        announcementText: settings?.announcementText ?? fallback.announcementText,
+        panditGallery: settings?.panditGallery?.length ? settings.panditGallery : fallback.panditGallery,
+        siteSeoTitle: settings?.siteSeoTitle ?? fallback.siteSeoTitle,
+        siteSeoDescription: settings?.siteSeoDescription ?? fallback.siteSeoDescription,
+        stories: stories.length ? stories : fallback.stories,
+        faqs,
+        services: services.length ? services : fallback.services,
+        jobs,
+        posts,
+        verifiedMemberCount: Number(profCount?.value ?? 6),
+      };
+    } catch {
+      return fallback;
+    }
+  },
+  ["site-runtime-v3"],
+  { revalidate: 120, tags: ["site-runtime"] }
+);
+
+export const getSiteRuntimeData = cache(async () => {
+  const data = await fetchSiteRuntimeDataCached();
+  return {
+    ...data,
+    posts: data.posts.map((p) => ({
+      ...p,
+      publishedAt: p.publishedAt ? new Date(p.publishedAt) : null,
+    })),
+  };
 });
 
 export async function getSeoDirectoryOverride(path: string): Promise<{ seoTitle: string; seoDescription: string } | null> {

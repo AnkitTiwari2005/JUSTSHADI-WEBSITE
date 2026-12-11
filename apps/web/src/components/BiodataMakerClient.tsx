@@ -85,7 +85,7 @@ export function BiodataMakerClient() {
   const { toast } = useToast();
   const [theme, setTheme] = useState<keyof typeof THEMES>("ivory");
   const [fields, setFields] = useState<BiodataFields>(DEFAULT_FIELDS);
-  const [photoPreview, setPhotoPreview] = useState<string>("/images/profile-pranav.jpg");
+  const [photoPreview, setPhotoPreview] = useState<string>("/images/biodata-sample-portrait.webp");
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
@@ -112,7 +112,7 @@ export function BiodataMakerClient() {
 
   function resetDraft() {
     setFields(DEFAULT_FIELDS);
-    setPhotoPreview("/images/profile-pranav.jpg");
+    setPhotoPreview("/images/biodata-sample-portrait.webp");
     try {
       window.localStorage.removeItem(DRAFT_STORAGE_KEY);
     } catch {}
@@ -136,29 +136,42 @@ export function BiodataMakerClient() {
   function shareOnWhatsApp() {
     const f = fields;
     const summary = [
-      f.invocation,
+      f.invocation ? `${f.invocation}` : "॥ श्री गणेशाय नमः ॥",
       `*Marriage Biodata · ${f.fullName}*`,
-      `DOB / TOB / POB: ${[f.dob, f.tob, f.pob].filter(Boolean).join(" · ")}`,
-      `Height: ${f.height} | ${f.manglik}`,
-      `Community & Gotra: ${[f.community, f.gotra].filter(Boolean).join(" · ")}`,
-      `Rashi / Nakshatra: ${f.rashi}`,
-      `Education: ${f.education}`,
-      `Profession & Income: ${[f.occupation, f.income].filter(Boolean).join(" · ")}`,
-      `Father: ${f.father}`,
-      `Mother: ${f.mother}`,
-      f.siblings ? `Siblings: ${f.siblings}` : "",
-      f.familyType ? `Family Type: ${f.familyType}` : "",
-      f.nativePlace ? `Native Place: ${f.nativePlace}` : "",
-      f.hobbies ? `Hobbies: ${f.hobbies}` : "",
-      f.expectations ? `Partner Preferences: ${f.expectations}` : "",
-      `Contact: ${f.contact}`,
-      f.address ? `Residence: ${f.address}` : "",
-      ``,
-      `Created on JustShadi · https://justshadi.in/biodata-maker`,
+      "",
+      `*Personal & Horoscope*`,
+      `• *Birth:* ${[f.dob, f.tob, f.pob].filter(Boolean).join(" · ")}`,
+      `• *Height / Manglik:* ${f.height} · ${f.manglik}`,
+      `• *Community & Gotra:* ${[f.community, f.gotra].filter(Boolean).join(" · ")}`,
+      f.rashi ? `• *Rashi / Nakshatra:* ${f.rashi}` : "",
+      "",
+      `*Education & Career*`,
+      f.education ? `• *Education:* ${f.education}` : "",
+      `• *Profession:* ${[f.occupation, f.income].filter(Boolean).join(" · ")}`,
+      "",
+      `*Family Background*`,
+      f.father ? `• *Father:* ${f.father}` : "",
+      f.mother ? `• *Mother:* ${f.mother}` : "",
+      f.siblings ? `• *Siblings:* ${f.siblings}` : "",
+      f.familyType || f.nativePlace
+        ? `• *Family:* ${[f.familyType, f.nativePlace ? `Native: ${f.nativePlace}` : ""].filter(Boolean).join(" · ")}`
+        : "",
+      "",
+      f.hobbies ? `*Hobbies:* ${f.hobbies}` : "",
+      f.expectations ? `*Partner Expectations:* ${f.expectations}` : "",
+      `• *Contact:* ${f.contact}`,
+      f.address ? `• *Residence:* ${f.address}` : "",
+      "",
+      `Created cleanly on *JustShadi* · https://justshadi.in/biodata-maker`,
     ]
-      .filter(Boolean)
+      .filter((line, idx, arr) => {
+        if (line === "") {
+          return idx > 0 && arr[idx - 1] !== "" && idx < arr.length - 1;
+        }
+        return true;
+      })
       .join("\n");
-    toast.info("Opening WhatsApp with your complete 22-field family biodata...");
+    toast.info("Opening WhatsApp with your structured 22-field family biodata...");
     window.open(`https://wa.me/?text=${encodeURIComponent(summary)}`, "_blank", "noopener,noreferrer");
   }
 
@@ -205,9 +218,11 @@ export function BiodataMakerClient() {
   ];
 
   return (
-    <div className="py-10 sm:py-12 bg-ivory min-h-[82vh]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-8">
-        <ToolsQuickSwitch currentPath="/biodata-maker" />
+    <div className="py-10 sm:py-12 print:py-0 bg-ivory print:bg-white min-h-[82vh] print:min-h-0">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 print:px-0 print:max-w-none space-y-8 print:space-y-0">
+        <div className="no-print">
+          <ToolsQuickSwitch currentPath="/biodata-maker" />
+        </div>
 
         <div className="no-print flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
@@ -247,7 +262,7 @@ export function BiodataMakerClient() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 print:block gap-8 items-start">
           {/* 22-Field Form */}
           <div className="no-print lg:col-span-5 bg-cream border border-gold/35 rounded-3xl p-5 sm:p-6 shadow-card space-y-4 text-xs sm:text-sm">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -405,82 +420,70 @@ export function BiodataMakerClient() {
             </div>
           </div>
 
-          {/* Printable Multi-Page Letterhead Preview */}
-          <div className="lg:col-span-7">
-            <table className="w-full border-collapse">
-              <thead className="hidden print:table-header-group">
-                <tr>
-                  <td className="pb-3 border-b border-gold/50">
-                    <div className="flex items-center justify-between text-[11px] text-maroon-deep">
-                      <span className="font-serif font-bold text-sm">JustShadi · Bhagyodya Matrimonial House</span>
-                      <span>Est. 2005 · Sector 9, Rohini, New Delhi</span>
-                    </div>
-                  </td>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>
-                    <div className={`border-4 border-double rounded-3xl p-6 sm:p-10 shadow-lift space-y-6 ${activeTheme.shell}`}>
-                      {fields.invocation && (
-                        <div className="font-dev text-center text-base font-bold text-gold-dark">{fields.invocation}</div>
-                      )}
-                      <div className={`text-center border-b pb-5 ${activeTheme.divider}`}>
-                        {photoPreview ? (
-                          <Image
-                            src={photoPreview}
-                            alt={fields.fullName}
-                            width={104}
-                            height={104}
-                            unoptimized
-                            className="w-24 h-24 rounded-2xl object-cover object-top border-2 border-gold mx-auto mb-3 shadow-sm"
-                          />
-                        ) : null}
-                        <h2 className={`font-serif text-3xl sm:text-4xl font-bold ${activeTheme.accent}`}>
-                          {fields.fullName || "Your Name"}
-                        </h2>
-                        <div className="text-xs uppercase tracking-[0.22em] text-gold-dark mt-1 inline-flex items-center gap-1.5">
-                          <SacredWeddingRingsEmblem size={18} /> Marriage Biodata
-                        </div>
-                      </div>
+          {/* Printable Guaranteed 1-Page Heirloom A4 Card */}
+          <div className="lg:col-span-7 print:col-span-12">
+            <div
+              className={`border-4 print:border-[3px] border-double rounded-3xl print:rounded-xl p-6 sm:p-10 print:px-7 print:py-5 shadow-lift space-y-6 print:space-y-3 print-avoid ${activeTheme.shell}`}
+            >
+              {fields.invocation && (
+                <div className="font-dev text-center text-base print:text-sm font-bold text-gold-dark print:mb-0">
+                  {fields.invocation}
+                </div>
+              )}
 
-                      <div className="space-y-5">
-                        {sections.map((sec) => {
-                          const visible = sec.pairs.filter(([, v]) => v.trim() !== "");
-                          if (!visible.length) return null;
-                          return (
-                            <div key={sec.title} className="space-y-2.5">
-                              <h3 className={`font-serif text-base font-bold border-b pb-1 ${activeTheme.accent} ${activeTheme.divider}`}>
-                                {sec.title}
-                              </h3>
-                              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-xs sm:text-sm">
-                                {visible.map(([k, v]) => (
-                                  <div key={k}>
-                                    <dt className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">{k}</dt>
-                                    <dd className="font-medium mt-0.5 text-ink">{v}</dd>
-                                  </div>
-                                ))}
-                              </dl>
-                            </div>
-                          );
-                        })}
-                      </div>
+              <div
+                className={`text-center print:text-left print:flex print:items-center print:gap-5 border-b pb-5 print:pb-3 ${activeTheme.divider}`}
+              >
+                {photoPreview ? (
+                  <Image
+                    src={photoPreview}
+                    alt={fields.fullName}
+                    width={104}
+                    height={104}
+                    unoptimized
+                    className="w-24 h-24 print:w-20 print:h-24 rounded-2xl object-cover object-top border-2 border-gold mx-auto print:mx-0 mb-3 print:mb-0 shadow-sm shrink-0"
+                  />
+                ) : null}
+                <div className="min-w-0">
+                  <h2 className={`font-serif text-3xl sm:text-4xl print:text-2xl font-bold leading-tight ${activeTheme.accent}`}>
+                    {fields.fullName || "Your Name"}
+                  </h2>
+                  <div className="text-xs uppercase tracking-[0.22em] text-gold-dark mt-1 inline-flex items-center gap-1.5">
+                    <SacredWeddingRingsEmblem size={18} /> Marriage Biodata
+                  </div>
+                  <p className="hidden print:block text-[10px] text-ink-muted mt-0.5">
+                    {fields.dob} · {fields.height} · {fields.community}
+                  </p>
+                </div>
+              </div>
 
-                      <div className="pt-2 text-center text-[11px] text-ink-muted">
-                        Prepared cleanly with JustShadi · Bhagyodya Matrimonial &amp; Astrology Centre (justshadi.in)
-                      </div>
+              <div className="space-y-5 print:space-y-2.5">
+                {sections.map((sec) => {
+                  const visible = sec.pairs.filter(([, v]) => v.trim() !== "");
+                  if (!visible.length) return null;
+                  return (
+                    <div key={sec.title} className="space-y-2.5 print:space-y-1 print-avoid">
+                      <h3 className={`font-serif text-base print:text-sm font-bold border-b pb-1 print:pb-0.5 ${activeTheme.accent} ${activeTheme.divider}`}>
+                        {sec.title}
+                      </h3>
+                      <dl className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-x-6 print:gap-x-5 gap-y-2 print:gap-y-1 text-xs sm:text-sm print:text-[10.5px] print:leading-tight">
+                        {visible.map(([k, v]) => (
+                          <div key={k}>
+                            <dt className="text-[10px] print:text-[8.5px] font-bold uppercase tracking-wider text-ink-muted">{k}</dt>
+                            <dd className="font-medium mt-0.5 print:mt-0 text-ink">{v}</dd>
+                          </div>
+                        ))}
+                      </dl>
                     </div>
-                  </td>
-                </tr>
-              </tbody>
-              <tfoot className="hidden print:table-footer-group">
-                <tr>
-                  <td className="pt-3 border-t border-gold/40 text-center text-[10px] text-ink-muted">
-                    JustShadi · 011-41424098 · Family Privacy Protected Biodata Sheet
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
+                  );
+                })}
+              </div>
+
+              <div className="pt-2 print:pt-2 print:border-t print:border-gold/30 text-center text-[11px] print:text-[9.5px] text-ink-muted flex print:flex-row flex-col items-center justify-between gap-1">
+                <span>Prepared cleanly with JustShadi · Bhagyodya Matrimonial &amp; Astrology Centre</span>
+                <span className="hidden print:inline font-semibold text-maroon-deep">justshadi.in · 011-41424098</span>
+              </div>
+            </div>
           </div>
         </div>
       </div>

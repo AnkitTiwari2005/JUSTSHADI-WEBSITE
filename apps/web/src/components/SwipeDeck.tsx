@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { motion, useMotionValue, useTransform, AnimatePresence } from "motion/react";
 import {
@@ -17,6 +16,8 @@ import {
 } from "lucide-react";
 import type { PublicProfileCardDTO } from "@/lib/demo-profiles";
 import { MagnetWrapper } from "@/components/ReactBitsMotion";
+import { ProtectedPortrait } from "@/components/ProtectedPortrait";
+import { useShortlist } from "@/components/ShortlistContext";
 import { useToast } from "@/components/ToastProvider";
 import {
   BlueShieldHeritageBadge,
@@ -31,6 +32,7 @@ interface SwipeActionRecord {
 
 export function SwipeDeck({ profiles, signedIn = false }: { profiles: PublicProfileCardDTO[]; signedIn?: boolean }) {
   const { toast } = useToast();
+  const { addProfile, removeProfile } = useShortlist();
   const [index, setIndex] = useState(0);
   const [history, setHistory] = useState<SwipeActionRecord[]>([]);
   const [showBreakdown, setShowBreakdown] = useState(false);
@@ -57,6 +59,9 @@ export function SwipeDeck({ profiles, signedIn = false }: { profiles: PublicProf
     setIndex((i) => i + 1);
     x.set(0);
     setShowBreakdown(false);
+    if (action === "RIGHT_LIKE") {
+      addProfile(current, !signedIn);
+    }
 
     try {
       const r = await fetch("/api/app/swipe", {
@@ -65,7 +70,10 @@ export function SwipeDeck({ profiles, signedIn = false }: { profiles: PublicProf
         body: JSON.stringify({ targetId, action }),
       });
       if (r.status === 401) {
-        setSyncNotice("Preview mode active — sign in free to persist interests & sync with mobile app.");
+        if (action === "RIGHT_LIKE") {
+          toast.success(`Saved ${current.displayName} to your Shortlist drawer!`);
+        }
+        setSyncNotice("Saved to Shortlist locally — sign in free to send formal Interests & sync.");
         return;
       }
       const json = (await r.json().catch(() => ({}))) as { error?: string; quotaBlocked?: boolean; interestSent?: boolean };
@@ -95,6 +103,10 @@ export function SwipeDeck({ profiles, signedIn = false }: { profiles: PublicProf
 
   async function undoLast() {
     if (history.length === 0) return;
+    const last = history[history.length - 1];
+    if (last?.action === "RIGHT_LIKE") {
+      removeProfile(last.profile.userId);
+    }
     setHistory((prev) => prev.slice(0, -1));
     setIndex((i) => Math.max(0, i - 1));
     x.set(0);
@@ -235,15 +247,15 @@ export function SwipeDeck({ profiles, signedIn = false }: { profiles: PublicProf
 
             {/* Unobstructed Studio Portrait Column */}
             <div className="relative sm:col-span-5 h-60 sm:h-auto sm:min-h-[385px] bg-ivory-deep overflow-hidden">
-              <Image
+              <ProtectedPortrait
                 src={current.photoUrl}
                 alt={`${current.displayName} studio portrait`}
-                fill
                 sizes="(max-width: 640px) 92vw, 280px"
+                locked={current.photoAccessGranted === false}
+                showCornerSeal={false}
                 className="object-cover object-top pointer-events-none"
-                draggable={false}
               />
-              <div className="absolute inset-x-0 top-3 px-3 flex items-center justify-between gap-2">
+              <div className="absolute inset-x-0 top-3 z-20 px-3 flex items-center justify-between gap-2 pointer-events-none">
                 <span className="px-2.5 py-0.5 rounded-full bg-maroon-deep/85 backdrop-blur-md border border-gold/40 text-gold-soft text-[10px] font-bold uppercase tracking-wider tabular-nums">
                   {index + 1} / {profiles.length} · Watermarked
                 </span>

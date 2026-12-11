@@ -2,6 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Check, Copy, Heart, Lock, Scale, Share2, Trash2, X } from "lucide-react";
 import type { PublicProfileCardDTO } from "@/lib/demo-profiles";
 import { useToast } from "@/components/ToastProvider";
@@ -15,7 +16,9 @@ export interface ShortlistedProfileSnap {
   cityLabel: string;
   communityLabel: string;
   educationLabel: string;
+  professionLabel?: string;
   photoUrl: string;
+  photoAccessGranted?: boolean;
   matchScore: number;
   blueShieldVerified: boolean;
 }
@@ -24,6 +27,7 @@ interface ShortlistContextValue {
   items: ShortlistedProfileSnap[];
   isSaved: (userId: string) => boolean;
   toggleProfile: (profile: PublicProfileCardDTO) => void;
+  addProfile: (profile: PublicProfileCardDTO, silent?: boolean) => void;
   removeProfile: (userId: string) => void;
   clearAll: () => void;
   openDrawer: () => void;
@@ -44,7 +48,9 @@ function toSnap(p: PublicProfileCardDTO): ShortlistedProfileSnap {
     cityLabel: p.cityLabel,
     communityLabel: p.communityLabel,
     educationLabel: p.educationLabel,
+    professionLabel: p.professionLabel,
     photoUrl: p.photoUrl,
+    photoAccessGranted: p.photoAccessGranted !== false,
     matchScore: p.match?.overallScore ?? 90,
     blueShieldVerified: Boolean(p.blueShieldVerified),
   };
@@ -72,6 +78,7 @@ const ShortlistContext = createContext<ShortlistContextValue>({
   items: [],
   isSaved: () => false,
   toggleProfile: () => {},
+  addProfile: () => {},
   removeProfile: () => {},
   clearAll: () => {},
   openDrawer: () => {},
@@ -83,6 +90,7 @@ export function useShortlist(): ShortlistContextValue {
 }
 
 export function ShortlistProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const { toast } = useToast();
   const [items, setItems] = useState<ShortlistedProfileSnap[]>([]);
   const [signedIn, setSignedIn] = useState(false);
@@ -94,13 +102,20 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
       const snaps = safeParseSnaps(window.localStorage.getItem(STORAGE_KEY_V2));
       setItems(snaps);
     } catch {}
+  }, []);
+
+  useEffect(() => {
+    let active = true;
     fetch("/api/auth/session", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { ok?: boolean; signedIn?: boolean } | null) => {
-        if (d?.ok && d.signedIn) setSignedIn(true);
+        if (active) setSignedIn(Boolean(d?.ok && d.signedIn));
       })
       .catch(() => {});
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
 
   const persist = useCallback((next: ShortlistedProfileSnap[]) => {
     try {
@@ -156,6 +171,23 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
     [persist, signedIn, toast]
   );
 
+  const addProfile = useCallback(
+    (profile: PublicProfileCardDTO, silent = false) => {
+      setItems((prev) => {
+        if (prev.some((i) => i.userId === profile.userId)) return prev;
+        if (prev.length >= MAX_SHORTLIST) {
+          if (!silent) toast.error(`Shortlist supports up to ${MAX_SHORTLIST} profiles. Clear older picks first.`);
+          return prev;
+        }
+        const next = [toSnap(profile), ...prev];
+        persist(next);
+        if (!silent) toast.success(`Saved ${profile.displayName} (${next.length} shortlisted).`);
+        return next;
+      });
+    },
+    [persist, toast]
+  );
+
   const removeProfile = useCallback(
     (userId: string) => {
       setItems((prev) => {
@@ -184,15 +216,31 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
   }
 
   function buildShareText(): string {
+    const dateLabel = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(new Date());
     const lines = [
-      "JustShadi — Curated Family Shortlist",
-      "-----------------------------------",
-      ...items.map((it, idx) => {
-        const fitTxt = it.matchScore > 0 ? `${it.matchScore}% 6-Matrix Fit` : "Blue-Shield Verified";
-        return `${idx + 1}. ${it.displayName} (${it.age} yrs · ${it.heightLabel} · ${it.cityLabel})\n   ${it.communityLabel} · ${it.educationLabel} · ${fitTxt}`;
-      }),
+      `॥ शुभ विवाह · *JustShadi Family Shortlist* ॥`,
+      `Curated on ${dateLabel} · ${items.length} Verified ${items.length === 1 ? "Match" : "Matches"}`,
       "",
-      "Browse & verify profiles safely on justshadi.in (Rohini Desk: 011-41424098)",
+      ...items.flatMap((it, idx) => {
+        const fitTxt = it.matchScore > 0 ? `*${it.matchScore}% 6-Matrix Fit*` : "*6-Matrix Match*";
+        const badgeTxt = it.blueShieldVerified ? " · ✓ Blue-Shield ID" : "";
+        const specs = [
+          `${it.age} yrs`,
+          it.heightLabel,
+          it.cityLabel,
+          it.communityLabel,
+        ].filter(Boolean).join(" | ");
+        const career = [it.educationLabel, it.professionLabel].filter(Boolean).join(" · ");
+        return [
+          `*${idx + 1}. ${it.displayName}* (${fitTxt}${badgeTxt})`,
+          `• ${specs}`,
+          career ? `• ${career}` : "",
+          `• Profile: https://justshadi.in/app/profile/${it.userId}`,
+          "",
+        ].filter(Boolean);
+      }),
+      "_Surnames, employers & contacts remain privacy-gated until mutual acceptance._",
+      "Rohini Desk: *011-41424098* · https://justshadi.in",
     ];
     return lines.join("\n");
   }
@@ -213,7 +261,7 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <ShortlistContext.Provider
-      value={{ items, isSaved, toggleProfile, removeProfile, clearAll, openDrawer, closeDrawer }}
+      value={{ items, isSaved, toggleProfile, addProfile, removeProfile, clearAll, openDrawer, closeDrawer }}
     >
       {children}
 
@@ -281,11 +329,19 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
                       key={item.userId}
                       className="rounded-2xl bg-cream border border-maroon/12 p-3 flex items-center gap-3 shadow-xs"
                     >
-                      <img
-                        src={item.photoUrl}
-                        alt={`${item.displayName} thumbnail`}
-                        className="w-16 h-16 rounded-xl object-cover object-top border border-gold/35 shrink-0 bg-ivory-deep"
-                      />
+                      {item.photoAccessGranted === false ? (
+                        <div className="w-16 h-16 rounded-xl bg-maroon-deep border border-gold/45 shrink-0 flex items-center justify-center text-gold-soft">
+                          <Lock className="w-5 h-5" />
+                        </div>
+                      ) : (
+                        <img
+                          src={item.photoUrl}
+                          alt={`${item.displayName} thumbnail`}
+                          draggable={false}
+                          onContextMenu={(e) => e.preventDefault()}
+                          className="w-16 h-16 rounded-xl object-cover object-top border border-gold/35 shrink-0 bg-ivory-deep select-none"
+                        />
+                      )}
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-1 min-w-0">

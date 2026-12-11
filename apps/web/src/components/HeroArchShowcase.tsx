@@ -17,7 +17,7 @@ interface TraditionSlide {
 
 const FIRST_SLIDE: TraditionSlide = {
   id: "north-mandap",
-  src: "/images/hero-mandap.jpg",
+  src: "/images/hero-mandap.webp",
   alt: "North Indian Hindu couple smiling beneath a sunlit marigold and jasmine mandap arch",
   tradition: "North Indian",
   blessing: "सा वरदा · सः पत्नी",
@@ -28,7 +28,7 @@ const TRADITION_SLIDES: readonly [TraditionSlide, ...TraditionSlide[]] = [
   FIRST_SLIDE,
   {
     id: "sikh-anand-karaj",
-    src: "/images/hero-tradition-sikh.jpg",
+    src: "/images/hero-tradition-sikh.webp",
     alt: "Sikh bride in peach phulkari lehenga and groom in crimson dastar inside a white marble Gurdwara verandah",
     tradition: "Sikh · Anand Karaj",
     blessing: "सतनाम · लावां",
@@ -36,7 +36,7 @@ const TRADITION_SLIDES: readonly [TraditionSlide, ...TraditionSlide[]] = [
   },
   {
     id: "south-muhurtham",
-    src: "/images/hero-tradition-south.jpg",
+    src: "/images/hero-tradition-south.webp",
     alt: "South Indian couple in ivory Kanjeevaram silk and veshti standing inside a carved heritage temple mandapam",
     tradition: "South Indian",
     blessing: "शुभ मङ्गलम्",
@@ -44,7 +44,7 @@ const TRADITION_SLIDES: readonly [TraditionSlide, ...TraditionSlide[]] = [
   },
   {
     id: "maratha-lagna",
-    src: "/images/hero-tradition-maratha.jpg",
+    src: "/images/hero-tradition-maratha.webp",
     alt: "Maharashtrian couple wearing pearl mundavalya forehead strands and Paithani silk inside a heritage Wada courtyard",
     tradition: "Maratha · Wada",
     blessing: "शुभमंगल सावधान",
@@ -52,7 +52,7 @@ const TRADITION_SLIDES: readonly [TraditionSlide, ...TraditionSlide[]] = [
   },
   {
     id: "jain-panetar",
-    src: "/images/hero-tradition-jain.jpg",
+    src: "/images/hero-tradition-jain.webp",
     alt: "Gujarati and Jain bride in ivory-crimson Panetar saree and groom in embroidered bandhgala inside a sandstone jharokha courtyard",
     tradition: "Jain · Gujarati",
     blessing: "सप्तपदी · परिणय",

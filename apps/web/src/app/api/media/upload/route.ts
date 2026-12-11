@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { and, count, eq } from "drizzle-orm";
-import sharp from "sharp";
 import { generateRandomHex, mediaBlobs, profileMedia, profiles } from "@justshadi/db";
 import { checkRateLimit, getClientIp, getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
+import { processPrivateIdImage, processProtectedPortrait } from "@/lib/watermark";
 
 const ALLOWED_IMAGE_MIME = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"]);
 const ALLOWED_ID_MIME = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp", "application/pdf"]);
@@ -18,20 +18,6 @@ function detectMagicMime(buf: Buffer): string | null {
   if (buf.subarray(4, 8).toString("ascii") === "ftyp") return "video/mp4";
   if (buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) return "video/webm";
   return null;
-}
-
-function buildDiagonalWatermarkSvg(w: number, h: number): Buffer {
-  const safeW = Math.max(120, Math.min(2000, Math.round(w)));
-  const safeH = Math.max(120, Math.min(2000, Math.round(h)));
-  const fontSize = Math.max(14, Math.round(safeW * 0.042));
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${safeW}" height="${safeH}" viewBox="0 0 ${safeW} ${safeH}">
-  <g transform="rotate(-24 ${safeW / 2} ${safeH / 2})" opacity="0.28">
-    <text x="50%" y="32%" text-anchor="middle" fill="#FFFFFF" stroke="#2D0812" stroke-width="0.9" font-family="sans-serif" font-size="${fontSize}" font-weight="700" letter-spacing="2">JUSTSHADI PROTECTED</text>
-    <text x="50%" y="54%" text-anchor="middle" fill="#E7C983" stroke="#2D0812" stroke-width="0.9" font-family="sans-serif" font-size="${fontSize}" font-weight="700" letter-spacing="2">FAMILY PRIVACY GUARD</text>
-    <text x="50%" y="76%" text-anchor="middle" fill="#FFFFFF" stroke="#2D0812" stroke-width="0.9" font-family="sans-serif" font-size="${fontSize}" font-weight="700" letter-spacing="2">JUSTSHADI.IN</text>
-  </g>
-</svg>`;
-  return Buffer.from(svg);
 }
 
 export async function POST(req: Request) {
@@ -124,27 +110,20 @@ export async function POST(req: Request) {
     let storedMime = detectedMime;
     let didStripExif = false;
 
-    // Server-side EXIF removal + SVG diagonal watermark compositing for images via sharp
+    // Server-side EXIF removal + runtime-font-free RGBA WebP watermark compositing
     if (detectedMime.startsWith("image/")) {
-      const { data: cleanBuf, info } = await sharp(rawBuf)
-        .rotate()
-        .resize({ width: 1200, height: 1500, fit: "inside", withoutEnlargement: true })
-        .jpeg({ quality: 86, mozjpeg: true })
-        .toBuffer({ resolveWithObject: true });
-
-      storedOriginalBase64 = cleanBuf.toString("base64");
-      storedMime = "image/jpeg";
-      didStripExif = true;
-
       if (mediaType === "PHOTO") {
-        const wmSvg = buildDiagonalWatermarkSvg(info.width, info.height);
-        const wmBuf = await sharp(cleanBuf)
-          .composite([{ input: wmSvg, top: 0, left: 0 }])
-          .jpeg({ quality: 84, mozjpeg: true })
-          .toBuffer();
-        storedWatermarkedBase64 = wmBuf.toString("base64");
+        const processed = await processProtectedPortrait(rawBuf);
+        storedOriginalBase64 = processed.cleanBase64;
+        storedWatermarkedBase64 = processed.watermarkedBase64;
+        storedMime = processed.mimeType;
+        didStripExif = true;
       } else {
-        storedWatermarkedBase64 = storedOriginalBase64;
+        const processedId = await processPrivateIdImage(rawBuf);
+        storedOriginalBase64 = processedId.cleanBase64;
+        storedWatermarkedBase64 = processedId.cleanBase64;
+        storedMime = processedId.mimeType;
+        didStripExif = true;
       }
     }
 

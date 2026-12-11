@@ -27,7 +27,7 @@ export default function ElitePage() {
             </p>
           </div>
           <div className="lg:col-span-5 relative aspect-[4/3] rounded-2xl overflow-hidden border-2 border-gold/45">
-            <Image src="/images/concierge-family.jpg" alt="Elite family advisory session" fill sizes="420px" className="object-cover" />
+            <Image src="/images/concierge-family.webp" alt="Elite family advisory session" fill sizes="420px" className="object-cover" />
           </div>
         </div>
 

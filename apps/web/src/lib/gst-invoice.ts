@@ -75,18 +75,21 @@ export function renderGstInvoiceHtml(params: {
 <head>
 <meta charset="utf-8" />
 <title>GST Tax Invoice ${invoiceNumber} — JustShadi</title>
-<style>
-  body { font-family: system-ui, -apple-system, sans-serif; margin: 40px auto; max-width: 760px; color: #1c1014; line-height: 1.5; }
-  .card { border: 2px solid #c8963e; border-radius: 16px; padding: 32px; background: #faf6ef; }
-  .head { display: flex; justify-content: space-between; border-bottom: 1px solid #d7c7a7; padding-bottom: 18px; }
-  h1 { color: #3d0814; margin: 0 0 4px 0; font-size: 24px; }
+  <style>
+  @page { size: A4 portrait; margin: 14mm; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; margin: 32px auto; max-width: 760px; color: #1c1014; line-height: 1.5; background: #fff; }
+  .card { border: 2px solid #c8963e; border-radius: 14px; padding: 30px; background: #faf6ef; box-shadow: inset 0 0 0 3px #faf6ef, inset 0 0 0 4px rgba(200, 150, 62, 0.45); }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1.5px solid #d7c7a7; padding-bottom: 18px; gap: 16px; }
+  h1 { color: #3d0814; margin: 0 0 4px 0; font-size: 24px; font-family: Georgia, serif; }
+  .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; margin-top: 6px; }
   .muted { color: #5b484f; font-size: 13px; }
   table { width: 100%; border-collapse: collapse; margin-top: 24px; background: #fff; }
-  th, td { border: 1px solid #e5d8c0; padding: 12px; text-align: left; font-size: 14px; }
+  th, td { border: 1px solid #e5d8c0; padding: 11px 12px; text-align: left; font-size: 13.5px; }
   th { background: #3d0814; color: #faf6ef; }
-  .right { text-align: right; }
+  .right { text-align: right; font-variant-numeric: tabular-nums; }
   .total { font-weight: bold; background: #f6eedf; }
-  @media print { .no-print { display: none; } body { margin: 0; } .card { border: none; } }
+  @media print { .no-print { display: none; } body { margin: 0; max-width: none; } .card { border: 2px solid #c8963e; border-radius: 8px; padding: 24px; } }
 </style>
 </head>
 <body>
@@ -100,8 +103,9 @@ export function renderGstInvoiceHtml(params: {
         <div class="muted">${companyName}<br/>${companyAddr}<br/>GSTIN: ${companyGstin}</div>
       </div>
       <div style="text-align:right">
-        <strong style="color:#3d0814;">${invoiceNumber}</strong>
+        <strong style="color:#3d0814; font-size:15px;">${invoiceNumber}</strong>
         <div class="muted">Issued: ${dateStr}<br/>SAC Code: 999799 (Matrimony Portal)</div>
+        <div class="badge">Paid · Settled</div>
       </div>
     </div>
     <div style="margin-top:20px; display:flex; justify-content:space-between; font-size:14px;">

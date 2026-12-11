@@ -22,7 +22,7 @@ export default function AboutPage() {
             </p>
           </div>
           <div className="lg:col-span-5 relative aspect-[4/3] rounded-2xl overflow-hidden border border-gold/45">
-            <Image src="/images/hero-mandap.jpg" alt="JustShadi Heritage" fill sizes="400px" className="object-cover object-top" />
+            <Image src="/images/hero-mandap.webp" alt="JustShadi Heritage" fill sizes="400px" className="object-cover object-top" />
           </div>
         </div>
 

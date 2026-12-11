@@ -14,7 +14,7 @@ export function MandapCrestLogo({ size = 40, className = "" }: { size?: number; 
       className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[13px] border border-gold/70 bg-[#2D0812] shadow-xs transition-transform duration-300 group-hover:scale-[1.04] ${className}`}
     >
       <img
-        src="/images/justshadi-logo.png"
+        src="/images/justshadi-logo.webp"
         alt=""
         width={size}
         height={size}
@@ -203,6 +203,7 @@ export function CompatibilityFitArc({
           r={r}
           fill="none"
           stroke={tone === "dark" ? "rgba(255,255,255,0.16)" : "rgba(86,19,38,0.12)"}
+          className="print:stroke-[#2D0812]/15"
           strokeWidth="5"
         />
         <motion.circle
@@ -221,11 +222,11 @@ export function CompatibilityFitArc({
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center leading-none">
-        <span className={`font-serif font-bold tabular-nums ${size >= 76 ? "text-lg" : "text-sm"} ${tone === "dark" ? "text-gold-soft" : "text-maroon-deep"}`}>
+        <span className={`font-serif font-bold tabular-nums ${size >= 76 ? "text-lg" : "text-sm"} ${tone === "dark" ? "text-gold-soft print:text-maroon-deep" : "text-maroon-deep"}`}>
           {max === 100 ? `${Math.round(value)}%` : value}
         </span>
         {label && (
-          <span className={`text-[9px] font-bold uppercase tracking-wider mt-0.5 ${tone === "dark" ? "text-ivory/75" : "text-ink-muted"}`}>
+          <span className={`text-[9px] font-bold uppercase tracking-wider mt-0.5 ${tone === "dark" ? "text-ivory/75 print:text-[#5C3A21]" : "text-ink-muted"}`}>
             {label}
           </span>
         )}

@@ -17,6 +17,9 @@ const cspHeader = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  images: {
+    formats: ["image/avif", "image/webp"],
+  },
   transpilePackages: [
     "@justshadi/shared",
     "@justshadi/db",

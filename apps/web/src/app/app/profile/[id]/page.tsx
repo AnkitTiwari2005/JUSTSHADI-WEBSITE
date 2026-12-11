@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -16,6 +15,7 @@ import {
   Video,
 } from "lucide-react";
 import { PortalNav } from "@/components/PortalNav";
+import { ProtectedPortrait } from "@/components/ProtectedPortrait";
 import { useToast } from "@/components/ToastProvider";
 import type { ScoredProfileWithExtras } from "@/lib/profile-service";
 
@@ -235,28 +235,26 @@ export default function FullProfileViewPage() {
           {/* Left Portrait & Trust Actions */}
           <div className="lg:col-span-5 space-y-4">
             <div className="relative aspect-[4/5] rounded-3xl overflow-hidden bg-cream border-2 border-gold/45 shadow-lift">
-              <Image
+              <ProtectedPortrait
                 src={profile.photoUrl}
                 alt={profile.displayName}
-                fill
                 sizes="(max-width: 1024px) 90vw, 440px"
-                className={`object-cover object-top ${profile.photoAccessGranted === false ? "blur-md scale-105" : ""}`}
+                locked={profile.photoAccessGranted === false}
+                lockLabel={`Protected Photo (${profile.photoVisibility ?? "Private"})`}
               />
               {profile.photoAccessGranted === false && (
-                <div className="absolute inset-0 bg-black/45 flex flex-col items-center justify-center p-6 text-center text-ivory space-y-3">
-                  <Lock className="w-8 h-8 text-gold-soft" />
-                  <p className="text-xs font-semibold">Protected Photo ({profile.photoVisibility})</p>
+                <div className="absolute inset-x-0 bottom-16 z-20 flex justify-center px-6">
                   <button
                     type="button"
                     onClick={requestPhoto}
                     disabled={photoReqState === "PENDING"}
-                    className="px-5 py-2 rounded-full bg-gold text-maroon-deep font-bold text-xs"
+                    className="px-5 py-2.5 rounded-full bg-gold text-maroon-deep font-bold text-xs shadow-lift hover:bg-gold-soft transition-colors"
                   >
                     {photoReqState === "PENDING" ? "Photo Request Sent ✓" : "Request Photo Access"}
                   </button>
                 </div>
               )}
-              <div className="absolute bottom-3 left-3 right-3 flex justify-between items-center text-[11px] font-bold">
+              <div className="absolute bottom-3 left-3 right-3 z-20 flex justify-between items-center text-[11px] font-bold">
                 <span className="px-3 py-1 rounded-full bg-maroon-deep/90 text-gold-soft">
                   {score}% 6-Matrix Match
                 </span>

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { desc, eq } from "drizzle-orm";
 import {
   cmsBlogPosts,
@@ -76,12 +77,13 @@ export async function POST(req: Request) {
       cityLabel: String(p.cityLabel ?? "Delhi NCR").trim().slice(0, 80),
       marriedDateLabel: String(p.marriedDateLabel ?? "Married 2026").trim().slice(0, 40),
       quote,
-      photoStorageKey: sanitizeLocalImagePath(p.photoStorageKey, "/images/hero-story-couple.jpg"),
+      photoStorageKey: sanitizeLocalImagePath(p.photoStorageKey, "/images/hero-story-couple.webp"),
       consentDocumentKey: String(p.consentDocumentKey).trim().slice(0, 120),
       isFeatured: true,
       isPublished: true,
     });
     await writeAuditLog(ctx.user.id, "CMS_STORY_ADDED", "cms_stories");
+    revalidateTag("site-runtime");
     return NextResponse.json({ ok: true });
   }
 
@@ -111,6 +113,7 @@ export async function POST(req: Request) {
       publishedAt: new Date(),
     });
     await writeAuditLog(ctx.user.id, "CMS_BLOG_PUBLISHED", "cms_blog_posts", slug);
+    revalidateTag("site-runtime");
     return NextResponse.json({ ok: true });
   }
 
@@ -126,6 +129,7 @@ export async function POST(req: Request) {
       isActive: true,
     });
     await writeAuditLog(ctx.user.id, "CMS_JOB_ADDED", "cms_jobs");
+    revalidateTag("site-runtime");
     return NextResponse.json({ ok: true });
   }
 
@@ -141,6 +145,7 @@ export async function POST(req: Request) {
       isPublished: true,
     });
     await writeAuditLog(ctx.user.id, "CMS_FAQ_ADDED", "cms_faqs");
+    revalidateTag("site-runtime");
     return NextResponse.json({ ok: true });
   }
 
@@ -161,6 +166,7 @@ export async function POST(req: Request) {
       })
       .where(eq(cmsServices.slug, slug));
     await writeAuditLog(ctx.user.id, "CMS_SERVICE_UPDATED", "cms_services", slug);
+    revalidateTag("site-runtime");
     return NextResponse.json({ ok: true });
   }
 
@@ -197,6 +203,7 @@ export async function POST(req: Request) {
       })
       .where(eq(platformSettings.id, 1));
     await writeAuditLog(ctx.user.id, "CMS_SITE_SEO_UPDATED", "platform_settings", "1");
+    revalidateTag("site-runtime");
     return NextResponse.json({ ok: true });
   }
 
@@ -211,7 +218,7 @@ export async function POST(req: Request) {
         const g = (item ?? {}) as { title?: unknown; imageUrl?: unknown; caption?: unknown };
         return {
           title: String(g.title ?? "Pandit Desk").trim().slice(0, 80),
-          imageUrl: sanitizeLocalImagePath(g.imageUrl, "/images/vedic-kundli-brass.jpg"),
+          imageUrl: sanitizeLocalImagePath(g.imageUrl, "/images/vedic-kundli-brass.webp"),
           caption: String(g.caption ?? "").trim().slice(0, 200),
         };
       })
@@ -221,6 +228,7 @@ export async function POST(req: Request) {
       .set({ panditGallery: cleaned, updatedAt: new Date() })
       .where(eq(platformSettings.id, 1));
     await writeAuditLog(ctx.user.id, "CMS_PANDIT_GALLERY_UPDATED", "platform_settings", "1");
+    revalidateTag("site-runtime");
     return NextResponse.json({ ok: true });
   }
 
@@ -249,5 +257,6 @@ export async function DELETE(req: Request) {
   else return NextResponse.json({ ok: false, error: "Unsupported CMS delete entity." }, { status: 400 });
 
   await writeAuditLog(ctx.user.id, `CMS_DELETE_${entity.toUpperCase()}`, `cms_${entity}`, id);
+  revalidateTag("site-runtime");
   return NextResponse.json({ ok: true });
 }

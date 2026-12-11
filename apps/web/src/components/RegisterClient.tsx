@@ -163,7 +163,7 @@ export function RegisterClient({ nextPath = "/app" }: { nextPath?: string }) {
         <div className="lg:col-span-5 bg-maroon-deep jali text-ivory rounded-3xl p-7 sm:p-8 space-y-5 shadow-lift">
           <div className="relative aspect-[4/3] rounded-2xl overflow-hidden border border-gold/40">
             <Image
-              src="/images/hero-story-couple.jpg"
+              src="/images/hero-story-couple.webp"
               alt="Smiling engaged couple representing verified family matchmaking"
               fill
               sizes="(max-width: 1024px) 90vw, 380px"

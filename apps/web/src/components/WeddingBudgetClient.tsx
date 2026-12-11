@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Printer, RotateCcw } from "lucide-react";
 import { useToast } from "@/components/ToastProvider";
+import { KundliPrintShell } from "@/components/KundliPrintLetterhead";
 import { ToolsQuickSwitch } from "@/components/ToolsQuickSwitch";
 
 interface BudgetCategory {
@@ -61,10 +62,19 @@ export function WeddingBudgetClient() {
   }
 
   return (
-    <div className="py-10 sm:py-12 bg-ivory min-h-[82vh]">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 space-y-8">
-        <ToolsQuickSwitch currentPath="/wedding-budget" />
+    <div className="py-10 sm:py-12 print:py-0 bg-ivory print:bg-white min-h-[82vh] print:min-h-0">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 print:px-0 space-y-8 print:space-y-4">
+        <div className="no-print">
+          <ToolsQuickSwitch currentPath="/wedding-budget" />
+        </div>
 
+        <KundliPrintShell
+          reportTitle={`Wedding Budget & Family Allocation Ledger (${guests} Guests)`}
+          subtitle={`Total Target: ₹${totalBudget.toLocaleString("en-IN")} · Bride ${brideSharedSharePct}% / Groom ${100 - brideSharedSharePct}% Shared Split`}
+          advisoryText="Est. 2005 · Indian Wedding Studio"
+          footerRightText="justshadi.in/wedding-budget · Family Budget Planning Sheet"
+        >
+          <div className="space-y-8 print:space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 no-print">
           <div>
             <span className="text-xs font-bold uppercase tracking-widest text-gold-dark">
@@ -86,32 +96,32 @@ export function WeddingBudgetClient() {
           </button>
         </div>
 
-        {/* Summary Split Strip */}
-        <div className="rounded-3xl bg-maroon-deep text-ivory p-6 sm:p-8 shadow-lift border border-gold/30 grid grid-cols-1 sm:grid-cols-4 gap-5">
+        {/* Summary Split Strip (Light-Ink A4 Safe on Print) */}
+        <div className="rounded-3xl print:rounded-xl bg-maroon-deep print:bg-[#FAF6EF] text-ivory print:text-[#2D0812] p-6 sm:p-8 print:p-4 shadow-lift border border-gold/30 print:border-2 print:border-[#C8963E] grid grid-cols-1 sm:grid-cols-4 print:grid-cols-3 gap-5 print:gap-3 print-avoid">
           <div>
-            <p className="text-[11px] uppercase tracking-wider text-gold-soft font-semibold">Total Budget</p>
-            <p className="mt-1 font-serif text-2xl sm:text-3xl font-bold text-white tabular-nums">
+            <p className="text-[11px] uppercase tracking-wider text-gold-soft print:text-[#8C5E14] font-semibold">Total Budget ({guests} Guests)</p>
+            <p className="mt-1 font-serif text-2xl sm:text-3xl print:text-xl font-bold text-white print:text-[#2D0812] tabular-nums">
               ₹{totalBudget.toLocaleString("en-IN")}
             </p>
-            <p className="text-xs text-ivory/75 mt-0.5 tabular-nums">
+            <p className="text-xs text-ivory/75 print:text-[#5C3A21] mt-0.5 tabular-nums">
               ₹{Math.round(totalBudget / Math.max(1, guests)).toLocaleString("en-IN")} per guest
             </p>
           </div>
           <div>
-            <p className="text-[11px] uppercase tracking-wider text-gold-soft font-semibold">Bride Family Share</p>
-            <p className="mt-1 font-serif text-2xl font-bold text-gold-soft tabular-nums">
+            <p className="text-[11px] uppercase tracking-wider text-gold-soft print:text-[#8C5E14] font-semibold">Bride Family Share</p>
+            <p className="mt-1 font-serif text-2xl print:text-xl font-bold text-gold-soft print:text-[#2D0812] tabular-nums">
               ₹{brideTotal.toLocaleString("en-IN")}
             </p>
-            <p className="text-xs text-ivory/75 mt-0.5 tabular-nums">
+            <p className="text-xs text-ivory/75 print:text-[#5C3A21] mt-0.5 tabular-nums">
               {Math.round((brideTotal / Math.max(1, totalBudget)) * 100)}% of total
             </p>
           </div>
           <div>
-            <p className="text-[11px] uppercase tracking-wider text-gold-soft font-semibold">Groom Family Share</p>
-            <p className="mt-1 font-serif text-2xl font-bold text-gold-soft tabular-nums">
+            <p className="text-[11px] uppercase tracking-wider text-gold-soft print:text-[#8C5E14] font-semibold">Groom Family Share</p>
+            <p className="mt-1 font-serif text-2xl print:text-xl font-bold text-gold-soft print:text-[#2D0812] tabular-nums">
               ₹{groomTotal.toLocaleString("en-IN")}
             </p>
-            <p className="text-xs text-ivory/75 mt-0.5 tabular-nums">
+            <p className="text-xs text-ivory/75 print:text-[#5C3A21] mt-0.5 tabular-nums">
               {Math.round((groomTotal / Math.max(1, totalBudget)) * 100)}% of total
             </p>
           </div>
@@ -129,7 +139,7 @@ export function WeddingBudgetClient() {
           </div>
         </div>
 
-        <div className="bg-cream border border-gold/40 rounded-3xl p-6 sm:p-8 space-y-6 shadow-card">
+        <div className="bg-cream border border-gold/40 rounded-3xl p-6 sm:p-8 space-y-6 shadow-card print:hidden">
           {/* Top Master Controls */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pb-5 border-b border-maroon/10 no-print">
             <div>
@@ -212,6 +222,56 @@ export function WeddingBudgetClient() {
             ))}
           </div>
         </div>
+
+        {/* Dedicated Print-Only Formal 10-Row Accounting Table */}
+        <div className="hidden print:block rounded-xl border border-[#C8963E]/60 overflow-hidden bg-white print-avoid">
+          <table className="w-full border-collapse text-xs text-left">
+            <thead>
+              <tr className="bg-[#FAF6EF] text-[#2D0812] border-b border-[#C8963E]">
+                <th className="px-3 py-2.5 font-bold">#</th>
+                <th className="px-3 py-2.5 font-bold">Wedding Category</th>
+                <th className="px-3 py-2.5 font-bold">Cost Responsibility</th>
+                <th className="px-3 py-2.5 font-bold text-right">Share %</th>
+                <th className="px-3 py-2.5 font-bold text-right">Per Guest (₹)</th>
+                <th className="px-3 py-2.5 font-bold text-right">Budget Allocation (₹)</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E5D8C0]">
+              {computedRows.map((row, idx) => (
+                <tr key={row.id}>
+                  <td className="px-3 py-2 text-[#5C3A21] tabular-nums">{idx + 1}</td>
+                  <td className="px-3 py-2 font-semibold text-[#2D0812]">{row.label}</td>
+                  <td className="px-3 py-2 text-[#5C3A21] capitalize">
+                    {row.defaultSide === "shared"
+                      ? `Shared (${brideSharedSharePct}% Bride / ${100 - brideSharedSharePct}% Groom)`
+                      : `${row.defaultSide} Family`}
+                  </td>
+                  <td className="px-3 py-2 text-right tabular-nums text-[#2D0812]">{row.pct}%</td>
+                  <td className="px-3 py-2 text-right tabular-nums text-[#5C3A21]">
+                    ₹{Math.round(row.amount / Math.max(1, guests)).toLocaleString("en-IN")}
+                  </td>
+                  <td className="px-3 py-2 text-right font-bold tabular-nums text-[#2D0812]">
+                    ₹{row.amount.toLocaleString("en-IN")}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="bg-[#FAF6EF] border-t-2 border-[#C8963E] font-bold text-[#2D0812]">
+                <td colSpan={3} className="px-3 py-2.5">Grand Total Celebration Allocation ({guests} Guests)</td>
+                <td className="px-3 py-2.5 text-right tabular-nums">100%</td>
+                <td className="px-3 py-2.5 text-right tabular-nums">
+                  ₹{Math.round(totalBudget / Math.max(1, guests)).toLocaleString("en-IN")}
+                </td>
+                <td className="px-3 py-2.5 text-right text-sm tabular-nums">
+                  ₹{totalBudget.toLocaleString("en-IN")}
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+          </div>
+        </KundliPrintShell>
       </div>
     </div>
   );
