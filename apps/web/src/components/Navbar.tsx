@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "motion/react";
+import { useShortlist } from "@/components/ShortlistContext";
 import {
   Menu,
   X,
@@ -101,6 +102,7 @@ export function BrandLogoMark({ size = 38 }: { size?: number }) {
 
 export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
   const pathname = usePathname();
+  const { items: shortlistedItems, openDrawer: openShortlistDrawer } = useShortlist();
   const [megaOpen, setMegaOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [sessionUser, setSessionUser] = useState<{ firstName: string; role: string } | null>(null);
@@ -423,7 +425,25 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
             })}
           </nav>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={openShortlistDrawer}
+              aria-label={`Open saved shortlist drawer (${shortlistedItems.length} saved)`}
+              className={`relative inline-flex items-center justify-center min-h-[40px] px-2.5 sm:px-3 rounded-full border transition-colors text-xs font-bold ${
+                shortlistedItems.length > 0
+                  ? "bg-gold/20 border-gold text-maroon-deep hover:bg-gold/30"
+                  : "bg-cream border-maroon/15 text-maroon-deep hover:border-gold"
+              }`}
+            >
+              <Heart className={`w-4 h-4 ${shortlistedItems.length > 0 ? "fill-current text-maroon-deep" : "text-gold-dark"}`} />
+              <span className="hidden sm:inline ml-1.5 tabular-nums">
+                {shortlistedItems.length > 0 ? `Saved (${shortlistedItems.length})` : "Saved"}
+              </span>
+              {shortlistedItems.length > 0 && (
+                <span className="sm:hidden ml-1 text-[11px] tabular-nums">{shortlistedItems.length}</span>
+              )}
+            </button>
             {sessionUser ? (
               <>
                 {["SUPER_ADMIN", "RM", "MODERATOR"].includes(sessionUser.role) && (

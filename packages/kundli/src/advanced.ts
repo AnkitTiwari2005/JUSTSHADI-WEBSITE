@@ -19,6 +19,12 @@ import {
   type RahuNodeMode,
   type VargaChartSnapshot,
 } from "./ephemeris.ts";
+import {
+  computeSudarshanChakra,
+  computeWesternAspects,
+  type SudarshanChakraReport,
+  type WesternAspectRow,
+} from "./tier2.ts";
 
 export interface ExtendedKundliInput extends KundliPersonInput {
   ayanamsa?: AyanamsaSystem;
@@ -293,6 +299,8 @@ export interface FullPersonKundliReport {
   gocharSky: GocharSkySnapshot;
   personalGochar: PersonalGocharReport;
   vivahWindows: VivahWindowRow[];
+  sudarshan: SudarshanChakraReport;
+  westernAspects: WesternAspectRow[];
 }
 
 export interface ExtendedDoshaAnalysisCard {
@@ -1656,6 +1664,14 @@ export function computeCompletePersonReport(
     24
   );
 
+  const sudarshan = computeSudarshanChakra({
+    planets: ephem.planets,
+    lagnaSignIndex: ephem.lagnaSignIndex,
+    moonSignIndex,
+    sunSignIndex: ephem.planets[0]!.signIndex,
+  });
+  const westernAspects = computeWesternAspects(ephem.planets);
+
   return {
     baseSummary,
     name: input.name || "Member",
@@ -1691,6 +1707,8 @@ export function computeCompletePersonReport(
     gocharSky: sky,
     personalGochar,
     vivahWindows,
+    sudarshan,
+    westernAspects,
   };
 }
 

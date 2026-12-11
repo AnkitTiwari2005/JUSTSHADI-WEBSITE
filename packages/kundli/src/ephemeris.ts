@@ -396,13 +396,15 @@ function computeChalitHouse(lon: number, cusps: { midLon: number }[]): number {
   return 1;
 }
 
-export function computePlanetaryState(params: {
-  dob: string;
-  time?: string;
-  timeUnknown?: boolean;
+export function sunSiderealLonAtJd(jd: number, system: AyanamsaSystem = "lahiri"): number {
+  const earth = sunHeliocentricEarthPos(jd - 2451545.0);
+  return wrapDeg(earth.sunTropicalLon - getAyanamsaDeg(jd, system));
+}
+
+export function computePlanetaryStateAtJd(params: {
+  jd: number;
   lat?: number;
   lng?: number;
-  tzOffsetHours?: number;
   ayanamsa?: AyanamsaSystem;
   rahuMode?: RahuNodeMode;
 }): {
@@ -421,11 +423,9 @@ export function computePlanetaryState(params: {
 } {
   const lat = params.lat ?? 28.6139;
   const lng = params.lng ?? 77.2090;
-  const tz = params.tzOffsetHours ?? 5.5;
   const aySystem = params.ayanamsa ?? "lahiri";
   const rahuMode = params.rahuMode ?? "true";
-  const effectiveTime = params.timeUnknown || !params.time ? "12:00" : params.time;
-  const jd = toJulianDayExact(params.dob, effectiveTime, tz);
+  const jd = params.jd;
   const d = jd - 2451545.0;
   const ayDeg = getAyanamsaDeg(jd, aySystem);
 
@@ -581,6 +581,28 @@ export function computePlanetaryState(params: {
       shiftedPlanets,
     },
   };
+}
+
+export function computePlanetaryState(params: {
+  dob: string;
+  time?: string;
+  timeUnknown?: boolean;
+  lat?: number;
+  lng?: number;
+  tzOffsetHours?: number;
+  ayanamsa?: AyanamsaSystem;
+  rahuMode?: RahuNodeMode;
+}) {
+  const tz = params.tzOffsetHours ?? 5.5;
+  const effectiveTime = params.timeUnknown || !params.time ? "12:00" : params.time;
+  const jd = toJulianDayExact(params.dob, effectiveTime, tz);
+  return computePlanetaryStateAtJd({
+    jd,
+    lat: params.lat,
+    lng: params.lng,
+    ayanamsa: params.ayanamsa,
+    rahuMode: params.rahuMode,
+  });
 }
 
 // ==========================================

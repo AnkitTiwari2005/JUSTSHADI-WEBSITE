@@ -10,6 +10,7 @@ import type { PublicProfileCardDTO } from "@/lib/demo-profiles";
 import { ProfileCard } from "@/components/ProfileCard";
 import { MagnetWrapper } from "@/components/ReactBitsMotion";
 import { VedicMandalaMedallion } from "@/components/BespokeSvgElements";
+import { useShortlist } from "@/components/ShortlistContext";
 
 export function QuickHeroSearch() {
   const router = useRouter();
@@ -193,27 +194,7 @@ export function FeaturedProfilesSection({
   signedIn?: boolean;
 }) {
   const [tab, setTab] = useState<"all" | "bride" | "groom">("all");
-  const [shortlisted, setShortlisted] = useState<string[]>([]);
-  const [liveNote, setLiveNote] = useState("");
-
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem("js_shortlist");
-      if (raw) setShortlisted(JSON.parse(raw) as string[]);
-    } catch {}
-  }, []);
-
-  function toggleFav(id: string) {
-    setShortlisted((prev) => {
-      const exists = prev.includes(id);
-      const next = exists ? prev.filter((x) => x !== id) : [...prev, id];
-      try {
-        window.localStorage.setItem("js_shortlist", JSON.stringify(next));
-      } catch {}
-      setLiveNote(exists ? "Removed from guest shortlist." : `Saved to guest shortlist (${next.length} saved).`);
-      return next;
-    });
-  }
+  const { items: shortlistedItems, openDrawer } = useShortlist();
 
   const brideCount = profiles.filter((p) => p.gender === "bride").length;
   const groomCount = profiles.filter((p) => p.gender === "groom").length;
@@ -233,10 +214,14 @@ export function FeaturedProfilesSection({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          {shortlisted.length > 0 && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gold/20 border border-gold/40 text-maroon-deep text-xs font-bold tabular-nums">
-              <Heart className="w-3.5 h-3.5 fill-current text-maroon-deep" /> {shortlisted.length} Saved
-            </span>
+          {shortlistedItems.length > 0 && (
+            <button
+              type="button"
+              onClick={openDrawer}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gold/20 border border-gold/50 text-maroon-deep text-xs font-bold tabular-nums hover:bg-gold/35 transition-colors"
+            >
+              <Heart className="w-3.5 h-3.5 fill-current text-maroon-deep" /> {shortlistedItems.length} Saved →
+            </button>
           )}
           <div className="inline-flex p-1 rounded-full bg-ivory-deep border border-maroon/12">
             {(["all", "bride", "groom"] as const).map((t) => {
@@ -272,12 +257,6 @@ export function FeaturedProfilesSection({
         </div>
       </div>
 
-      {liveNote && (
-        <p role="status" aria-live="polite" className="sr-only">
-          {liveNote}
-        </p>
-      )}
-
       <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <AnimatePresence mode="popLayout">
           {visible.map((p) => (
@@ -292,8 +271,6 @@ export function FeaturedProfilesSection({
               <ProfileCard
                 profile={p}
                 signedIn={signedIn}
-                isShortlisted={shortlisted.includes(p.userId)}
-                onToggleShortlist={toggleFav}
               />
             </motion.div>
           ))}

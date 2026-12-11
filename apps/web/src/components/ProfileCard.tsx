@@ -17,6 +17,7 @@ import {
 import type { PublicProfileCardDTO } from "@/lib/demo-profiles";
 import { SpotlightCard, TiltedCard } from "@/components/ReactBitsMotion";
 import { BlueShieldHeritageBadge, CompatibilityFitArc } from "@/components/BespokeSvgElements";
+import { useShortlist } from "@/components/ShortlistContext";
 
 export function ProfileCard({
   profile,
@@ -32,6 +33,8 @@ export function ProfileCard({
   signedIn?: boolean;
 }) {
   const modalRef = useRef<HTMLDialogElement>(null);
+  const shortlistCtx = useShortlist();
+  const fav = typeof isShortlisted === "boolean" ? isShortlisted : shortlistCtx.isSaved(profile.userId);
   const score = profile.match?.overallScore ?? 90;
 
   function handleBackdropClick(e: React.PointerEvent<HTMLDialogElement>) {
@@ -57,21 +60,22 @@ export function ProfileCard({
             />
             <div className="absolute inset-x-0 bottom-0 h-22 bg-gradient-to-t from-maroon-deep/92 via-maroon-deep/45 to-transparent" />
 
-            {onToggleShortlist && (
-              <button
-                type="button"
-                aria-label={isShortlisted ? `Remove ${profile.displayName} from shortlist` : `Save ${profile.displayName} to shortlist`}
-                aria-pressed={Boolean(isShortlisted)}
-                onClick={() => onToggleShortlist(profile.userId)}
-                className={`active:scale-90 transition-all duration-200 absolute top-2.5 right-2.5 w-10 h-10 rounded-full border backdrop-blur-md flex items-center justify-center ${
-                  isShortlisted
-                    ? "bg-gold text-maroon-deep border-gold shadow-gold"
-                    : "bg-maroon-deep/65 border-ivory/35 text-ivory hover:border-gold"
-                }`}
-              >
-                <Heart className={`w-4 h-4 ${isShortlisted ? "fill-current" : ""}`} />
-              </button>
-            )}
+            <button
+              type="button"
+              aria-label={fav ? `Remove ${profile.displayName} from shortlist` : `Save ${profile.displayName} to shortlist`}
+              aria-pressed={fav}
+              onClick={() => {
+                if (onToggleShortlist) onToggleShortlist(profile.userId);
+                else shortlistCtx.toggleProfile(profile);
+              }}
+              className={`active:scale-90 transition-all duration-200 absolute top-2.5 right-2.5 w-10 h-10 rounded-full border backdrop-blur-md flex items-center justify-center ${
+                fav
+                  ? "bg-gold text-maroon-deep border-gold shadow-gold"
+                  : "bg-maroon-deep/65 border-ivory/35 text-ivory hover:border-gold"
+              }`}
+            >
+              <Heart className={`w-4 h-4 ${fav ? "fill-current" : ""}`} />
+            </button>
 
             {/* Calm Lower Editorial Nameplate */}
             <div className="absolute inset-x-0 bottom-0 p-3 text-ivory flex items-end justify-between gap-2">

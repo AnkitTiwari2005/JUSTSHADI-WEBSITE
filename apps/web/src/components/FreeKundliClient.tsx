@@ -17,13 +17,18 @@ import { GocharAndVivahPanel } from "@/components/GocharAndVivahPanel";
 import { KundliLocationField, type KundliGeoValue } from "@/components/KundliLocationField";
 import { KundliPrintShell } from "@/components/KundliPrintLetterhead";
 import { PlanetaryTable } from "@/components/PlanetaryTable";
+import { SudarshanChakraSvg } from "@/components/SudarshanChakraSvg";
 import { ToolsQuickSwitch } from "@/components/ToolsQuickSwitch";
 import { useToast } from "@/components/ToastProvider";
+import { VarshphalSection } from "@/components/VarshphalSection";
 import { VedicChartCard } from "@/components/VedicChartCard";
 import { VedicReportTabs } from "@/components/VedicReportTabs";
+import { WesternAspectsCard } from "@/components/WesternAspectsCard";
 
 type KundliTab =
   | "charts"
+  | "sudarshan"
+  | "varshphal"
   | "planets"
   | "panchang"
   | "dashas"
@@ -526,7 +531,9 @@ export function FreeKundliClient() {
             onSelect={setActiveTab}
             tabs={[
               { id: "charts", label: lang === "hi" ? "कुंडली (D1·D9)" : "Charts (D1·D9)" },
-              { id: "planets", label: lang === "hi" ? "नवग्रह" : "9 Planets" },
+              { id: "sudarshan", label: lang === "hi" ? "सुदर्शन चक्र" : "Sudarshan" },
+              { id: "varshphal", label: lang === "hi" ? "वर्षफल" : "Varshphal" },
+              { id: "planets", label: lang === "hi" ? "नवग्रह व दृष्टि" : "Planets & Aspects" },
               { id: "panchang", label: lang === "hi" ? "अवकहड़ा व पंचांग" : "Panchang" },
               { id: "dashas", label: lang === "hi" ? "दशा (विंशोत्तरी)" : "Dashas" },
               { id: "ashtakavarga", label: lang === "hi" ? "अष्टकवर्ग" : "Ashtakavarga" },
@@ -598,16 +605,45 @@ export function FreeKundliClient() {
             </div>
           )}
 
-          {/* Panel 2: 9 Planets */}
-          {activeTab === "planets" && (
-            <PlanetaryTable
-              caption={`${report.name} Sidereal Planetary Table`}
-              planets={report.planets}
-              lagnaSignEn={report.lagnaSignEn}
-              lagnaSignHi={report.lagnaSignHi}
-              lagnaDms={report.lagnaDms}
+          {/* Panel: Sudarshan Chakra */}
+          {activeTab === "sudarshan" && (
+            <SudarshanChakraSvg
+              report={report.sudarshan}
+              timeUnknown={report.timeUnknown}
               lang={lang}
             />
+          )}
+
+          {/* Panel: Tajika Annual Varshphal */}
+          {activeTab === "varshphal" && (
+            <VarshphalSection
+              mode={mode}
+              dob={dob}
+              time={time}
+              timeUnknown={timeUnknown}
+              lat={geo.lat}
+              lng={geo.lng}
+              tzOffsetHours={geo.tzOffsetHours}
+              ayanamsa={ayanamsa}
+              rahuMode={rahuMode}
+              lang={lang}
+              onSwitchToBirthMode={() => setMode("birth")}
+            />
+          )}
+
+          {/* Panel 2: 9 Planets + Western Aspects */}
+          {activeTab === "planets" && (
+            <div className="space-y-6">
+              <PlanetaryTable
+                caption={`${report.name} Sidereal Planetary Table`}
+                planets={report.planets}
+                lagnaSignEn={report.lagnaSignEn}
+                lagnaSignHi={report.lagnaSignHi}
+                lagnaDms={report.lagnaDms}
+                lang={lang}
+              />
+              <WesternAspectsCard aspects={report.westernAspects} lang={lang} />
+            </div>
           )}
 
           {/* Panel 3: Avakahada & Panchang */}

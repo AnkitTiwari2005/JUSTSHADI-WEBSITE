@@ -27,6 +27,8 @@ export async function GET(req: Request) {
   const excludeMaternalGotra = searchParams.get("excludeMaternalGotra") === "true";
   const manglikOnly = searchParams.get("manglikOnly") === "true";
   const verifiedOnly = searchParams.get("verifiedOnly") === "true";
+  const withPhotoOnly = searchParams.get("withPhoto") === "true";
+  const incomeMin = finiteInt(searchParams.get("incomeMin"), 0, 0, 10);
 
   const minLegalFloor = g === "groom" ? LEGAL_MIN_AGE.GROOM : LEGAL_MIN_AGE.BRIDE;
   const ageMinParam = searchParams.get("ageMin");
@@ -58,6 +60,8 @@ export async function GET(req: Request) {
   const all = await getDirectoryProfiles({
     viewerUserId: ctx?.effectiveUserId ?? null,
     seekerGenderView: g === "groom" ? "bride" : g === "bride" ? "groom" : undefined,
+    minIncomeRank: incomeMin > 0 ? incomeMin : undefined,
+    sortByIncome: sort === "income_desc",
   });
 
   const canonicalComm = comm ? (COMMUNITY_CANONICAL_MAP[comm] ?? comm) : "";
@@ -85,6 +89,7 @@ export async function GET(req: Request) {
       if (motherTongue && (p.raw.motherTongue ?? "").toLowerCase() !== motherTongue) return false;
       if (nriCountry && p.raw.countryCode.toUpperCase() !== nriCountry) return false;
       if (verifiedOnly && !p.blueShieldVerified) return false;
+      if (withPhotoOnly && (!p.photoUrl || p.photoUrl.includes("placeholder"))) return false;
       if (excludeOwnGotra && gotra && ctx && p.ownGotra.toLowerCase() === gotra) return false;
       if (excludeMaternalGotra && gotra && ctx && p.maternalGotra.toLowerCase() === gotra) return false;
       if (manglikOnly && p.raw.manglikStatus === "non_manglik") return false;
@@ -96,6 +101,8 @@ export async function GET(req: Request) {
     })
     .sort((a, b) => {
       if (sort === "age_asc") return a.age - b.age;
+      if (sort === "age_desc") return b.age - a.age;
+      if (sort === "income_desc") return (b.raw.incomeRank ?? 0) - (a.raw.incomeRank ?? 0);
       if (sort === "recent") return (a.raw.lastActiveDaysAgo ?? 0) - (b.raw.lastActiveDaysAgo ?? 0);
       return (b.match?.overallScore ?? 0) - (a.match?.overallScore ?? 0);
     });
