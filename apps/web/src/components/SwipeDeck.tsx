@@ -278,7 +278,7 @@ export function SwipeDeck({ profiles, signedIn = false }: { profiles: PublicProf
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <h3 className="font-serif text-2xl font-semibold text-maroon-deep leading-none">{current.displayName}</h3>
                       {current.blueShieldVerified && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-ivory-deep border border-gold/50 text-maroon-deep text-[10px] font-bold">
+                        <span className="js-seal-sheen relative overflow-hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-ivory-deep border border-gold/50 text-maroon-deep text-[10px] font-bold">
                           <BlueShieldHeritageBadge size={12} /> Blue-Shield
                         </span>
                       )}

@@ -5,6 +5,7 @@ import { Footer } from "@/components/Footer";
 import { MotionRoot } from "@/components/ReactBitsMotion";
 import { ShortlistProvider } from "@/components/ShortlistContext";
 import { ToastProvider } from "@/components/ToastProvider";
+import { BrandSignatureEffects } from "@/components/BrandSignatureEffects";
 import { AnalyticsLoader } from "@/components/AnalyticsLoader";
 import { JsonLd } from "@/components/JsonLd";
 import { getSiteRuntimeData } from "@/lib/profile-service";
@@ -171,6 +172,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 {children}
               </main>
               <Footer />
+              <BrandSignatureEffects />
             </ShortlistProvider>
           </ToastProvider>
         </MotionRoot>

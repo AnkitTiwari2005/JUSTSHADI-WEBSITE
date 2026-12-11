@@ -116,6 +116,7 @@ export function VedicNorthChartSvg({
       </defs>
 
       <rect
+        className="js-vedic-draw"
         x="10"
         y="10"
         width="340"
@@ -135,7 +136,7 @@ export function VedicNorthChartSvg({
       })}
 
       {/* Outer Frame & Diamond Lines */}
-      <g stroke="#B58934" strokeWidth="1.25" fill="none">
+      <g className="js-vedic-draw" stroke="#B58934" strokeWidth="1.25" fill="none">
         <rect x="10" y="10" width="340" height="340" rx="4" />
         <line x1="10" y1="10" x2="350" y2="350" />
         <line x1="350" y1="10" x2="10" y2="350" />
@@ -276,6 +277,7 @@ export function VedicSouthChartSvg({
       </defs>
 
       <rect
+        className="js-vedic-draw"
         x="10"
         y="10"
         width="340"
@@ -299,6 +301,7 @@ export function VedicSouthChartSvg({
         return (
           <g key={sIdx}>
             <rect
+              className="js-vedic-draw-cell"
               x={cellX}
               y={cellY}
               width="85"
@@ -356,7 +359,7 @@ export function VedicSouthChartSvg({
       })}
 
       {/* Center Heritage Sanctuary */}
-      <rect x="95" y="95" width="170" height="170" fill="#FAF5EA" stroke="#B58934" strokeWidth="1.2" />
+      <rect className="js-vedic-draw" x="95" y="95" width="170" height="170" fill="#FAF5EA" stroke="#B58934" strokeWidth="1.2" />
       <text
         x="180"
         y="168"

@@ -1,0 +1,459 @@
+"use client";
+
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { AnimatePresence, motion, useMotionValue, useSpring } from "motion/react";
+import { MandapCrestLogo } from "@/components/BespokeSvgElements";
+
+interface Petal {
+  id: number;
+  x: number;
+  y: number;
+  angle: number;
+  dist: number;
+  rot: number;
+  size: number;
+  gold: boolean;
+  star: boolean;
+}
+
+interface HaloRing {
+  id: number;
+  x: number;
+  y: number;
+}
+
+const ARCHIVAL_CURTAIN_SESSION_KEY = "js_archival_unveil_v1";
+
+/**
+ * Permanent JustShadi Brand Signature Effects (Selected: A, D, E, F, G, H, I, J, K)
+ * - D: Candlelight gold dust motes in dark maroon bands
+ * - E: Pointer-reactive conic metallic border glint coordinates
+ * - F: Archival wax-seal entrance curtain (once per browser session, non-blocking)
+ * - G: Silk, lotus & jasmine petal celebration burst on match shortlisting
+ * - I: Interactive scrollytelling step spotlight across Steps 01 -> 02 -> 03
+ * - J: Desktop brass quill cursor halo with calibrated spring physics
+ * - K: Native document.startViewTransition synced cleanly with Next.js App Router navigation
+ * (Effects A & H execute purely via compositor CSS & SVG stroke animations in globals.css)
+ */
+export function BrandSignatureEffects() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  // Effect F: Session archival veil
+  const [showCurtain, setShowCurtain] = useState(false);
+
+  // Effect G: Celebration petals & radial gold halo
+  const [petals, setPetals] = useState<Petal[]>([]);
+  const [haloRings, setHaloRings] = useState<HaloRing[]>([]);
+  const lastPointerRef = useRef<{ x: number; y: number } | null>(null);
+
+  // Effect I: Step spotlight index (0..2)
+  const [stepFocus, setStepFocus] = useState(0);
+
+  // Effect J: Desktop cursor halo springs (visible only after real mouse movement)
+  const rawX = useMotionValue(-120);
+  const rawY = useMotionValue(-120);
+  const haloX = useSpring(rawX, { stiffness: 360, damping: 28, mass: 0.45 });
+  const haloY = useSpring(rawY, { stiffness: 360, damping: 28, mass: 0.45 });
+  const [haloVisible, setHaloVisible] = useState(false);
+  const [haloHot, setHaloHot] = useState(false);
+
+  // Effect K: View Transition async Next.js App Router synchronization refs
+  const vtResolveRef = useRef<(() => void) | null>(null);
+  const vtTimeoutRef = useRef<number | null>(null);
+
+  // Sync OS prefers-reduced-motion cleanly
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReducedMotion(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
+  // Effect F: Archival Wax-Seal Entrance Curtain (plays once per browser session, never blocks SSR)
+  useEffect(() => {
+    if (typeof window === "undefined" || reducedMotion) return;
+    try {
+      if (window.sessionStorage.getItem(ARCHIVAL_CURTAIN_SESSION_KEY)) return;
+      window.sessionStorage.setItem(ARCHIVAL_CURTAIN_SESSION_KEY, "1");
+    } catch {
+      return;
+    }
+    setShowCurtain(true);
+    const hideTimer = window.setTimeout(() => setShowCurtain(false), 320);
+    return () => window.clearTimeout(hideTimer);
+  }, [reducedMotion]);
+
+  // Effect D: Inject crisp lightweight CSS dust motes inside [data-fx-dark="true"] sections (re-checks after SSR streaming)
+  useEffect(() => {
+    if (typeof window === "undefined" || reducedMotion) {
+      document.querySelectorAll(".js-fx-dust-layer").forEach((el) => el.remove());
+      return;
+    }
+
+    const syncDust = () => {
+      const hosts = document.querySelectorAll<HTMLElement>("[data-fx-dark]");
+      hosts.forEach((host) => {
+        if (host.querySelector(".js-fx-dust-layer")) return;
+        const layer = document.createElement("div");
+        layer.className = "js-fx-dust-layer pointer-events-none select-none";
+        layer.setAttribute("aria-hidden", "true");
+        for (let i = 0; i < 12; i++) {
+          const dot = document.createElement("span");
+          dot.className = "js-fx-dust-mote";
+          dot.style.left = `${(i * 8.3 + 5) % 94}%`;
+          dot.style.animationDelay = `${(i * 0.7).toFixed(1)}s`;
+          dot.style.animationDuration = `${6.5 + (i % 4) * 1.4}s`;
+          layer.appendChild(dot);
+        }
+        if (getComputedStyle(host).position === "static") host.style.position = "relative";
+        host.prepend(layer);
+      });
+    };
+
+    syncDust();
+    const observer = new MutationObserver(() => syncDust());
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [pathname, reducedMotion]);
+
+  // Track pointer origin for Celebration bursts (Effect G)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onPointerDown = (e: PointerEvent) => {
+      lastPointerRef.current = { x: e.clientX, y: e.clientY };
+    };
+    window.addEventListener("pointerdown", onPointerDown, { passive: true });
+    return () => window.removeEventListener("pointerdown", onPointerDown);
+  }, []);
+
+  // Effect G: Silk, Lotus & Jasmine Celebration Burst + Radial Gold Halo
+  const triggerLotusBurst = useCallback(
+    (origin?: { x?: number; y?: number }) => {
+      if (reducedMotion || typeof window === "undefined") return;
+      const cx = origin?.x ?? lastPointerRef.current?.x ?? window.innerWidth * 0.5;
+      const cy = origin?.y ?? lastPointerRef.current?.y ?? window.innerHeight * 0.42;
+      const batch = Date.now();
+      const list: Petal[] = Array.from({ length: 20 }, (_, i) => ({
+        id: batch + i,
+        x: cx,
+        y: cy,
+        angle: (i / 20) * Math.PI * 2 + (i % 2) * 0.14,
+        dist: 84 + (i % 4) * 44,
+        rot: i * 32,
+        size: 11 + (i % 3) * 4.5,
+        gold: i % 2 === 0,
+        star: i % 3 === 0,
+      }));
+      setPetals(list);
+      setHaloRings([{ id: batch, x: cx, y: cy }]);
+      window.setTimeout(() => {
+        setPetals([]);
+        setHaloRings([]);
+      }, 1250);
+    },
+    [reducedMotion]
+  );
+
+  useEffect(() => {
+    const onCelebrate = (e: Event) => {
+      const detail = (e as CustomEvent<{ x?: number; y?: number } | undefined>).detail;
+      triggerLotusBurst(detail);
+    };
+    window.addEventListener("justshadi:celebrate", onCelebrate);
+    return () => window.removeEventListener("justshadi:celebrate", onCelebrate);
+  }, [triggerLotusBurst]);
+
+  // Effect E + J: Desktop pointer coordinates for metallic card rim glint & cursor halo
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    function onMove(e: PointerEvent) {
+      if (e.pointerType !== "mouse") {
+        setHaloVisible(false);
+        return;
+      }
+      if (!reducedMotion) {
+        rawX.set(e.clientX);
+        rawY.set(e.clientY);
+        setHaloVisible(true);
+        const target = e.target as HTMLElement | null;
+        setHaloHot(Boolean(target?.closest("a, button, summary, [role='button']")));
+      }
+      const card = (e.target as HTMLElement | null)?.closest(".rounded-3xl, .rounded-2xl") as HTMLElement | null;
+      if (card) {
+        const r = card.getBoundingClientRect();
+        card.style.setProperty("--fx-mx", `${((e.clientX - r.left) / Math.max(1, r.width)) * 100}%`);
+        card.style.setProperty("--fx-my", `${((e.clientY - r.top) / Math.max(1, r.height)) * 100}%`);
+      }
+    }
+
+    function onLeave() {
+      setHaloVisible(false);
+    }
+
+    window.addEventListener("pointermove", onMove, { passive: true });
+    document.addEventListener("mouseleave", onLeave);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      document.removeEventListener("mouseleave", onLeave);
+    };
+  }, [rawX, rawY, reducedMotion]);
+
+  // Effect I: Interactive Scrollytelling Step Spotlight (Steps 01 -> 02 -> 03, MutationObserver-safe for streamed pages)
+  const [stepsEpoch, setStepsEpoch] = useState(0);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let bound = false;
+    const check = () => {
+      const count = document.querySelectorAll("[data-fx-step-idx]").length;
+      if (count > 0 && !bound) {
+        bound = true;
+        setStepsEpoch((n) => n + 1);
+      }
+    };
+    check();
+    const mo = new MutationObserver(() => check());
+    mo.observe(document.body, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  }, [pathname]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const cards = Array.from(document.querySelectorAll<HTMLElement>("[data-fx-step-idx]"));
+    if (cards.length === 0) return;
+
+    cards.forEach((c, i) => {
+      c.dataset.fxStepActive = i === stepFocus % cards.length ? "1" : "0";
+    });
+
+    const cleanups: Array<() => void> = [];
+    cards.forEach((card, idx) => {
+      const onEnter = () => setStepFocus(idx);
+      card.addEventListener("mouseenter", onEnter);
+      card.addEventListener("focusin", onEnter);
+      cleanups.push(() => {
+        card.removeEventListener("mouseenter", onEnter);
+        card.removeEventListener("focusin", onEnter);
+      });
+    });
+
+    if (typeof IntersectionObserver !== "undefined") {
+      const io = new IntersectionObserver(
+        (entries) => {
+          const topVisible = entries
+            .filter((en) => en.isIntersecting)
+            .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+          if (topVisible) {
+            const idxAttr = Number((topVisible.target as HTMLElement).dataset.fxStepIdx ?? 0);
+            if (!Number.isNaN(idxAttr)) setStepFocus(idxAttr);
+          }
+        },
+        { threshold: [0.45, 0.75] }
+      );
+      cards.forEach((c) => io.observe(c));
+      cleanups.push(() => io.disconnect());
+    }
+
+    const timer = reducedMotion
+      ? undefined
+      : window.setInterval(() => {
+          setStepFocus((s) => (s + 1) % cards.length);
+        }, 2800);
+
+    return () => {
+      if (timer) window.clearInterval(timer);
+      cleanups.forEach((fn) => fn());
+      cards.forEach((c) => {
+        delete c.dataset.fxStepActive;
+      });
+    };
+  }, [pathname, stepFocus, stepsEpoch, reducedMotion]);
+
+  // Effect K: Resolve active View Transition once Next.js App Router commits the new pathname
+  useEffect(() => {
+    if (!vtResolveRef.current) return;
+    const resolveNow = vtResolveRef.current;
+    vtResolveRef.current = null;
+    if (vtTimeoutRef.current) {
+      window.clearTimeout(vtTimeoutRef.current);
+      vtTimeoutRef.current = null;
+    }
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => resolveNow());
+    });
+  }, [pathname]);
+
+  // Effect K: Intercept cross-page internal <Link> clicks with native View Transitions API
+  useEffect(() => {
+    if (typeof window === "undefined" || reducedMotion) return;
+
+    function onDocClick(e: MouseEvent) {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const anchor = (e.target as HTMLElement | null)?.closest("a[href]") as HTMLAnchorElement | null;
+      if (!anchor || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
+      const href = anchor.getAttribute("href") || "";
+      if (!href.startsWith("/") || href.startsWith("//")) return;
+      const targetPath = href.split("?")[0]?.split("#")[0] || "/";
+      if (targetPath === pathname) return;
+
+      const doc = document as Document & { startViewTransition?: (cb: () => Promise<void> | void) => void };
+      if (typeof doc.startViewTransition === "function") {
+        e.preventDefault();
+        if (vtResolveRef.current) {
+          vtResolveRef.current();
+          vtResolveRef.current = null;
+        }
+        doc.startViewTransition(
+          () =>
+            new Promise<void>((resolve) => {
+              vtResolveRef.current = resolve;
+              vtTimeoutRef.current = window.setTimeout(() => {
+                if (vtResolveRef.current) {
+                  vtResolveRef.current();
+                  vtResolveRef.current = null;
+                }
+                vtTimeoutRef.current = null;
+              }, 650);
+              router.push(href);
+            })
+        );
+      }
+    }
+
+    document.addEventListener("click", onDocClick);
+    return () => {
+      document.removeEventListener("click", onDocClick);
+      if (vtTimeoutRef.current) {
+        window.clearTimeout(vtTimeoutRef.current);
+        vtTimeoutRef.current = null;
+      }
+      if (vtResolveRef.current) {
+        vtResolveRef.current();
+        vtResolveRef.current = null;
+      }
+    };
+  }, [pathname, reducedMotion, router]);
+
+  return (
+    <>
+      {/* Effect F: Archival Wax-Seal Entrance Curtain (once per browser session) */}
+      <AnimatePresence>
+        {showCurtain && (
+          <motion.div
+            data-fx-curtain="1"
+            aria-hidden="true"
+            initial={{ opacity: 1, clipPath: "inset(0% 0% 0% 0%)" }}
+            animate={{ opacity: 1, clipPath: "inset(0% 0% 0% 0%)" }}
+            exit={{ opacity: 0, clipPath: "inset(0% 0% 100% 0%)" }}
+            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+            className="no-print fixed inset-0 z-[90] bg-maroon-deep jali flex flex-col items-center justify-center text-ivory pointer-events-none"
+          >
+            <motion.div
+              initial={{ scale: 0.85, rotate: -10, opacity: 0 }}
+              animate={{ scale: 1, rotate: 0, opacity: 1 }}
+              transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+              className="flex flex-col items-center gap-3"
+            >
+              <MandapCrestLogo size={68} />
+              <div className="font-dev text-gold-soft text-sm tracking-[0.25em] uppercase">
+                शुभ विवाह · Est. 2005
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Effect G: Silk, Lotus & Jasmine Celebration Burst */}
+      {(petals.length > 0 || haloRings.length > 0) && (
+        <div
+          data-fx-lotus-layer="1"
+          aria-hidden="true"
+          className="no-print fixed inset-0 z-[85] pointer-events-none overflow-hidden"
+        >
+          {haloRings.map((ring) => (
+            <motion.div
+              key={ring.id}
+              style={{
+                position: "fixed",
+                left: ring.x - 42,
+                top: ring.y - 42,
+                width: 84,
+                height: 84,
+              }}
+              initial={{ scale: 0.25, opacity: 0.72 }}
+              animate={{ scale: 2.1, opacity: 0 }}
+              transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
+              className="rounded-full border-2 border-gold shadow-[0_0_24px_rgba(200,150,62,0.55)]"
+            />
+          ))}
+          {petals.map((p) => (
+            <motion.svg
+              key={p.id}
+              viewBox="0 0 24 24"
+              style={{
+                position: "fixed",
+                left: p.x,
+                top: p.y,
+                width: p.size,
+                height: p.size,
+                marginLeft: -p.size / 2,
+                marginTop: -p.size / 2,
+              }}
+              initial={{ x: 0, y: 0, scale: 0.4, opacity: 1, rotate: p.rot }}
+              animate={{
+                x: Math.cos(p.angle) * p.dist,
+                y: Math.sin(p.angle) * p.dist - 24,
+                scale: 1.08,
+                opacity: 0,
+                rotate: p.rot + 95,
+              }}
+              transition={{ duration: 1.05, ease: [0.22, 1, 0.36, 1] }}
+            >
+              {p.star ? (
+                <path
+                  d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z"
+                  fill={p.gold ? "#E7C983" : "#FFFDF9"}
+                  stroke="#C8963E"
+                  strokeWidth="0.9"
+                />
+              ) : (
+                <path
+                  d="M12 2C15.5 7 18 11 12 22C6 11 8.5 7 12 2Z"
+                  fill={p.gold ? "#C8963E" : "#FAF6EF"}
+                  stroke="#2D0812"
+                  strokeWidth="0.9"
+                />
+              )}
+            </motion.svg>
+          ))}
+        </div>
+      )}
+
+      {/* Effect J: Translucent Brass Quill Cursor Halo (desktop pointer only) */}
+      {!reducedMotion && haloVisible && (
+        <motion.div
+          aria-hidden="true"
+          style={{
+            x: haloX,
+            y: haloY,
+            translateX: "-50%",
+            translateY: "-50%",
+          }}
+          animate={{
+            width: haloHot ? 40 : 22,
+            height: haloHot ? 40 : 22,
+            borderColor: haloHot ? "rgba(200, 150, 62, 0.9)" : "rgba(200, 150, 62, 0.55)",
+            backgroundColor: haloHot ? "rgba(200, 150, 62, 0.12)" : "rgba(200, 150, 62, 0.03)",
+          }}
+          transition={{ duration: 0.18 }}
+          className="no-print hidden md:block fixed top-0 left-0 z-[75] pointer-events-none rounded-full border-[1.5px]"
+        />
+      )}
+    </>
+  );
+}

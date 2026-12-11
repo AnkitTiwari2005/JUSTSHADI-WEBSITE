@@ -299,7 +299,7 @@ export default async function HomePage() {
 
           <ArchitecturalHairline className="hidden md:block" />
 
-          <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-maroon/12 border-y border-maroon/12">
+          <div data-fx-steps="true" className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-maroon/12 border-y border-maroon/12">
             {[
               {
                 num: "01" as const,
@@ -326,28 +326,33 @@ export default async function HomePage() {
               <RevealInView
                 key={step.num}
                 delay={idx * 0.08}
-                className="group py-5 md:py-6 md:px-6 first:md:pl-0 last:md:pr-0 flex flex-col justify-between gap-3.5"
+                className="group py-3 md:py-4 md:px-4 first:md:pl-0 last:md:pr-0"
               >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-4">
-                    <div className="font-serif text-3xl sm:text-4xl font-semibold text-gold/75 group-hover:text-gold-dark transition-colors leading-none tabular-nums">
-                      {step.num}
+                <div
+                  data-fx-step-idx={idx}
+                  className="js-fx-step-card h-full rounded-2xl p-3 md:p-4 flex flex-col justify-between gap-3.5 transition-all duration-500"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="font-serif text-3xl sm:text-4xl font-semibold text-gold/75 group-hover:text-gold-dark transition-colors leading-none tabular-nums">
+                        {step.num}
+                      </div>
+                      <StepTriptychEmblem step={step.num} />
                     </div>
-                    <StepTriptychEmblem step={step.num} />
+                    <div className="relative aspect-[16/9] w-full rounded-2xl overflow-hidden border border-gold/35 bg-ivory shadow-sm">
+                      <Image
+                        src={step.img}
+                        alt={step.alt}
+                        fill
+                        sizes="(max-width: 768px) 92vw, 360px"
+                        className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.02]"
+                      />
+                    </div>
                   </div>
-                  <div className="relative aspect-[16/9] w-full rounded-2xl overflow-hidden border border-gold/35 bg-ivory shadow-sm">
-                    <Image
-                      src={step.img}
-                      alt={step.alt}
-                      fill
-                      sizes="(max-width: 768px) 92vw, 360px"
-                      className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.02]"
-                    />
+                  <div className="space-y-1">
+                    <h3 className="font-serif text-xl font-semibold text-maroon-deep">{step.title}</h3>
+                    <p className="editorial-prose text-[13px] text-ink-muted leading-snug">{step.body}</p>
                   </div>
-                </div>
-                <div className="space-y-1">
-                  <h3 className="font-serif text-xl font-semibold text-maroon-deep">{step.title}</h3>
-                  <p className="editorial-prose text-[13px] text-ink-muted leading-snug">{step.body}</p>
                 </div>
               </RevealInView>
             ))}
@@ -372,7 +377,7 @@ export default async function HomePage() {
       </section>
 
       {/* 8. PRIVACY & PROCESS DARK STATEMENT BAND (SpotlightCard Glow) */}
-      <section className="relative overflow-hidden py-16 sm:py-20 bg-maroon-deep jali text-ivory">
+      <section data-fx-dark="true" className="relative overflow-hidden py-16 sm:py-20 bg-maroon-deep jali text-ivory">
         <ScrollParallaxLayer
           offsetPx={18}
           rotateDeg={-10}

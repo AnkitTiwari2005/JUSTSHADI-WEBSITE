@@ -115,10 +115,10 @@ export function HeroArchShowcase() {
 
       {/* Main Hero Arch Canvas */}
       <div className="relative z-10">
-        <div className="absolute -inset-2.5 arch border border-gold/45 pointer-events-none" aria-hidden="true" />
+        <div className="js-hero-arch-rim absolute -inset-2.5 arch border border-gold/45 pointer-events-none" aria-hidden="true" />
 
         <div
-          className="arch relative aspect-[4/5] overflow-hidden shadow-lift border-4 border-cream bg-ivory-deep"
+          className="js-vt-hero-arch arch relative aspect-[4/5] overflow-hidden shadow-lift border-4 border-cream bg-ivory-deep"
           role="region"
           aria-roledescription="carousel"
           aria-label="Indian wedding traditions showcase"
@@ -286,7 +286,7 @@ export function HeroArchShowcase() {
       </div>
 
       {/* Bottom-Right Blue-Shield Verification Badge */}
-      <div className="hidden sm:flex absolute z-20 -right-4 bottom-20 items-center gap-2 rounded-full bg-cream px-3.5 py-1.5 shadow-lift border border-maroon/12">
+      <div className="js-seal-sheen hidden sm:flex absolute z-20 -right-4 bottom-20 items-center gap-2 rounded-full bg-cream px-3.5 py-1.5 shadow-lift border border-maroon/12 overflow-hidden">
         <BlueShieldHeritageBadge size={15} />
         <span className="text-[11px] font-bold text-maroon-deep">Blue-Shield ID</span>
       </div>

@@ -17,7 +17,7 @@ export default async function SuccessStoriesPage() {
   return (
     <div className="py-12 sm:py-16 bg-ivory min-h-[82vh]">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-10">
-        <div className="bg-maroon-deep jali text-ivory rounded-3xl p-8 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center shadow-lift">
+        <div data-fx-dark="true" className="relative overflow-hidden bg-maroon-deep jali text-ivory rounded-3xl p-8 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center shadow-lift">
           <div className="lg:col-span-7 space-y-3">
             <span className="text-xs font-bold uppercase tracking-widest text-gold-soft">Published Only With Written Consent</span>
             <h1 className="font-serif text-3xl sm:text-5xl font-bold text-white">Real Families, Shared Celebrations</h1>

@@ -134,7 +134,7 @@ export function Footer() {
 
   return (
     <>
-      <footer className="relative overflow-hidden bg-maroon-deep jali text-ivory border-t-4 border-gold pt-16 pb-32 md:pb-24">
+      <footer data-fx-dark="true" className="relative overflow-hidden bg-maroon-deep jali text-ivory border-t-4 border-gold pt-16 pb-32 md:pb-24">
         <VedicMandalaMedallion
           tone="dark"
           className="pointer-events-none select-none absolute -top-28 -right-24 w-96 h-96 opacity-[0.07]"

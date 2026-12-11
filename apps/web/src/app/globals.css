@@ -286,3 +286,224 @@ dialog::backdrop {
     page-break-before: always;
   }
 }
+
+/* ============================================================================
+   JUSTSHADI SIGNATURE BRANDING EFFECTS (A, D, E, H, I, K)
+   GPU-composited animations respecting prefers-reduced-motion
+   ============================================================================ */
+@media (prefers-reduced-motion: no-preference) {
+  /* Effect A: Brass-Gold Specular Seal Sheen & Hero Arch Halo */
+  .js-seal-sheen:not(.absolute):not(.fixed):not(.sticky) {
+    position: relative;
+  }
+  .js-seal-sheen {
+    overflow: hidden;
+  }
+  .js-seal-sheen::after {
+    content: "";
+    position: absolute;
+    inset: -25% -60%;
+    pointer-events: none;
+    background: linear-gradient(
+      108deg,
+      transparent 35%,
+      rgba(255, 246, 214, 0.72) 50%,
+      transparent 65%
+    );
+    transform: translateX(-110%) skewX(-18deg);
+    animation: jsSealSweep 4.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    z-index: 3;
+  }
+  .js-hero-arch-rim {
+    border-color: rgba(200, 150, 62, 0.85) !important;
+    animation: jsArchRimPulse 4.4s ease-in-out infinite;
+  }
+
+  /* Effect D: Candlelight Gold Dust Motes in Dark Maroon Sections */
+  .js-fx-dust-layer {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .js-fx-dust-mote {
+    position: absolute;
+    bottom: -14px;
+    width: 5px;
+    height: 5px;
+    border-radius: 9999px;
+    background: radial-gradient(circle, #fff5d6 0%, #e7c983 48%, rgba(200, 150, 62, 0) 100%);
+    opacity: 0;
+    will-change: transform, opacity;
+    animation: jsDustFloat 7.5s linear infinite;
+  }
+
+  /* Effect H: Animated Vedic Kundli Diamond & South Grid Stroke Draw-In */
+  .js-vedic-draw,
+  .js-vedic-draw > rect,
+  .js-vedic-draw > line,
+  .js-vedic-draw > polygon {
+    stroke-dasharray: 1450;
+    stroke-dashoffset: 1450;
+    animation: jsVedicStrokeDraw 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  .js-vedic-draw-cell {
+    stroke-dasharray: 360;
+    stroke-dashoffset: 360;
+    animation: jsVedicCellDraw 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  .js-vedic-draw > *:nth-child(2) {
+    animation-delay: 0.14s;
+  }
+  .js-vedic-draw > *:nth-child(3) {
+    animation-delay: 0.28s;
+  }
+  .js-vedic-draw > *:nth-child(4) {
+    animation-delay: 0.42s;
+  }
+
+  /* Effect K: Progressive Native View Transitions Morph */
+  .js-vt-hero-arch {
+    view-transition-name: js-hero-arch-stage;
+  }
+  ::view-transition-group(root) {
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  ::view-transition-old(root) {
+    animation: jsVtOut 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  ::view-transition-new(root) {
+    animation: jsVtIn 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+/* Effect E: Pointer-Reactive Directional Conic Metallic Rim Glint */
+.rounded-3xl:not(.sticky):not(.fixed):not(.absolute):not([role="dialog"]),
+.rounded-2xl:not(.sticky):not(.fixed):not(.absolute):not([role="dialog"]) {
+  position: relative;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+.rounded-3xl:not(.sticky):not(.fixed):not(.absolute):not([role="dialog"])::after,
+.rounded-2xl:not(.sticky):not(.fixed):not(.absolute):not([role="dialog"])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.28s ease;
+  background: radial-gradient(
+    240px circle at var(--fx-mx, 50%) var(--fx-my, 50%),
+    rgba(231, 201, 131, 0.95),
+    rgba(200, 150, 62, 0.52) 45%,
+    transparent 76%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  z-index: 4;
+}
+.rounded-3xl:not(.sticky):not(.fixed):not(.absolute):not([role="dialog"]):hover::after,
+.rounded-2xl:not(.sticky):not(.fixed):not(.absolute):not([role="dialog"]):hover::after {
+  opacity: 1;
+}
+
+/* Effect I: Interactive Scrollytelling Step Spotlight (Steps 01..03) */
+.js-fx-step-card {
+  border: 1px solid transparent;
+}
+[data-fx-step-idx][data-fx-step-active="1"] {
+  background: rgba(255, 253, 249, 0.98);
+  border-color: rgba(200, 150, 62, 0.72);
+  box-shadow: 0 18px 34px -14px rgba(45, 8, 18, 0.16);
+  transform: translateY(-4px);
+}
+[data-fx-step-idx][data-fx-step-active="0"] {
+  opacity: 0.68;
+}
+
+@keyframes jsSealSweep {
+  0%, 38% {
+    transform: translateX(-125%) skewX(-18deg);
+    opacity: 0;
+  }
+  45% {
+    opacity: 1;
+  }
+  75% {
+    transform: translateX(135%) skewX(-18deg);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateX(135%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+@keyframes jsArchRimPulse {
+  0%, 100% {
+    opacity: 0.48;
+  }
+  50% {
+    opacity: 0.96;
+  }
+}
+
+@keyframes jsDustFloat {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.75);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.82;
+  }
+  80% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(18px, -240px, 0) scale(1.15);
+    opacity: 0;
+  }
+}
+
+@keyframes jsVedicStrokeDraw {
+  from {
+    stroke-dashoffset: 1450;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes jsVedicCellDraw {
+  from {
+    stroke-dashoffset: 360;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes jsVtOut {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.99);
+  }
+}
+
+@keyframes jsVtIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

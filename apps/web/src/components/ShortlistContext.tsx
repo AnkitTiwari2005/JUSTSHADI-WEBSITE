@@ -142,23 +142,31 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
 
   const toggleProfile = useCallback(
     (profile: PublicProfileCardDTO) => {
+      const alreadySaved = items.some((i) => i.userId === profile.userId);
+      if (!alreadySaved && items.length >= MAX_SHORTLIST) {
+        toast.error(`Guest shortlist supports up to ${MAX_SHORTLIST} profiles. Clear or sign in to save more.`);
+        return;
+      }
+
       setItems((prev) => {
         const exists = prev.some((i) => i.userId === profile.userId);
-        let next: ShortlistedProfileSnap[];
-        if (exists) {
-          next = prev.filter((i) => i.userId !== profile.userId);
-          toast.info(`Removed ${profile.displayName} from shortlist.`);
-        } else {
-          if (prev.length >= MAX_SHORTLIST) {
-            toast.error(`Guest shortlist supports up to ${MAX_SHORTLIST} profiles. Clear older picks first.`);
-            return prev;
-          }
-          next = [toSnap(profile, signedIn), ...prev];
-          toast.success(`Saved ${profile.displayName} (${next.length} shortlisted).`);
-        }
+        const next = exists
+          ? prev.filter((i) => i.userId !== profile.userId)
+          : prev.length >= MAX_SHORTLIST
+          ? prev
+          : [toSnap(profile, signedIn), ...prev];
         persist(next);
         return next;
       });
+
+      if (alreadySaved) {
+        toast.info(`Removed ${profile.displayName} from shortlist.`);
+      } else {
+        toast.success(`Saved ${profile.displayName} (${Math.min(MAX_SHORTLIST, items.length + 1)} shortlisted).`);
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("justshadi:celebrate"));
+        }
+      }
 
       if (signedIn && UUID_RE.test(profile.userId)) {
         fetch("/api/app/shortlist", {
@@ -168,24 +176,32 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
         }).catch(() => {});
       }
     },
-    [persist, signedIn, toast]
+    [items, persist, signedIn, toast]
   );
 
   const addProfile = useCallback(
     (profile: PublicProfileCardDTO, silent = false) => {
+      if (items.some((i) => i.userId === profile.userId)) return;
+      if (items.length >= MAX_SHORTLIST) {
+        if (!silent) toast.error(`Shortlist supports up to ${MAX_SHORTLIST} profiles. Clear older picks first.`);
+        return;
+      }
+
       setItems((prev) => {
-        if (prev.some((i) => i.userId === profile.userId)) return prev;
-        if (prev.length >= MAX_SHORTLIST) {
-          if (!silent) toast.error(`Shortlist supports up to ${MAX_SHORTLIST} profiles. Clear older picks first.`);
-          return prev;
-        }
+        if (prev.some((i) => i.userId === profile.userId) || prev.length >= MAX_SHORTLIST) return prev;
         const next = [toSnap(profile, signedIn), ...prev];
         persist(next);
-        if (!silent) toast.success(`Saved ${profile.displayName} (${next.length} shortlisted).`);
         return next;
       });
+
+      if (!silent) {
+        toast.success(`Saved ${profile.displayName} (${items.length + 1} shortlisted).`);
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("justshadi:celebrate"));
+        }
+      }
     },
-    [persist, signedIn, toast]
+    [items, persist, signedIn, toast]
   );
 
   const removeProfile = useCallback(

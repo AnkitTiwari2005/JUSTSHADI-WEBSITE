@@ -86,7 +86,7 @@ export function BrandLogoMark({ size = 38 }: { size?: number }) {
     <span
       style={{ width: size, height: size }}
       aria-hidden="true"
-      className="inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[11px] border border-gold/70 bg-[#2D0812] shadow-xs transition-transform duration-300 group-hover:scale-[1.04]"
+      className="js-seal-sheen relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[11px] border border-gold/70 bg-[#2D0812] shadow-xs transition-transform duration-300 group-hover:scale-[1.04]"
     >
       <img
         src="/images/justshadi-logo.webp"

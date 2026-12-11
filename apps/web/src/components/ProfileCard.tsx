@@ -85,7 +85,7 @@ export function ProfileCard({
                     {profile.displayName}
                   </h3>
                   {profile.blueShieldVerified && (
-                    <span title="Blue-Shield ID Verified" aria-label="Blue-Shield ID Verified">
+                    <span className="js-seal-sheen relative overflow-hidden inline-flex items-center rounded-full" title="Blue-Shield ID Verified" aria-label="Blue-Shield ID Verified">
                       <BlueShieldHeritageBadge size={15} />
                     </span>
                   )}
@@ -183,7 +183,7 @@ export function ProfileCard({
                     {profile.displayName}
                   </h2>
                   {profile.blueShieldVerified && (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-cream/95 border border-gold/55 text-maroon-deep text-[11px] font-bold shadow-sm">
+                    <span className="js-seal-sheen relative overflow-hidden inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-cream/95 border border-gold/55 text-maroon-deep text-[11px] font-bold shadow-sm">
                       <BlueShieldHeritageBadge size={14} /> Blue-Shield
                     </span>
                   )}
