@@ -265,6 +265,7 @@ dialog::backdrop {
   nav,
   dialog:not([open]),
   [role="region"][aria-label="Cookie consent"],
+  [role="region"][aria-label="Notifications"],
   .no-print {
     display: none !important;
   }
@@ -284,6 +285,17 @@ dialog::backdrop {
   .print-break-before {
     break-before: page;
     page-break-before: always;
+  }
+  body[data-print-compare="1"] main,
+  body[data-print-compare="1"] main > *,
+  body[data-print-compare="1"] dialog,
+  body[data-print-compare="1"] .fixed,
+  body[data-print-compare="1"] [role="region"] {
+    display: none !important;
+  }
+  body[data-print-compare="1"] .js-compare-print-sheet {
+    display: block !important;
+    margin-top: 0 !important;
   }
 }
 

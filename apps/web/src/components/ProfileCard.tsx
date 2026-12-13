@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Lock,
@@ -33,15 +33,23 @@ export function ProfileCard({
   signedIn?: boolean;
 }) {
   const modalRef = useRef<HTMLDialogElement>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const shortlistCtx = useShortlist();
   const fav = typeof isShortlisted === "boolean" ? isShortlisted : shortlistCtx.isSaved(profile.userId);
   const score = getDisplayMatchScore(profile, signedIn);
+
+  useEffect(() => {
+    if (previewOpen && modalRef.current && !modalRef.current.open) {
+      modalRef.current.showModal();
+    }
+  }, [previewOpen]);
 
   function handleBackdropClick(e: React.PointerEvent<HTMLDialogElement>) {
     const d = e.currentTarget;
     const r = d.getBoundingClientRect();
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) {
       d.close();
+      setPreviewOpen(false);
     }
   }
 
@@ -96,7 +104,7 @@ export function ProfileCard({
               </div>
               <button
                 type="button"
-                onClick={() => modalRef.current?.showModal()}
+                onClick={() => setPreviewOpen(true)}
                 className="min-h-[28px] px-2 py-0.5 rounded-lg bg-ivory/95 text-maroon-deep text-[11px] font-bold tabular-nums shrink-0 hover:bg-gold-soft transition-colors"
                 title="View 6-Matrix Breakdown"
               >
@@ -140,7 +148,7 @@ export function ProfileCard({
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => modalRef.current?.showModal()}
+                  onClick={() => setPreviewOpen(true)}
                   className="min-h-[44px] sm:min-h-[38px] px-2.5 py-1.5 rounded-xl border border-maroon/20 bg-ivory text-maroon-deep font-semibold text-xs hover:border-gold transition-colors"
                 >
                   Quick Biodata
@@ -157,13 +165,15 @@ export function ProfileCard({
         </article>
       </SpotlightCard>
 
-      {/* Native <dialog> Quick Biodata & 6-Matrix Fit Modal */}
-      <dialog
-        ref={modalRef}
-        aria-labelledby={`modal-title-${profile.userId}`}
-        onPointerUp={handleBackdropClick}
-        className="m-auto w-[94vw] max-w-2xl rounded-3xl bg-ivory text-ink p-0 shadow-2xl border border-gold/45 overflow-hidden"
-      >
+      {/* Lazy Native <dialog> Quick Biodata & 6-Matrix Fit Modal (mounted only on open) */}
+      {previewOpen && (
+        <dialog
+          ref={modalRef}
+          aria-labelledby={`modal-title-${profile.userId}`}
+          onClose={() => setPreviewOpen(false)}
+          onPointerUp={handleBackdropClick}
+          className="m-auto w-[94vw] max-w-2xl rounded-3xl bg-ivory text-ink p-0 shadow-2xl border border-gold/45 overflow-hidden"
+        >
         <div className="max-h-[90dvh] overflow-y-auto">
           <div className="bg-maroon-deep jali text-ivory p-5 sm:p-6 flex items-start justify-between gap-4">
             <div className="flex items-center gap-4 min-w-0">
@@ -198,7 +208,10 @@ export function ProfileCard({
               <button
                 type="button"
                 aria-label="Close profile preview"
-                onClick={() => modalRef.current?.close()}
+                onClick={() => {
+                  modalRef.current?.close();
+                  setPreviewOpen(false);
+                }}
                 className="w-10 h-10 rounded-full bg-white/10 border border-ivory/25 flex items-center justify-center text-ivory shrink-0 hover:bg-white/20"
               >
                 <X className="w-5 h-5" />
@@ -283,7 +296,10 @@ export function ProfileCard({
               </span>
               <Link
                 href={`/app/profile/${profile.userId}`}
-                onClick={() => modalRef.current?.close()}
+                onClick={() => {
+                  modalRef.current?.close();
+                  setPreviewOpen(false);
+                }}
                 className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-full bg-maroon-deep text-ivory font-semibold text-xs flex items-center justify-center hover:bg-maroon whitespace-nowrap"
               >
                 Open Full Profile &amp; Connect →
@@ -291,7 +307,8 @@ export function ProfileCard({
             </div>
           </div>
         </div>
-      </dialog>
+        </dialog>
+      )}
     </TiltedCard>
   );
 }

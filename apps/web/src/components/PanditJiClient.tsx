@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useId, useState } from "react";
+import React, { useId } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { BookOpenCheck, CalendarHeart, Compass, Hash, Hand, PhoneCall } from "lucide-react";
 import { BRAND_INFO } from "@justshadi/shared";
-import { LeadEnquiryInlineForm } from "@/components/LeadEnquiryInlineForm";
+import { useLanguage } from "@/components/LanguageContext";
+import { PanditSlotBooking } from "@/components/PanditSlotBooking";
 
 const DISCIPLINES = [
   {
@@ -57,7 +58,7 @@ export function PanditJiClient({
   gallery?: PanditGalleryItem[];
 }) {
   const langPillId = useId();
-  const [lang, setLang] = useState<"en" | "hi">("en");
+  const { lang, setLang } = useLanguage();
 
   return (
     <div className="space-y-12">
@@ -229,11 +230,10 @@ export function PanditJiClient({
           />
         </div>
         <div className="lg:col-span-7">
-          <LeadEnquiryInlineForm
+          <PanditSlotBooking
+            id="pj-slot-booking"
             source="pandit_ji"
-            serviceSlug="pandit-ji"
-            heading={lang === "hi" ? "पं. संतोष कुमार शास्त्री से परामर्श अनुरोध" : "Request Pandit Ji Appointment"}
-            buttonLabel={lang === "hi" ? "अनुरोध भेजें →" : "Request Session →"}
+            overrideLang={lang}
           />
         </div>
       </section>

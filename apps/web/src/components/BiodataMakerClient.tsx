@@ -3,7 +3,9 @@
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import { Printer, RotateCcw, Share2, Upload } from "lucide-react";
+import { useLanguage } from "@/components/LanguageContext";
 import { useToast } from "@/components/ToastProvider";
+import { SITE_DICTIONARY } from "@/lib/i18n";
 import { ToolsQuickSwitch } from "@/components/ToolsQuickSwitch";
 import { SacredWeddingRingsEmblem } from "@/components/BespokeSvgElements";
 import { compressPhotoForUpload } from "@/lib/client-photo";
@@ -83,6 +85,8 @@ const DRAFT_STORAGE_KEY = "js_biodata_draft_v1";
 
 export function BiodataMakerClient() {
   const { toast } = useToast();
+  const { lang } = useLanguage();
+  const tb = SITE_DICTIONARY[lang].biodata;
   const [theme, setTheme] = useState<keyof typeof THEMES>("ivory");
   const [fields, setFields] = useState<BiodataFields>(DEFAULT_FIELDS);
   const [photoPreview, setPhotoPreview] = useState<string>("/images/biodata-sample-portrait.webp");
@@ -177,7 +181,7 @@ export function BiodataMakerClient() {
 
   const sections: { title: string; pairs: [string, string][] }[] = [
     {
-      title: "Personal & Horoscope",
+      title: tb.secPersonal,
       pairs: [
         ["Date of Birth", fields.dob],
         ["Time & Place of Birth", [fields.tob, fields.pob].filter(Boolean).join(" · ")],
@@ -189,7 +193,7 @@ export function BiodataMakerClient() {
       ],
     },
     {
-      title: "Education & Career",
+      title: tb.secCareer,
       pairs: [
         ["Education", fields.education],
         ["Occupation / Role", fields.occupation],
@@ -197,7 +201,7 @@ export function BiodataMakerClient() {
       ],
     },
     {
-      title: "Family Heritage",
+      title: tb.secFamily,
       pairs: [
         ["Father", fields.father],
         ["Mother", fields.mother],
@@ -207,7 +211,7 @@ export function BiodataMakerClient() {
       ],
     },
     {
-      title: "Lifestyle, Preferences & Contact",
+      title: tb.secContact,
       pairs: [
         ["Hobbies & Interests", fields.hobbies],
         ["Partner Expectations", fields.expectations],
@@ -227,17 +231,17 @@ export function BiodataMakerClient() {
         <div className="no-print flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <span className="text-xs font-bold uppercase tracking-widest text-gold-dark">
-              Free 22-Field Stationery Studio · Draft Auto-Saved
+              {tb.badge}
             </span>
             <h1 className="font-serif text-3xl sm:text-5xl font-bold text-maroon-deep mt-1">
-              Marriage Biodata Maker
+              {tb.title}
             </h1>
             <p className="text-sm text-ink-muted mt-1">
-              Complete 22-field Indian family biodata with auto-saved browser drafts, compressed photo preview, WhatsApp summary &amp; A4 PDF.
+              {tb.subtitle}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div role="group" aria-label="Letterhead style" className="flex flex-wrap gap-2">
+            <div role="group" aria-label={tb.themeLabel} className="flex flex-wrap gap-2">
               {(Object.keys(THEMES) as (keyof typeof THEMES)[]).map((k) => (
                 <button
                   key={k}
@@ -257,7 +261,7 @@ export function BiodataMakerClient() {
               onClick={resetDraft}
               className="min-h-[38px] px-3 py-1.5 rounded-full border border-maroon/20 bg-cream text-xs font-semibold text-maroon inline-flex items-center gap-1 hover:bg-ivory"
             >
-              <RotateCcw className="w-3.5 h-3.5" /> Reset
+              <RotateCcw className="w-3.5 h-3.5" /> {tb.resetSample}
             </button>
           </div>
         </div>
@@ -392,9 +396,11 @@ export function BiodataMakerClient() {
             </div>
 
             <div>
-              <label htmlFor="bd-photo" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">Portrait Photo (Auto-Resized JPEG)</label>
+              <label htmlFor="bd-photo" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
+                {tb.uploadPhoto}
+              </label>
               <label htmlFor="bd-photo" className="min-h-[42px] px-3.5 py-2 rounded-xl border border-dashed border-maroon/25 bg-white text-xs text-maroon-deep font-semibold flex items-center gap-2 cursor-pointer">
-                <Upload className="w-4 h-4 text-gold-dark" /> Choose portrait from device
+                <Upload className="w-4 h-4 text-gold-dark" /> {tb.uploadPhoto}
                 <input id="bd-photo" type="file" accept="image/jpeg,image/png,image/webp,.heic,.heif" onChange={handlePhotoFile} className="hidden" />
               </label>
             </div>
@@ -403,19 +409,23 @@ export function BiodataMakerClient() {
               <button
                 type="button"
                 onClick={() => {
-                  toast.info("Choose 'Save as PDF' in your print dialog for crisp A4 stationery.");
+                  toast.info(
+                    lang === "hi"
+                      ? "सुंदर A4 कार्ड के लिए प्रिंट विंडो में 'Save as PDF' चुनें।"
+                      : "Choose 'Save as PDF' in your print dialog for crisp A4 stationery."
+                  );
                   window.print();
                 }}
                 className="min-h-[46px] py-3 px-4 rounded-xl bg-maroon-deep text-ivory font-bold text-xs flex items-center justify-center gap-2 hover:bg-maroon transition-colors"
               >
-                <Printer className="w-4 h-4 text-gold-soft" /> Save / Print A4 PDF
+                <Printer className="w-4 h-4 text-gold-soft" /> {tb.downloadPdf}
               </button>
               <button
                 type="button"
                 onClick={shareOnWhatsApp}
                 className="min-h-[46px] py-3 px-4 rounded-xl bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 hover:bg-emerald-800 transition-colors"
               >
-                <Share2 className="w-4 h-4" /> Share on WhatsApp
+                <Share2 className="w-4 h-4" /> {tb.whatsappShare}
               </button>
             </div>
           </div>

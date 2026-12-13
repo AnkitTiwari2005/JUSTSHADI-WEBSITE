@@ -4,7 +4,9 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "motion/react";
+import { useLanguage } from "@/components/LanguageContext";
 import { useShortlist } from "@/components/ShortlistContext";
+import { SITE_DICTIONARY } from "@/lib/i18n";
 import {
   Menu,
   X,
@@ -102,6 +104,8 @@ export function BrandLogoMark({ size = 38 }: { size?: number }) {
 
 export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
   const pathname = usePathname();
+  const { lang, setLang } = useLanguage();
+  const nav = SITE_DICTIONARY[lang].nav;
   const { items: shortlistedItems, openDrawer: openShortlistDrawer } = useShortlist();
   const [megaOpen, setMegaOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -201,12 +205,32 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
     <>
       {/* Top Heritage Utility Strip */}
       <div className="no-print print:hidden bg-maroon-deep text-ivory/90 text-xs border-b border-gold/25">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-1.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 truncate">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-1.5 flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 truncate min-w-0">
             <ShieldCheck className="w-3.5 h-3.5 text-gold shrink-0" />
             <span className="truncate">
               {pricingBanner ?? "Concierge 011-41424098 · WhatsApp 92502 31375 · Blue-Shield ID Verified Profiles"}
             </span>
+          </div>
+          {/* Compact Mobile Language Switcher in Top Strip (zero header overflow at 360px) */}
+          <div
+            role="group"
+            aria-label="Language"
+            className="sm:hidden inline-flex items-center rounded-full bg-white/10 border border-gold/35 p-0.5 text-[10px] font-bold shrink-0"
+          >
+            {(["en", "hi"] as const).map((code) => (
+              <button
+                key={code}
+                type="button"
+                aria-pressed={lang === code}
+                onClick={() => setLang(code)}
+                className={`px-2 py-0.5 rounded-full transition-colors ${
+                  lang === code ? "bg-gold text-maroon-deep" : "text-ivory/85 hover:text-white"
+                }`}
+              >
+                {code === "en" ? "EN" : "हिं"}
+              </button>
+            ))}
           </div>
           <div className="hidden md:flex items-center gap-4 shrink-0 text-[11px]">
             <span className="inline-flex items-center gap-1.5 text-ivory/80">
@@ -245,12 +269,12 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
             </div>
           </Link>
 
-          <nav aria-label="Primary" className="hidden lg:flex items-center gap-6 text-[13px] font-semibold text-ink">
+          <nav aria-label="Primary" className="hidden lg:flex items-center gap-4 xl:gap-5 text-[13px] font-semibold text-ink whitespace-nowrap">
             <Link
               href="/search"
               className={`relative py-2 transition-colors hover:text-maroon ${pathname === "/search" ? "text-maroon" : ""}`}
             >
-              <span>Search</span>
+              <span>{nav.search}</span>
               {pathname === "/search" && (
                 <motion.span
                   layoutId="navActiveUnderline"
@@ -266,7 +290,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
               }`}
             >
               <Heart className="w-3.5 h-3.5 text-gold-dark" />
-              <span>Swipe Deck</span>
+              <span>{nav.swipe}</span>
               {pathname === "/app/swipe" && (
                 <motion.span
                   layoutId="navActiveUnderline"
@@ -291,7 +315,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
                   pathname.startsWith("/matrimony") ? "text-maroon" : ""
                 }`}
               >
-                <span>Directories (86)</span>
+                <span>{nav.directories}</span>
                 <ChevronDown className={`w-3.5 h-3.5 text-gold-dark transition-transform ${megaOpen ? "rotate-180" : ""}`} />
                 {pathname.startsWith("/matrimony") && (
                   <motion.span
@@ -334,7 +358,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
                 pathname === "/services" || pathname.startsWith("/services/") ? "text-maroon" : ""
               }`}
             >
-              <span>Services</span>
+              <span>{nav.services}</span>
               {(pathname === "/services" || pathname.startsWith("/services/")) && (
                 <motion.span
                   layoutId="navActiveUnderline"
@@ -359,7 +383,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
                   toolsActive ? "text-maroon" : ""
                 }`}
               >
-                <span>Kundli &amp; Tools</span>
+                <span>{nav.tools}</span>
                 <ChevronDown className={`w-3.5 h-3.5 text-gold-dark transition-transform ${toolsOpen ? "rotate-180" : ""}`} />
                 {toolsActive && (
                   <motion.span
@@ -402,8 +426,8 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
             </div>
 
             {([
-              ["/pandit-ji", "Pandit Ji"],
-              ["/membership", "Plans"],
+              ["/pandit-ji", nav.pandit],
+              ["/membership", nav.plans],
             ] as const).map(([href, label]) => {
               const active = pathname === href || pathname.startsWith(`${href}/`);
               return (
@@ -425,7 +449,26 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
             })}
           </nav>
 
-          <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+            <div
+              role="group"
+              aria-label="Language toggle"
+              className="hidden sm:inline-flex items-center rounded-full border border-maroon/15 bg-cream p-0.5 text-[11px] font-bold"
+            >
+              {(["en", "hi"] as const).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  aria-pressed={lang === code}
+                  onClick={() => setLang(code)}
+                  className={`min-h-[34px] px-2.5 rounded-full transition-colors ${
+                    lang === code ? "bg-maroon-deep text-gold-soft shadow-xs" : "text-ink-muted hover:text-maroon-deep"
+                  }`}
+                >
+                  {code === "en" ? "EN" : "हिं"}
+                </button>
+              ))}
+            </div>
             <button
               type="button"
               onClick={openShortlistDrawer}
@@ -438,7 +481,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
             >
               <Heart className={`w-4 h-4 ${shortlistedItems.length > 0 ? "fill-current text-maroon-deep" : "text-gold-dark"}`} />
               <span className="hidden sm:inline ml-1.5 tabular-nums">
-                {shortlistedItems.length > 0 ? `Saved (${shortlistedItems.length})` : "Saved"}
+                {shortlistedItems.length > 0 ? `${nav.saved} (${shortlistedItems.length})` : nav.saved}
               </span>
               {shortlistedItems.length > 0 && (
                 <span className="sm:hidden ml-1 text-[11px] tabular-nums">{shortlistedItems.length}</span>
@@ -451,29 +494,29 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
                     href="/studio"
                     className="hidden sm:inline-flex items-center justify-center min-h-[40px] px-3.5 rounded-full bg-gold/25 border border-gold text-xs font-bold text-maroon-deep hover:bg-gold/40"
                   >
-                    Studio CMS
+                    {nav.studioCms}
                   </Link>
                 )}
                 <Link
                   href="/app"
                   className="inline-flex items-center justify-center min-h-[40px] sm:min-h-[44px] px-3 sm:px-5 rounded-full bg-maroon-deep text-ivory text-[11px] sm:text-sm font-semibold border border-gold/50 hover:bg-maroon transition-all shadow-sm whitespace-nowrap"
                 >
-                  {sessionUser.firstName} · Portal →
+                  {sessionUser.firstName} · {nav.portalSuffix} →
                 </Link>
               </>
             ) : (
               <>
                 <Link
                   href="/login"
-                  className="hidden sm:inline-flex items-center justify-center min-h-[44px] px-3.5 text-sm font-semibold text-maroon-deep hover:text-gold-dark transition-colors"
+                  className="hidden sm:inline-flex items-center justify-center min-h-[44px] px-3 text-sm font-semibold text-maroon-deep hover:text-gold-dark transition-colors whitespace-nowrap"
                 >
-                  Log in
+                  {nav.login}
                 </Link>
                 <Link
                   href="/register"
                   className="inline-flex items-center justify-center min-h-[40px] sm:min-h-[44px] px-3 sm:px-5 rounded-full bg-maroon-deep text-ivory text-[11px] sm:text-sm font-semibold border border-gold/50 hover:bg-maroon transition-all shadow-sm whitespace-nowrap"
                 >
-                  Register Free
+                  {nav.registerFree}
                 </Link>
               </>
             )}
@@ -512,6 +555,27 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
             >
               <X className="w-5 h-5" />
             </button>
+          </div>
+
+          <div className="px-4 py-3 border-b border-maroon/10 bg-ivory-deep/60 flex items-center justify-between shrink-0">
+            <span className="text-[11px] font-bold uppercase tracking-widest text-gold-dark">
+              {lang === "hi" ? "भाषा चुनें" : "Language"}
+            </span>
+            <div role="group" aria-label="Mobile menu language toggle" className="inline-flex rounded-full bg-cream border border-maroon/15 p-0.5 text-xs font-bold">
+              {(["en", "hi"] as const).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  aria-pressed={lang === code}
+                  onClick={() => setLang(code)}
+                  className={`px-3 py-1 rounded-full transition-colors ${
+                    lang === code ? "bg-maroon-deep text-gold-soft" : "text-ink-muted hover:text-maroon-deep"
+                  }`}
+                >
+                  {code === "en" ? "English" : "हिन्दी"}
+                </button>
+              ))}
+            </div>
           </div>
 
           <nav aria-label="Mobile menu links" className="flex-1 overflow-y-auto px-4 py-3 flex flex-col gap-1 text-sm font-medium">
@@ -591,11 +655,15 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
         className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-ivory/95 backdrop-blur-xl border-t border-maroon/15 px-2 py-1 flex items-center justify-around text-[11px] font-semibold text-ink-muted shadow-[0_-6px_24px_-12px_rgba(45,8,18,0.25)]"
       >
         {[
-          { label: "Home", href: "/", Icon: Compass },
-          { label: "Search", href: "/search", Icon: Search },
-          { label: "Swipe", href: "/app/swipe", Icon: Heart, highlight: true },
-          { label: "Tools", href: "/tools", Icon: ShieldCheck },
-          { label: sessionUser ? "Portal" : "Join", href: sessionUser ? "/app" : "/register", Icon: User },
+          { label: lang === "hi" ? "होम" : "Home", href: "/", Icon: Compass },
+          { label: nav.search, href: "/search", Icon: Search },
+          { label: lang === "hi" ? "स्वाइप" : "Swipe", href: "/app/swipe", Icon: Heart, highlight: true },
+          { label: lang === "hi" ? "टूल्स" : "Tools", href: "/tools", Icon: ShieldCheck },
+          {
+            label: sessionUser ? nav.portalSuffix : lang === "hi" ? "जुड़ें" : "Join",
+            href: sessionUser ? "/app" : "/register",
+            Icon: User,
+          },
         ].map(({ label, href, Icon, highlight }) => {
           const active = pathname === href || (href === "/tools" && toolsActive);
           return (

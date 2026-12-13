@@ -4,16 +4,20 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
-import { ChevronDown, Search, Heart } from "lucide-react";
+import { ChevronDown, Search, Heart, Scale } from "lucide-react";
 import { TOP_GOTRAS, MATRIMONY_DIRECTORIES } from "@justshadi/shared";
 import type { PublicProfileCardDTO } from "@/lib/demo-profiles";
 import { ProfileCard } from "@/components/ProfileCard";
 import { MagnetWrapper } from "@/components/ReactBitsMotion";
 import { VedicMandalaMedallion } from "@/components/BespokeSvgElements";
 import { useShortlist } from "@/components/ShortlistContext";
+import { useLanguage } from "@/components/LanguageContext";
+import { SITE_DICTIONARY } from "@/lib/i18n";
 
 export function QuickHeroSearch() {
   const router = useRouter();
+  const { lang } = useLanguage();
+  const t = SITE_DICTIONARY[lang].hero;
   const [gender, setGender] = useState<"bride" | "groom">("bride");
   const [ageMin, setAgeMin] = useState(21);
   const [ageMax, setAgeMax] = useState(30);
@@ -59,7 +63,7 @@ export function QuickHeroSearch() {
           {/* Gender Toggle Group with spring layoutId capsule */}
           <fieldset className="lg:border-r lg:border-maroon/12 lg:pr-4 shrink-0">
             <legend className="text-[10px] font-bold uppercase tracking-widest text-gold-dark mb-1">
-              Looking for a
+              {t.lookingFor}
             </legend>
             <div className="inline-flex rounded-full bg-ivory-deep p-1 border border-maroon/10 text-xs font-bold relative">
               {(["bride", "groom"] as const).map((g) => {
@@ -81,7 +85,7 @@ export function QuickHeroSearch() {
                         className="absolute inset-0 rounded-full bg-maroon-deep shadow-sm"
                       />
                     )}
-                    <span className="relative z-10">{g}</span>
+                    <span className="relative z-10">{g === "bride" ? t.bride : t.groom}</span>
                   </button>
                 );
               })}
@@ -92,7 +96,7 @@ export function QuickHeroSearch() {
           <div className="flex-1 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-sm">
             <div>
               <label htmlFor="hs-amin" className="block text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-1">
-                Age from ({gender === "groom" ? "21+" : "18+"})
+                {t.ageFrom} ({gender === "groom" ? "21+" : "18+"})
               </label>
               <select
                 id="hs-amin"
@@ -101,13 +105,13 @@ export function QuickHeroSearch() {
                 className="w-full min-h-[42px] py-2 rounded-xl border border-maroon/20 bg-white px-3 text-ink font-medium"
               >
                 {Array.from({ length: 43 }, (_, i) => i + (gender === "groom" ? 21 : 18)).map((a) => (
-                  <option key={a} value={a}>{a} yrs</option>
+                  <option key={a} value={a}>{a} {lang === "hi" ? "वर्ष" : "yrs"}</option>
                 ))}
               </select>
             </div>
             <div>
               <label htmlFor="hs-amax" className="block text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-1">
-                Age to
+                {t.ageTo}
               </label>
               <select
                 id="hs-amax"
@@ -116,13 +120,13 @@ export function QuickHeroSearch() {
                 className="w-full min-h-[42px] py-2 rounded-xl border border-maroon/20 bg-white px-3 text-ink font-medium"
               >
                 {Array.from({ length: 50 }, (_, i) => i + 20).map((a) => (
-                  <option key={a} value={a}>{a} yrs</option>
+                  <option key={a} value={a}>{a} {lang === "hi" ? "वर्ष" : "yrs"}</option>
                 ))}
               </select>
             </div>
             <div className="col-span-2 sm:col-span-1">
               <label htmlFor="hs-comm" className="block text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-1">
-                Community
+                {t.community}
               </label>
               <select
                 id="hs-comm"
@@ -130,7 +134,7 @@ export function QuickHeroSearch() {
                 onChange={(e) => setCommunity(e.target.value)}
                 className="w-full min-h-[42px] py-2 rounded-xl border border-maroon/20 bg-white px-3 text-ink font-medium"
               >
-                <option value="">Any community</option>
+                <option value="">{t.anyCommunity}</option>
                 <option value="agarwal">Agarwal / Aggarwal</option>
                 <option value="jain">Jain</option>
                 <option value="baniya">Baniya / Vaishya</option>
@@ -142,7 +146,7 @@ export function QuickHeroSearch() {
             </div>
             <div className="col-span-2 sm:col-span-1">
               <label htmlFor="hs-city" className="block text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-1">
-                City / NCR
+                {t.city}
               </label>
               <select
                 id="hs-city"
@@ -150,7 +154,7 @@ export function QuickHeroSearch() {
                 onChange={(e) => setCity(e.target.value)}
                 className="w-full min-h-[42px] py-2 rounded-xl border border-maroon/20 bg-white px-3 text-ink font-medium"
               >
-                <option value="">Any city</option>
+                <option value="">{t.anyCity}</option>
                 <option value="delhi-ncr">Delhi NCR</option>
                 <option value="new-delhi">New Delhi</option>
                 <option value="gurugram">Gurugram</option>
@@ -168,13 +172,13 @@ export function QuickHeroSearch() {
               type="submit"
               className="btn-shimmer w-full min-h-[44px] px-6 py-2.5 rounded-xl bg-maroon-deep text-ivory font-semibold text-sm inline-flex items-center justify-center gap-2 hover:bg-maroon transition-colors shadow-sm whitespace-nowrap"
             >
-              <Search className="w-4 h-4 text-gold-soft" /> Show Verified Matches →
+              <Search className="w-4 h-4 text-gold-soft" /> {t.submitSearch} →
             </button>
           </MagnetWrapper>
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-ink-muted">
-          <span>Member IDs, surnames &amp; employer names stay family-gated until mutual consent.</span>
+          <span>{t.privacyNote}</span>
           {error && (
             <span role="alert" className="font-bold text-red-700">
               {error}
@@ -193,34 +197,71 @@ export function FeaturedProfilesSection({
   profiles: PublicProfileCardDTO[];
   signedIn?: boolean;
 }) {
+  const { lang } = useLanguage();
+  const tf = SITE_DICTIONARY[lang].featured;
   const [tab, setTab] = useState<"all" | "bride" | "groom">("all");
-  const { items: shortlistedItems, openDrawer } = useShortlist();
+  const { items: shortlistedItems, openDrawer, openCompare, signedIn: clientSignedIn } = useShortlist();
+  const [liveProfiles, setLiveProfiles] = useState<PublicProfileCardDTO[]>(profiles);
+  const effectiveSignedIn = signedIn || clientSignedIn;
 
-  const brideCount = profiles.filter((p) => p.gender === "bride").length;
-  const groomCount = profiles.filter((p) => p.gender === "groom").length;
-  const visible = profiles.filter((p) => tab === "all" || p.gender === tab);
+  useEffect(() => {
+    setLiveProfiles(profiles);
+  }, [profiles]);
+
+  useEffect(() => {
+    if (!clientSignedIn) return;
+    let active = true;
+    fetch("/api/profiles", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { profiles?: PublicProfileCardDTO[] } | null) => {
+        if (active && Array.isArray(j?.profiles) && j.profiles.length > 0) {
+          setLiveProfiles(j.profiles);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [clientSignedIn]);
+
+  const brideCount = liveProfiles.filter((p) => p.gender === "bride").length;
+  const groomCount = liveProfiles.filter((p) => p.gender === "groom").length;
+  const visible = liveProfiles.filter((p) => tab === "all" || p.gender === tab);
 
   return (
     <div>
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-5">
         <div>
-          <span className="text-xs font-bold uppercase tracking-widest text-gold-dark">Curated for Families</span>
+          <span className="text-xs font-bold uppercase tracking-widest text-gold-dark">{tf.kicker}</span>
           <h2 className="editorial-heading font-serif text-2xl sm:text-4xl font-semibold text-maroon-deep mt-0.5">
-            Featured Verified Profiles
+            {tf.title}
           </h2>
           <p className="editorial-prose text-xs sm:text-sm text-ink-muted mt-1 max-w-[64ch]">
-            Illustrative preview profiles showing watermark safeguards, Blue-Shield checks, Gotra clarity &amp; 6-Matrix fit.
+            {tf.subtitle}
           </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          {shortlistedItems.length >= 2 && (
+            <button
+              type="button"
+              onClick={openCompare}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-maroon-deep text-gold-soft border border-gold/40 text-xs font-bold tabular-nums hover:bg-maroon transition-colors shadow-sm"
+            >
+              <Scale className="w-3.5 h-3.5" />{" "}
+              {lang === "hi"
+                ? `तुलना (${Math.min(3, shortlistedItems.length)})`
+                : `Compare (${Math.min(3, shortlistedItems.length)})`}
+            </button>
+          )}
           {shortlistedItems.length > 0 && (
             <button
               type="button"
               onClick={openDrawer}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gold/20 border border-gold/50 text-maroon-deep text-xs font-bold tabular-nums hover:bg-gold/35 transition-colors"
             >
-              <Heart className="w-3.5 h-3.5 fill-current text-maroon-deep" /> {shortlistedItems.length} Saved →
+              <Heart className="w-3.5 h-3.5 fill-current text-maroon-deep" /> {shortlistedItems.length}{" "}
+              {SITE_DICTIONARY[lang].nav.saved} →
             </button>
           )}
           <div className="inline-flex p-1 rounded-full bg-ivory-deep border border-maroon/12">
@@ -228,10 +269,10 @@ export function FeaturedProfilesSection({
               const active = tab === t;
               const label =
                 t === "all"
-                  ? `All (${profiles.length})`
+                  ? `${tf.all} (${liveProfiles.length})`
                   : t === "bride"
-                    ? `Brides (${brideCount})`
-                    : `Grooms (${groomCount})`;
+                    ? `${tf.brides} (${brideCount})`
+                    : `${tf.grooms} (${groomCount})`;
               return (
                 <button
                   key={t}
@@ -270,7 +311,7 @@ export function FeaturedProfilesSection({
             >
               <ProfileCard
                 profile={p}
-                signedIn={signedIn}
+                signedIn={effectiveSignedIn}
               />
             </motion.div>
           ))}

@@ -2,13 +2,13 @@ import React from "react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Smartphone } from "lucide-react";
+import { Smartphone } from "lucide-react";
 import { CONCIERGE_SERVICES, MEMBERSHIP_PLANS, BRAND_INFO } from "@justshadi/shared";
-import { getDirectoryProfiles, getSiteRuntimeData } from "@/lib/profile-service";
-import { getSessionContext } from "@/lib/auth";
+import { getDirectoryProfiles, getSiteRuntimeData, compactHomeProfile } from "@/lib/profile-service";
 import { SwipeDeck } from "@/components/SwipeDeck";
 import { JsonLd } from "@/components/JsonLd";
 import { HeroArchShowcase } from "@/components/HeroArchShowcase";
+import { HeroTranslatedCopy } from "@/components/HeroTranslatedCopy";
 import {
   QuickHeroSearch,
   FeaturedProfilesSection,
@@ -36,7 +36,6 @@ import {
   SacredWeddingRingsEmblem,
   SixMatrixRadarSeal,
   StepTriptychEmblem,
-  SwipeDeckGlyph,
   VedicMandalaMedallion,
 } from "@/components/BespokeSvgElements";
 
@@ -78,7 +77,7 @@ const HOME_FAQS = [
   },
 ];
 
-export const dynamic = "force-dynamic";
+export const revalidate = 120;
 
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getSiteRuntimeData();
@@ -95,13 +94,13 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function HomePage() {
-  const [sessionCtx, siteData] = await Promise.all([
-    getSessionContext(),
+  const [siteData, scoredProfiles] = await Promise.all([
     getSiteRuntimeData(),
+    getDirectoryProfiles({ viewerUserId: null }),
   ]);
-  const scoredProfiles = await getDirectoryProfiles({ viewerUserId: sessionCtx?.effectiveUserId ?? null });
-  const signedIn = Boolean(sessionCtx);
-  const brideSwipeDeck = scoredProfiles.filter((p) => p.gender === "bride");
+  const signedIn = false;
+  const compactFeatured = scoredProfiles.map(compactHomeProfile);
+  const brideSwipeDeck = compactFeatured.filter((p) => p.gender === "bride");
   const liveFaqs =
     siteData.faqs.length > 0
       ? siteData.faqs.map((f) => ({ q: f.question, a: f.answer }))
@@ -128,48 +127,8 @@ export default async function HomePage() {
         </div>
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-8 items-center">
-            {/* Left Editorial Copy & Actions */}
-            <div className="lg:col-span-6 space-y-4 relative z-10">
-              <div className="inline-flex items-center gap-3 text-xs">
-                <span className="w-6 h-[1.5px] bg-gold shrink-0" aria-hidden="true" />
-                <span className="font-dev text-sm font-semibold text-maroon-deep tracking-wide">
-                  शुभ विवाह
-                </span>
-                <span className="h-3.5 w-px bg-gold/65 shrink-0" aria-hidden="true" />
-                <span className="font-semibold uppercase tracking-[0.2em] text-gold-dark text-[11px]">
-                  Est. {BRAND_INFO.foundedYear} · New Delhi
-                </span>
-              </div>
-
-              <h1 className="font-serif text-4xl sm:text-5xl lg:text-[3.75rem] xl:text-[4rem] font-bold text-maroon-deep leading-[1.02] tracking-[-0.015em]">
-                Where family heritage meets{" "}
-                <em className="italic font-semibold text-gold-dark block sm:inline">verified certainty.</em>
-              </h1>
-
-              <p className="text-sm sm:text-base text-ink-muted max-w-xl leading-relaxed">
-                India&apos;s family-first matrimony house — Blue-Shield ID verified profiles, Pandit-guided bilingual{" "}
-                <strong className="text-maroon-deep">36-Guna Kundlis</strong>, Own &amp; Maternal Gotra exclusion, and progressive privacy controls built with dignity.
-              </p>
-
-              <div className="flex flex-wrap items-center gap-3 !mt-3">
-                <MagnetWrapper strength={5}>
-                  <Link
-                    href="/register"
-                    className="btn-shimmer min-h-[48px] px-7 py-2.5 rounded-full bg-maroon-deep text-ivory font-semibold text-sm inline-flex items-center gap-2 hover:bg-maroon transition-all shadow-lift"
-                  >
-                    <span>Register Free · 45 Seconds</span>
-                    <ArrowRight className="w-4 h-4 text-gold-soft" />
-                  </Link>
-                </MagnetWrapper>
-                <Link
-                  href="/app/swipe"
-                  className="active:scale-[0.98] min-h-[48px] px-6 py-2.5 rounded-full bg-cream border border-maroon/25 text-maroon-deep font-semibold text-sm inline-flex items-center gap-2 hover:border-gold transition-all"
-                >
-                  <SwipeDeckGlyph />
-                  <span>Try Swipe Deck</span>
-                </Link>
-              </div>
-            </div>
+            {/* Left Editorial Copy & Actions (EN SSR + instant HI toggle) */}
+            <HeroTranslatedCopy />
 
             {/* Right Framed Editorial Portrait Composition */}
             <div className="lg:col-span-6 relative flex justify-center">
@@ -228,7 +187,7 @@ export default async function HomePage() {
       {/* 4. FEATURED CURATED PROFILES */}
       <section className="pt-10 pb-8 sm:pt-12 sm:pb-10 bg-ivory">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-8">
-          <FeaturedProfilesSection profiles={scoredProfiles} signedIn={signedIn} />
+          <FeaturedProfilesSection profiles={compactFeatured} signedIn={signedIn} />
           <KalashCalligraphyDivider className="pt-1" />
         </div>
       </section>

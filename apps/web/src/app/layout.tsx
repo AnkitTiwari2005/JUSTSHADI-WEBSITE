@@ -3,6 +3,7 @@ import { Cormorant_Garamond, DM_Sans, Noto_Serif_Devanagari } from "next/font/go
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { MotionRoot } from "@/components/ReactBitsMotion";
+import { LanguageProvider } from "@/components/LanguageContext";
 import { ShortlistProvider } from "@/components/ShortlistContext";
 import { ToastProvider } from "@/components/ToastProvider";
 import { BrandSignatureEffects } from "@/components/BrandSignatureEffects";
@@ -159,22 +160,24 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="font-sans bg-ivory text-ink antialiased min-h-screen flex flex-col leading-[1.5]">
         <JsonLd data={globalJsonLd} />
         <MotionRoot>
-          <ToastProvider>
-            <ShortlistProvider>
-              <a
-                href="#main"
-                className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2.5 focus:bg-maroon-deep focus:text-gold-soft focus:font-semibold focus:rounded-xl focus:shadow-lg"
-              >
-                Skip to main content
-              </a>
-              <Navbar pricingBanner={site.announcementText} />
-              <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
-                {children}
-              </main>
-              <Footer />
-              <BrandSignatureEffects />
-            </ShortlistProvider>
-          </ToastProvider>
+          <LanguageProvider>
+            <ToastProvider>
+              <ShortlistProvider>
+                <a
+                  href="#main"
+                  className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2.5 focus:bg-maroon-deep focus:text-gold-soft focus:font-semibold focus:rounded-xl focus:shadow-lg"
+                >
+                  Skip to main content
+                </a>
+                <Navbar pricingBanner={site.announcementText} />
+                <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
+                  {children}
+                </main>
+                <Footer />
+                <BrandSignatureEffects />
+              </ShortlistProvider>
+            </ToastProvider>
+          </LanguageProvider>
         </MotionRoot>
         <AnalyticsLoader />
       </body>

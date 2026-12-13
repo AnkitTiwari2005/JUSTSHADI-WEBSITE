@@ -40,6 +40,19 @@ export function BrandSignatureEffects() {
   const router = useRouter();
   const pathname = usePathname();
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [fxReady, setFxReady] = useState(false);
+
+  // Defer DOM decorators cleanly past React selective hydration so SSR trees never clash
+  useEffect(() => {
+    let raf = 0;
+    const id = window.setTimeout(() => {
+      raf = window.requestAnimationFrame(() => setFxReady(true));
+    }, 350);
+    return () => {
+      window.clearTimeout(id);
+      if (raf) window.cancelAnimationFrame(raf);
+    };
+  }, []);
 
   // Effect F: Session archival veil
   const [showCurtain, setShowCurtain] = useState(false);
@@ -84,16 +97,17 @@ export function BrandSignatureEffects() {
       return;
     }
     setShowCurtain(true);
-    const hideTimer = window.setTimeout(() => setShowCurtain(false), 320);
+    const hideTimer = window.setTimeout(() => setShowCurtain(false), 160);
     return () => window.clearTimeout(hideTimer);
   }, [reducedMotion]);
 
-  // Effect D: Inject crisp lightweight CSS dust motes inside [data-fx-dark="true"] sections (re-checks after SSR streaming)
+  // Effect D: Inject crisp lightweight CSS dust motes inside [data-fx-dark="true"] sections safely after hydration
   useEffect(() => {
     if (typeof window === "undefined" || reducedMotion) {
       document.querySelectorAll(".js-fx-dust-layer").forEach((el) => el.remove());
       return;
     }
+    if (!fxReady) return;
 
     const syncDust = () => {
       const hosts = document.querySelectorAll<HTMLElement>("[data-fx-dark]");
@@ -111,15 +125,22 @@ export function BrandSignatureEffects() {
           layer.appendChild(dot);
         }
         if (getComputedStyle(host).position === "static") host.style.position = "relative";
-        host.prepend(layer);
+        host.appendChild(layer);
       });
     };
 
     syncDust();
-    const observer = new MutationObserver(() => syncDust());
+    let timer = 0;
+    const observer = new MutationObserver(() => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(syncDust, 140);
+    });
     observer.observe(document.body, { childList: true, subtree: true });
-    return () => observer.disconnect();
-  }, [pathname, reducedMotion]);
+    return () => {
+      window.clearTimeout(timer);
+      observer.disconnect();
+    };
+  }, [pathname, reducedMotion, fxReady]);
 
   // Track pointer origin for Celebration bursts (Effect G)
   useEffect(() => {
@@ -198,11 +219,12 @@ export function BrandSignatureEffects() {
     };
   }, [rawX, rawY, reducedMotion]);
 
-  // Effect I: Interactive Scrollytelling Step Spotlight (Steps 01 -> 02 -> 03, MutationObserver-safe for streamed pages)
+  // Effect I: Interactive Scrollytelling Step Spotlight (Steps 01 -> 02 -> 03, hydration-safe)
   const [stepsEpoch, setStepsEpoch] = useState(0);
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || !fxReady) return;
     let bound = false;
+    let moTimer = 0;
     const check = () => {
       const count = document.querySelectorAll("[data-fx-step-idx]").length;
       if (count > 0 && !bound) {
@@ -211,25 +233,31 @@ export function BrandSignatureEffects() {
       }
     };
     check();
-    const mo = new MutationObserver(() => check());
+    const mo = new MutationObserver(() => {
+      window.clearTimeout(moTimer);
+      moTimer = window.setTimeout(check, 140);
+    });
     mo.observe(document.body, { childList: true, subtree: true });
-    return () => mo.disconnect();
-  }, [pathname]);
+    return () => {
+      window.clearTimeout(moTimer);
+      mo.disconnect();
+    };
+  }, [pathname, fxReady]);
 
   // Effect I (Part A): Sync active step data attribute without restarting listeners/timers
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || !fxReady) return;
     const cards = Array.from(document.querySelectorAll<HTMLElement>("[data-fx-step-idx]"));
     if (cards.length === 0) return;
     const activeIdx = stepFocus % cards.length;
     cards.forEach((c, i) => {
       c.dataset.fxStepActive = i === activeIdx ? "1" : "0";
     });
-  }, [pathname, stepFocus, stepsEpoch]);
+  }, [pathname, stepFocus, stepsEpoch, fxReady]);
 
   // Effect I (Part B): Bind hover/focus/mobile-scroll & idle cadence once per route mount
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || !fxReady) return;
     const cards = Array.from(document.querySelectorAll<HTMLElement>("[data-fx-step-idx]"));
     if (cards.length === 0) return;
 
@@ -293,7 +321,7 @@ export function BrandSignatureEffects() {
         delete c.dataset.fxStepActive;
       });
     };
-  }, [pathname, stepsEpoch, reducedMotion]);
+  }, [pathname, stepsEpoch, reducedMotion, fxReady]);
 
   // Effect K: Resolve active View Transition once Next.js App Router commits the new pathname
   useEffect(() => {
@@ -371,7 +399,7 @@ export function BrandSignatureEffects() {
             initial={{ opacity: 1, clipPath: "inset(0% 0% 0% 0%)" }}
             animate={{ opacity: 1, clipPath: "inset(0% 0% 0% 0%)" }}
             exit={{ opacity: 0, clipPath: "inset(0% 0% 100% 0%)" }}
-            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
             className="no-print fixed inset-0 z-[90] bg-maroon-deep jali flex flex-col items-center justify-center text-ivory pointer-events-none"
           >
             <motion.div

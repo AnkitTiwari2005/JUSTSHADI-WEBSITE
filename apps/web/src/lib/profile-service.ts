@@ -205,6 +205,346 @@ function applyDemoOptions(
   return [...filtered].sort((a, b) => (b.raw.incomeRank ?? 0) - (a.raw.incomeRank ?? 0));
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+interface HydrateCandidateInput {
+  user: typeof users.$inferSelect;
+  profile: typeof profiles.$inferSelect;
+  mediaRows: (typeof profileMedia.$inferSelect)[];
+  prompts: { q: string; a: string }[];
+  viewerId: string | null;
+  seekerMember: MatchMemberProfile;
+  seekerPrefs: MemberPreferences;
+  seekerGenderView?: "bride" | "groom";
+  acceptedPartnerIds: Set<string>;
+  grantedPhotoOwnerIds: Set<string>;
+  shortlistedIds: Set<string>;
+  candPrefRow: typeof partnerPreferences.$inferSelect | null;
+  swipeSignals?: SwipeSignalSummary;
+}
+
+function hydrateCandidateRowToDTO({
+  user,
+  profile,
+  mediaRows,
+  prompts,
+  viewerId,
+  seekerMember,
+  seekerPrefs,
+  seekerGenderView,
+  acceptedPartnerIds,
+  grantedPhotoOwnerIds,
+  shortlistedIds,
+  candPrefRow,
+  swipeSignals,
+}: HydrateCandidateInput): ScoredProfileWithExtras {
+  const primaryPhoto =
+    mediaRows.find((m) => m.mediaType === "PHOTO" && m.isPrimary) ??
+    mediaRows.find((m) => m.mediaType === "PHOTO");
+  const videoRow = mediaRows.find((m) => m.mediaType === "VIDEO_60S");
+
+  const isAccepted = acceptedPartnerIds.has(user.id);
+  const isSeedShowcase = Boolean(primaryPhoto?.storageKeyWatermarked?.startsWith("/images/"));
+  const photoAccessGranted = !primaryPhoto
+    ? true
+    : !viewerId
+      ? isSeedShowcase && primaryPhoto.visibility === "ALL_SIGNED_IN"
+      : primaryPhoto.visibility === "ALL_SIGNED_IN" ||
+        (primaryPhoto.visibility === "ACCEPTED_ONLY" && isAccepted) ||
+        grantedPhotoOwnerIds.has(user.id);
+
+  let photoUrl = "/images/profile-anika.webp";
+  if (primaryPhoto) {
+    if (isSeedShowcase && primaryPhoto.storageKeyWatermarked) {
+      photoUrl = primaryPhoto.storageKeyWatermarked;
+    } else {
+      photoUrl = `/api/media/${primaryPhoto.id}`;
+    }
+  }
+
+  const raw = dbProfileToMatchMember(profile, user.lastLoginAt);
+  const effectivePrefs =
+    seekerGenderView || viewerId
+      ? {
+          ...seekerPrefs,
+          preferredGender:
+            seekerGenderView === "bride"
+              ? ("groom" as const)
+              : viewerId
+                ? seekerPrefs.preferredGender
+                : profile.gender,
+        }
+      : { ...seekerPrefs, preferredGender: profile.gender };
+
+  const candEnginePrefs = candPrefRow
+    ? dbPrefsToEnginePrefs(candPrefRow, profile.gender === "groom" ? "bride" : "groom")
+    : undefined;
+  const match = evaluateMatch(seekerMember, effectivePrefs, raw, candEnginePrefs, swipeSignals);
+
+  // Strict privacy protection: public cards NEVER reveal full last name, employer, mobile, or memberCode
+  const surnameInitial = profile.lastName ? `${profile.lastName[0]!.toUpperCase()}.` : "";
+  const safeOccupation = profile.occupationTitle || "Verified Professional";
+  const showEmployer = Boolean(viewerId) && (isAccepted || !profile.hideEmployerPublicly);
+  const professionLabel =
+    showEmployer && profile.employerName
+      ? `${safeOccupation} · ${profile.employerName}`
+      : `${safeOccupation} · Employer Private`;
+
+  const safeRaw: MatchMemberProfile = viewerId
+    ? raw
+    : {
+        ...raw,
+        ownGotra: undefined,
+        maternalGotra: undefined,
+        grandmotherGotra: undefined,
+        bloodGroup: undefined,
+        ownHouse: undefined,
+        incomeRank: undefined,
+        matchDnaVector: [],
+      };
+
+  return {
+    userId: user.id,
+    displayName: `${profile.firstName} ${surnameInitial}`.trim(),
+    photoUrl: photoAccessGranted ? photoUrl : "/images/hero-mandap.webp",
+    gender: profile.gender,
+    age: raw.age,
+    heightLabel: formatHeightFeetInches(profile.heightCm),
+    weightLabel: `${profile.weightKg ?? (profile.gender === "groom" ? 72 : 55)} kg · ${titleCaseSlug(profile.bodyType) || "Balanced"}`,
+    cityLabel: titleCaseSlug(profile.citySlug) || "New Delhi",
+    communityLabel: titleCaseSlug(profile.communitySlug),
+    ownGotra: viewerId ? (profile.ownGotra ?? "Not Specified") : "Signed-in members",
+    maternalGotra: viewerId ? (profile.maternalGotra ?? "Not Specified") : "Signed-in members",
+    educationLabel: profile.educationDetail || titleCaseSlug(profile.educationTier) || "Graduate",
+    professionLabel,
+    dietLabel: labelDiet(profile.diet),
+    manglikLabel: labelManglik(profile.manglikStatus),
+    familyLabel: `${titleCaseSlug(profile.familyType) || "Joint"} Family · ${titleCaseSlug(profile.citySlug)}`,
+    blueShieldVerified: profile.blueShieldVerified,
+    officeBiodataVerified: profile.officeBiodataVerified,
+    isElite: profile.isElite,
+    prompts,
+    hobbies: profile.hobbies,
+    raw: safeRaw,
+    match,
+    isShortlisted: shortlistedIds.has(user.id),
+    phoneUnlocked: isAccepted ? user.phoneE164 : undefined,
+    employerUnlocked: isAccepted ? (profile.employerName ?? undefined) : undefined,
+    bioShort: viewerId ? (profile.bioShort ?? undefined) : undefined,
+    videoUrl: viewerId && videoRow ? `/api/media/${videoRow.id}` : undefined,
+    incomePersonal: viewerId ? (profile.incomeBracketPersonal ?? undefined) : undefined,
+    incomeFamily: viewerId ? (profile.incomeBracketFamily ?? undefined) : undefined,
+    fatherOccupation: viewerId ? (profile.fatherOccupation ?? undefined) : undefined,
+    motherOccupation: viewerId ? (profile.motherOccupation ?? undefined) : undefined,
+    siblingsSummary: viewerId ? (profile.siblingsSummary ?? undefined) : undefined,
+    photoVisibility: primaryPhoto?.visibility ?? "ALL_SIGNED_IN",
+    photoAccessGranted,
+  };
+}
+
+/** Strips heavy non-visual breakdown arrays from homepage ISR props to cut Flight HTML size. */
+export function compactHomeProfile(p: ScoredProfileWithExtras): PublicProfileCardDTO {
+  return {
+    userId: p.userId,
+    displayName: p.displayName,
+    photoUrl: p.photoUrl,
+    gender: p.gender,
+    age: p.age,
+    heightLabel: p.heightLabel,
+    weightLabel: p.weightLabel,
+    cityLabel: p.cityLabel,
+    communityLabel: p.communityLabel,
+    ownGotra: p.ownGotra,
+    maternalGotra: p.maternalGotra,
+    educationLabel: p.educationLabel,
+    professionLabel: p.professionLabel,
+    dietLabel: p.dietLabel,
+    manglikLabel: p.manglikLabel,
+    familyLabel: p.familyLabel,
+    blueShieldVerified: p.blueShieldVerified,
+    officeBiodataVerified: p.officeBiodataVerified,
+    isElite: p.isElite,
+    photoAccessGranted: p.photoAccessGranted,
+    prompts: p.prompts.slice(0, 1),
+    hobbies: [],
+    raw: {
+      userId: p.raw.userId,
+      gender: p.raw.gender,
+      age: p.raw.age,
+      religion: p.raw.religion,
+      communitySlug: p.raw.communitySlug,
+      maritalStatus: p.raw.maritalStatus,
+      childrenStatus: p.raw.childrenStatus,
+      citySlug: p.raw.citySlug,
+      countryCode: p.raw.countryCode,
+      spokenLanguages: [],
+      hobbies: [],
+      manglikStatus: p.raw.manglikStatus,
+      gunaScoreOutOf36: p.raw.gunaScoreOutOf36,
+      matchDnaVector: [],
+      blueShieldVerified: p.raw.blueShieldVerified,
+      profileCompletionPct: p.raw.profileCompletionPct,
+      lastActiveDaysAgo: p.raw.lastActiveDaysAgo,
+    },
+    match: p.match
+      ? {
+          targetUserId: p.match.targetUserId,
+          eligible: p.match.eligible,
+          disqualificationReasons: [],
+          overallScore: p.match.overallScore,
+          matrixScores: p.match.matrixScores,
+          highlights: p.match.highlights.slice(0, 3),
+          gaps: [],
+        }
+      : undefined,
+  };
+}
+
+export async function getSingleProfileById(
+  targetId: string,
+  viewerUserId: string | null = null
+): Promise<ScoredProfileWithExtras | null> {
+  if (targetId.startsWith("syn-")) {
+    return getScoredDemoProfiles().find((p) => p.userId === targetId) ?? null;
+  }
+  if (!hasDatabase()) {
+    return getScoredDemoProfiles().find((p) => p.userId === targetId) ?? null;
+  }
+  if (!UUID_RE.test(targetId)) {
+    return null;
+  }
+
+  try {
+    const db = getDb();
+    const viewerId = viewerUserId ?? null;
+
+    const targetRowPromise = db
+      .select({ user: users, profile: profiles })
+      .from(profiles)
+      .innerJoin(users, eq(profiles.userId, users.id))
+      .where(
+        and(
+          eq(users.id, targetId),
+          eq(users.accountStatus, "ACTIVE"),
+          eq(profiles.isPaused, false),
+          eq(users.role, "MEMBER")
+        )
+      )
+      .limit(1);
+
+    const mediaPromise = db
+      .select()
+      .from(profileMedia)
+      .where(and(eq(profileMedia.userId, targetId), eq(profileMedia.approvalStatus, "APPROVED")));
+
+    const promptsPromise = db
+      .select()
+      .from(profilePrompts)
+      .where(eq(profilePrompts.userId, targetId));
+
+    const [
+      targetRows,
+      mediaRows,
+      promptRows,
+      viewerProfs,
+      viewerUsers,
+      viewerPrefsRows,
+      candPrefsRows,
+      blockRows,
+      acceptedRows,
+      photoReqRows,
+      shortlistRows,
+    ] = await Promise.all([
+      targetRowPromise,
+      mediaPromise,
+      promptsPromise,
+      viewerId ? db.select().from(profiles).where(eq(profiles.userId, viewerId)).limit(1) : Promise.resolve([]),
+      viewerId ? db.select().from(users).where(eq(users.id, viewerId)).limit(1) : Promise.resolve([]),
+      viewerId ? db.select().from(partnerPreferences).where(eq(partnerPreferences.userId, viewerId)).limit(1) : Promise.resolve([]),
+      viewerId ? db.select().from(partnerPreferences).where(eq(partnerPreferences.userId, targetId)).limit(1) : Promise.resolve([]),
+      viewerId
+        ? db
+            .select()
+            .from(userBlocks)
+            .where(
+              or(
+                and(eq(userBlocks.blockerId, viewerId), eq(userBlocks.blockedId, targetId)),
+                and(eq(userBlocks.blockerId, targetId), eq(userBlocks.blockedId, viewerId))
+              )
+            )
+            .limit(1)
+        : Promise.resolve([]),
+      viewerId
+        ? db
+            .select()
+            .from(interests)
+            .where(
+              and(
+                eq(interests.status, "ACCEPTED"),
+                or(
+                  and(eq(interests.senderId, viewerId), eq(interests.receiverId, targetId)),
+                  and(eq(interests.senderId, targetId), eq(interests.receiverId, viewerId))
+                )
+              )
+            )
+            .limit(1)
+        : Promise.resolve([]),
+      viewerId
+        ? db
+            .select()
+            .from(photoAccessRequests)
+            .where(
+              and(
+                eq(photoAccessRequests.requesterId, viewerId),
+                eq(photoAccessRequests.ownerId, targetId),
+                eq(photoAccessRequests.status, "APPROVED")
+              )
+            )
+            .limit(1)
+        : Promise.resolve([]),
+      viewerId
+        ? db
+            .select()
+            .from(shortlists)
+            .where(and(eq(shortlists.userId, viewerId), eq(shortlists.targetId, targetId)))
+            .limit(1)
+        : Promise.resolve([]),
+    ]);
+
+    const found = targetRows[0];
+    if (!found || blockRows.length > 0) return null;
+
+    let seekerMember: MatchMemberProfile = DEMO_SEEKER;
+    let seekerPrefs: MemberPreferences = DEMO_SEEKER_PREFS;
+    const viewerProf = viewerProfs[0];
+    if (viewerProf) {
+      seekerMember = dbProfileToMatchMember(viewerProf, viewerUsers[0]?.lastLoginAt ?? null);
+      const opposite = viewerProf.gender === "groom" ? "bride" : "groom";
+      seekerPrefs = dbPrefsToEnginePrefs(viewerPrefsRows[0] ?? null, opposite);
+    }
+
+    const prompts = promptRows
+      .sort((a, b) => a.slot - b.slot)
+      .map((p) => ({ q: p.promptQuestion, a: p.promptAnswer }));
+
+    return hydrateCandidateRowToDTO({
+      user: found.user,
+      profile: found.profile,
+      mediaRows,
+      prompts,
+      viewerId,
+      seekerMember,
+      seekerPrefs,
+      acceptedPartnerIds: new Set(acceptedRows.length ? [targetId] : []),
+      grantedPhotoOwnerIds: new Set(photoReqRows.length ? [targetId] : []),
+      shortlistedIds: new Set(shortlistRows.length ? [targetId] : []),
+      candPrefRow: candPrefsRows[0] ?? null,
+    });
+  } catch {
+    return null;
+  }
+}
+
 async function fetchDirectoryProfilesCore(options?: {
   viewerUserId?: string | null;
   seekerGenderView?: "bride" | "groom";
@@ -398,103 +738,28 @@ async function fetchDirectoryProfilesCore(options?: {
       if (excludeOwnNorm && (profile.ownGotra ?? "").trim().toLowerCase() === excludeOwnNorm) continue;
       if (excludeMaternalNorm && (profile.maternalGotra ?? "").trim().toLowerCase() === excludeMaternalNorm) continue;
 
-      const mediaRows = mediaByUser.get(user.id) ?? [];
-      const primaryPhoto = mediaRows.find((m) => m.mediaType === "PHOTO" && m.isPrimary) ?? mediaRows.find((m) => m.mediaType === "PHOTO");
-      const videoRow = mediaRows.find((m) => m.mediaType === "VIDEO_60S");
-
-      const isAccepted = acceptedPartnerIds.has(user.id);
-      const isSeedShowcase = Boolean(primaryPhoto?.storageKeyWatermarked?.startsWith("/images/"));
-      const photoAccessGranted = !primaryPhoto
-        ? true
-        : !viewerId
-          ? isSeedShowcase && primaryPhoto.visibility === "ALL_SIGNED_IN"
-          : primaryPhoto.visibility === "ALL_SIGNED_IN" ||
-            (primaryPhoto.visibility === "ACCEPTED_ONLY" && isAccepted) ||
-            grantedPhotoOwnerIds.has(user.id);
-
-      let photoUrl = "/images/profile-anika.webp";
-      if (primaryPhoto) {
-        if (isSeedShowcase && primaryPhoto.storageKeyWatermarked) {
-          photoUrl = primaryPhoto.storageKeyWatermarked;
-        } else {
-          photoUrl = `/api/media/${primaryPhoto.id}`;
-        }
-      }
-
       const raw = dbProfileToMatchMember(profile, user.lastLoginAt);
       const rawIncomeRank = raw.incomeRank ?? 0;
       if (options?.minIncomeRank && rawIncomeRank < options.minIncomeRank) continue;
       serverIncomeRanks.set(user.id, rawIncomeRank);
-      const effectivePrefs =
-        options?.seekerGenderView || viewerId
-          ? { ...seekerPrefs, preferredGender: options?.seekerGenderView === "bride" ? ("groom" as const) : viewerId ? seekerPrefs.preferredGender : profile.gender }
-          : { ...seekerPrefs, preferredGender: profile.gender };
 
-      const candPrefRow = viewerId ? candPrefsByUser.get(user.id) ?? null : null;
-      const candEnginePrefs = candPrefRow
-        ? dbPrefsToEnginePrefs(candPrefRow, profile.gender === "groom" ? "bride" : "groom")
-        : undefined;
-      const match = evaluateMatch(seekerMember, effectivePrefs, raw, candEnginePrefs, swipeSignals);
-
-      // Strict privacy protection: public cards NEVER reveal full last name, employer, mobile, or memberCode
-      const surnameInitial = profile.lastName ? `${profile.lastName[0]!.toUpperCase()}.` : "";
-      const safeOccupation = profile.occupationTitle || "Verified Professional";
-      const showEmployer = Boolean(viewerId) && (isAccepted || !profile.hideEmployerPublicly);
-      const professionLabel =
-        showEmployer && profile.employerName
-          ? `${safeOccupation} · ${profile.employerName}`
-          : `${safeOccupation} · Employer Private`;
-
-      const safeRaw: MatchMemberProfile = viewerId
-        ? raw
-        : {
-            ...raw,
-            ownGotra: undefined,
-            maternalGotra: undefined,
-            grandmotherGotra: undefined,
-            bloodGroup: undefined,
-            ownHouse: undefined,
-            incomeRank: undefined,
-            matchDnaVector: [],
-          };
-
-      cards.push({
-        userId: user.id,
-        displayName: `${profile.firstName} ${surnameInitial}`.trim(),
-        photoUrl: photoAccessGranted ? photoUrl : "/images/hero-mandap.webp",
-        gender: profile.gender,
-        age: raw.age,
-        heightLabel: formatHeightFeetInches(profile.heightCm),
-        weightLabel: `${profile.weightKg ?? (profile.gender === "groom" ? 72 : 55)} kg · ${titleCaseSlug(profile.bodyType) || "Balanced"}`,
-        cityLabel: titleCaseSlug(profile.citySlug) || "New Delhi",
-        communityLabel: titleCaseSlug(profile.communitySlug),
-        ownGotra: viewerId ? (profile.ownGotra ?? "Not Specified") : "Signed-in members",
-        maternalGotra: viewerId ? (profile.maternalGotra ?? "Not Specified") : "Signed-in members",
-        educationLabel: profile.educationDetail || titleCaseSlug(profile.educationTier) || "Graduate",
-        professionLabel,
-        dietLabel: labelDiet(profile.diet),
-        manglikLabel: labelManglik(profile.manglikStatus),
-        familyLabel: `${titleCaseSlug(profile.familyType) || "Joint"} Family · ${titleCaseSlug(profile.citySlug)}`,
-        blueShieldVerified: profile.blueShieldVerified,
-        officeBiodataVerified: profile.officeBiodataVerified,
-        isElite: profile.isElite,
-        prompts: promptsByUser.get(user.id) ?? [],
-        hobbies: profile.hobbies,
-        raw: safeRaw,
-        match,
-        isShortlisted: shortlistedIds.has(user.id),
-        phoneUnlocked: isAccepted ? user.phoneE164 : undefined,
-        employerUnlocked: isAccepted ? (profile.employerName ?? undefined) : undefined,
-        bioShort: viewerId ? (profile.bioShort ?? undefined) : undefined,
-        videoUrl: viewerId && videoRow ? `/api/media/${videoRow.id}` : undefined,
-        incomePersonal: viewerId ? (profile.incomeBracketPersonal ?? undefined) : undefined,
-        incomeFamily: viewerId ? (profile.incomeBracketFamily ?? undefined) : undefined,
-        fatherOccupation: viewerId ? (profile.fatherOccupation ?? undefined) : undefined,
-        motherOccupation: viewerId ? (profile.motherOccupation ?? undefined) : undefined,
-        siblingsSummary: viewerId ? (profile.siblingsSummary ?? undefined) : undefined,
-        photoVisibility: primaryPhoto?.visibility ?? "ALL_SIGNED_IN",
-        photoAccessGranted,
-      });
+      cards.push(
+        hydrateCandidateRowToDTO({
+          user,
+          profile,
+          mediaRows: mediaByUser.get(user.id) ?? [],
+          prompts: promptsByUser.get(user.id) ?? [],
+          viewerId,
+          seekerMember,
+          seekerPrefs,
+          seekerGenderView: options?.seekerGenderView,
+          acceptedPartnerIds,
+          grantedPhotoOwnerIds,
+          shortlistedIds,
+          candPrefRow: viewerId ? candPrefsByUser.get(user.id) ?? null : null,
+          swipeSignals,
+        })
+      );
     }
 
     if (options?.sortByIncome) {

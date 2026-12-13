@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useId, useMemo, useState } from "react";
-import Link from "next/link";
 import { motion } from "motion/react";
 import {
   ArrowLeftRight,
@@ -28,6 +27,8 @@ import { GocharAndVivahPanel } from "@/components/GocharAndVivahPanel";
 import { KundliLocationField, type KundliGeoValue } from "@/components/KundliLocationField";
 import { KundliPrintShell } from "@/components/KundliPrintLetterhead";
 import { PlanetaryTable } from "@/components/PlanetaryTable";
+import { useLanguage } from "@/components/LanguageContext";
+import { PanditSlotBooking } from "@/components/PanditSlotBooking";
 import { useToast } from "@/components/ToastProvider";
 import { ToolsQuickSwitch } from "@/components/ToolsQuickSwitch";
 import { VedicChartCard } from "@/components/VedicChartCard";
@@ -114,7 +115,7 @@ export function KundliMatchingClient() {
   const modePillId = useId();
   const langPillId = useId();
 
-  const [lang, setLang] = useState<"en" | "hi">("en");
+  const { lang, setLang } = useLanguage();
   const [mode, setMode] = useState<"birth" | "nakshatra" | "name">("birth");
   const [ayanamsa, setAyanamsa] = useState<AyanamsaSystem>("lahiri");
   const [rahuMode, setRahuMode] = useState<RahuNodeMode>("true");
@@ -724,12 +725,12 @@ export function KundliMatchingClient() {
                   <Share2 className="h-4 w-4" />
                   <span>{lang === "hi" ? "साझा करें" : "Share Summary"}</span>
                 </button>
-                <Link
-                  href="/pandit-ji"
+                <a
+                  href="#km-pandit-slot"
                   className="inline-flex items-center justify-center gap-2 min-h-[40px] rounded-xl border border-gold/30 px-4 py-2 text-xs font-semibold text-gold-soft hover:bg-white/10 transition-colors"
                 >
                   <span>{lang === "hi" ? "पंडित जी से सलाह →" : "Consult Pandit Ji →"}</span>
-                </Link>
+                </a>
               </div>
             </div>
 
@@ -1073,6 +1074,18 @@ export function KundliMatchingClient() {
               lang={lang}
             />
           )}
+
+          {/* Direct 15-Min Pandit Ji IST Slot Booking with Attached 36-Guna Context */}
+          <PanditSlotBooking
+            id="km-pandit-slot"
+            source="kundli_matching"
+            overrideLang={lang}
+            attachedKundli={{
+              title: `${report.groom.name} × ${report.bride.name}`,
+              scoreLabel: `${report.baseMatch.totalScore}/36 ${lang === "hi" ? "गुण" : "Guna"}`,
+              summaryLine: `${lang === "hi" ? report.groom.avakahada.nakshatraHi : report.groom.avakahada.nakshatraEn} (${report.groom.dob}) × ${lang === "hi" ? report.bride.avakahada.nakshatraHi : report.bride.avakahada.nakshatraEn} (${report.bride.dob}) · Porutham ${report.porutham.score}/10`,
+            }}
+          />
           </div>
 
           {/* Dedicated Complete 2-Page A4 Ashtakoot & Porutham Booklet */}

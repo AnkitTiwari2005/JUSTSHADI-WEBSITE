@@ -12,12 +12,13 @@ import {
 } from "@justshadi/kundli";
 import { KundliLocationField, type KundliGeoValue } from "@/components/KundliLocationField";
 import { KundliPrintShell } from "@/components/KundliPrintLetterhead";
+import { useLanguage } from "@/components/LanguageContext";
 import { ToolsQuickSwitch } from "@/components/ToolsQuickSwitch";
 import { VedicChartCard } from "@/components/VedicChartCard";
 
 export function ManglikDoshaClient() {
   const langPillId = useId();
-  const [lang, setLang] = useState<"en" | "hi">("en");
+  const { lang, setLang } = useLanguage();
   const [name, setName] = useState("Ananya Verma");
   const [dob, setDob] = useState("1995-05-15");
   const [time, setTime] = useState("10:30");

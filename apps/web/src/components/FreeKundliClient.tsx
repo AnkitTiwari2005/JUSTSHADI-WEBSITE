@@ -19,6 +19,7 @@ import { KundliPrintShell } from "@/components/KundliPrintLetterhead";
 import { PlanetaryTable } from "@/components/PlanetaryTable";
 import { SudarshanChakraSvg } from "@/components/SudarshanChakraSvg";
 import { ToolsQuickSwitch } from "@/components/ToolsQuickSwitch";
+import { useLanguage } from "@/components/LanguageContext";
 import { useToast } from "@/components/ToastProvider";
 import { VarshphalSection } from "@/components/VarshphalSection";
 import { VedicChartCard } from "@/components/VedicChartCard";
@@ -42,7 +43,7 @@ export function FreeKundliClient() {
   const langPillId = useId();
   const modePillId = useId();
 
-  const [lang, setLang] = useState<"en" | "hi">("en");
+  const { lang, setLang } = useLanguage();
   const [mode, setMode] = useState<"birth" | "nakshatra" | "name">("birth");
   const [gender, setGender] = useState<"male" | "female">("male");
   const [name, setName] = useState("Rohan Sharma");

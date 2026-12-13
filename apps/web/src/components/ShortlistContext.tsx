@@ -7,6 +7,7 @@ import { Check, Copy, Heart, Lock, Scale, Share2, Trash2, X } from "lucide-react
 import { getDisplayMatchScore, type PublicProfileCardDTO } from "@/lib/demo-profiles";
 import { useToast } from "@/components/ToastProvider";
 import { BlueShieldHeritageBadge } from "@/components/BespokeSvgElements";
+import { FamilyMatchCompareModal } from "@/components/FamilyMatchCompareModal";
 
 export interface ShortlistedProfileSnap {
   userId: string;
@@ -15,8 +16,14 @@ export interface ShortlistedProfileSnap {
   heightLabel: string;
   cityLabel: string;
   communityLabel: string;
+  ownGotra?: string;
+  maternalGotra?: string;
   educationLabel: string;
   professionLabel?: string;
+  dietLabel?: string;
+  manglikLabel?: string;
+  familyLabel?: string;
+  gunaScoreOutOf36?: number | null;
   photoUrl: string;
   photoAccessGranted?: boolean;
   matchScore: number;
@@ -25,6 +32,7 @@ export interface ShortlistedProfileSnap {
 
 interface ShortlistContextValue {
   items: ShortlistedProfileSnap[];
+  signedIn: boolean;
   isSaved: (userId: string) => boolean;
   toggleProfile: (profile: PublicProfileCardDTO) => void;
   addProfile: (profile: PublicProfileCardDTO, silent?: boolean) => void;
@@ -32,6 +40,7 @@ interface ShortlistContextValue {
   clearAll: () => void;
   openDrawer: () => void;
   closeDrawer: () => void;
+  openCompare: () => void;
 }
 
 const STORAGE_KEY_V2 = "js_shortlist_items_v2";
@@ -47,8 +56,14 @@ function toSnap(p: PublicProfileCardDTO, signedIn: boolean): ShortlistedProfileS
     heightLabel: p.heightLabel,
     cityLabel: p.cityLabel,
     communityLabel: p.communityLabel,
+    ownGotra: p.ownGotra,
+    maternalGotra: p.maternalGotra,
     educationLabel: p.educationLabel,
     professionLabel: p.professionLabel,
+    dietLabel: p.dietLabel,
+    manglikLabel: p.manglikLabel,
+    familyLabel: p.familyLabel,
+    gunaScoreOutOf36: p.raw?.gunaScoreOutOf36 ?? null,
     photoUrl: p.photoUrl,
     photoAccessGranted: p.photoAccessGranted !== false,
     matchScore: getDisplayMatchScore(p, signedIn),
@@ -76,6 +91,7 @@ function safeParseSnaps(raw: string | null): ShortlistedProfileSnap[] {
 
 const ShortlistContext = createContext<ShortlistContextValue>({
   items: [],
+  signedIn: false,
   isSaved: () => false,
   toggleProfile: () => {},
   addProfile: () => {},
@@ -83,6 +99,7 @@ const ShortlistContext = createContext<ShortlistContextValue>({
   clearAll: () => {},
   openDrawer: () => {},
   closeDrawer: () => {},
+  openCompare: () => {},
 });
 
 export function useShortlist(): ShortlistContextValue {
@@ -95,6 +112,8 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<ShortlistedProfileSnap[]>([]);
   const [signedIn, setSignedIn] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [compareOpen, setCompareOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -273,13 +292,43 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  const comparePair = items.length >= 2 ? [items[0]!, items[1]!] : null;
+  const compareProfiles = (() => {
+    const picked = items.filter((it) => compareIds.includes(it.userId));
+    return (picked.length >= 2 ? picked : items).slice(0, 3);
+  })();
+
+  function toggleCompareId(uid: string) {
+    setCompareIds((prev) => {
+      if (prev.includes(uid)) return prev.filter((x) => x !== uid);
+      if (prev.length >= 3) {
+        toast.info("You can compare up to 3 shortlisted profiles side by side.");
+        return prev;
+      }
+      return [...prev, uid];
+    });
+  }
+
+  const openCompare = useCallback(() => {
+    if (items.length < 2) {
+      toast.info("Save at least 2 profiles to open Side-by-Side Comparison.");
+      return;
+    }
+    dialogRef.current?.close();
+    setCompareOpen(true);
+  }, [items.length, toast]);
 
   return (
     <ShortlistContext.Provider
-      value={{ items, isSaved, toggleProfile, addProfile, removeProfile, clearAll, openDrawer, closeDrawer }}
+      value={{ items, signedIn, isSaved, toggleProfile, addProfile, removeProfile, clearAll, openDrawer, closeDrawer, openCompare }}
     >
       {children}
+
+      <FamilyMatchCompareModal
+        open={compareOpen}
+        onClose={() => setCompareOpen(false)}
+        profiles={compareProfiles}
+        signedIn={signedIn}
+      />
 
       {/* Accessible Native Right-Edge Slide-Out Shortlist Drawer */}
       <dialog
@@ -376,7 +425,7 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
                         <p className="text-[11px] text-maroon/85 truncate font-medium">
                           {item.communityLabel} · {item.educationLabel}
                         </p>
-                        <div className="mt-2 flex items-center gap-3 text-[11px]">
+                        <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px]">
                           <Link
                             href={`/app/profile/${item.userId}`}
                             onClick={closeDrawer}
@@ -384,6 +433,15 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
                           >
                             View Profile →
                           </Link>
+                          <label className="inline-flex items-center gap-1 font-semibold text-maroon/80 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={compareIds.includes(item.userId)}
+                              onChange={() => toggleCompareId(item.userId)}
+                              className="h-3.5 w-3.5 rounded accent-maroon-deep"
+                            />
+                            <span>Compare</span>
+                          </label>
                           <button
                             type="button"
                             onClick={() => removeProfile(item.userId)}
@@ -397,37 +455,26 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
                   ))}
                 </div>
 
-                {/* Auto Side-by-Side Comparison of Top 2 Saved Picks */}
-                {comparePair && (
-                  <div className="rounded-2xl bg-cream border border-gold/45 p-4 space-y-2.5">
-                    <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-gold-dark">
-                      <Scale className="w-3.5 h-3.5" /> Side-by-Side Compare (Top 2)
+                {/* Full Side-by-Side 2–3 Profile Compare Matrix CTA */}
+                {items.length >= 2 && (
+                  <div className="rounded-2xl bg-cream border border-gold/55 p-4 space-y-2.5 shadow-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-gold-dark">
+                        <Scale className="w-3.5 h-3.5" /> Side-by-Side Compare ({compareProfiles.length})
+                      </span>
+                      <span className="text-[10.5px] text-ink-muted">6-Matrix · Gotra · 36-Guna · A4 PDF</span>
                     </div>
-                    <div className="grid grid-cols-3 gap-2 text-[11px] border-t border-maroon/10 pt-2">
-                      <div className="font-bold text-ink-muted">Attribute</div>
-                      <div className="font-bold text-maroon-deep truncate">{comparePair[0]!.displayName}</div>
-                      <div className="font-bold text-maroon-deep truncate">{comparePair[1]!.displayName}</div>
-
-                      <div className="text-ink-muted">6-Matrix Fit</div>
-                      <div className="font-bold text-emerald-800 tabular-nums">
-                        {!signedIn && comparePair[0]!.matchScore === 0 ? "6-Matrix" : `${comparePair[0]!.matchScore}%`}
-                      </div>
-                      <div className="font-bold text-emerald-800 tabular-nums">
-                        {!signedIn && comparePair[1]!.matchScore === 0 ? "6-Matrix" : `${comparePair[1]!.matchScore}%`}
-                      </div>
-
-                      <div className="text-ink-muted">Age / Height</div>
-                      <div className="tabular-nums">{comparePair[0]!.age}y · {comparePair[0]!.heightLabel}</div>
-                      <div className="tabular-nums">{comparePair[1]!.age}y · {comparePair[1]!.heightLabel}</div>
-
-                      <div className="text-ink-muted">City</div>
-                      <div className="truncate">{comparePair[0]!.cityLabel}</div>
-                      <div className="truncate">{comparePair[1]!.cityLabel}</div>
-
-                      <div className="text-ink-muted">Education</div>
-                      <div className="truncate">{comparePair[0]!.educationLabel}</div>
-                      <div className="truncate">{comparePair[1]!.educationLabel}</div>
-                    </div>
+                    <p className="text-[11px] text-ink-muted leading-snug">
+                      Review {compareProfiles.map((p) => p.displayName).join(", ")} together and export a 1-page family sheet.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={openCompare}
+                      className="w-full min-h-[40px] px-4 py-2 rounded-xl bg-maroon-deep text-ivory text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:bg-maroon transition-colors"
+                    >
+                      <Scale className="w-3.5 h-3.5 text-gold-soft" />
+                      Compare Selected ({compareProfiles.length}) &amp; Export PDF →
+                    </button>
                   </div>
                 )}
               </>

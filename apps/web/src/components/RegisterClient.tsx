@@ -6,11 +6,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, ShieldCheck, CheckCircle2 } from "lucide-react";
 import { Stage0RegisterSchema } from "@justshadi/shared";
+import { useLanguage } from "@/components/LanguageContext";
 import { useToast } from "@/components/ToastProvider";
+import { SITE_DICTIONARY } from "@/lib/i18n";
 
 export function RegisterClient({ nextPath = "/app" }: { nextPath?: string }) {
   const router = useRouter();
   const { toast } = useToast();
+  const { lang } = useLanguage();
+  const tr = SITE_DICTIONARY[lang].register;
   const [createdFor, setCreatedFor] = useState("myself");
   const [gender, setGender] = useState<"bride" | "groom">("bride");
   const [mobileVal, setMobileVal] = useState("");
@@ -171,39 +175,43 @@ export function RegisterClient({ nextPath = "/app" }: { nextPath?: string }) {
             />
           </div>
           <div className="inline-flex items-center gap-1.5 text-xs font-bold text-gold-soft uppercase tracking-wider">
-            <ShieldCheck className="w-4 h-4" /> Progressive Onboarding · Stage 0
+            <ShieldCheck className="w-4 h-4" /> {tr.kicker}
           </div>
           <h1 className="font-serif text-3xl sm:text-4xl font-bold leading-tight text-white">
-            Create your free profile in <span className="text-gold-soft italic">45 seconds.</span>
+            {tr.title}
           </h1>
           <p className="text-sm text-ivory/85 leading-relaxed">
-            No boring 50-field form. Enter 7 essential details now to start browsing and swiping—height, Gotra, family &amp; Kundli unlock gently only when you need them.
+            {tr.subtitle}
           </p>
           <ul className="text-xs text-ivory/85 space-y-2 pt-3 border-t border-gold/25">
-            <li>✓ Passwords hidden safely by default</li>
-            <li>✓ Strict 18+ Bride / 21+ Groom legal check</li>
-            <li>✓ Explicit DPDP Act 2023 affirmative consent</li>
-            <li>✓ Private photos stripped of EXIF &amp; watermarked</li>
+            <li>✓ {lang === "hi" ? "पासवर्ड डिफ़ॉल्ट रूप से सुरक्षित छिपा रहता है" : "Passwords hidden safely by default"}</li>
+            <li>✓ {lang === "hi" ? "सख्त 18+ वधू / 21+ वर कानूनी आयु जांच" : "Strict 18+ Bride / 21+ Groom legal check"}</li>
+            <li>✓ {lang === "hi" ? "स्पष्ट DPDP अधिनियम 2023 सहमति" : "Explicit DPDP Act 2023 affirmative consent"}</li>
+            <li>✓ {lang === "hi" ? "फ़ोटो EXIF-मुक्त व वॉटरमार्क द्वारा सुरक्षित" : "Private photos stripped of EXIF & watermarked"}</li>
           </ul>
         </div>
 
         {otpStep ? (
           <form onSubmit={handleOtpConfirm} className="lg:col-span-7 bg-cream border border-gold/40 rounded-3xl p-6 sm:p-8 shadow-card space-y-5 text-sm">
             <div className="inline-flex items-center gap-2 text-emerald-800 font-bold text-xs uppercase tracking-wider">
-              <CheckCircle2 className="w-4 h-4" /> Profile Created!
+              <CheckCircle2 className="w-4 h-4" /> {lang === "hi" ? "प्रोफ़ाइल बन गई!" : "Profile Created!"}
             </div>
-            <h2 className="font-serif text-3xl font-bold text-maroon-deep">Verify Mobile +91 {otpStep.mobile}</h2>
+            <h2 className="font-serif text-3xl font-bold text-maroon-deep">
+              {lang === "hi" ? `मोबाइल +91 ${otpStep.mobile} सत्यापित करें` : `Verify Mobile +91 ${otpStep.mobile}`}
+            </h2>
             <p className="text-xs text-ink-muted leading-relaxed">
               {otpStep.preview
                 ? `Staging Console OTP: ${otpStep.preview} (pre-filled cleanly below)`
-                : "Enter the 6-digit SMS code sent to confirm your mobile number."}
+                : lang === "hi"
+                  ? "अपने मोबाइल पर प्राप्त 6-अंकीय OTP कोड दर्ज करें।"
+                  : "Enter the 6-digit SMS code sent to confirm your mobile number."}
             </p>
             <input
               value={otpCode}
               onChange={(e) => setOtpCode(e.target.value)}
               maxLength={6}
               required
-              placeholder="6-digit OTP"
+              placeholder={lang === "hi" ? "6-अंकीय OTP" : "6-digit OTP"}
               className="w-full min-h-[48px] px-4 rounded-xl border border-maroon/20 bg-white font-bold tracking-widest text-base"
             />
             {otpErr && (
@@ -213,7 +221,13 @@ export function RegisterClient({ nextPath = "/app" }: { nextPath?: string }) {
             )}
             <div className="flex flex-wrap gap-3">
               <button disabled={busy} type="submit" className="min-h-[48px] px-7 rounded-xl bg-maroon-deep text-ivory font-bold text-sm">
-                {busy ? "Verifying..." : "Confirm OTP & Enter Matches →"}
+                {busy
+                  ? lang === "hi"
+                    ? "सत्यापन जारी..."
+                    : "Verifying..."
+                  : lang === "hi"
+                    ? "OTP पुष्टि करें व आगे बढ़ें →"
+                    : "Confirm OTP & Enter Matches →"}
               </button>
               <button
                 type="button"
@@ -223,27 +237,29 @@ export function RegisterClient({ nextPath = "/app" }: { nextPath?: string }) {
                 }}
                 className="min-h-[48px] px-5 rounded-xl border border-maroon/20 text-xs font-bold text-maroon-deep"
               >
-                Skip for Now →
+                {lang === "hi" ? "अभी छोड़ें →" : "Skip for Now →"}
               </button>
             </div>
           </form>
         ) : (
           <form onSubmit={handleSubmit} className="lg:col-span-7 bg-cream border border-gold/40 rounded-3xl p-6 sm:p-8 shadow-card space-y-5 text-sm">
             <div className="flex items-center justify-between border-b border-maroon/10 pb-3">
-              <span className="text-xs font-bold uppercase tracking-wider text-gold-dark">Step 1 of 1 · Quick Sign-Up</span>
-              <span className="text-xs text-ink-muted">~45 sec</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-gold-dark">
+                {lang === "hi" ? "चरण 1 ऑफ़ 1 · त्वरित शुरुआत" : "Step 1 of 1 · Quick Sign-Up"}
+              </span>
+              <span className="text-xs text-ink-muted">{lang === "hi" ? "~45 सेकंड" : "~45 sec"}</span>
             </div>
 
             <fieldset>
-              <legend className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-2">Creating profile for</legend>
+              <legend className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-2">{tr.profileForLabel}</legend>
               <div className="flex flex-wrap gap-2">
                 {[
-                  ["myself", "Myself"],
-                  ["son", "My Son"],
-                  ["daughter", "My Daughter"],
-                  ["brother", "Brother"],
-                  ["sister", "Sister"],
-                  ["relative_friend", "Relative"],
+                  ["myself", lang === "hi" ? "स्वयं" : "Myself"],
+                  ["son", lang === "hi" ? "पुत्र" : "My Son"],
+                  ["daughter", lang === "hi" ? "पुत्री" : "My Daughter"],
+                  ["brother", lang === "hi" ? "भाई" : "Brother"],
+                  ["sister", lang === "hi" ? "बहन" : "Sister"],
+                  ["relative_friend", lang === "hi" ? "परिजन" : "Relative"],
                 ].map(([val, lbl]) => (
                   <button
                     key={val!}
@@ -261,7 +277,7 @@ export function RegisterClient({ nextPath = "/app" }: { nextPath?: string }) {
             </fieldset>
 
             <fieldset>
-              <legend className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-2">Looking to register a</legend>
+              <legend className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-2">{tr.lookingAsLabel}</legend>
               <div className="grid grid-cols-2 gap-2.5">
                 {(["bride", "groom"] as const).map((g) => (
                   <button
@@ -273,7 +289,7 @@ export function RegisterClient({ nextPath = "/app" }: { nextPath?: string }) {
                       gender === g ? "bg-maroon-deep text-ivory border-maroon-deep" : "bg-white border-maroon/20 text-ink hover:border-gold"
                     }`}
                   >
-                    {g} ({g === "bride" ? "18+" : "21+"})
+                    {lang === "hi" ? (g === "bride" ? "वधू (18+)" : "वर (21+)") : `${g} (${g === "bride" ? "18+" : "21+"})`}
                   </button>
                 ))}
               </div>
@@ -281,33 +297,33 @@ export function RegisterClient({ nextPath = "/app" }: { nextPath?: string }) {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label htmlFor="reg-fn" className="block text-xs font-semibold mb-1">First name *</label>
-                <input id="reg-fn" name="firstName" autoComplete="given-name" required placeholder="First name" className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white" />
+                <label htmlFor="reg-fn" className="block text-xs font-semibold mb-1">{tr.firstName} *</label>
+                <input id="reg-fn" name="firstName" autoComplete="given-name" required placeholder={tr.firstName} className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white" />
               </div>
               <div>
-                <label htmlFor="reg-ln" className="block text-xs font-semibold mb-1">Last name * (masked publicly)</label>
-                <input id="reg-ln" name="lastName" autoComplete="family-name" required placeholder="Surname" className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white" />
+                <label htmlFor="reg-ln" className="block text-xs font-semibold mb-1">{tr.lastName} *</label>
+                <input id="reg-ln" name="lastName" autoComplete="family-name" required placeholder={lang === "hi" ? "उपनाम" : "Surname"} className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white" />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
               <div>
-                <label htmlFor="reg-dob" className="block text-xs font-semibold mb-1">Date of birth *</label>
+                <label htmlFor="reg-dob" className="block text-xs font-semibold mb-1">{tr.dob} *</label>
                 <input id="reg-dob" name="dob" type="date" autoComplete="bday" required max={new Date().toISOString().slice(0, 10)} className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white" />
               </div>
               <div>
-                <label htmlFor="reg-comm" className="block text-xs font-semibold mb-1">Community *</label>
+                <label htmlFor="reg-comm" className="block text-xs font-semibold mb-1">{tr.community} *</label>
                 <input id="reg-comm" name="community" required placeholder="e.g. Agarwal, Jain" className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white" />
               </div>
               <div>
-                <label htmlFor="reg-city" className="block text-xs font-semibold mb-1">City *</label>
+                <label htmlFor="reg-city" className="block text-xs font-semibold mb-1">{tr.city} *</label>
                 <input id="reg-city" name="city" autoComplete="address-level2" required placeholder="e.g. New Delhi" className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white" />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label htmlFor="reg-mob" className="block text-xs font-semibold mb-1">10-Digit Indian Mobile (+91) *</label>
+                <label htmlFor="reg-mob" className="block text-xs font-semibold mb-1">{tr.mobile} *</label>
                 <input
                   id="reg-mob"
                   name="mobile"
@@ -322,13 +338,13 @@ export function RegisterClient({ nextPath = "/app" }: { nextPath?: string }) {
                 />
               </div>
               <div>
-                <label htmlFor="reg-em" className="block text-xs font-semibold mb-1">Email (optional)</label>
+                <label htmlFor="reg-em" className="block text-xs font-semibold mb-1">{tr.email}</label>
                 <input id="reg-em" name="email" type="email" autoComplete="email" placeholder="you@example.com" className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white" />
               </div>
             </div>
 
             <div>
-              <label htmlFor="reg-pw" className="block text-xs font-semibold mb-1">Create Password (min 8 chars) *</label>
+              <label htmlFor="reg-pw" className="block text-xs font-semibold mb-1">{tr.password} (8+ chars) *</label>
               <div className="relative">
                 <input
                   id="reg-pw"
@@ -373,9 +389,9 @@ export function RegisterClient({ nextPath = "/app" }: { nextPath?: string }) {
             <label className="flex items-start gap-2.5 text-xs text-ink-muted cursor-pointer">
               <input type="checkbox" name="acceptedTermsPrivacy" required className="mt-0.5 accent-maroon" />
               <span>
-                I confirm I am legally eligible to marry (18+ Bride / 21+ Groom) and consent to JustShadi&apos;s{" "}
+                {tr.consentPrefix}{" "}
                 <Link href="/terms" className="underline text-maroon-deep font-semibold">Terms</Link> &amp;{" "}
-                <Link href="/privacy" className="underline text-maroon-deep font-semibold">DPDP 2023 Privacy Policy</Link>.
+                <Link href="/privacy" className="underline text-maroon-deep font-semibold">DPDP 2023</Link>.
               </span>
             </label>
 
@@ -396,13 +412,13 @@ export function RegisterClient({ nextPath = "/app" }: { nextPath?: string }) {
               type="submit"
               className="min-h-[48px] w-full py-3 rounded-xl bg-maroon-deep text-ivory font-bold text-sm hover:bg-maroon transition-colors shadow-lift"
             >
-              {busy ? "Creating Profile..." : "Create Free Account & Browse Matches →"}
+              {busy ? tr.submitting : tr.submit}
             </button>
 
             <div className="text-center text-xs text-ink-muted">
-              Already registered?{" "}
+              {tr.alreadyHaveAccount}{" "}
               <Link href={safeDest !== "/app" ? `/login?next=${encodeURIComponent(safeDest)}` : "/login"} className="underline font-bold text-maroon-deep">
-                Sign in here
+                {tr.signIn}
               </Link>
             </div>
           </form>

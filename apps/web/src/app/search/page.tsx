@@ -5,6 +5,12 @@ import { getSessionContext } from "@/lib/auth";
 import { getDirectoryProfiles } from "@/lib/profile-service";
 import { ProfileCard } from "@/components/ProfileCard";
 import { SwipeDeckGlyph } from "@/components/BespokeSvgElements";
+import {
+  SearchGenderSelect,
+  SearchLocaleText,
+  SearchMatchHeading,
+  SearchReligionSelect,
+} from "@/components/SearchLocaleText";
 import { SlidersHorizontal } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -235,10 +241,10 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
         <aside className="lg:col-span-4 xl:col-span-3 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] bg-cream border border-gold/35 rounded-2xl p-4 sm:p-5 shadow-card lg:flex lg:flex-col lg:overflow-hidden">
           <div className="flex items-center justify-between border-b border-maroon/10 pb-2.5 shrink-0">
             <h2 className="font-serif text-xl sm:text-2xl font-bold text-maroon-deep flex items-center gap-2">
-              <SlidersHorizontal className="w-4 h-4 text-gold-dark" /> Multi-Facet Filters
+              <SlidersHorizontal className="w-4 h-4 text-gold-dark" /> <SearchLocaleText k="filtersHeading" fallback="Filters" />
             </h2>
             <Link href="/search" className="text-xs font-bold text-gold-dark underline">
-              Reset all
+              <SearchLocaleText k="resetAll" fallback="Reset all" />
             </Link>
           </div>
 
@@ -247,7 +253,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
               <div data-filter-scroll="true" className="space-y-3.5 lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-1.5 [scrollbar-gutter:stable] editorial-scroll pb-2">
                 <div>
                   <label htmlFor="f-q" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
-                    Keyword (Role / City / Degree)
+                    <SearchLocaleText k="keyword" fallback="Keyword (Role / City / Degree)" />
                   </label>
                   <input id="f-q" name="q" defaultValue={q} placeholder="e.g. CA, MBBS, Gurugram" className="w-full min-h-[38px] rounded-xl border border-maroon/20 bg-white px-3 py-1.5 text-xs" />
                 </div>
@@ -255,39 +261,28 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label htmlFor="f-gender" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
-                      Looking for
+                      <SearchLocaleText k="lookingFor" fallback="Looking For" />
                     </label>
-                    <select id="f-gender" name="g" defaultValue={g} className="w-full min-h-[38px] rounded-xl border border-maroon/20 bg-white px-2.5 py-1.5 text-xs">
-                      <option value="all">All Profiles</option>
-                      <option value="bride">Brides</option>
-                      <option value="groom">Grooms</option>
-                    </select>
+                    <SearchGenderSelect defaultValue={g} />
                   </div>
                   <div>
                     <label htmlFor="f-religion" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
-                      Religion
+                      <SearchLocaleText k="religion" fallback="Religion" />
                     </label>
-                    <select id="f-religion" name="religion" defaultValue={religion} className="w-full min-h-[38px] rounded-xl border border-maroon/20 bg-white px-2.5 py-1.5 text-xs">
-                      <option value="">Any faith</option>
-                      <option value="hindu">Hindu</option>
-                      <option value="jain">Jain</option>
-                      <option value="sikh">Sikh</option>
-                      <option value="buddhist">Buddhist</option>
-                      <option value="parsi">Parsi</option>
-                    </select>
+                    <SearchReligionSelect defaultValue={religion} />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label htmlFor="f-amin" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
-                      Min Age
+                      <SearchLocaleText k="minAge" fallback="Min Age" />
                     </label>
                     <input id="f-amin" type="number" name="ageMin" min={18} max={70} defaultValue={ageMin} className="w-full min-h-[38px] rounded-xl border border-maroon/20 bg-white px-2.5 py-1.5 text-xs tabular-nums" />
                   </div>
                   <div>
                     <label htmlFor="f-amax" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
-                      Max Age
+                      <SearchLocaleText k="maxAge" fallback="Max Age" />
                     </label>
                     <input id="f-amax" type="number" name="ageMax" min={18} max={75} defaultValue={ageMax} className="w-full min-h-[38px] rounded-xl border border-maroon/20 bg-white px-2.5 py-1.5 text-xs tabular-nums" />
                   </div>
@@ -296,7 +291,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label htmlFor="f-hmin" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
-                      Min Height
+                      <SearchLocaleText k="minHeight" fallback="Min Height" />
                     </label>
                     <select id="f-hmin" name="heightMinCm" defaultValue={heightMinCm} className="w-full min-h-[38px] rounded-xl border border-maroon/20 bg-white px-2 py-1 text-xs">
                       <option value={120}>Any</option>
@@ -309,7 +304,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                   </div>
                   <div>
                     <label htmlFor="f-hmax" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
-                      Max Height
+                      <SearchLocaleText k="maxHeight" fallback="Max Height" />
                     </label>
                     <select id="f-hmax" name="heightMaxCm" defaultValue={heightMaxCm} className="w-full min-h-[38px] rounded-xl border border-maroon/20 bg-white px-2 py-1 text-xs">
                       <option value={220}>Any</option>
@@ -324,7 +319,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label htmlFor="f-marital" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
-                      Marital Status
+                      <SearchLocaleText k="maritalStatus" fallback="Marital Status" />
                     </label>
                     <select id="f-marital" name="maritalStatus" defaultValue={maritalStatus} className="w-full min-h-[38px] rounded-xl border border-maroon/20 bg-white px-2 py-1 text-xs">
                       <option value="">Any status</option>
@@ -336,7 +331,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                   </div>
                   <div>
                     <label htmlFor="f-income" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
-                      Min Income
+                      <SearchLocaleText k="minIncome" fallback="Min Income" />
                     </label>
                     <select id="f-income" name="incomeMin" defaultValue={incomeMin} className="w-full min-h-[38px] rounded-xl border border-maroon/20 bg-white px-2 py-1 text-xs">
                       <option value={0}>Any Income</option>
@@ -352,7 +347,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                 {/* Multi-select Community Checkboxes */}
                 <details open={communities.length > 0} className="rounded-xl border border-maroon/12 bg-ivory/70 p-2.5">
                   <summary className="cursor-pointer text-[11px] font-bold uppercase tracking-wider text-maroon-deep select-none">
-                    Communities {communities.length > 0 ? `(${communities.length})` : ""}
+                    <SearchLocaleText k="communities" fallback="Communities" /> {communities.length > 0 ? `(${communities.length})` : ""}
                   </summary>
                   <div className="mt-2 space-y-1.5 max-h-40 overflow-y-auto pr-1 text-xs">
                     {COMMUNITY_OPTIONS.map((c) => {
@@ -373,7 +368,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                 {/* Multi-select Cities Checkboxes */}
                 <details open={cities.length > 0} className="rounded-xl border border-maroon/12 bg-ivory/70 p-2.5">
                   <summary className="cursor-pointer text-[11px] font-bold uppercase tracking-wider text-maroon-deep select-none">
-                    Cities &amp; NCR {cities.length > 0 ? `(${cities.length})` : ""}
+                    <SearchLocaleText k="citiesNcr" fallback="Cities & NCR" /> {cities.length > 0 ? `(${cities.length})` : ""}
                   </summary>
                   <div className="mt-2 space-y-1.5 max-h-36 overflow-y-auto pr-1 text-xs">
                     {CITY_OPTIONS.map((c) => {
@@ -394,7 +389,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                 {/* Multi-select Education */}
                 <details open={educations.length > 0} className="rounded-xl border border-maroon/12 bg-ivory/70 p-2.5">
                   <summary className="cursor-pointer text-[11px] font-bold uppercase tracking-wider text-maroon-deep select-none">
-                    Education Tier {educations.length > 0 ? `(${educations.length})` : ""}
+                    <SearchLocaleText k="educationTier" fallback="Education Tier" /> {educations.length > 0 ? `(${educations.length})` : ""}
                   </summary>
                   <div className="mt-2 space-y-1.5 text-xs">
                     {EDUCATION_OPTIONS.map((e) => (
@@ -412,7 +407,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                 {/* Multi-select Profession */}
                 <details open={professions.length > 0} className="rounded-xl border border-maroon/12 bg-ivory/70 p-2.5">
                   <summary className="cursor-pointer text-[11px] font-bold uppercase tracking-wider text-maroon-deep select-none">
-                    Profession Sector {professions.length > 0 ? `(${professions.length})` : ""}
+                    <SearchLocaleText k="professionSector" fallback="Profession Sector" /> {professions.length > 0 ? `(${professions.length})` : ""}
                   </summary>
                   <div className="mt-2 space-y-1.5 text-xs">
                     {PROFESSION_OPTIONS.map((pr) => (
@@ -430,7 +425,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                 {/* Multi-select Diet */}
                 <details open={diets.length > 0} className="rounded-xl border border-maroon/12 bg-ivory/70 p-2.5">
                   <summary className="cursor-pointer text-[11px] font-bold uppercase tracking-wider text-maroon-deep select-none">
-                    Diet Preference {diets.length > 0 ? `(${diets.length})` : ""}
+                    <SearchLocaleText k="dietPreference" fallback="Diet Preference" /> {diets.length > 0 ? `(${diets.length})` : ""}
                   </summary>
                   <div className="mt-2 space-y-1.5 text-xs">
                     {DIET_OPTIONS.map((d) => (
@@ -444,7 +439,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
 
                 <fieldset className="p-3 rounded-xl bg-ivory border border-maroon/10 space-y-2">
                   <legend className="text-[11px] font-bold uppercase tracking-wider text-gold-dark px-1">
-                    Gotra, Manglik &amp; Photo Gate
+                    <SearchLocaleText k="gotraExclusion" fallback="Gotra, Manglik & Photo Gate" />
                   </legend>
                   <div>
                     <label htmlFor="f-gotra" className="block text-xs font-semibold text-ink mb-1">
@@ -459,11 +454,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                   </div>
                   <label className="flex items-center gap-2 text-xs font-medium text-ink cursor-pointer">
                     <input type="checkbox" name="excludeOwnGotra" value="true" defaultChecked={excludeGotra} className="w-4 h-4 accent-maroon" />
-                    Exclude same gotra
+                    <SearchLocaleText k="excludeOwnGotra" fallback="Exclude same gotra" />
                   </label>
                   <label className="flex items-center gap-2 text-xs font-medium text-ink cursor-pointer">
                     <input type="checkbox" name="excludeMaternalGotra" value="true" defaultChecked={excludeMaternalGotra} className="w-4 h-4 accent-maroon" />
-                    Exclude maternal gotra
+                    <SearchLocaleText k="excludeMaternalGotra" fallback="Exclude maternal gotra" />
                   </label>
                   <div>
                     <label htmlFor="f-manglik" className="block text-[11px] font-bold uppercase text-ink-muted mb-1">
@@ -477,17 +472,17 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                   </div>
                   <label className="flex items-center gap-2 text-xs font-medium text-ink cursor-pointer">
                     <input type="checkbox" name="verifiedOnly" value="true" defaultChecked={verifiedOnly} className="w-4 h-4 accent-maroon" />
-                    Blue-Shield ID Verified only
+                    <SearchLocaleText k="verifiedOnly" fallback="Blue-Shield ID Verified only" />
                   </label>
                   <label className="flex items-center gap-2 text-xs font-medium text-ink cursor-pointer">
                     <input type="checkbox" name="withPhoto" value="true" defaultChecked={withPhotoOnly} className="w-4 h-4 accent-maroon" />
-                    With portrait photo only
+                    <SearchLocaleText k="withPhotoOnly" fallback="With portrait photo only" />
                   </label>
                 </fieldset>
 
                 <div>
                   <label htmlFor="f-sort" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
-                    Sort results by
+                    <SearchLocaleText k="sortBy" fallback="Sort results by" />
                   </label>
                   <select id="f-sort" name="sort" defaultValue={sortBy} className="w-full min-h-[38px] rounded-xl border border-maroon/20 bg-white px-3 py-1.5 text-xs">
                     <option value="fit">Highest 6-Matrix Fit</option>
@@ -501,7 +496,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
 
               <div className="pt-2.5 mt-1 border-t border-maroon/10 bg-cream shrink-0">
                 <button type="submit" className="min-h-[42px] w-full py-2.5 rounded-xl bg-maroon-deep text-ivory font-bold text-xs hover:bg-maroon transition-colors">
-                  Apply Multi-Facet Filters
+                  <SearchLocaleText k="applyBtn" fallback="Apply Multi-Facet Filters" />
                 </button>
               </div>
             </form>
@@ -513,10 +508,13 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
           <div className="bg-cream border border-maroon/12 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h1 className="font-serif text-2xl sm:text-3xl font-bold text-maroon-deep tabular-nums">
-                {filtered.length} Verified Match{filtered.length === 1 ? "" : "es"} Found
+                <SearchMatchHeading count={filtered.length} />
               </h1>
               <p className="text-xs text-ink-muted mt-0.5">
-                Ranked cleanly by 6-Matrix compatibility · Surname, employer &amp; contact details stay gated
+                <SearchLocaleText
+                  k="subtitle"
+                  fallback="Ranked cleanly by 6-Matrix compatibility · Surname, employer & contact details stay gated"
+                />
               </p>
               {activeChips.length > 0 && (
                 <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -532,15 +530,20 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
               href="/app/swipe"
               className="min-h-[42px] px-5 py-2 rounded-full bg-maroon-deep text-ivory text-xs font-bold inline-flex items-center gap-1.5 self-start shrink-0 hover:bg-maroon"
             >
-              <SwipeDeckGlyph className="w-4 h-4 text-gold-soft shrink-0" /> Switch to Swipe Mode →
+              <SwipeDeckGlyph className="w-4 h-4 text-gold-soft shrink-0" /> <SearchLocaleText k="switchToSwipe" fallback="Switch to Swipe Mode →" />
             </Link>
           </div>
 
           {filtered.length === 0 ? (
             <div className="bg-cream border border-gold/45 rounded-2xl p-10 text-center space-y-3 shadow-card">
-              <h2 className="font-serif text-2xl font-bold text-maroon-deep">No profiles match every active filter</h2>
+              <h2 className="font-serif text-2xl font-bold text-maroon-deep">
+                <SearchLocaleText k="emptyTitle" fallback="No profiles match every active filter" />
+              </h2>
               <p className="text-sm text-ink-muted max-w-md mx-auto">
-                Try relaxing city, income, or dietary filters, or request an offline shortlist screened directly by our Rohini matchmakers.
+                <SearchLocaleText
+                  k="emptyBody"
+                  fallback="Try relaxing city, income, or dietary filters, or request an offline shortlist screened directly by our Rohini matchmakers."
+                />
               </p>
               <div className="pt-3 flex flex-wrap justify-center gap-3">
                 <Link href="/search" className="min-h-[44px] px-5 py-2.5 rounded-full bg-ivory-deep text-maroon-deep text-xs font-bold inline-flex items-center">
