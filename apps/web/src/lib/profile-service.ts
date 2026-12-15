@@ -877,6 +877,13 @@ export async function getMemberQuotaSummary(userId: string, planCode: string): P
   };
 }
 
+function normalizeLegacyWebpPath<T extends string | null | undefined>(url: T): T {
+  if (typeof url === "string" && url.startsWith("/images/") && /\.(jpg|jpeg|png)$/i.test(url)) {
+    return url.replace(/\.(jpg|jpeg|png)$/i, ".webp") as T;
+  }
+  return url;
+}
+
 const fetchSiteRuntimeDataCached = unstable_cache(
   async () => {
     const fallback = {
@@ -927,10 +934,14 @@ const fetchSiteRuntimeDataCached = unstable_cache(
       return {
         pricingMode: settings?.pricingMode ?? fallback.pricingMode,
         announcementText: settings?.announcementText ?? fallback.announcementText,
-        panditGallery: settings?.panditGallery?.length ? settings.panditGallery : fallback.panditGallery,
+        panditGallery: settings?.panditGallery?.length
+          ? settings.panditGallery.map((g) => ({ ...g, imageUrl: normalizeLegacyWebpPath(g.imageUrl) }))
+          : fallback.panditGallery,
         siteSeoTitle: settings?.siteSeoTitle ?? fallback.siteSeoTitle,
         siteSeoDescription: settings?.siteSeoDescription ?? fallback.siteSeoDescription,
-        stories: stories.length ? stories : fallback.stories,
+        stories: stories.length
+          ? stories.map((s) => ({ ...s, photoStorageKey: normalizeLegacyWebpPath(s.photoStorageKey) }))
+          : fallback.stories,
         faqs,
         services: services.length ? services : fallback.services,
         jobs,
