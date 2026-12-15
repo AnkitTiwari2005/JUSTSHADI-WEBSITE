@@ -6,7 +6,8 @@ import { useEffect, useState } from "react";
 const STORAGE_KEY = "js_cookie_pref";
 
 function isAnalyticsAllowed(raw: string | null): boolean {
-  if (raw === null) return true;
+  // Consent must be opt-IN (DPDP / GDPR): until the visitor chooses, analytics stay off.
+  if (raw === null) return false;
   if (raw === "necessary" || raw === "essential") return false;
   if (raw === "all" || raw === "analytics") return true;
   try {

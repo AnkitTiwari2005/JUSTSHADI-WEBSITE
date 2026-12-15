@@ -11,7 +11,7 @@ import {
   cmsStories,
   platformSettings,
 } from "@justshadi/db";
-import { getSessionContext, isStaffRole, isSuperAdmin, readJsonBody, writeAuditLog } from "@/lib/auth";
+import { getSessionContext, isBillingOrRmRole, isStaffRole, isSuperAdmin, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -53,9 +53,10 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Unavailable" }, { status: 503 });
   const ctx = await getSessionContext(req);
-  if (!ctx || !isStaffRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
+  // Publishing goes live on the public site immediately, so it needs an RM or Super Admin (moderators can read the queue only).
+  if (!ctx || !isBillingOrRmRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
 
-  const body = await readJsonBody<{ entity?: string; payload?: Record<string, unknown> }>(req);
+  const body = await readJsonBody<{ entity?: string; payload?: Record<string, unknown> }>(req, 200 * 1024);
   if (!body) return NextResponse.json({ ok: false, error: "Invalid request payload." }, { status: 400 });
   const p = body.payload ?? {};
   const db = getDb();

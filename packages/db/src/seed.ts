@@ -19,9 +19,31 @@ import {
   subscriptions,
   savedKundlis,
 } from "./index.ts";
+import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 
+function randomPassword(): string {
+  // 24 url-safe chars + a guaranteed mixed-class suffix, so it satisfies the app's password-strength rules.
+  return `${randomBytes(18).toString("base64url")}aZ#7`;
+}
+
 export async function runSeed() {
+  const isProd = process.env.NODE_ENV === "production";
+  // The seed creates a SUPER_ADMIN and synthetic members. It must never run against production by accident.
+  if (isProd && process.env.SEED_ALLOW_PRODUCTION !== "true") {
+    throw new Error("Refusing to seed in production. Set SEED_ALLOW_PRODUCTION=true if you really intend to (and set ADMIN_SEED_PASSWORD).");
+  }
+  const adminPassword = process.env.ADMIN_SEED_PASSWORD || (isProd ? "" : randomPassword());
+  if (isProd && adminPassword.length < 14) {
+    throw new Error("ADMIN_SEED_PASSWORD (min 14 chars) is required to seed in production.");
+  }
+  if (!process.env.ADMIN_SEED_PASSWORD) {
+    console.warn("[seed] ADMIN_SEED_PASSWORD not set: generated a one-time admin password (shown once below).");
+  }
+  // Synthetic members share a password, so they are dev/staging only unless explicitly requested.
+  const seedDemo = !isProd || process.env.SEED_DEMO_MEMBERS === "true";
+  const demoPassword = process.env.SEED_DEMO_PASSWORD || randomPassword();
+
   const db = createDb();
 
   await db
@@ -276,13 +298,17 @@ export async function runSeed() {
         memberCode: "JS-STAFF-01",
         phoneE164: adminPhone,
         email: "studio@justshadi.in",
-        passwordHash: hashPassword("JustShadiAdmin#2026"),
+        passwordHash: hashPassword(adminPassword),
         role: "SUPER_ADMIN",
         accountStatus: "ACTIVE",
         officeCreated: true,
+        phoneVerifiedAt: new Date(),
       })
       .returning();
 
+    if (adminUser && !process.env.ADMIN_SEED_PASSWORD) {
+      console.warn(`[seed] SUPER_ADMIN ${adminPhone} one-time password: ${adminPassword}`);
+    }
     if (adminUser) {
       await db.insert(dpdpConsents).values({
         userId: adminUser.id,
@@ -695,9 +721,10 @@ export async function runSeed() {
     },
   ];
 
-  const defaultDemoPwHash = hashPassword("JustShadiDemo#2026");
+  const defaultDemoPwHash = hashPassword(demoPassword);
+  if (seedDemo && !process.env.SEED_DEMO_PASSWORD) console.warn(`[seed] synthetic member password (dev only): ${demoPassword}`);
 
-  for (const m of demoMembers) {
+  for (const m of seedDemo ? demoMembers : []) {
     const existing = await db.select().from(users).where(eq(users.phoneE164, m.phone));
     if (existing.length > 0) {
       await db
@@ -717,6 +744,7 @@ export async function runSeed() {
         role: "MEMBER",
         accountStatus: "ACTIVE",
         officeCreated: true,
+        phoneVerifiedAt: new Date(),
       })
       .returning();
 

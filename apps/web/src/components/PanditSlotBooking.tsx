@@ -92,6 +92,8 @@ export function PanditSlotBooking({
   const [mobile, setMobile] = useState("");
   const [city, setCity] = useState("");
   const [notes, setNotes] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [taken, setTaken] = useState<Record<string, string[]>>({});
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -108,15 +110,39 @@ export function PanditSlotBooking({
     }
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/consultations/book")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { taken?: Record<string, string[]> } | null) => {
+        if (!cancelled && j?.taken) setTaken(j.taken);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const activeDay = days.find((d) => d.dateIso === selectedDate) ?? days[0];
+
+  // Reconcile the initial sync-picked slot once async `taken` data arrives from `/api/consultations/book`.
+  useEffect(() => {
+    if (!selectedDate || !selectedTime || !activeDay) return;
+    const takenForDay = taken[selectedDate] ?? [];
+    if (!takenForDay.includes(selectedTime)) return;
+    const nextOpen = activeDay.slots.find((s) => s.available && !takenForDay.includes(s.label));
+    setSelectedTime(nextOpen ? nextOpen.label : "");
+  }, [taken, selectedDate, selectedTime, activeDay]);
   const topicObj = CONSULTATION_TOPICS.find((t) => t.id === topicId) ?? CONSULTATION_TOPICS[0]!;
   const topicLabel = lang === "hi" ? topicObj.hi : topicObj.en;
 
   function onSelectDay(day: IstScheduleDay) {
     setSelectedDate(day.dateIso);
-    const currentStillAvailable = day.slots.some((s) => s.label === selectedTime && s.available);
+    const isOpen = (s: { label: string; available: boolean }) =>
+      s.available && !(taken[day.dateIso] ?? []).includes(s.label);
+    const currentStillAvailable = day.slots.some((s) => s.label === selectedTime && isOpen(s));
     if (!currentStillAvailable) {
-      const nextOpen = day.slots.find((s) => s.available);
+      const nextOpen = day.slots.find(isOpen);
       setSelectedTime(nextOpen ? nextOpen.label : "");
     }
     setError("");
@@ -130,7 +156,17 @@ export function PanditSlotBooking({
       return;
     }
 
+    if (!consent) {
+      setError(
+        lang === "hi"
+          ? "कृपया कॉल हेतु संपर्क की सहमति दें।"
+          : "Please accept the consent so our desk can call you."
+      );
+      return;
+    }
+
     setBusy(true);
+    let keepBusyForModal = false;
     try {
       const res = await fetch("/api/consultations/book", {
         method: "POST",
@@ -144,8 +180,11 @@ export function PanditSlotBooking({
           channel,
           topic: topicObj.en,
           attachedKundliSummary:
-            attachedKundli && attachReport ? `${attachedKundli.title} (${attachedKundli.summaryLine})` : undefined,
+            attachedKundli && attachReport
+              ? `${attachedKundli.title} (${attachedKundli.summaryLine})`.slice(0, 300)
+              : undefined,
           notes: notes || undefined,
+          consent,
           wantsPriorityToken,
           source,
         }),
@@ -166,30 +205,77 @@ export function PanditSlotBooking({
 
       if (!res.ok || !json.ok || !json.bookingRef) {
         const msg = json.error ?? (lang === "hi" ? "स्लॉट बुक नहीं हो सका।" : "Could not reserve slot.");
+        if (res.status === 409 && selectedDate && selectedTime) {
+          setTaken((prev) => ({ ...prev, [selectedDate]: [...(prev[selectedDate] ?? []), selectedTime] }));
+          setSelectedTime("");
+        }
         setError(msg);
         toast.error(msg);
-        setBusy(false);
         return;
       }
 
-      if (json.paymentRequired && json.razorpayKeyId && json.razorpayOrderId) {
-        const loaded = await loadRazorpayCheckoutScript();
-        if (loaded && window.Razorpay) {
-          const rzp = new window.Razorpay({
-            key: json.razorpayKeyId,
-            amount: json.amountPaise ?? 25100,
-            currency: "INR",
-            name: "JustShadi · Pt. Santosh Shastri Desk",
-            description: `Priority Slot ${selectedDate} ${selectedTime} IST`,
-            order_id: json.razorpayOrderId,
-            prefill: { name, contact: mobile },
-            theme: { color: "#4D1622" },
-            handler: async (payResp: {
-              razorpay_payment_id?: string;
-              razorpay_order_id?: string;
-              razorpay_signature?: string;
-            }) => {
-              await fetch("/api/consultations/book", {
+      if (json.paymentRequired) {
+        if (json.sandboxMode && json.razorpayOrderId) {
+          const vr = await fetch("/api/consultations/book", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              bookingRef: json.bookingRef,
+              razorpayOrderId: json.razorpayOrderId,
+            }),
+          });
+          if (!vr.ok) {
+            const msg = lang === "hi" ? "सैंडबॉक्स टोकन भुगतान सत्यापित नहीं हो सका।" : "Could not confirm sandbox token payment.";
+            setError(msg);
+            toast.error(msg);
+            return;
+          }
+          const confirmed: BookingReceipt = {
+            bookingRef: json.bookingRef,
+            slotDate: selectedDate,
+            slotTime: selectedTime,
+            channel,
+            topic: topicLabel,
+            mode: "PRIORITY_PAID",
+            paidAmountInr: 251,
+            message:
+              lang === "hi"
+                ? "₹251 टोकन (सैंडबॉक्स) सहित प्राथमिकता स्लॉट पक्का हो गया है।"
+                : "Priority slot confirmed with ₹251 sandbox token.",
+          };
+          setReceipt(confirmed);
+          toast.success(confirmed.message);
+          return;
+        }
+
+        const loaded = json.razorpayKeyId && json.razorpayOrderId ? await loadRazorpayCheckoutScript() : false;
+        if (!loaded || !window.Razorpay || !json.razorpayKeyId || !json.razorpayOrderId) {
+          const msg =
+            lang === "hi"
+              ? `भुगतान विंडो लोड नहीं हो सकी। आपका स्लॉट अनुरोध (${json.bookingRef}) सुरक्षित है — पुनः प्रयास करें या निःशुल्क कॉलबैक चुनें।`
+              : `Razorpay checkout could not open (check blocker/network). Your request ref ${json.bookingRef} is saved.`;
+          setError(msg);
+          toast.error(msg);
+          return;
+        }
+
+        const rzp = new window.Razorpay({
+          key: json.razorpayKeyId,
+          amount: json.amountPaise ?? 25100,
+          currency: "INR",
+          name: "JustShadi · Pt. Santosh Shastri Desk",
+          description: `Priority Slot ${selectedDate} ${selectedTime} IST`,
+          order_id: json.razorpayOrderId,
+          prefill: { name, contact: mobile },
+          theme: { color: "#4D1622" },
+          handler: async (payResp: {
+            razorpay_payment_id?: string;
+            razorpay_order_id?: string;
+            razorpay_signature?: string;
+          }) => {
+            let verified = false;
+            try {
+              const vr = await fetch("/api/consultations/book", {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -198,39 +284,54 @@ export function PanditSlotBooking({
                   razorpayPaymentId: payResp.razorpay_payment_id,
                   razorpaySignature: payResp.razorpay_signature,
                 }),
-              }).catch(() => {});
-
-              const confirmed: BookingReceipt = {
-                bookingRef: json.bookingRef!,
-                slotDate: selectedDate,
-                slotTime: selectedTime,
-                channel,
-                topic: topicLabel,
-                mode: "PRIORITY_PAID",
-                paidAmountInr: 251,
-                message:
-                  lang === "hi"
-                    ? "₹251 टोकन सहित आपका प्राथमिकता स्लॉट सुनिश्चित हो गया है।"
-                    : "Priority slot confirmed with ₹251 token payment.",
-              };
-              setReceipt(confirmed);
-              toast.success(confirmed.message);
+              });
+              verified = vr.ok;
+            } catch {
+              verified = false;
+            }
+            if (!verified) {
+              // Money may have been taken; the server-side webhook will still settle it. Never claim "confirmed" here.
+              const pending =
+                lang === "hi"
+                  ? "भुगतान की पुष्टि में देरी है। यदि राशि कटी है तो स्लॉट कुछ मिनट में अपने-आप पक्का हो जाएगा। संदर्भ: "
+                  : "We couldn't confirm your payment yet. If you were charged, your slot confirms automatically within minutes. Ref: ";
+              setError(`${pending}${json.bookingRef}`);
+              toast.info(`${pending}${json.bookingRef}`);
               setBusy(false);
+              return;
+            }
+
+            const confirmed: BookingReceipt = {
+              bookingRef: json.bookingRef!,
+              slotDate: selectedDate,
+              slotTime: selectedTime,
+              channel,
+              topic: topicLabel,
+              mode: "PRIORITY_PAID",
+              paidAmountInr: 251,
+              message:
+                lang === "hi"
+                  ? "₹251 टोकन सहित आपका प्राथमिकता स्लॉट सुनिश्चित हो गया है।"
+                  : "Priority slot confirmed with ₹251 token payment.",
+            };
+            setReceipt(confirmed);
+            toast.success(confirmed.message);
+            setBusy(false);
+          },
+          modal: {
+            ondismiss: () => {
+              setBusy(false);
+              toast.info(
+                lang === "hi"
+                  ? "भुगतान अपूर्ण रहा — आपका अनुरोध नंबर सुरक्षित है।"
+                  : "Checkout closed before payment — your slot reference is saved."
+              );
             },
-            modal: {
-              ondismiss: () => {
-                setBusy(false);
-                toast.info(
-                  lang === "hi"
-                    ? "भुगतान अपूर्ण रहा — आपका अनुरोध नंबर सुरक्षित है।"
-                    : "Checkout closed before payment — your slot reference is saved."
-                );
-              },
-            },
-          });
-          rzp.open();
-          return;
-        }
+          },
+        });
+        keepBusyForModal = true;
+        rzp.open();
+        return;
       }
 
       const confirmed: BookingReceipt = {
@@ -251,7 +352,7 @@ export function PanditSlotBooking({
       setError(msg);
       toast.error(msg);
     } finally {
-      setBusy(false);
+      if (!keepBusyForModal) setBusy(false);
     }
   }
 
@@ -531,18 +632,20 @@ export function PanditSlotBooking({
             <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2">
               {activeDay.slots.map((s) => {
                 const active = selectedTime === s.label;
+                const isTaken = (taken[activeDay.dateIso] ?? []).includes(s.label);
+                const blocked = !s.available || isTaken;
                 return (
                   <button
                     key={s.id}
                     type="button"
-                    disabled={!s.available}
+                    disabled={blocked}
                     aria-pressed={active}
                     onClick={() => {
                       setSelectedTime(s.label);
                       setError("");
                     }}
                     className={`min-h-[42px] rounded-xl border px-2 py-1.5 text-xs font-bold tabular-nums transition-all ${
-                      !s.available
+                      blocked
                         ? "border-maroon/10 bg-ivory/60 text-ink-muted/45 line-through cursor-not-allowed"
                         : active
                           ? "border-gold bg-gold/25 text-maroon-deep ring-2 ring-gold-dark/50"
@@ -646,6 +749,21 @@ export function PanditSlotBooking({
                 : "Lock exact on-time calling slot + written PDF summary via Razorpay/UPI, or keep unchecked for our standard Free 15-min callback."}
             </p>
           </div>
+        </label>
+
+        <label className="flex items-start gap-3 text-xs text-ink-muted cursor-pointer">
+          <input
+            type="checkbox"
+            checked={consent}
+            onChange={(e) => setConsent(e.target.checked)}
+            className="mt-0.5 h-4 w-4 accent-maroon rounded shrink-0"
+            required
+          />
+          <span>
+            {lang === "hi"
+              ? "मैं सहमत हूँ कि JustShadi रोहिणी डेस्क इस परामर्श हेतु मुझे इस नंबर पर कॉल/WhatsApp कर सकता है।"
+              : "I agree that the JustShadi Rohini Desk may call / WhatsApp me on this number for this consultation."}
+          </span>
         </label>
 
         {error && (

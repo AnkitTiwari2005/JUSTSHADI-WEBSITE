@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { and, desc, eq, or } from "drizzle-orm";
-import { chatThreads, interests, notifications, profiles, shortlists, userBlocks } from "@justshadi/db";
-import { getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
+import { chatThreads, interests, notifications, profiles, shortlists, userBlocks, users } from "@justshadi/db";
+import { checkRateLimit, getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
+import { isUniqueViolation, requirePhoneVerified } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 import { getDirectoryProfiles, getMemberQuotaSummary } from "@/lib/profile-service";
 
@@ -84,13 +85,25 @@ export async function POST(req: Request) {
     );
   }
 
-  const body = await readJsonBody<{ targetId?: string; message?: string }>(req);
+  const unverified = requirePhoneVerified(ctx);
+  if (unverified) return unverified;
+  if (!checkRateLimit(`interest:${ctx.effectiveUserId}`, 40, 60 * 60 * 1000)) {
+    return NextResponse.json({ ok: false, error: "You are sending interests too quickly. Please try again later." }, { status: 429 });
+  }
+
+  const body = await readJsonBody<{ targetId?: string; message?: string }>(req, 8 * 1024);
   if (!body?.targetId || !UUID_RE.test(body.targetId) || body.targetId === ctx.effectiveUserId) {
     return NextResponse.json({ ok: false, error: "Invalid recipient." }, { status: 422 });
   }
 
   const db = getDb();
-  const [targetProfile] = await db.select({ userId: profiles.userId }).from(profiles).where(eq(profiles.userId, body.targetId)).limit(1);
+  // The recipient must be a live, visible member: suspended / paused / deleted-pending / staff accounts cannot be messaged.
+  const [targetProfile] = await db
+    .select({ userId: profiles.userId })
+    .from(profiles)
+    .innerJoin(users, eq(users.id, profiles.userId))
+    .where(and(eq(profiles.userId, body.targetId), eq(profiles.isPaused, false), eq(users.accountStatus, "ACTIVE"), eq(users.role, "MEMBER")))
+    .limit(1);
   if (!targetProfile) {
     return NextResponse.json({ ok: false, error: "Recipient profile not found." }, { status: 404 });
   }
@@ -134,16 +147,24 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: `Interest is already ${existing.status.toLowerCase()}.` }, { status: 409 });
   }
 
-  const [created] = await db
-    .insert(interests)
-    .values({
-      senderId: ctx.effectiveUserId,
-      receiverId: body.targetId,
-      actingDelegateId: ctx.actingAsDelegate ? ctx.user.id : null,
-      status: "PENDING",
-      message: body.message?.trim().slice(0, 300) || null,
-    })
-    .returning();
+  let created: typeof interests.$inferSelect | undefined;
+  try {
+    [created] = await db
+      .insert(interests)
+      .values({
+        senderId: ctx.effectiveUserId,
+        receiverId: body.targetId,
+        actingDelegateId: ctx.actingAsDelegate ? ctx.user.id : null,
+        status: "PENDING",
+        message: body.message?.trim().slice(0, 300) || null,
+      })
+      .returning();
+  } catch (err) {
+    if (isUniqueViolation(err)) {
+      return NextResponse.json({ ok: false, error: "An interest between you two already exists." }, { status: 409 });
+    }
+    throw err;
+  }
 
   await db.insert(notifications).values({
     userId: body.targetId,
@@ -180,6 +201,9 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ ok: false, error: "Valid interestId and status are required." }, { status: 422 });
   }
 
+  const unverified = requirePhoneVerified(ctx);
+  if (unverified) return unverified;
+
   const db = getDb();
   const [row] = await db.select().from(interests).where(eq(interests.id, body.interestId)).limit(1);
   if (!row) return NextResponse.json({ ok: false, error: "Interest not found." }, { status: 404 });
@@ -191,14 +215,30 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ ok: false, error: "Only the receiver can accept or decline." }, { status: 403 });
   }
 
-  await db
-    .update(interests)
-    .set({ status: body.status, respondedAt: new Date() })
-    .where(eq(interests.id, row.id));
+  // State machine: only a PENDING interest can move. The guarded UPDATE is atomic, so two racing taps (or a
+  // decline after an accept) cannot both succeed, and an accepted match can no longer be silently flipped back.
+  const nextStatus = body.status;
+  const moved = await db.transaction(async (tx) => {
+    const [updated] = await tx
+      .update(interests)
+      .set({ status: nextStatus, respondedAt: new Date() })
+      .where(and(eq(interests.id, row.id), eq(interests.status, "PENDING")))
+      .returning({ id: interests.id });
+    if (!updated) return false;
+    if (nextStatus === "ACCEPTED") {
+      const [a, b] = [row.senderId, row.receiverId].sort() as [string, string];
+      await tx.insert(chatThreads).values({ userAId: a, userBId: b }).onConflictDoNothing();
+    }
+    return true;
+  });
+  if (!moved) {
+    return NextResponse.json(
+      { ok: false, error: "This interest has already been answered or withdrawn." },
+      { status: 409 }
+    );
+  }
 
   if (body.status === "ACCEPTED") {
-    const [a, b] = [row.senderId, row.receiverId].sort() as [string, string];
-    await db.insert(chatThreads).values({ userAId: a, userBId: b }).onConflictDoNothing();
     await db.insert(notifications).values({
       userId: row.senderId,
       kind: "INTEREST_ACCEPTED",

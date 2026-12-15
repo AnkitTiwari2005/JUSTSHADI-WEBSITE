@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { and, eq, or } from "drizzle-orm";
-import { interests, mediaBlobs, photoAccessRequests, profileMedia, userBlocks } from "@justshadi/db";
-import { getSessionContext, isStaffRole } from "@/lib/auth";
+import { decryptAtRest, interests, mediaBlobs, photoAccessRequests, profileMedia, userBlocks } from "@justshadi/db";
+import { getSessionContext, isBillingOrRmRole, isStaffRole, writeAuditLog } from "@/lib/auth";
+import { forbidDelegate } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -29,8 +30,13 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
   const isOwner = ctx.effectiveUserId === media.userId || ctx.user.id === media.userId;
   const isStaff = isStaffRole(ctx.user.role);
 
-  if (media.mediaType === "GOVT_ID" && !isOwner && !isStaff) {
+  // ID documents: the owner, or the staff roles that actually perform verification (not every moderator).
+  if (media.mediaType === "GOVT_ID" && !isOwner && !isBillingOrRmRole(ctx.user.role)) {
     return NextResponse.json({ ok: false, error: "Forbidden: ID verification documents are strictly restricted." }, { status: 403 });
+  }
+  // A delegate acting as the owner must not be able to pull the owner's ID document.
+  if (media.mediaType === "GOVT_ID" && isOwner && ctx.actingAsDelegate) {
+    return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
   }
 
   if (!isOwner && !isStaff) {
@@ -95,14 +101,24 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
     return NextResponse.json({ ok: false, error: "Media object missing." }, { status: 404 });
   }
 
-  const binary = Buffer.from(blob.dataBase64, "base64");
+  let binary: Buffer;
+  try {
+    binary = Buffer.from(decryptAtRest(blob.dataBase64, blob.mediaKey), "base64");
+  } catch (err) {
+    console.error("[media] decrypt failed:", err);
+    return NextResponse.json({ ok: false, error: "Media temporarily unavailable." }, { status: 503 });
+  }
+  if (media.mediaType === "GOVT_ID" && !isOwner) {
+    // Every staff read of an identity document leaves a trace.
+    await writeAuditLog(ctx.user.id, "ID_DOCUMENT_VIEWED", "profile_media", media.id, { ownerId: media.userId });
+  }
   const isPdf = blob.mimeType === "application/pdf";
   const safeContentType =
     blob.mimeType.startsWith("image/") || blob.mimeType.startsWith("video/") || isPdf
       ? blob.mimeType
       : "application/octet-stream";
 
-  return new NextResponse(binary, {
+  return new NextResponse(new Uint8Array(binary), {
     status: 200,
     headers: {
       "Content-Type": safeContentType,
@@ -124,6 +140,8 @@ export async function DELETE(req: Request, context: { params: Promise<{ id: stri
   }
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  const denied = forbidDelegate(ctx, "Family delegates cannot delete member media.");
+  if (denied) return denied;
 
   const db = getDb();
   const [media] = await db.select().from(profileMedia).where(eq(profileMedia.id, id)).limit(1);
@@ -132,11 +150,13 @@ export async function DELETE(req: Request, context: { params: Promise<{ id: stri
     return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
   }
 
-  await db.delete(profileMedia).where(eq(profileMedia.id, media.id));
-  await db.delete(mediaBlobs).where(eq(mediaBlobs.mediaKey, media.storageKeyOriginal));
-  if (media.storageKeyWatermarked && media.storageKeyWatermarked !== media.storageKeyOriginal) {
-    await db.delete(mediaBlobs).where(eq(mediaBlobs.mediaKey, media.storageKeyWatermarked));
-  }
+  await db.transaction(async (tx) => {
+    await tx.delete(profileMedia).where(eq(profileMedia.id, media.id));
+    await tx.delete(mediaBlobs).where(eq(mediaBlobs.mediaKey, media.storageKeyOriginal));
+    if (media.storageKeyWatermarked && media.storageKeyWatermarked !== media.storageKeyOriginal) {
+      await tx.delete(mediaBlobs).where(eq(mediaBlobs.mediaKey, media.storageKeyWatermarked));
+    }
+  });
 
   return NextResponse.json({ ok: true, message: "Media removed permanently." });
 }

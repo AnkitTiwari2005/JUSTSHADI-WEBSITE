@@ -79,6 +79,7 @@ export async function GET(req: Request) {
       mobile: ctx.user.phoneE164,
       email: ctx.user.email,
       accountStatus: ctx.user.accountStatus,
+      phoneVerified: ctx.phoneVerified,
     },
     actingAsDelegate: ctx.actingAsDelegate,
     delegatingFor: delegatingFor.map((d) => ({

@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { eq, or } from "drizzle-orm";
 import {
   dpdpConsents,
-  hashPassword,
+  hashPasswordAsync,
   partnerPreferences,
   profiles,
   sha256Hex,
@@ -20,8 +20,16 @@ import {
   normalizeIndianMobile,
   readJsonBody,
   setSessionCookie,
+  wantsBodyToken,
   writeAuditLog,
 } from "@/lib/auth";
+
+const FREE_PLAN_NEVER_EXPIRES = new Date("2099-12-31T23:59:59Z");
+
+function isUniqueViolation(err: unknown): boolean {
+  const e = err as { code?: string; cause?: { code?: string } } | null;
+  return e?.code === "23505" || e?.cause?.code === "23505";
+}
 
 export async function POST(req: Request) {
   try {
@@ -50,17 +58,20 @@ export async function POST(req: Request) {
     const mobile = normalizeIndianMobile(d.mobile);
     const emailLower = d.email ? d.email.trim().toLowerCase() : null;
 
+    // Per-number cap that cannot be dodged by rotating IPs.
+    if (!checkRateLimit(`reg:mobile:${mobile}`, 3, 60 * 60 * 1000)) {
+      return NextResponse.json({ ok: false, error: "Too many attempts for this number. Please try again later." }, { status: 429 });
+    }
+
+    const conflictMessage =
+      "An account with this mobile number or email already exists. If it is yours, sign in with a mobile OTP or reset your password.";
     const dupes = await db
       .select({ id: users.id })
       .from(users)
       .where(emailLower ? or(eq(users.phoneE164, mobile), eq(users.email, emailLower)) : eq(users.phoneE164, mobile))
       .limit(1);
-
     if (dupes.length > 0) {
-      return NextResponse.json(
-        { ok: false, error: "An account with this mobile number or email already exists. Please sign in or reset password." },
-        { status: 409 }
-      );
+      return NextResponse.json({ ok: false, error: conflictMessage }, { status: 409 });
     }
 
     const suffix = crypto.randomBytes(3).toString("hex").toUpperCase();
@@ -69,66 +80,76 @@ export async function POST(req: Request) {
     const commSlug =
       COMMUNITY_CANONICAL_MAP[d.community.trim().toLowerCase()] ??
       (d.community.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-") || "agarwal");
+    const passwordHash = await hashPasswordAsync(d.password);
 
-    const [newUser] = await db
-      .insert(users)
-      .values({
-        memberCode,
-        phoneE164: mobile,
-        email: emailLower,
-        passwordHash: hashPassword(d.password),
-        role: "MEMBER",
-        accountStatus: "ACTIVE",
-        officeCreated: false,
-      })
-      .returning();
+    // All-or-nothing: a failure in any step (e.g. a rejected DOB) must not leave an orphan user that locks the phone number.
+    let newUser: typeof users.$inferSelect;
+    try {
+      newUser = await db.transaction(async (tx) => {
+        const [created] = await tx
+          .insert(users)
+          .values({
+            memberCode,
+            phoneE164: mobile,
+            email: emailLower,
+            passwordHash,
+            role: "MEMBER",
+            accountStatus: "ACTIVE",
+            officeCreated: false,
+          })
+          .returning();
+        if (!created) throw new Error("user insert returned no row");
 
-    if (!newUser) {
-      return NextResponse.json({ ok: false, error: "Could not create user." }, { status: 500 });
+        await tx.insert(dpdpConsents).values({
+          userId: created.id,
+          consentType: "TERMS_PRIVACY",
+          policyVersion: "2026-12-DPDP",
+          ipHash: sha256Hex(ip),
+        });
+
+        await tx.insert(profiles).values({
+          userId: created.id,
+          createdFor: d.createdFor,
+          gender: d.gender,
+          firstName: d.firstName.trim(),
+          lastName: d.lastName.trim(),
+          dob: d.dob,
+          religion: commSlug === "jain" ? "jain" : "hindu",
+          communitySlug: commSlug,
+          citySlug,
+          metroCluster: ["delhi", "new-delhi", "rohini", "gurugram", "gurgaon", "noida", "faridabad", "ghaziabad"].includes(citySlug)
+            ? "delhi-ncr"
+            : undefined,
+          countryCode: "IN",
+          onboardingStage: 0,
+          profileCompletionPct: 25,
+          hideEmployerPublicly: true,
+        });
+
+        await tx.insert(partnerPreferences).values({
+          userId: created.id,
+          preferredGender: d.gender === "groom" ? "bride" : "groom",
+          ageMin: d.gender === "groom" ? 21 : 23,
+          ageMax: d.gender === "groom" ? 32 : 36,
+          acceptedCommunities: [commSlug],
+          excludeSameGotra: true,
+        });
+
+        await tx.insert(subscriptions).values({
+          userId: created.id,
+          planCode: "FREE",
+          billingCycle: "MONTHLY",
+          status: "ACTIVE",
+          endsAt: FREE_PLAN_NEVER_EXPIRES,
+        });
+        return created;
+      });
+    } catch (err) {
+      if (isUniqueViolation(err)) {
+        return NextResponse.json({ ok: false, error: conflictMessage }, { status: 409 });
+      }
+      throw err;
     }
-
-    await db.insert(dpdpConsents).values({
-      userId: newUser.id,
-      consentType: "TERMS_PRIVACY",
-      policyVersion: "2026-12-DPDP",
-      ipHash: sha256Hex(ip),
-    });
-
-    await db.insert(profiles).values({
-      userId: newUser.id,
-      createdFor: d.createdFor,
-      gender: d.gender,
-      firstName: d.firstName.trim(),
-      lastName: d.lastName.trim(),
-      dob: d.dob,
-      religion: commSlug === "jain" ? "jain" : "hindu",
-      communitySlug: commSlug,
-      citySlug,
-      metroCluster: ["delhi", "new-delhi", "rohini", "gurugram", "gurgaon", "noida", "faridabad", "ghaziabad"].includes(citySlug)
-        ? "delhi-ncr"
-        : undefined,
-      countryCode: "IN",
-      onboardingStage: 0,
-      profileCompletionPct: 25,
-      hideEmployerPublicly: true,
-    });
-
-    await db.insert(partnerPreferences).values({
-      userId: newUser.id,
-      preferredGender: d.gender === "groom" ? "bride" : "groom",
-      ageMin: d.gender === "groom" ? 21 : 23,
-      ageMax: d.gender === "groom" ? 32 : 36,
-      acceptedCommunities: [commSlug],
-      excludeSameGotra: true,
-    });
-
-    await db.insert(subscriptions).values({
-      userId: newUser.id,
-      planCode: "FREE",
-      billingCycle: "MONTHLY",
-      status: "ACTIVE",
-      endsAt: new Date("2030-12-31T23:59:59Z"),
-    });
 
     const otp = await createOtpChallenge(mobile, "register");
     const session = await createSession(newUser.id, req.headers.get("user-agent") ?? "web");
@@ -143,12 +164,17 @@ export async function POST(req: Request) {
         firstName: d.firstName.trim(),
         mobile,
         onboardingStage: 0,
+        phoneVerified: false,
       },
-      sessionToken: session.rawToken,
+      ...(wantsBodyToken(req) ? { sessionToken: session.rawToken } : {}),
+      otpSent: otp.delivered,
       otpPreviewCode: otp.previewCode,
-      message: "Account created in under 45 seconds! Verify your mobile OTP anytime or start browsing matches.",
+      message: otp.delivered
+        ? "Account created! Enter the OTP we sent to verify your mobile number and unlock interests and chat."
+        : "Account created! We could not send the verification OTP right now — you can request it again from your dashboard.",
     });
-  } catch {
+  } catch (err) {
+    console.error("[register] failed", err instanceof Error ? err.message : err);
     return NextResponse.json({ ok: false, error: "Could not complete registration right now." }, { status: 500 });
   }
 }

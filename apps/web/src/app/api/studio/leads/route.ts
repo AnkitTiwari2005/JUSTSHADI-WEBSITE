@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { crmLeads } from "@justshadi/db";
-import { getSessionContext, isStaffRole, readJsonBody, writeAuditLog } from "@/lib/auth";
+import { getSessionContext, isBillingOrRmRole, readJsonBody, writeAuditLogStrict } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -9,7 +9,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export async function GET(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, leads: [] });
   const ctx = await getSessionContext(req);
-  if (!ctx || !isStaffRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
+  if (!ctx || !isBillingOrRmRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
 
   const db = getDb();
   const leads = await db.select().from(crmLeads).orderBy(desc(crmLeads.createdAt)).limit(100);
@@ -19,9 +19,9 @@ export async function GET(req: Request) {
 export async function PATCH(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Unavailable" }, { status: 503 });
   const ctx = await getSessionContext(req);
-  if (!ctx || !isStaffRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
+  if (!ctx || !isBillingOrRmRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
 
-  const body = await readJsonBody<{ leadId?: string; status?: string; staffNotes?: string }>(req);
+  const body = await readJsonBody<{ leadId?: string; status?: string; staffNotes?: string }>(req, 8 * 1024);
   if (!body?.leadId || !UUID_RE.test(body.leadId)) {
     return NextResponse.json({ ok: false, error: "Valid leadId required." }, { status: 400 });
   }
@@ -35,10 +35,11 @@ export async function PATCH(req: Request) {
     .set({
       ...(nextStatus ? { status: nextStatus } : {}),
       ...(typeof body.staffNotes === "string" ? { staffNotes: body.staffNotes.trim().slice(0, 1000) } : {}),
-      assignedRmId: ctx.user.id,
+      // Claim an unassigned lead, but never silently re-assign one that another RM already owns.
+      assignedRmId: sql`coalesce(${crmLeads.assignedRmId}, ${ctx.user.id})`,
     })
     .where(eq(crmLeads.id, body.leadId));
 
-  await writeAuditLog(ctx.user.id, "CRM_LEAD_UPDATED", "crm_leads", body.leadId, { status: nextStatus });
+  await writeAuditLogStrict(ctx.user.id, "CRM_LEAD_UPDATED", "crm_leads", body.leadId, { status: nextStatus });
   return NextResponse.json({ ok: true });
 }

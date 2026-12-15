@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
-import { profiles, users, verifyPassword } from "@justshadi/db";
+import { eq, sql } from "drizzle-orm";
+import {
+  getDummyPasswordHash,
+  hashPasswordAsync,
+  passwordNeedsRehash,
+  profiles,
+  users,
+  verifyPasswordAsync,
+} from "@justshadi/db";
 import { getDb, hasDatabase } from "@/lib/db";
 import {
   checkRateLimit,
@@ -9,26 +16,33 @@ import {
   normalizeIndianMobile,
   readJsonBody,
   setSessionCookie,
+  wantsBodyToken,
   writeAuditLog,
 } from "@/lib/auth";
+
+const MAX_FAILED_ATTEMPTS = 8;
+const LOCK_MINUTES = 15;
+/** Member codes look like JS-XXXXXXXX. Real emails/phones never match this shape. */
+const MEMBER_CODE_RE = /^js[-_][a-z0-9]{6,}$/i;
 
 export async function POST(req: Request) {
   try {
     if (!hasDatabase()) {
       return NextResponse.json({ ok: false, error: "Database is not configured." }, { status: 503 });
     }
-    const body = await readJsonBody<{ identifier?: string; password?: string }>(req);
+    const body = await readJsonBody<{ identifier?: unknown; password?: unknown }>(req, 8 * 1024);
     if (!body) {
       return NextResponse.json({ ok: false, error: "Invalid JSON payload." }, { status: 400 });
     }
-    const rawId = (body.identifier ?? "").trim();
-    const password = body.password ?? "";
+    const rawId = typeof body.identifier === "string" ? body.identifier.trim() : "";
+    const password = typeof body.password === "string" ? body.password : "";
 
-    if (!rawId || !password) {
+    if (!rawId || !password || rawId.length > 160 || password.length > 128) {
       return NextResponse.json({ ok: false, error: "Mobile/email and password are required." }, { status: 422 });
     }
 
-    if (/^js[-_0-9]/i.test(rawId)) {
+    const isEmail = rawId.includes("@");
+    if (!isEmail && MEMBER_CODE_RE.test(rawId)) {
       return NextResponse.json(
         { ok: false, error: "Sign in with your registered mobile number or email address—never Member IDs." },
         { status: 400 }
@@ -41,7 +55,6 @@ export async function POST(req: Request) {
     }
 
     const db = getDb();
-    const isEmail = rawId.includes("@");
     const target = isEmail ? rawId.toLowerCase() : normalizeIndianMobile(rawId);
 
     const [u] = await db
@@ -50,12 +63,38 @@ export async function POST(req: Request) {
       .where(isEmail ? eq(users.email, target) : eq(users.phoneE164, target))
       .limit(1);
 
-    if (!u || !u.passwordHash || !verifyPassword(password, u.passwordHash)) {
+    // Per-account lockout that holds across instances. OTP login stays available, so the owner is never locked out entirely.
+    if (u?.lockedUntil && u.lockedUntil.getTime() > Date.now()) {
+      return NextResponse.json(
+        { ok: false, error: "Too many failed attempts. Try again in a few minutes or sign in with a Mobile OTP." },
+        { status: 429 }
+      );
+    }
+
+    // Always burn one scrypt computation so response time does not reveal whether the account exists.
+    const passwordOk = await verifyPasswordAsync(password, u?.passwordHash ?? (await getDummyPasswordHash()));
+    if (!u || !u.passwordHash || !passwordOk) {
+      if (u) {
+        await db
+          .update(users)
+          .set({
+            failedLoginAttempts: sql`CASE WHEN ${users.failedLoginAttempts} + 1 >= ${MAX_FAILED_ATTEMPTS} THEN 0 ELSE ${users.failedLoginAttempts} + 1 END`,
+            lockedUntil: sql`CASE WHEN ${users.failedLoginAttempts} + 1 >= ${MAX_FAILED_ATTEMPTS} THEN now() + (${LOCK_MINUTES} * interval '1 minute') ELSE ${users.lockedUntil} END`,
+          })
+          .where(eq(users.id, u.id));
+      }
       return NextResponse.json({ ok: false, error: "Incorrect mobile/email or password." }, { status: 401 });
     }
     if (u.accountStatus === "SUSPENDED" || u.accountStatus === "DELETION_PENDING") {
       return NextResponse.json({ ok: false, error: "Account is deactivated or suspended." }, { status: 403 });
     }
+
+    // Transparently upgrade legacy scrypt parameters on successful login.
+    const upgrade = passwordNeedsRehash(u.passwordHash) ? { passwordHash: await hashPasswordAsync(password) } : {};
+    await db
+      .update(users)
+      .set({ failedLoginAttempts: 0, lockedUntil: null, ...upgrade })
+      .where(eq(users.id, u.id));
 
     const [prof] = await db.select().from(profiles).where(eq(profiles.userId, u.id)).limit(1);
     const session = await createSession(u.id, req.headers.get("user-agent") ?? "web");
@@ -64,16 +103,18 @@ export async function POST(req: Request) {
 
     return NextResponse.json({
       ok: true,
-      sessionToken: session.rawToken,
+      ...(wantsBodyToken(req) ? { sessionToken: session.rawToken } : {}),
       user: {
         id: u.id,
         role: u.role,
         firstName: prof?.firstName ?? (u.role === "SUPER_ADMIN" ? "Rohini Admin" : "Member"),
         mobile: u.phoneE164,
         onboardingStage: prof?.onboardingStage ?? 0,
+        phoneVerified: Boolean(u.phoneVerifiedAt),
       },
     });
-  } catch {
-    return NextResponse.json({ ok: false, error: "Sign in failed." }, { status: 400 });
+  } catch (err) {
+    console.error("[login] failed", err instanceof Error ? err.message : err);
+    return NextResponse.json({ ok: false, error: "Sign in failed. Please try again." }, { status: 500 });
   }
 }

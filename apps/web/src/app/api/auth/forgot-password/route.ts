@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
-import { hashPassword, users } from "@justshadi/db";
-import { IndianMobileSchema } from "@justshadi/shared";
+import { hashPasswordAsync, users } from "@justshadi/db";
+import { IndianMobileSchema, passwordStrengthIssue } from "@justshadi/shared";
 import { getDb, hasDatabase } from "@/lib/db";
 import {
   checkRateLimit,
@@ -15,6 +15,8 @@ import {
   writeAuditLog,
 } from "@/lib/auth";
 
+const UNIFORM_REQUEST_MESSAGE = "If an account is registered with this mobile number, a 6-digit password reset OTP has been sent.";
+
 export async function POST(req: Request) {
   try {
     if (!hasDatabase()) {
@@ -23,9 +25,9 @@ export async function POST(req: Request) {
     const body = await readJsonBody<{
       action?: "request_otp" | "reset_password";
       mobile?: string;
-      code?: string;
-      newPassword?: string;
-    }>(req);
+      code?: unknown;
+      newPassword?: unknown;
+    }>(req, 8 * 1024);
     if (!body) {
       return NextResponse.json({ ok: false, error: "Invalid JSON payload." }, { status: 400 });
     }
@@ -43,20 +45,18 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: false, error: "Please wait before requesting another reset OTP." }, { status: 429 });
       }
       const [user] = await db.select().from(users).where(eq(users.phoneE164, mobile)).limit(1);
-      if (!user) {
-        // Uniform message to prevent phone registration enumeration
-        return NextResponse.json({
-          ok: true,
-          message: "If an account is registered with this mobile number, a 6-digit password reset OTP has been sent.",
-        });
+      // Uniform responses everywhere below prevent phone-number enumeration.
+      if (!user) return NextResponse.json({ ok: true, message: UNIFORM_REQUEST_MESSAGE });
+      if (isStaffRole(user.role)) {
+        // Staff must not be resettable via SMS alone (SIM-swap / SS7 risk). They go through an administrator.
+        await writeAuditLog(user.id, "STAFF_SMS_RESET_BLOCKED", "users", user.id, { ipHash: ip });
+        return NextResponse.json({ ok: true, message: UNIFORM_REQUEST_MESSAGE });
       }
-      const otp = await createOtpChallenge(mobile, "reset", { allowPreview: !isStaffRole(user.role) });
+      const otp = await createOtpChallenge(mobile, "reset", { allowPreview: true });
       return NextResponse.json({
         ok: true,
         otpPreviewCode: otp.previewCode,
-        message: otp.previewCode
-          ? `Reset OTP generated (Staging Preview): ${otp.previewCode}`
-          : "If an account is registered with this mobile number, a 6-digit password reset OTP has been sent.",
+        message: otp.previewCode ? `Reset OTP generated (Staging Preview): ${otp.previewCode}` : UNIFORM_REQUEST_MESSAGE,
       });
     }
 
@@ -64,28 +64,34 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: "Too many reset attempts. Please wait 10 minutes." }, { status: 429 });
     }
 
-    const [user] = await db.select().from(users).where(eq(users.phoneE164, mobile)).limit(1);
-    if (!user) {
-      return NextResponse.json({ ok: false, error: "Invalid or expired OTP code." }, { status: 401 });
-    }
-
-    const code = (body.code ?? "").trim();
-    const newPassword = body.newPassword ?? "";
+    // Validate input shape first, identically for every caller, so response codes never reveal whether the account exists.
+    const code = typeof body.code === "string" ? body.code.trim() : "";
+    const newPassword = typeof body.newPassword === "string" ? body.newPassword : "";
     if (!/^\d{6}$/.test(code)) {
       return NextResponse.json({ ok: false, error: "Enter the 6-digit OTP code." }, { status: 422 });
     }
-    if (newPassword.length < 8 || newPassword.length > 128) {
-      return NextResponse.json({ ok: false, error: "New password must be 8–128 characters." }, { status: 422 });
+    const pwIssue = passwordStrengthIssue(newPassword, { mobile });
+    if (pwIssue) {
+      return NextResponse.json({ ok: false, error: pwIssue }, { status: 422 });
     }
 
+    const [user] = await db.select().from(users).where(eq(users.phoneE164, mobile)).limit(1);
+    const invalid = () => NextResponse.json({ ok: false, error: "Invalid or expired OTP code." }, { status: 401 });
+    if (!user || isStaffRole(user.role)) return invalid();
+
     const valid = await verifyOtpChallenge(mobile, "reset", code);
-    if (!valid) {
-      return NextResponse.json({ ok: false, error: "Invalid or expired OTP code." }, { status: 401 });
-    }
+    if (!valid) return invalid();
 
     await db
       .update(users)
-      .set({ passwordHash: hashPassword(newPassword), updatedAt: new Date() })
+      .set({
+        passwordHash: await hashPasswordAsync(newPassword),
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+        // The OTP proves the caller controls this number; this also lets the true owner evict a number-squatter.
+        phoneVerifiedAt: user.phoneVerifiedAt ?? new Date(),
+        updatedAt: new Date(),
+      })
       .where(eq(users.id, user.id));
 
     await revokeAllUserSessions(user.id);
@@ -93,9 +99,10 @@ export async function POST(req: Request) {
 
     return NextResponse.json({
       ok: true,
-      message: "Password updated cleanly and all prior sessions have been signed out.",
+      message: "Password updated and all prior sessions have been signed out.",
     });
-  } catch {
-    return NextResponse.json({ ok: false, error: "Password recovery error." }, { status: 400 });
+  } catch (err) {
+    console.error("[forgot-password] failed", err instanceof Error ? err.message : err);
+    return NextResponse.json({ ok: false, error: "Password recovery error." }, { status: 500 });
   }
 }

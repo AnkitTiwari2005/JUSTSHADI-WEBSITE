@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { Eye, EyeOff, ShieldCheck, CheckCircle2 } from "lucide-react";
 import { Stage0RegisterSchema } from "@justshadi/shared";
 import { useLanguage } from "@/components/LanguageContext";
+import { safeRedirectPath } from "@justshadi/shared/utils";
 import { useToast } from "@/components/ToastProvider";
 import { SITE_DICTIONARY } from "@/lib/i18n";
 
@@ -52,7 +53,7 @@ export function RegisterClient({ nextPath = "/app" }: { nextPath?: string }) {
   const [otpCode, setOtpCode] = useState("");
   const [otpErr, setOtpErr] = useState("");
 
-  const safeDest = nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : "/app";
+  const safeDest = safeRedirectPath(nextPath, "/app");
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

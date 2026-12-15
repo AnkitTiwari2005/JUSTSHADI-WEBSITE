@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { safeRedirectPath } from "@justshadi/shared/utils";
 import { RegisterClient } from "@/components/RegisterClient";
 
 export const metadata: Metadata = {
@@ -13,6 +14,6 @@ export default async function RegisterPage({
   searchParams: Promise<{ next?: string }>;
 }) {
   const sp = await searchParams;
-  const rawNext = typeof sp.next === "string" && sp.next.startsWith("/") && !sp.next.startsWith("//") ? sp.next : "/app";
+  const rawNext = safeRedirectPath(sp.next, "/app");
   return <RegisterClient nextPath={rawNext} />;
 }

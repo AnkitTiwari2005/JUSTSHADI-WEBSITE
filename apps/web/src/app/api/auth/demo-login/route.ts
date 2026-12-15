@@ -15,7 +15,9 @@ import {
 const DEMO_IDENTIFIERS: Record<string, string> = {
   groom: "9000000001",
   bride: "9000000002",
-  admin: "9250231375",
+  // The seeded admin preset is a development convenience only. It is NEVER available in a production build,
+  // even when ALLOW_DEMO_LOGIN=true is set for a public preview.
+  ...(process.env.NODE_ENV !== "production" ? { admin: "9250231375" } : {}),
 };
 
 export async function POST(req: Request) {
@@ -32,7 +34,7 @@ export async function POST(req: Request) {
   }
 
   const body = await readJsonBody<{ preset?: string }>(req);
-  const mobile = body?.preset ? DEMO_IDENTIFIERS[body.preset] : undefined;
+  const mobile = typeof body?.preset === "string" && Object.hasOwn(DEMO_IDENTIFIERS, body.preset) ? DEMO_IDENTIFIERS[body.preset] : undefined;
   if (!mobile) {
     return NextResponse.json({ ok: false, error: "Unsupported staging demo preset." }, { status: 422 });
   }

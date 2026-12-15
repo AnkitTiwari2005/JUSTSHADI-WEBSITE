@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidIndianMobile, normalizeIndianMobile as sharedNormalizeIndianMobile } from "@justshadi/shared/utils";
 
 export type ConsultationChannel = "voice" | "whatsapp_video";
 
@@ -197,12 +198,8 @@ export function buildIstScheduleDays(numDays = 7, now: Date = new Date()): IstSc
   return days;
 }
 
-export function normalizeIndianMobile(raw: string): string {
-  const digits = raw.replace(/\D/g, "");
-  if (digits.length === 12 && digits.startsWith("91")) return digits.slice(2);
-  if (digits.length === 11 && digits.startsWith("0")) return digits.slice(1);
-  return digits;
-}
+/** Single shared implementation (see packages/shared). Re-exported to keep existing imports working. */
+export const normalizeIndianMobile = sharedNormalizeIndianMobile;
 
 export function isValidIstBookingDate(dateIso: string, now: Date = new Date()): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateIso)) return false;
@@ -214,15 +211,24 @@ export const ConsultationBookSchema = z.object({
   name: z.string().trim().min(2, "Please enter family / caller name.").max(80),
   mobile: z
     .string()
-    .transform((v) => normalizeIndianMobile(v))
-    .refine((v) => /^[6-9]\d{9}$/.test(v), "Enter a valid 10-digit Indian mobile number."),
-  email: z.string().trim().email("Enter a valid email address.").optional().or(z.literal("")),
+    .max(32)
+    .transform((v) => sharedNormalizeIndianMobile(v))
+    .refine((v) => isValidIndianMobile(v), "Enter a valid 10-digit Indian mobile number."),
+  email: z.string().trim().max(160).email("Enter a valid email address.").optional().or(z.literal("")),
   city: z.string().trim().max(70).optional(),
   slotDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Select a valid IST booking date."),
-  slotTime: z.string().trim().min(4, "Select an available IST slot time.").max(16),
+  // Must be one of the published slot labels — free text used to be accepted, which defeated capacity checks.
+  slotTime: z
+    .string()
+    .trim()
+    .refine((v) => DAILY_IST_SLOTS.some((s) => s.label === v), "Select an available IST slot time."),
+  consent: z.literal(true, { errorMap: () => ({ message: "Please accept the consent to be contacted." }) }),
   channel: z.enum(["voice", "whatsapp_video"]).default("voice"),
-  topic: z.string().trim().min(2).max(80),
-  attachedKundliSummary: z.string().trim().max(700).optional(),
+  topic: z
+    .string()
+    .trim()
+    .refine((v) => CONSULTATION_TOPICS.some((t) => t.en === v), "Select a valid consultation topic."),
+  attachedKundliSummary: z.string().trim().max(300).optional(),
   notes: z.string().trim().max(500).optional(),
   wantsPriorityToken: z.boolean().optional().default(false),
   source: z.enum(["pandit_ji", "kundli_matching"]).optional().default("pandit_ji"),

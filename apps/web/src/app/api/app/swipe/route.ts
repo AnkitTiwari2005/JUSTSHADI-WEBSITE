@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { and, count, eq, gte, or } from "drizzle-orm";
-import { interests, notifications, profiles, shortlists, swipes, userBlocks } from "@justshadi/db";
-import { getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
+import { interests, notifications, profiles, shortlists, swipes, userBlocks, users } from "@justshadi/db";
+import { checkRateLimit, getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
+import { isUniqueViolation, requirePhoneVerified } from "@/lib/guards";
+import { utcMonthStart } from "@/lib/time";
 import { getDb, hasDatabase } from "@/lib/db";
 import { getDirectoryProfiles, getMemberQuotaSummary } from "@/lib/profile-service";
 
@@ -9,11 +11,13 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export async function GET(req: Request) {
   const ctx = await getSessionContext(req);
+  // The swipe deck is a members-only feature. It used to hand the full, unpaginated directory (with `raw` + prompts) to anyone (C-2).
+  if (!ctx) return NextResponse.json({ ok: false, error: "Sign in to use the swipe deck." }, { status: 401 });
   const items = await getDirectoryProfiles({
-    viewerUserId: ctx?.effectiveUserId ?? null,
-    excludeSwiped: Boolean(ctx),
+    viewerUserId: ctx.effectiveUserId,
+    excludeSwiped: true,
   });
-  return NextResponse.json({ ok: true, profiles: items });
+  return NextResponse.json({ ok: true, profiles: items.slice(0, 60) });
 }
 
 export async function POST(req: Request) {
@@ -25,6 +29,10 @@ export async function POST(req: Request) {
 
   if (ctx.actingAsDelegate && !ctx.actingAsDelegate.permissions.canShortlist) {
     return NextResponse.json({ ok: false, error: "Your family delegate access does not permit swiping or shortlisting." }, { status: 403 });
+  }
+
+  if (!checkRateLimit(`swipe:${ctx.effectiveUserId}`, 240, 60 * 60 * 1000)) {
+    return NextResponse.json({ ok: false, error: "You are swiping too fast. Take a short break." }, { status: 429 });
   }
 
   const body = await readJsonBody<{
@@ -43,7 +51,12 @@ export async function POST(req: Request) {
   }
 
   const db = getDb();
-  const [targetProf] = await db.select().from(profiles).where(eq(profiles.userId, body.targetId)).limit(1);
+  const [targetProf] = await db
+    .select({ userId: profiles.userId })
+    .from(profiles)
+    .innerJoin(users, eq(users.id, profiles.userId))
+    .where(and(eq(profiles.userId, body.targetId), eq(profiles.isPaused, false), eq(users.accountStatus, "ACTIVE"), eq(users.role, "MEMBER")))
+    .limit(1);
   if (!targetProf) return NextResponse.json({ ok: false, error: "Target profile not found." }, { status: 404 });
 
   const [blocked] = await db
@@ -90,9 +103,11 @@ export async function POST(req: Request) {
       .values({ userId: ctx.effectiveUserId, targetId: body.targetId })
       .onConflictDoNothing();
 
-    if (body.sendInterest !== false && delegateCanSendInterest) {
+    // A RIGHT_LIKE sends a real interest to a real person, so it needs the same verified-phone gate as POST /interests.
+    const wantsInterest = body.sendInterest !== false && delegateCanSendInterest && requirePhoneVerified(ctx) === null;
+    if (wantsInterest) {
       const quotas = await getMemberQuotaSummary(ctx.effectiveUserId, ctx.activePlanCode);
-      const monthStart = new Date(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1);
+      const monthStart = utcMonthStart();
       const [sentCount] = await db
         .select({ value: count() })
         .from(interests)
@@ -111,21 +126,25 @@ export async function POST(req: Request) {
           .limit(1);
 
         if (!existingInt) {
-          await db.insert(interests).values({
-            senderId: ctx.effectiveUserId,
-            receiverId: body.targetId,
-            actingDelegateId: ctx.actingAsDelegate ? ctx.user.id : null,
-            status: "PENDING",
-            message: safeNote,
-          });
-          await db.insert(notifications).values({
-            userId: body.targetId,
-            kind: "INTEREST_RECEIVED",
-            title: `${ctx.profile?.firstName ?? "A verified match"} sent you an interest`,
-            body: safeNote?.slice(0, 140) || "Open Interests Hub to view profile and respond.",
-            href: "/app/interests",
-          });
-          interestSent = true;
+          try {
+            await db.insert(interests).values({
+              senderId: ctx.effectiveUserId,
+              receiverId: body.targetId,
+              actingDelegateId: ctx.actingAsDelegate ? ctx.user.id : null,
+              status: "PENDING",
+              message: safeNote,
+            });
+            await db.insert(notifications).values({
+              userId: body.targetId,
+              kind: "INTEREST_RECEIVED",
+              title: `${ctx.profile?.firstName ?? "A verified match"} sent you an interest`,
+              body: safeNote?.slice(0, 140) || "Open Interests Hub to view profile and respond.",
+              href: "/app/interests",
+            });
+            interestSent = true;
+          } catch (err) {
+            if (!isUniqueViolation(err)) throw err; // a concurrent request already created it
+          }
         }
       } else {
         quotaBlocked = true;

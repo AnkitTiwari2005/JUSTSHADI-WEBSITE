@@ -1,17 +1,19 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 import { familyDelegates, profiles, users } from "@justshadi/db";
 import { IndianMobileSchema } from "@justshadi/shared";
 import {
   ACTING_AS_COOKIE_NAME,
+  checkRateLimit,
   getSessionContext,
   normalizeIndianMobile,
   readJsonBody,
   writeAuditLog,
 } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
+import { requirePhoneVerified } from "@/lib/guards";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -94,6 +96,10 @@ export async function POST(req: Request) {
     if (!validLink) {
       return NextResponse.json({ ok: false, error: "You are not authorized as a delegate for this profile." }, { status: 403 });
     }
+    const [primary] = await db.select({ status: users.accountStatus }).from(users).where(eq(users.id, body.primaryUserId)).limit(1);
+    if (primary?.status !== "ACTIVE") {
+      return NextResponse.json({ ok: false, error: "This profile is not currently active." }, { status: 403 });
+    }
     jar.set(ACTING_AS_COOKIE_NAME, body.primaryUserId, {
       httpOnly: true,
       sameSite: "lax",
@@ -105,6 +111,17 @@ export async function POST(req: Request) {
 
   if (ctx.actingAsDelegate) {
     return NextResponse.json({ ok: false, error: "Only the primary member can invite family delegates." }, { status: 403 });
+  }
+
+  // Handing someone control of your account is the most sensitive thing on this page: verified phone, rate-limited, capped.
+  const unverified = requirePhoneVerified(ctx);
+  if (unverified) return unverified;
+  if (!checkRateLimit(`family-invite:${ctx.user.id}`, 10, 24 * 60 * 60 * 1000)) {
+    return NextResponse.json({ ok: false, error: "Too many invitations today. Please try again tomorrow." }, { status: 429 });
+  }
+  const [existingCount] = await db.select({ n: count() }).from(familyDelegates).where(eq(familyDelegates.primaryUserId, ctx.user.id));
+  if (Number(existingCount?.n ?? 0) >= 5) {
+    return NextResponse.json({ ok: false, error: "You can link up to 5 family delegates. Remove one first." }, { status: 422 });
   }
 
   const parsedMob = IndianMobileSchema.safeParse(body.mobile ?? "");
@@ -133,6 +150,13 @@ export async function POST(req: Request) {
   }
 
   if (!delegateUser) return NextResponse.json({ ok: false, error: "Could not add family delegate." }, { status: 500 });
+  // Staff accounts can never be family delegates, and a suspended / deleting account cannot be linked.
+  if (delegateUser.role === "SUPER_ADMIN" || delegateUser.role === "RM" || delegateUser.role === "MODERATOR") {
+    return NextResponse.json({ ok: false, error: "This mobile number cannot be used as a family delegate." }, { status: 422 });
+  }
+  if (delegateUser.accountStatus !== "ACTIVE") {
+    return NextResponse.json({ ok: false, error: "This mobile number cannot be linked right now." }, { status: 422 });
+  }
 
   const perms = {
     canShortlist: Boolean(body.permissions?.canShortlist ?? true),

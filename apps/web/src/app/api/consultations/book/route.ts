@@ -1,231 +1,338 @@
 import crypto, { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
-import { crmLeads, platformSettings, razorpayOrders, timingSafeHexEqual } from "@justshadi/db";
+import { and, eq, gte, lt, lte, ne, or } from "drizzle-orm";
+import { consultationBookings, crmLeads, platformSettings, razorpayOrders, timingSafeHexEqual } from "@justshadi/db";
 import { checkRateLimit, getClientIp, getSessionContext, readJsonBody } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
+import { sandboxPaymentsAllowed, settleConsultationToken } from "@/lib/billing";
+import { isUniqueViolation, jsonError } from "@/lib/guards";
 import {
   ConsultationBookSchema,
   DAILY_IST_SLOTS,
+  buildIstScheduleDays,
   getIstDateParts,
   isValidIstBookingDate,
 } from "@/lib/consultation-slots";
 
+const SLOT_INDEX = "uq_consult_active_slot";
+const TOKEN_AMOUNT_PAISE = 25100;
+/** An unpaid priority booking releases its slot after this long, so abandoned checkouts cannot hold capacity forever. */
+const UNPAID_HOLD_MS = 30 * 60 * 1000;
+
+/** Public, non-sensitive: which (date, slot) pairs are already taken, so the UI can grey them out. */
+export async function GET(req: Request) {
+  if (!checkRateLimit(`consult-slots:${getClientIp(req)}`, 120, 60 * 60 * 1000)) {
+    return jsonError(429, "Too many requests.");
+  }
+  if (!hasDatabase()) return NextResponse.json({ ok: true, taken: {} });
+  try {
+    const days = buildIstScheduleDays(14);
+    const first = days[0]!.dateIso;
+    const last = days[days.length - 1]!.dateIso;
+    const holdCutoff = new Date(Date.now() - UNPAID_HOLD_MS);
+    const rows = await getDb()
+      .select({ d: consultationBookings.slotDate, t: consultationBookings.slotTime })
+      .from(consultationBookings)
+      .where(
+        and(
+          gte(consultationBookings.slotDate, first),
+          lte(consultationBookings.slotDate, last),
+          ne(consultationBookings.status, "CANCELLED"),
+          or(
+            ne(consultationBookings.priorityStatus, "PENDING"),
+            ne(consultationBookings.status, "RESERVED"),
+            gte(consultationBookings.createdAt, holdCutoff)
+          )
+        )
+      );
+    const taken: Record<string, string[]> = {};
+    for (const r of rows) (taken[r.d] ??= []).push(r.t);
+    return NextResponse.json({ ok: true, taken }, { headers: { "Cache-Control": "public, max-age=5, stale-while-revalidate=15" } });
+  } catch (err) {
+    console.error("[consultations] taken-slots lookup failed:", err);
+    return NextResponse.json({ ok: true, taken: {} });
+  }
+}
+
 export async function POST(req: Request) {
   const ip = getClientIp(req);
   if (!checkRateLimit(`consult:${ip}`, 12, 60 * 60 * 1000)) {
-    return NextResponse.json(
-      { ok: false, error: "Too many slot booking attempts. Please call 011-41424098 directly." },
-      { status: 429 }
-    );
+    return jsonError(429, "Too many slot booking attempts. Please call 011-41424098 directly.");
   }
 
-  const body = await readJsonBody<Record<string, unknown>>(req);
-  if (!body) {
-    return NextResponse.json({ ok: false, error: "Invalid request payload." }, { status: 400 });
-  }
+  const body = await readJsonBody<Record<string, unknown>>(req, 16 * 1024);
+  if (!body) return jsonError(400, "Invalid request payload.");
 
   const parsed = ConsultationBookSchema.safeParse(body);
   if (!parsed.success) {
-    const firstErr = parsed.error.issues[0]?.message ?? "Invalid slot booking details.";
-    return NextResponse.json({ ok: false, error: firstErr }, { status: 422 });
+    return jsonError(422, parsed.error.issues[0]?.message ?? "Invalid slot booking details.");
+  }
+  const d = parsed.data;
+
+  // A phone number cannot be used to flood the desk with reservations.
+  if (!checkRateLimit(`consult-mobile:${d.mobile}`, 4, 24 * 60 * 60 * 1000)) {
+    return jsonError(429, "This number has reached today's booking limit. Please call 011-41424098.");
   }
 
-  const d = parsed.data;
   const now = new Date();
   if (!isValidIstBookingDate(d.slotDate, now)) {
-    return NextResponse.json(
-      { ok: false, error: "Please choose today or a date within the next 14 days (IST)." },
-      { status: 422 }
-    );
+    return jsonError(422, "Please choose today or a date within the next 14 days (IST).");
   }
-
   const istNow = getIstDateParts(now);
   const slotDef = DAILY_IST_SLOTS.find((s) => s.label === d.slotTime);
-  if (d.slotDate === istNow.dateIso && slotDef && slotDef.istMinutes < istNow.minutesOfDay + 30) {
-    return NextResponse.json(
-      { ok: false, error: "Selected IST slot has passed or is too close. Pick a later time." },
-      { status: 422 }
-    );
+  if (!slotDef) return jsonError(422, "Select an available IST slot time.");
+  if (d.slotDate === istNow.dateIso && slotDef.istMinutes < istNow.minutesOfDay + 30) {
+    return jsonError(422, "Selected IST slot has passed or is too close. Pick a later time.");
   }
 
-  const bookingRef = `JS-PND-${randomBytes(3).toString("hex").toUpperCase()}`;
+  // Previously this silently "succeeded" without storing anything when the DB was down. Never confirm a booking we did not record.
+  if (!hasDatabase()) {
+    return jsonError(503, "Booking is temporarily unavailable. Please call 011-41424098 to reserve your slot.");
+  }
+
   const ctx = await getSessionContext(req).catch(() => null);
   const channelLabel = d.channel === "whatsapp_video" ? "WhatsApp Video" : "Phone Call";
   const topicLine = `${d.topic} (${channelLabel}) · ${d.slotDate} ${d.slotTime} IST`.slice(0, 80);
+  const db = getDb();
 
   let pricingMode: "FREE_PROMO" | "PAID_ACTIVE" = "FREE_PROMO";
-  if (hasDatabase()) {
-    const db = getDb();
+  try {
     const [settings] = await db.select().from(platformSettings).where(eq(platformSettings.id, 1)).limit(1);
-    if (settings?.pricingMode === "PAID_ACTIVE") {
-      pricingMode = "PAID_ACTIVE";
-    }
-
-    const messageParts = [
-      `Ref: ${bookingRef}`,
-      `Slot: ${d.slotDate} ${d.slotTime} IST`,
-      `Channel: ${channelLabel}`,
-      `Token: ${d.wantsPriorityToken ? "Priority ₹251" : "Free Callback"}`,
-    ];
-    if (d.attachedKundliSummary) messageParts.push(`Kundli: ${d.attachedKundliSummary}`);
-    if (d.notes) messageParts.push(`Notes: ${d.notes}`);
-
-    await db.insert(crmLeads).values({
-      source: d.source,
-      name: d.name,
-      mobile: d.mobile,
-      email: d.email || null,
-      city: d.city || null,
-      serviceSlug: "pandit-ji-slot",
-      topic: topicLine,
-      message: messageParts.join(" | "),
-      status: "NEW",
-    });
+    if (settings?.pricingMode === "PAID_ACTIVE") pricingMode = "PAID_ACTIVE";
+  } catch (err) {
+    console.error("[consultations] settings lookup failed:", err);
+    return jsonError(503, "Booking is temporarily unavailable. Please try again shortly.");
   }
-
-  if (!d.wantsPriorityToken) {
-    return NextResponse.json({
-      ok: true,
-      bookingRef,
-      mode: "FREE_CALLBACK",
-      paymentRequired: false,
-      slotDate: d.slotDate,
-      slotTime: d.slotTime,
-      channel: d.channel,
-      topic: d.topic,
-      message: "Your 15-minute slot is reserved. Our Rohini Desk will call at your selected IST time.",
-    });
-  }
-
-  if (pricingMode === "FREE_PROMO") {
-    return NextResponse.json({
-      ok: true,
-      bookingRef,
-      mode: "FREE_PROMO_PRIORITY",
-      paymentRequired: false,
-      promoWaived: true,
-      slotDate: d.slotDate,
-      slotTime: d.slotTime,
-      channel: d.channel,
-      topic: d.topic,
-      message: "Launch Free Mode active — priority slot reserved at ₹0!",
-    });
-  }
+  const needsPayment = d.wantsPriorityToken && pricingMode === "PAID_ACTIVE";
 
   const keyId = process.env.RAZORPAY_KEY_ID ?? "";
   const keySecret = process.env.RAZORPAY_KEY_SECRET ?? "";
   const isLiveGateway = Boolean(keyId && keySecret);
-  const amountPaise = 25100;
-  let rzpOrderId = `order_token_${randomBytes(6).toString("hex")}`;
-
-  if (isLiveGateway) {
-    const basicAuth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
-    const rzpRes = await fetch("https://api.razorpay.com/v1/orders", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Basic ${basicAuth}` },
-      body: JSON.stringify({
-        amount: amountPaise,
-        currency: "INR",
-        receipt: bookingRef,
-        notes: {
-          bookingRef,
-          slotDate: d.slotDate,
-          slotTime: d.slotTime,
-          channel: d.channel,
-          source: d.source,
-        },
-      }),
-    });
-    if (!rzpRes.ok) {
-      return NextResponse.json(
-        { ok: false, error: "Could not initialize Razorpay priority token order." },
-        { status: 502 }
-      );
-    }
-    const rzpJson = (await rzpRes.json()) as { id: string };
-    rzpOrderId = rzpJson.id;
+  if (needsPayment && !isLiveGateway && !sandboxPaymentsAllowed()) {
+    // Fail closed before reserving anything: no fake "sandbox" priority tokens in production.
+    return jsonError(503, "Priority token payment is temporarily unavailable. Choose the free callback or call 011-41424098.");
   }
 
-  if (hasDatabase()) {
-    await getDb().insert(razorpayOrders).values({
-      userId: ctx?.effectiveUserId ?? null,
-      planCode: "PANDIT_TOKEN",
-      billingCycle: "ONCE",
-      razorpayOrderId: rzpOrderId,
-      amountPaise,
-      status: "CREATED",
+  // 1) Reserve the slot. Capacity is enforced by a partial unique index, so concurrent requests cannot both win.
+  let bookingId = "";
+  let bookingRef = "";
+  try {
+    // Release stale unpaid holds for this exact slot first, so an abandoned checkout cannot block it.
+    await db
+      .update(consultationBookings)
+      .set({ status: "CANCELLED" })
+      .where(
+        and(
+          eq(consultationBookings.slotDate, d.slotDate),
+          eq(consultationBookings.slotTime, d.slotTime),
+          eq(consultationBookings.priorityStatus, "PENDING"),
+          eq(consultationBookings.status, "RESERVED"),
+          lt(consultationBookings.createdAt, new Date(Date.now() - UNPAID_HOLD_MS))
+        )
+      );
+
+    for (let attempt = 0; attempt < 3 && !bookingId; attempt++) {
+      bookingRef = `JS-PND-${randomBytes(5).toString("hex").toUpperCase()}`;
+      try {
+        await db.transaction(async (tx) => {
+          const messageParts = [
+            `Ref: ${bookingRef}`,
+            `Slot: ${d.slotDate} ${d.slotTime} IST`,
+            `Channel: ${channelLabel}`,
+            // "Priority" is only claimed once payment is verified (settleConsultationToken appends it).
+            `Token: ${needsPayment ? "Priority ₹251 (payment pending)" : d.wantsPriorityToken ? "Priority (launch promo ₹0)" : "Free Callback"}`,
+          ];
+          if (d.attachedKundliSummary) messageParts.push(`Kundli: ${d.attachedKundliSummary}`);
+          if (d.notes) messageParts.push(`Notes: ${d.notes}`);
+
+          const [lead] = await tx
+            .insert(crmLeads)
+            .values({
+              source: d.source,
+              name: d.name,
+              mobile: d.mobile,
+              email: d.email || null,
+              city: d.city || null,
+              serviceSlug: "pandit-ji-slot",
+              topic: topicLine,
+              message: messageParts.join(" | "),
+              status: "NEW",
+            })
+            .returning({ id: crmLeads.id });
+
+          const [booking] = await tx
+            .insert(consultationBookings)
+            .values({
+              bookingRef,
+              slotDate: d.slotDate,
+              slotTime: d.slotTime,
+              channel: d.channel,
+              topic: d.topic,
+              name: d.name,
+              mobile: d.mobile,
+              email: d.email || null,
+              city: d.city || null,
+              notes: d.notes || null,
+              kundliSummary: d.attachedKundliSummary || null,
+              wantsPriorityToken: d.wantsPriorityToken,
+              priorityStatus: needsPayment ? "PENDING" : "NONE",
+              leadId: lead?.id ?? null,
+              userId: ctx?.effectiveUserId ?? null,
+              consentAcceptedAt: new Date(),
+            })
+            .returning({ id: consultationBookings.id });
+          bookingId = booking!.id;
+        });
+      } catch (err) {
+        if (isUniqueViolation(err, SLOT_INDEX)) {
+          return jsonError(409, "That IST slot has just been taken. Please pick another time.", { code: "SLOT_TAKEN" });
+        }
+        if (isUniqueViolation(err)) continue; // booking_ref collision: retry with a new reference
+        throw err;
+      }
+    }
+    if (!bookingId) return jsonError(503, "Could not reserve the slot. Please try again.");
+  } catch (err) {
+    console.error("[consultations] reservation failed:", err);
+    return jsonError(500, "Could not reserve the slot. Please try again or call 011-41424098.");
+  }
+
+  const base = { ok: true, bookingRef, slotDate: d.slotDate, slotTime: d.slotTime, channel: d.channel, topic: d.topic };
+
+  if (!d.wantsPriorityToken) {
+    return NextResponse.json({
+      ...base,
+      mode: "FREE_CALLBACK",
+      paymentRequired: false,
+      message: "Your 15-minute slot is reserved. Our Rohini Desk will call at your selected IST time.",
     });
+  }
+  if (!needsPayment) {
+    return NextResponse.json({
+      ...base,
+      mode: "FREE_PROMO_PRIORITY",
+      paymentRequired: false,
+      promoWaived: true,
+      message: "Launch Free Mode active — priority slot reserved at ₹0!",
+    });
+  }
+
+  // 2) Create the payment order. If it fails, release the slot again so it isn't held by a booking that can never be paid.
+  const releaseSlot = () =>
+    db
+      .update(consultationBookings)
+      .set({ status: "CANCELLED" })
+      .where(eq(consultationBookings.id, bookingId))
+      .catch((e) => console.error("[consultations] failed to release slot:", e));
+
+  let rzpOrderId = `order_token_${randomBytes(6).toString("hex")}`;
+  if (isLiveGateway) {
+    try {
+      const basicAuth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
+      const rzpRes = await fetch("https://api.razorpay.com/v1/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Basic ${basicAuth}` },
+        signal: AbortSignal.timeout(10_000),
+        body: JSON.stringify({
+          amount: TOKEN_AMOUNT_PAISE,
+          currency: "INR",
+          receipt: bookingRef,
+          notes: { bookingRef, slotDate: d.slotDate, slotTime: d.slotTime, channel: d.channel, source: d.source, kind: "CONSULTATION_TOKEN" },
+        }),
+      });
+      const rzpJson = (await rzpRes.json().catch(() => null)) as { id?: string } | null;
+      if (!rzpRes.ok || !rzpJson?.id) throw new Error(`razorpay order failed: ${rzpRes.status}`);
+      rzpOrderId = rzpJson.id;
+    } catch (err) {
+      console.error("[consultations] razorpay order failed:", err);
+      await releaseSlot();
+      return jsonError(502, "Could not initialize the priority token payment. Your slot was not held — please try again.");
+    }
+  }
+
+  try {
+    await db.transaction(async (tx) => {
+      await tx.insert(razorpayOrders).values({
+        userId: ctx?.effectiveUserId ?? null,
+        planCode: "PANDIT_TOKEN",
+        billingCycle: "ONCE",
+        kind: "CONSULTATION_TOKEN",
+        bookingRef,
+        razorpayOrderId: rzpOrderId,
+        amountPaise: TOKEN_AMOUNT_PAISE,
+        status: "CREATED",
+      });
+      await tx.update(consultationBookings).set({ razorpayOrderId: rzpOrderId }).where(eq(consultationBookings.id, bookingId));
+    });
+  } catch (err) {
+    console.error("[consultations] order persist failed:", err);
+    await releaseSlot();
+    return jsonError(500, "Could not start the priority token payment. Please try again.");
   }
 
   return NextResponse.json({
-    ok: true,
-    bookingRef,
+    ...base,
     mode: isLiveGateway ? "PRIORITY_TOKEN" : "PRIORITY_SANDBOX",
     paymentRequired: true,
     sandboxMode: !isLiveGateway,
     razorpayKeyId: isLiveGateway ? keyId : undefined,
     razorpayOrderId: rzpOrderId,
     amountInr: 251,
-    amountPaise,
-    slotDate: d.slotDate,
-    slotTime: d.slotTime,
-    channel: d.channel,
-    topic: d.topic,
+    amountPaise: TOKEN_AMOUNT_PAISE,
+    holdMinutes: UNPAID_HOLD_MS / 60000,
     message: isLiveGateway
-      ? "Complete the ₹251 Razorpay token to lock guaranteed priority."
-      : "Priority slot recorded. Our Rohini Desk will confirm your priority token cleanly on WhatsApp.",
+      ? "Complete the ₹251 Razorpay token within 30 minutes to lock guaranteed priority."
+      : "Priority slot recorded (sandbox). Complete the test payment to confirm.",
   });
 }
 
 export async function PATCH(req: Request) {
+  const ip = getClientIp(req);
+  if (!checkRateLimit(`consult-pay:${ip}`, 30, 60 * 60 * 1000)) return jsonError(429, "Too many attempts.");
+
   const body = await readJsonBody<{
-    razorpayOrderId?: string;
-    razorpayPaymentId?: string;
-    razorpaySignature?: string;
-    bookingRef?: string;
-  }>(req);
+    razorpayOrderId?: unknown;
+    razorpayPaymentId?: unknown;
+    razorpaySignature?: unknown;
+    bookingRef?: unknown;
+  }>(req, 8 * 1024);
+  const orderId = typeof body?.razorpayOrderId === "string" ? body.razorpayOrderId.slice(0, 80) : "";
+  const bookingRef = typeof body?.bookingRef === "string" ? body.bookingRef.slice(0, 24) : "";
+  if (!orderId || !bookingRef) return jsonError(400, "Missing order or booking reference.");
+  if (!hasDatabase()) return jsonError(503, "Payment confirmation is temporarily unavailable.");
 
-  if (!body?.razorpayOrderId) {
-    return NextResponse.json({ ok: false, error: "Missing order id." }, { status: 400 });
-  }
-
-  const secret = process.env.RAZORPAY_KEY_SECRET ?? "";
-  const isSandbox = body.razorpayOrderId.startsWith("order_token_");
-
-  if (isSandbox && secret) {
-    return NextResponse.json({ ok: false, error: "Invalid payment mode." }, { status: 400 });
-  }
-
-  if (!isSandbox) {
-    if (!secret) {
-      return NextResponse.json({ ok: false, error: "Gateway secret unavailable." }, { status: 500 });
+  const db = getDb();
+  try {
+    // Only orders we created for this exact booking can be confirmed.
+    const [order] = await db.select().from(razorpayOrders).where(eq(razorpayOrders.razorpayOrderId, orderId)).limit(1);
+    if (!order || order.kind !== "CONSULTATION_TOKEN" || order.bookingRef !== bookingRef) {
+      return jsonError(404, "Unknown priority token order.");
     }
-    const payId = body.razorpayPaymentId ?? "";
-    const sig = body.razorpaySignature ?? "";
-    const expected = crypto
-      .createHmac("sha256", secret)
-      .update(`${body.razorpayOrderId}|${payId}`)
-      .digest("hex");
-    if (!timingSafeHexEqual(expected, sig)) {
-      return NextResponse.json({ ok: false, error: "Payment signature mismatch." }, { status: 400 });
+
+    let paymentId: string;
+    const isSandboxOrder = orderId.startsWith("order_token_");
+    if (isSandboxOrder) {
+      if (!sandboxPaymentsAllowed()) return jsonError(400, "Invalid payment mode.");
+      paymentId = `pay_tok_${randomBytes(6).toString("hex")}`;
+    } else {
+      const secret = process.env.RAZORPAY_KEY_SECRET ?? "";
+      if (!secret) return jsonError(503, "Payment gateway is not configured.");
+      paymentId = typeof body?.razorpayPaymentId === "string" ? body.razorpayPaymentId.slice(0, 80) : "";
+      const sig = typeof body?.razorpaySignature === "string" ? body.razorpaySignature.slice(0, 200) : "";
+      const expected = crypto.createHmac("sha256", secret).update(`${orderId}|${paymentId}`).digest("hex");
+      if (!paymentId || !timingSafeHexEqual(expected, sig)) {
+        return jsonError(400, "Payment signature mismatch.");
+      }
     }
-  }
 
-  if (hasDatabase()) {
-    const db = getDb();
-    await db
-      .update(razorpayOrders)
-      .set({
-        razorpayPaymentId: body.razorpayPaymentId || `pay_tok_${Date.now().toString(36)}`,
-        status: "PAID",
-      })
-      .where(eq(razorpayOrders.razorpayOrderId, body.razorpayOrderId));
+    const result = await settleConsultationToken(db, { razorpayOrderId: orderId, paymentId });
+    if (result.status === "not_found" || result.status === "wrong_kind") {
+      return jsonError(409, "This priority token cannot be confirmed.");
+    }
+    return NextResponse.json({ ok: true, bookingRef, message: "Priority slot ₹251 token verified." });
+  } catch (err) {
+    console.error("[consultations] payment confirmation failed:", err);
+    // The Razorpay webhook will also settle this order, so tell the client the money is safe.
+    return jsonError(500, "We could not confirm the payment just now. If you were charged, your slot will be confirmed automatically within a few minutes.");
   }
-
-  return NextResponse.json({
-    ok: true,
-    bookingRef: body.bookingRef,
-    message: "Priority slot ₹251 token verified cleanly.",
-  });
 }

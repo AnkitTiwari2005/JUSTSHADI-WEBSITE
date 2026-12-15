@@ -8,19 +8,21 @@ import {
   checkRateLimit,
   createOtpChallenge,
   getClientIp,
+  getSessionContext,
   isStaffRole,
   normalizeIndianMobile,
   readJsonBody,
 } from "@/lib/auth";
 
 const PurposeSchema = z.enum(["login", "reset", "verify"]);
+const UNIFORM_MESSAGE = "If an account is registered with this mobile number, a 6-digit verification code has been sent.";
 
 export async function POST(req: Request) {
   try {
     if (!hasDatabase()) {
       return NextResponse.json({ ok: false, error: "Database is not configured." }, { status: 503 });
     }
-    const body = await readJsonBody<{ mobile?: string; purpose?: string }>(req);
+    const body = await readJsonBody<{ mobile?: string; purpose?: string }>(req, 4 * 1024);
     if (!body) {
       return NextResponse.json({ ok: false, error: "Invalid JSON payload." }, { status: 400 });
     }
@@ -41,30 +43,38 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: "Please wait before requesting another OTP." }, { status: 429 });
     }
 
+    const uniform = () =>
+      NextResponse.json({ ok: true, expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(), message: UNIFORM_MESSAGE });
+
     const db = getDb();
     const [existing] = await db.select({ id: users.id, role: users.role }).from(users).where(eq(users.phoneE164, mobile)).limit(1);
-    if (!existing && (purpose === "login" || purpose === "reset")) {
-      // Uniform response avoids confirming whether a given mobile is registered
-      return NextResponse.json({
-        ok: true,
-        expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
-        message: "If an account is registered with this mobile number, a 6-digit verification code has been sent.",
-      });
-    }
 
-    // Staff roles must never expose console OTP previews in HTTP JSON
-    const allowPreview = existing ? !isStaffRole(existing.role) : true;
-    const challenge = await createOtpChallenge(mobile, purpose, { allowPreview });
+    // "verify" may only target the signed-in user's OWN number. Previously any caller could make us text any number (SMS pumping / harassment).
+    if (purpose === "verify") {
+      const ctx = await getSessionContext(req);
+      if (!ctx || ctx.user.phoneE164 !== mobile) return uniform();
+    }
+    if (!existing) return uniform();
+
+    // Staff roles must never expose console OTP previews in HTTP JSON, and cannot reset their password by SMS alone.
+    if (isStaffRole(existing.role) && purpose === "reset") return uniform();
+
+    const challenge = await createOtpChallenge(mobile, purpose, { allowPreview: !isStaffRole(existing.role) });
+    if (challenge.throttled) {
+      return NextResponse.json({ ok: false, error: "Please wait before requesting another OTP." }, { status: 429 });
+    }
+    if (!challenge.delivered) {
+      return NextResponse.json({ ok: false, error: "We could not send the SMS right now. Please try again shortly." }, { status: 503 });
+    }
 
     return NextResponse.json({
       ok: true,
       expiresAt: challenge.expiresAt.toISOString(),
       otpPreviewCode: challenge.previewCode,
-      message: challenge.previewCode
-        ? `Console OTP generated (Staging Preview): ${challenge.previewCode}`
-        : "If an account is registered with this mobile number, a 6-digit verification code has been sent.",
+      message: challenge.previewCode ? `Console OTP generated (Staging Preview): ${challenge.previewCode}` : UNIFORM_MESSAGE,
     });
-  } catch {
-    return NextResponse.json({ ok: false, error: "Unable to send OTP right now." }, { status: 400 });
+  } catch (err) {
+    console.error("[otp/send] failed", err instanceof Error ? err.message : err);
+    return NextResponse.json({ ok: false, error: "Unable to send OTP right now." }, { status: 500 });
   }
 }

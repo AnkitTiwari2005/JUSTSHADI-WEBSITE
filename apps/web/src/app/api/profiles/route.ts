@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { COMMUNITY_CANONICAL_MAP, LEGAL_MIN_AGE, METRO_CITY_GROUPS } from "@justshadi/shared";
-import { getSessionContext } from "@/lib/auth";
-import { getDirectoryProfiles } from "@/lib/profile-service";
+import { checkRateLimit, getClientIp, getSessionContext } from "@/lib/auth";
+import { compactHomeProfile, getDirectoryProfiles } from "@/lib/profile-service";
 
 function finiteInt(raw: string | null, fallback: number, min: number, max: number): number {
   if (!raw) return fallback;
@@ -10,7 +10,15 @@ function finiteInt(raw: string | null, fallback: number, min: number, max: numbe
   return Math.max(min, Math.min(max, Math.round(n)));
 }
 
+const GUEST_PAGE_SIZE = 12;
+const MEMBER_DEFAULT_PAGE_SIZE = 24;
+const MAX_PAGE_SIZE = 48;
+
 export async function GET(req: Request) {
+  // Scraping guard: each call loads and scores the directory, so it must be cheap to refuse.
+  if (!checkRateLimit(`profiles:${getClientIp(req)}`, 90, 60 * 1000)) {
+    return NextResponse.json({ ok: false, error: "Too many requests. Please slow down." }, { status: 429, headers: { "Retry-After": "60" } });
+  }
   const { searchParams } = new URL(req.url);
   const g = (searchParams.get("g") || searchParams.get("gender") || "all").toLowerCase();
   const religion = (searchParams.get("religion") ?? "").trim().toLowerCase();
@@ -21,7 +29,7 @@ export async function GET(req: Request) {
   const educationTier = (searchParams.get("educationTier") ?? "").trim().toLowerCase();
   const motherTongue = (searchParams.get("motherTongue") ?? "").trim().toLowerCase();
   const nriCountry = (searchParams.get("nriCountry") ?? "").trim().toUpperCase();
-  const q = (searchParams.get("q") ?? "").trim().toLowerCase();
+  const q = (searchParams.get("q") ?? "").trim().toLowerCase().slice(0, 80);
   const gotra = (searchParams.get("gotra") ?? "").trim().toLowerCase();
   const excludeOwnGotra = searchParams.get("excludeOwnGotra") === "true";
   const excludeMaternalGotra = searchParams.get("excludeMaternalGotra") === "true";
@@ -57,14 +65,27 @@ export async function GET(req: Request) {
   const sort = searchParams.get("sort") || "fit";
 
   const ctx = await getSessionContext(req);
+  const isGuest = !ctx;
   const all = await getDirectoryProfiles({
     viewerUserId: ctx?.effectiveUserId ?? null,
     seekerGenderView: g === "groom" ? "bride" : g === "bride" ? "groom" : undefined,
-    minIncomeRank: incomeMin > 0 ? incomeMin : undefined,
-    sortByIncome: sort === "income_desc",
+    minIncomeRank: ctx && incomeMin > 0 ? incomeMin : undefined,
+    sortByIncome: Boolean(ctx) && sort === "income_desc",
     excludeOwnGotra: excludeOwnGotra && gotra ? gotra : undefined,
     excludeMaternalGotra: excludeMaternalGotra && gotra ? gotra : undefined,
   });
+
+  const matchesCoarse = (p: (typeof all)[number]): boolean => {
+    if (religion && p.raw.religion.toLowerCase() !== religion) return false;
+    if (comm && (COMMUNITY_CANONICAL_MAP[p.raw.communitySlug] ?? p.raw.communitySlug) !== (COMMUNITY_CANONICAL_MAP[comm] ?? comm)) return false;
+    if (city) {
+      if (city === "delhi-ncr") {
+        if (p.raw.metroCluster !== "delhi-ncr" && !METRO_CITY_GROUPS["delhi-ncr"]?.includes(p.raw.citySlug)) return false;
+      } else if (p.raw.citySlug !== city) return false;
+    }
+    if (q && !`${p.displayName} ${p.cityLabel} ${p.communityLabel}`.toLowerCase().includes(q)) return false;
+    return true;
+  };
 
   const canonicalComm = comm ? (COMMUNITY_CANONICAL_MAP[comm] ?? comm) : "";
   const filtered = all
@@ -72,6 +93,9 @@ export async function GET(req: Request) {
       if (g === "bride" && p.gender !== "bride") return false;
       if (g === "groom" && p.gender !== "groom") return false;
       if (p.age < rawAgeMin || p.age > rawAgeMax) return false;
+      // Guests may only narrow by coarse, already-public attributes (gender, age, religion, community, city, name search).
+      // Detailed attribute filters would let an anonymous caller probe hidden fields one query at a time.
+      if (isGuest) return matchesCoarse(p);
       if (religion && p.raw.religion.toLowerCase() !== religion) return false;
       if ((p.raw.heightCm ?? 165) < heightMinCm || (p.raw.heightCm ?? 165) > heightMaxCm) return false;
       if ((p.raw.weightKg ?? 65) < weightMinKg || (p.raw.weightKg ?? 65) > weightMaxKg) return false;
@@ -102,22 +126,34 @@ export async function GET(req: Request) {
     .sort((a, b) => {
       if (sort === "age_asc") return a.age - b.age;
       if (sort === "age_desc") return b.age - a.age;
+      if (isGuest) return 0;
       if (sort === "income_desc") return (b.raw.incomeRank ?? 0) - (a.raw.incomeRank ?? 0);
       if (sort === "recent") return (a.raw.lastActiveDaysAgo ?? 0) - (b.raw.lastActiveDaysAgo ?? 0);
       return (b.match?.overallScore ?? 0) - (a.match?.overallScore ?? 0);
     });
 
-  const pageParam = searchParams.get("page");
-  const pageSize = 12;
-  const page = pageParam ? finiteInt(pageParam, 1, 1, 500) : 1;
+  // Always paginate with a hard cap (C-2): the old "no page param => return everything" path made scraping a single request.
+  const pageSize = isGuest
+    ? GUEST_PAGE_SIZE
+    : finiteInt(searchParams.get("limit"), MEMBER_DEFAULT_PAGE_SIZE, 1, MAX_PAGE_SIZE);
+  const page = finiteInt(searchParams.get("page"), 1, 1, isGuest ? 3 : 500);
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const paginated = pageParam ? filtered.slice((page - 1) * pageSize, page * pageSize) : filtered;
+  const slice = filtered.slice((page - 1) * pageSize, page * pageSize);
 
-  return NextResponse.json({
-    ok: true,
-    total: filtered.length,
-    page,
-    totalPages,
-    profiles: paginated,
-  });
+  // Guests only ever see the coarse teaser card (same shape the public home page already ships): no free-text prompts,
+  // no hobbies, no detailed `raw` attributes. Full profile data requires a signed-in session.
+  const profiles = isGuest ? slice.map(compactHomeProfile) : slice;
+
+  return NextResponse.json(
+    {
+      ok: true,
+      total: isGuest ? Math.min(filtered.length, GUEST_PAGE_SIZE * 3) : filtered.length,
+      page,
+      pageSize,
+      totalPages: isGuest ? Math.min(totalPages, 3) : totalPages,
+      signedIn: !isGuest,
+      profiles,
+    },
+    { headers: { "Cache-Control": "private, no-store" } }
+  );
 }

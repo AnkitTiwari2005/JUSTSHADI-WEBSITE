@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { and, asc, desc, eq, or } from "drizzle-orm";
-import { chatMessages, chatThreads, interests, notifications, profiles, userBlocks } from "@justshadi/db";
-import { getSessionContext, readJsonBody } from "@/lib/auth";
+import { and, desc, eq, inArray, or } from "drizzle-orm";
+import { chatMessages, chatThreads, interests, notifications, profiles, userBlocks, users } from "@justshadi/db";
+import { checkRateLimit, getSessionContext, readJsonBody } from "@/lib/auth";
+import { requirePhoneVerified } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -42,10 +43,13 @@ export async function GET(req: Request) {
     .where(or(eq(chatThreads.userAId, ctx.effectiveUserId), eq(chatThreads.userBId, ctx.effectiveUserId)))
     .orderBy(desc(chatThreads.lastMessageAt));
 
+  const peerIds = threads.map((t) => (t.userAId === ctx.effectiveUserId ? t.userBId : t.userAId));
+  const peerRows = peerIds.length ? await db.select().from(profiles).where(inArray(profiles.userId, peerIds)) : [];
+  const peerById = new Map(peerRows.map((p) => [p.userId, p]));
   const enriched = [];
   for (const t of threads) {
     const peerId = t.userAId === ctx.effectiveUserId ? t.userBId : t.userAId;
-    const [peer] = await db.select().from(profiles).where(eq(profiles.userId, peerId)).limit(1);
+    const peer = peerById.get(peerId);
     enriched.push({
       id: t.id,
       peerId,
@@ -69,11 +73,15 @@ export async function GET(req: Request) {
   if (targetThreadId) {
     const allowed = threads.find((t) => t.id === targetThreadId);
     if (allowed) {
-      const msgRows = await db
-        .select()
-        .from(chatMessages)
-        .where(eq(chatMessages.threadId, targetThreadId))
-        .orderBy(asc(chatMessages.createdAt));
+      // Newest 300 only (was unbounded: a long-lived thread made every poll heavier and heavier), shown oldest-first.
+      const msgRows = (
+        await db
+          .select()
+          .from(chatMessages)
+          .where(eq(chatMessages.threadId, targetThreadId))
+          .orderBy(desc(chatMessages.createdAt))
+          .limit(300)
+      ).reverse();
 
       messages = msgRows.map((m) => ({
         id: m.id,
@@ -101,7 +109,13 @@ export async function POST(req: Request) {
     );
   }
 
-  const body = await readJsonBody<{ threadId?: string; peerId?: string; message?: string }>(req);
+  const unverified = requirePhoneVerified(ctx);
+  if (unverified) return unverified;
+  if (!checkRateLimit(`chat:${ctx.effectiveUserId}`, 60, 60 * 1000)) {
+    return NextResponse.json({ ok: false, error: "You are sending messages too quickly." }, { status: 429 });
+  }
+
+  const body = await readJsonBody<{ threadId?: string; peerId?: string; message?: string }>(req, 16 * 1024);
   const text = typeof body?.message === "string" ? body.message.trim() : "";
   if (!text || text.length > 2000) {
     return NextResponse.json({ ok: false, error: "Enter a message up to 2000 characters." }, { status: 422 });
@@ -151,6 +165,26 @@ export async function POST(req: Request) {
   }
   peerId = thread.userAId === ctx.effectiveUserId ? thread.userBId : thread.userAId;
 
+  // A thread only stays writable while the match is still ACCEPTED and the other member is still an active account.
+  // (Previously a thread kept working after a decline/withdraw and after the peer was suspended.)
+  const [stillMatched] = await db
+    .select({ id: interests.id })
+    .from(interests)
+    .where(
+      and(
+        eq(interests.status, "ACCEPTED"),
+        or(
+          and(eq(interests.senderId, ctx.effectiveUserId), eq(interests.receiverId, peerId)),
+          and(eq(interests.senderId, peerId), eq(interests.receiverId, ctx.effectiveUserId))
+        )
+      )
+    )
+    .limit(1);
+  const [peerUser] = await db.select({ status: users.accountStatus }).from(users).where(eq(users.id, peerId)).limit(1);
+  if (!stillMatched || peerUser?.status !== "ACTIVE") {
+    return NextResponse.json({ ok: false, error: "This conversation is no longer available." }, { status: 403 });
+  }
+
   // Enforce Block safety
   const [blk] = await db
     .select()
@@ -166,17 +200,19 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Cannot message a blocked profile." }, { status: 403 });
   }
 
-  const [inserted] = await db
-    .insert(chatMessages)
-    .values({
-      threadId: thread.id,
-      senderId: ctx.effectiveUserId,
-      actingDelegateId: ctx.actingAsDelegate ? ctx.user.id : null,
-      body: text,
-    })
-    .returning();
-
-  await db.update(chatThreads).set({ lastMessageAt: new Date() }).where(eq(chatThreads.id, thread.id));
+  const inserted = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(chatMessages)
+      .values({
+        threadId: thread.id,
+        senderId: ctx.effectiveUserId,
+        actingDelegateId: ctx.actingAsDelegate ? ctx.user.id : null,
+        body: text,
+      })
+      .returning();
+    await tx.update(chatThreads).set({ lastMessageAt: new Date() }).where(eq(chatThreads.id, thread.id));
+    return row;
+  });
   await db.insert(notifications).values({
     userId: peerId,
     kind: "CHAT_MESSAGE",

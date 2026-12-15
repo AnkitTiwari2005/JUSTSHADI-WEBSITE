@@ -29,7 +29,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Enter a valid 15-character Indian GSTIN or leave blank." }, { status: 422 });
   }
 
-  const planCode = (body.planCode ?? "").toUpperCase();
+  const planCode = (typeof body.planCode === "string" ? body.planCode : "").toUpperCase().slice(0, 24);
   const cycle = body.billingCycle === "annual" ? "ANNUAL" : "MONTHLY";
 
   const db = getDb();
@@ -57,22 +57,41 @@ export async function POST(req: Request) {
   const keySecret = process.env.RAZORPAY_KEY_SECRET ?? "";
   const isLiveGateway = Boolean(keyId && keySecret);
 
+  // Fail CLOSED: a production deployment that forgot its Razorpay keys must not hand out free "sandbox" upgrades.
+  if (!isLiveGateway && process.env.NODE_ENV === "production" && process.env.ALLOW_SANDBOX_PAYMENTS !== "true") {
+    console.error("[billing/create-order] Razorpay keys are missing in production; refusing to create a sandbox order");
+    return NextResponse.json({ ok: false, error: "Online payments are temporarily unavailable. Please contact support." }, { status: 503 });
+  }
+
   if (isLiveGateway) {
     const basicAuth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
-    const rzpRes = await fetch("https://api.razorpay.com/v1/orders", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Basic ${basicAuth}` },
-      body: JSON.stringify({
-        amount: amountPaise,
-        currency: "INR",
-        receipt: `js_${ctx.user.memberCode}_${Date.now().toString().slice(-6)}`,
-        notes: { userId: ctx.effectiveUserId, planCode, billingCycle: cycle },
-      }),
-    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    let rzpRes: Response;
+    try {
+      rzpRes = await fetch("https://api.razorpay.com/v1/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Basic ${basicAuth}` },
+        body: JSON.stringify({
+          amount: amountPaise,
+          currency: "INR",
+          receipt: `js_${ctx.user.memberCode}_${Date.now().toString().slice(-6)}`,
+          notes: { userId: ctx.effectiveUserId, planCode, billingCycle: cycle, kind: "MEMBERSHIP" },
+        }),
+        signal: controller.signal,
+      });
+    } catch {
+      return NextResponse.json({ ok: false, error: "Razorpay gateway did not respond. Please try again." }, { status: 504 });
+    } finally {
+      clearTimeout(timer);
+    }
     if (!rzpRes.ok) {
       return NextResponse.json({ ok: false, error: "Razorpay gateway could not create payment order." }, { status: 502 });
     }
-    const rzpJson = (await rzpRes.json()) as { id: string };
+    const rzpJson = (await rzpRes.json()) as { id?: string };
+    if (!rzpJson.id) {
+      return NextResponse.json({ ok: false, error: "Razorpay gateway returned an unexpected response." }, { status: 502 });
+    }
     rzpOrderId = rzpJson.id;
   }
 
@@ -80,6 +99,8 @@ export async function POST(req: Request) {
     userId: ctx.effectiveUserId,
     planCode,
     billingCycle: cycle,
+    kind: "MEMBERSHIP",
+    customerGstin: gstCheck.value,
     razorpayOrderId: rzpOrderId,
     amountPaise,
     status: "CREATED",

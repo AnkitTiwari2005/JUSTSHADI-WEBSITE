@@ -1,4 +1,5 @@
 import { COMMUNITY_CANONICAL_MAP, LEGAL_MIN_AGE } from "@justshadi/shared";
+import { normalizeGotra, sameGotra } from "@justshadi/shared/utils";
 import type {
   MatchEvaluationResult,
   MatchMemberProfile,
@@ -99,27 +100,30 @@ function evaluateHardDealbreakers(
   }
 
   // Gotra exclusions (Own, Maternal Mama, Grandmother — bidirectional)
-  const seekerGotra = norm(seeker.ownGotra);
-  const candGotra = norm(candidate.ownGotra);
-  if ((seekerPrefs.excludeSameGotra || candidatePrefs?.excludeSameGotra) && seekerGotra && candGotra && seekerGotra === candGotra) {
+  const seekerGotra = normalizeGotra(seeker.ownGotra);
+  const candGotra = normalizeGotra(candidate.ownGotra);
+  // The dashboard stores these toggles as strict-dealbreaker keys; honour both representations (they used to be no-ops).
+  const seekerExcludesSameGotra = seekerPrefs.excludeSameGotra || strict.has("exclude_same_gotra");
+  const candExcludesSameGotra = Boolean(candidatePrefs?.excludeSameGotra) || candStrict.has("exclude_same_gotra");
+  const seekerExcludesMaternal = seekerPrefs.excludeMaternalGotra || strict.has("exclude_maternal_gotra");
+  const candExcludesMaternal = Boolean(candidatePrefs?.excludeMaternalGotra) || candStrict.has("exclude_maternal_gotra");
+  if ((seekerExcludesSameGotra || candExcludesSameGotra) && seekerGotra && candGotra && seekerGotra === candGotra) {
     reasons.push("Same Gotra excluded by preference.");
   }
-  if (seekerPrefs.excludeMaternalGotra && seeker.maternalGotra && candGotra && norm(seeker.maternalGotra) === candGotra) {
+  if (seekerExcludesMaternal && candGotra && sameGotra(seeker.maternalGotra, candidate.ownGotra)) {
     reasons.push("Maternal (Mama) Gotra collision excluded.");
   }
   if (
-    candidatePrefs?.excludeMaternalGotra &&
-    candidate.maternalGotra &&
+    candExcludesMaternal &&
     seekerGotra &&
-    norm(candidate.maternalGotra) === seekerGotra
+    sameGotra(candidate.maternalGotra, seeker.ownGotra)
   ) {
     reasons.push("Candidate's Maternal (Mama) Gotra exclusion applied.");
   }
   if (
-    seekerPrefs.excludeSameGotra &&
-    seeker.grandmotherGotra &&
+    seekerExcludesSameGotra &&
     candGotra &&
-    norm(seeker.grandmotherGotra) === candGotra &&
+    sameGotra(seeker.grandmotherGotra, candidate.ownGotra) &&
     strict.has("grandmother_gotra")
   ) {
     reasons.push("Grandmother Gotra exclusion applied.");
@@ -249,7 +253,8 @@ export function evaluateMatch(
     cultural -= 25;
     gaps.push("Different community preference");
   }
-  if (seeker.ownGotra && candidate.ownGotra && norm(seeker.ownGotra) !== norm(candidate.ownGotra)) {
+  // "Gotra safe" only when BOTH gotras are known (an unspecified gotra is unknown, not safe) and genuinely different.
+  if (normalizeGotra(seeker.ownGotra) && normalizeGotra(candidate.ownGotra) && !sameGotra(seeker.ownGotra, candidate.ownGotra)) {
     cultural = clamp(cultural + 5);
     highlights.push("Gotra safe");
   }
@@ -269,9 +274,20 @@ export function evaluateMatch(
   const langScore = jaccardOverlap(seeker.spokenLanguages, candidate.spokenLanguages);
   const healthBonus = seeker.physicalStatus === candidate.physicalStatus ? 95 : 70;
   const bodyBonus = candidate.bodyType ? 88 : 75;
+  // Age preference now counts in the SCORE even when it is not a strict dealbreaker (it used to be ignored unless strict).
+  const candAgeScore = rangeAffinity(candidate.age, seekerPrefs.ageMin, seekerPrefs.ageMax);
+  const mutualAgeScore = candidatePrefs ? rangeAffinity(seeker.age, candidatePrefs.ageMin, candidatePrefs.ageMax) : 85;
   const physical = clamp(
-    candHeightScore * 0.3 + mutualHeightScore * 0.2 + candWeightScore * 0.2 + langScore * 0.15 + healthBonus * 0.1 + bodyBonus * 0.05
+    candHeightScore * 0.25 +
+      mutualHeightScore * 0.15 +
+      candWeightScore * 0.15 +
+      candAgeScore * 0.12 +
+      mutualAgeScore * 0.08 +
+      langScore * 0.1 +
+      healthBonus * 0.1 +
+      bodyBonus * 0.05
   );
+  if (candAgeScore < 65) gaps.push("Age outside your preferred range");
   if (candHeightScore === 100 && candWeightScore >= 90) {
     highlights.push("Matches height & build preferences");
   } else if (candHeightScore < 65) {

@@ -55,6 +55,11 @@ export interface KundliMatchResult {
     healthFamilyPct: number;
   };
   manglikCompatible: boolean;
+  /**
+   * False when either person was entered by name / nakshatra only: Manglik status needs a real birth chart,
+   * so `manglikCompatible` is not a finding in that case (it used to silently report "non-Manglik").
+   */
+  manglikAssessed: boolean;
   doshaSummary: {
     nadiDosha: boolean;
     nadiCancelled: boolean;
@@ -74,9 +79,10 @@ export function computePersonChart(person: KundliPersonInput) {
       nakshatra: inferred.nakshatra,
       charan: inferred.charan,
       lagna: inferred.rashi,
-      marsHouse: 7,
+      marsHouse: 0, // unknown: no birth chart in this mode
+      manglikKnown: false,
       isManglik: false,
-      manglikCancelled: true,
+      manglikCancelled: false,
       sunDeg: 0,
       moonDeg: Number((inferred.nakshatra.index * 13.333 + 6.6).toFixed(2)),
       ayanamsa: 24.0,
@@ -97,9 +103,10 @@ export function computePersonChart(person: KundliPersonInput) {
       nakshatra: nak,
       charan: safeCharan,
       lagna: rashi,
-      marsHouse: 1,
+      marsHouse: 0, // unknown: no birth chart in this mode
+      manglikKnown: false,
       isManglik: false,
-      manglikCancelled: true,
+      manglikCancelled: false,
       sunDeg: 0,
       moonDeg: Number((nak.index * 13.333 + 3).toFixed(2)),
       ayanamsa: 24.0,
@@ -157,6 +164,7 @@ export function computePersonChart(person: KundliPersonInput) {
     charan: moonPos.charan,
     lagna: RASHIS[lagnaIdx]!,
     marsHouse,
+    manglikKnown: true,
     isManglik,
     manglikCancelled,
     sunDeg: Number(sunDeg.toFixed(2)),
@@ -315,6 +323,7 @@ export function calculateAshtakootMatch(
   const totalScore = Number(kootas.reduce((acc, k) => acc + k.score, 0).toFixed(1));
   const groomActiveManglik = gChart.isManglik && !gChart.manglikCancelled;
   const brideActiveManglik = bChart.isManglik && !bChart.manglikCancelled;
+  const manglikAssessed = gChart.manglikKnown && bChart.manglikKnown;
   const manglikCompatible = groomActiveManglik === brideActiveManglik || (!groomActiveManglik && !brideActiveManglik);
 
   let verdict: KundliMatchResult["verdict"];
@@ -361,6 +370,7 @@ export function calculateAshtakootMatch(
       healthFamilyPct: Math.round(((nadi + tara + varna) / 12) * 100),
     },
     manglikCompatible,
+    manglikAssessed,
     doshaSummary: {
       nadiDosha: sameNadi && !nadiCancelled,
       nadiCancelled,

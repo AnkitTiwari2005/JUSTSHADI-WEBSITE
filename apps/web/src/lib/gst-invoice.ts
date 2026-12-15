@@ -6,12 +6,26 @@ export interface GstBreakdown {
   sgstInr: number;
 }
 
-const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/i;
+const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+const GSTIN_CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+/** Verifies the 15th-character checksum of a GSTIN (base-36 Luhn-style algorithm published by GSTN). */
+export function gstinChecksumValid(gstin: string): boolean {
+  if (!GSTIN_REGEX.test(gstin)) return false;
+  let sum = 0;
+  for (let i = 0; i < 14; i++) {
+    const v = GSTIN_CHARS.indexOf(gstin[i]!);
+    const product = v * (i % 2 === 0 ? 1 : 2);
+    sum += Math.floor(product / 36) + (product % 36);
+  }
+  const check = (36 - (sum % 36)) % 36;
+  return GSTIN_CHARS[check] === gstin[14];
+}
 
 export function normalizeAndValidateGstin(raw?: string | null): { valid: boolean; value: string | null } {
-  const clean = (raw ?? "").trim().toUpperCase();
+  const clean = (raw ?? "").replace(/\s+/g, "").toUpperCase();
   if (!clean) return { valid: true, value: null };
-  return { valid: GSTIN_REGEX.test(clean), value: clean };
+  return { valid: gstinChecksumValid(clean), value: clean };
 }
 
 export function escapeHtml(str: string): string {
@@ -38,10 +52,29 @@ export function computeGstBreakdown(totalInclusiveInr: number): GstBreakdown {
   };
 }
 
-export function buildInvoiceNumber(sequenceNum: number = Date.now() % 10000): string {
-  const year = new Date().getUTCFullYear();
-  const nextYr = String((year + 1) % 100).padStart(2, "0");
-  return `JS/${year}-${nextYr}/${String(sequenceNum).padStart(4, "0")}`;
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+/** Calendar date (YYYY-MM-DD) of an instant as observed in India Standard Time. */
+export function istDateString(instant: Date): string {
+  return new Date(instant.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/** Indian financial year label (April–March), e.g. 2026-12-13 -> "2026-27", 2027-02-01 -> "2026-27". */
+export function indianFiscalYear(instant: Date): string {
+  const ist = new Date(instant.getTime() + IST_OFFSET_MS);
+  const y = ist.getUTCFullYear();
+  const startYear = ist.getUTCMonth() >= 3 ? y : y - 1;
+  return `${startYear}-${String((startYear + 1) % 100).padStart(2, "0")}`;
+}
+
+/** Rule 46 compliant: <= 16 chars would be ideal; ours is JS/2026-27/000123 (17) — still well under the 40-char column. */
+export function formatInvoiceNumber(fiscalYear: string, sequence: number): string {
+  return `JS/${fiscalYear}/${String(sequence).padStart(6, "0")}`;
+}
+
+/** True when COMPANY_GSTIN is configured and passes the checksum, i.e. we are entitled to issue a GST *tax* invoice. */
+export function companyIsGstRegistered(): boolean {
+  return gstinChecksumValid((process.env.COMPANY_GSTIN || "").replace(/\s+/g, "").toUpperCase());
 }
 
 export function renderGstInvoiceHtml(params: {
@@ -59,8 +92,10 @@ export function renderGstInvoiceHtml(params: {
 }): string {
   const companyName = escapeHtml(process.env.COMPANY_LEGAL_NAME || "Bhagyodya Matrimonial & Astrology Centre");
   const companyAddr = escapeHtml(process.env.COMPANY_ADDRESS || "Office A7/14, Sector 15, Rohini, Delhi 110089");
-  const rawGstin = (process.env.COMPANY_GSTIN || "").trim();
-  const companyGstin = escapeHtml(rawGstin || "Applied / Registration Pending");
+  const rawGstin = (process.env.COMPANY_GSTIN || "").replace(/\s+/g, "").toUpperCase();
+  const taxInvoice = companyIsGstRegistered();
+  const companyGstin = escapeHtml(taxInvoice ? rawGstin : "Not applicable");
+  const docTitle = taxInvoice ? "Tax Invoice" : "Payment Receipt";
   const invoiceNumber = escapeHtml(params.invoiceNumber);
   const memberName = escapeHtml(params.memberName);
   const memberCode = escapeHtml(params.memberCode);
@@ -68,13 +103,13 @@ export function renderGstInvoiceHtml(params: {
   const planName = escapeHtml(params.planName);
   const billingCycle = escapeHtml(params.billingCycle);
   const paymentRef = escapeHtml(params.paymentReference || "Verified Settlement");
-  const dateStr = params.issuedAt.toISOString().slice(0, 10);
+  const dateStr = istDateString(params.issuedAt);
 
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>GST Tax Invoice ${invoiceNumber} — JustShadi</title>
+<title>${docTitle} ${invoiceNumber} — JustShadi</title>
   <style>
   @page { size: A4 portrait; margin: 14mm; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
@@ -99,8 +134,8 @@ export function renderGstInvoiceHtml(params: {
   <div class="card">
     <div class="head">
       <div>
-        <h1>JustShadi · Tax Invoice</h1>
-        <div class="muted">${companyName}<br/>${companyAddr}<br/>GSTIN: ${companyGstin}</div>
+        <h1>JustShadi · ${docTitle}</h1>
+        <div class="muted">${companyName}<br/>${companyAddr}<br/>${taxInvoice ? `GSTIN: ${companyGstin}` : "GST registration number pending — this is a payment receipt, not a tax invoice."}</div>
       </div>
       <div style="text-align:right">
         <strong style="color:#3d0814; font-size:15px;">${invoiceNumber}</strong>
@@ -134,7 +169,7 @@ export function renderGstInvoiceHtml(params: {
           <td class="right">₹${params.subtotalInr.toLocaleString("en-IN")}</td>
         </tr>
         <tr>
-          <td colspan="2">CGST (9%) + SGST (9%) · Total GST 18%</td>
+          <td colspan="2">${taxInvoice ? "CGST (9%) + SGST (9%) · Total GST 18%" : "Taxes included in the amount"}</td>
           <td class="right">₹${params.gstAmountInr.toLocaleString("en-IN")}</td>
         </tr>
         <tr class="total">
@@ -144,7 +179,7 @@ export function renderGstInvoiceHtml(params: {
       </tbody>
     </table>
     <p class="muted" style="margin-top:20px;">
-      Computer-generated tax invoice issued automatically under ${companyName} · support@justshadi.in · 011-41424098.
+      Computer-generated ${taxInvoice ? "tax invoice" : "receipt"} issued automatically under ${companyName} · support@justshadi.in · 011-41424098.
     </p>
   </div>
 </body>

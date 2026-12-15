@@ -35,7 +35,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Enter a valid email address." }, { status: 422 });
   }
 
-  if (hasDatabase()) {
+  if (!hasDatabase()) {
+    return NextResponse.json({ ok: false, error: "Applications are temporarily unavailable. Please call 011-41424098." }, { status: 503 });
+  }
+  try {
     const db = getDb();
     const [job] = await db
       .select({ id: cmsJobs.id })
@@ -52,6 +55,9 @@ export async function POST(req: Request) {
       email: email.slice(0, 160),
       note: typeof body.note === "string" ? body.note.trim().slice(0, 1500) || null : null,
     });
+  } catch (err) {
+    console.error("[careers/apply] failed:", err);
+    return NextResponse.json({ ok: false, error: "We could not submit your application. Please try again shortly." }, { status: 503 });
   }
 
   return NextResponse.json({

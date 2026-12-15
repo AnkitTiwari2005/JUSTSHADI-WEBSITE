@@ -11,7 +11,7 @@
     "push": "drizzle-kit push",
     "seed": "node --experimental-strip-types src/seed.ts",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test src/**/*.test.ts"
+    "test": "node --experimental-strip-types --test \"src/**/*.test.ts\""
   },
   "dependencies": {
     "@justshadi/shared": "*",

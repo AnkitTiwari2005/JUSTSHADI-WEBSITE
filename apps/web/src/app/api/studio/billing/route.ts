@@ -19,13 +19,15 @@ import {
   writeAuditLog,
 } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
-import { buildInvoiceNumber, computeGstBreakdown, normalizeAndValidateGstin } from "@/lib/gst-invoice";
+import { computeGstBreakdown, normalizeAndValidateGstin } from "@/lib/gst-invoice";
+import { nextInvoiceNumber } from "@/lib/billing";
 import { IndianMobileSchema } from "@justshadi/shared";
 
 export async function GET(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, invoices: [] });
   const ctx = await getSessionContext(req);
-  if (!ctx || !isStaffRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
+  // Billing data (invoices incl. customer GSTIN/names) is for billing roles only; MODERATOR has no business here.
+  if (!ctx || !isBillingOrRmRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
 
   const db = getDb();
   const [settings] = await db.select().from(platformSettings).where(eq(platformSettings.id, 1)).limit(1);
@@ -77,7 +79,10 @@ export async function POST(req: Request) {
     if (!isSuperAdmin(ctx.user.role)) {
       return NextResponse.json({ ok: false, error: "Only Super Admin may switch global pricing mode." }, { status: 403 });
     }
-    const mode = body.pricingMode === "PAID_ACTIVE" ? "PAID_ACTIVE" : "FREE_PROMO";
+    if (body.pricingMode !== "PAID_ACTIVE" && body.pricingMode !== "FREE_PROMO") {
+      return NextResponse.json({ ok: false, error: "pricingMode must be FREE_PROMO or PAID_ACTIVE." }, { status: 422 });
+    }
+    const mode = body.pricingMode;
     await db
       .update(platformSettings)
       .set({
@@ -96,8 +101,16 @@ export async function POST(req: Request) {
     if (!isSuperAdmin(ctx.user.role)) {
       return NextResponse.json({ ok: false, error: "Only Super Admin may update plan pricing." }, { status: 403 });
     }
-    const monthly = typeof body.monthlyInr === "number" && Number.isFinite(body.monthlyInr) ? Math.max(0, Math.round(body.monthlyInr)) : undefined;
-    const annual = typeof body.annualInr === "number" && Number.isFinite(body.annualInr) ? Math.max(0, Math.round(body.annualInr)) : undefined;
+    // Sane bounds stop a typo (or a compromised admin session) from selling a plan for ₹1 or ₹10 crore.
+    const inBounds = (v: unknown, max: number) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= max;
+    if ((body.monthlyInr !== undefined && !inBounds(body.monthlyInr, 100000)) || (body.annualInr !== undefined && !inBounds(body.annualInr, 1000000))) {
+      return NextResponse.json({ ok: false, error: "Prices must be numbers between 0 and ₹1,00,000 (monthly) / ₹10,00,000 (annual)." }, { status: 422 });
+    }
+    const monthly = typeof body.monthlyInr === "number" ? Math.round(body.monthlyInr) : undefined;
+    const annual = typeof body.annualInr === "number" ? Math.round(body.annualInr) : undefined;
+    if (monthly !== undefined && annual !== undefined && monthly > 0 && annual > 0 && annual > monthly * 12) {
+      return NextResponse.json({ ok: false, error: "Annual price cannot exceed twelve times the monthly price." }, { status: 422 });
+    }
     await db
       .update(membershipPlans)
       .set({
@@ -135,51 +148,71 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: `No registered member with mobile ${mobile}.` }, { status: 404 });
     }
 
+    // Staff cannot grant plans to accounts of equal or higher rank (e.g. an RM activating themselves or an admin).
+    if (target.id === ctx.user.id) {
+      return NextResponse.json({ ok: false, error: "You cannot activate a plan on your own account." }, { status: 403 });
+    }
+
     const rawDays = Number(body.durationDays ?? 90);
     const days = Number.isFinite(rawDays) ? Math.max(15, Math.min(1825, Math.round(rawDays))) : 90;
     const endsAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
-    await db.update(subscriptions).set({ status: "EXPIRED" }).where(eq(subscriptions.userId, target.id));
 
-    const [sub] = await db
-      .insert(subscriptions)
-      .values({
-        userId: target.id,
-        planCode,
-        billingCycle: "OFFICE_MANUAL",
-        status: "ACTIVE",
-        activatedManuallyById: ctx.user.id,
-        paymentReference: (typeof body.paymentReference === "string" && body.paymentReference.trim()
-          ? body.paymentReference.trim()
-          : "ROHINI-DESK-CASH-UPI"
-        ).slice(0, 120),
-        endsAt,
-      })
-      .returning();
-
-    const rawAmount = Number(body.amountInr ?? 1499);
-    const totalInr = Number.isFinite(rawAmount) ? Math.max(0, Math.min(500000, Math.round(rawAmount))) : 1499;
+    // Amount must be stated explicitly (no silent ₹1,499 default for every plan) and falls inside the plan's catalogue range.
+    const rawAmount = Number(body.amountInr);
+    if (!Number.isFinite(rawAmount) || rawAmount < 0 || rawAmount > 500000) {
+      return NextResponse.json({ ok: false, error: "Enter the amount collected (0–5,00,000 INR) for the invoice." }, { status: 422 });
+    }
+    const totalInr = Math.round(rawAmount);
+    // Large grants need a Super Admin; RMs are limited so a single compromised RM account cannot mint unlimited paid plans.
+    const RM_MAX_DAYS = 365;
+    const RM_MAX_AMOUNT_INR = 25000;
+    if (!isSuperAdmin(ctx.user.role) && (days > RM_MAX_DAYS || totalInr > RM_MAX_AMOUNT_INR)) {
+      return NextResponse.json(
+        { ok: false, error: `RM activations are limited to ${RM_MAX_DAYS} days and ₹${RM_MAX_AMOUNT_INR}. Ask a Super Admin for larger grants.` },
+        { status: 403 }
+      );
+    }
     const gst = computeGstBreakdown(totalInr);
-    const invoiceNumber = buildInvoiceNumber();
+    const paymentReference = (typeof body.paymentReference === "string" && body.paymentReference.trim()
+      ? body.paymentReference.trim()
+      : "ROHINI-DESK-CASH-UPI"
+    ).slice(0, 120);
 
-    const [inv] = await db
-      .insert(gstInvoices)
-      .values({
-        invoiceNumber,
+    const { sub, inv, invoiceNumber } = await db.transaction(async (tx) => {
+      await tx.update(subscriptions).set({ status: "EXPIRED" }).where(eq(subscriptions.userId, target.id));
+      const [createdSub] = await tx
+        .insert(subscriptions)
+        .values({
+          userId: target.id,
+          planCode,
+          billingCycle: "OFFICE_MANUAL",
+          status: "ACTIVE",
+          activatedManuallyById: ctx.user.id,
+          paymentReference,
+          endsAt,
+        })
+        .returning();
+      const number = await nextInvoiceNumber(tx);
+      const [createdInv] = await tx
+        .insert(gstInvoices)
+        .values({
+          invoiceNumber: number,
+          userId: target.id,
+          subscriptionId: createdSub?.id ?? null,
+          subtotalInr: gst.subtotalInr,
+          gstAmountInr: gst.gstAmountInr,
+          totalInr: gst.totalInr,
+          customerGstin: gstCheck.value,
+        })
+        .returning();
+      await tx.insert(notifications).values({
         userId: target.id,
-        subscriptionId: sub?.id ?? null,
-        subtotalInr: gst.subtotalInr,
-        gstAmountInr: gst.gstAmountInr,
-        totalInr: gst.totalInr,
-        customerGstin: gstCheck.value,
-      })
-      .returning();
-
-    await db.insert(notifications).values({
-      userId: target.id,
-      kind: "SUBSCRIPTION_ACTIVE",
-      title: `${planCode} Plan Activated by Rohini Desk`,
-      body: `Active for ${days} days. Download GST Invoice ${invoiceNumber}.`,
-      href: `/api/billing/invoice/${inv?.id ?? ""}`,
+        kind: "SUBSCRIPTION_ACTIVE",
+        title: `${planCode} Plan Activated by Rohini Desk`,
+        body: `Active for ${days} days. Download invoice ${number}.`,
+        href: `/api/billing/invoice/${createdInv?.id ?? ""}`,
+      });
+      return { sub: createdSub, inv: createdInv, invoiceNumber: number };
     });
 
     await writeAuditLog(ctx.user.id, "OFFICE_MANUAL_PLAN_ACTIVATED", "subscriptions", sub?.id ?? null, {
@@ -187,6 +220,8 @@ export async function POST(req: Request) {
       planCode,
       totalInr,
       invoiceNumber,
+      days,
+      paymentReference,
     });
 
     return NextResponse.json({ ok: true, invoiceNumber, invoiceId: inv?.id, endsAt: endsAt.toISOString() });

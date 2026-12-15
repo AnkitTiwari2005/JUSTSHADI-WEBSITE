@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { safetyReports, userBlocks, users } from "@justshadi/db";
-import { getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
+import { checkRateLimit, getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
+import { forbidDelegate } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -10,6 +11,10 @@ export async function POST(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Sign in to block or report a profile." }, { status: 401 });
+
+  if (!checkRateLimit(`safety:${ctx.effectiveUserId}`, 20, 60 * 60 * 1000)) {
+    return NextResponse.json({ ok: false, error: "Too many safety actions. Please try again later." }, { status: 429 });
+  }
 
   const body = await readJsonBody<{
     action?: "block" | "report" | "block_and_report";
@@ -28,6 +33,11 @@ export async function POST(req: Request) {
   }
 
   const mode = body.action === "block" || body.action === "report" ? body.action : "block_and_report";
+  // A family delegate may REPORT abuse, but blocking changes the owner's own account state, so that stays with the owner.
+  if (mode !== "report") {
+    const denied = forbidDelegate(ctx, "Only the primary member can block a profile. You can still file a report.");
+    if (denied) return denied;
+  }
 
   if (mode === "block" || mode === "block_and_report") {
     await db
@@ -37,7 +47,13 @@ export async function POST(req: Request) {
   }
 
   if (mode === "report" || mode === "block_and_report") {
-    await db.insert(safetyReports).values({
+    // One open report per reporter+target: repeated clicks must not flood the moderation queue.
+    const [dup] = await db
+      .select({ id: safetyReports.id })
+      .from(safetyReports)
+      .where(and(eq(safetyReports.reporterId, ctx.effectiveUserId), eq(safetyReports.reportedUserId, body.targetId), eq(safetyReports.status, "OPEN")))
+      .limit(1);
+    if (!dup) await db.insert(safetyReports).values({
       reporterId: ctx.effectiveUserId,
       reportedUserId: body.targetId,
       reason: (typeof body.reason === "string" ? body.reason : "Inappropriate behaviour / mismatch details").slice(0, 80),

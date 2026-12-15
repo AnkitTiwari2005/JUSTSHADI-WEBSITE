@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq } from "drizzle-orm";
 import { savedKundlis } from "@justshadi/db";
 import { computePersonChart } from "@justshadi/kundli";
+import { isValidIsoDate } from "@justshadi/shared/utils";
 import { getSessionContext, readJsonBody } from "@/lib/auth";
+import { forbidDelegate } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -17,7 +19,8 @@ export async function GET(req: Request) {
     .select()
     .from(savedKundlis)
     .where(eq(savedKundlis.userId, ctx.effectiveUserId))
-    .orderBy(desc(savedKundlis.createdAt));
+    .orderBy(desc(savedKundlis.createdAt))
+    .limit(100);
 
   return NextResponse.json({ ok: true, items });
 }
@@ -26,6 +29,9 @@ export async function POST(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Sign in to save horoscopes to your account." }, { status: 401 });
+
+  const denied = forbidDelegate(ctx, "Only the primary member can save horoscopes.");
+  if (denied) return denied;
 
   try {
     const body = await readJsonBody<{
@@ -38,14 +44,22 @@ export async function POST(req: Request) {
       lat?: number;
       lng?: number;
       tz?: number;
-    }>(req);
+    }>(req, 8 * 1024);
     if (!body?.name || !body.dob) {
       return NextResponse.json({ ok: false, error: "Name and date of birth are required." }, { status: 422 });
     }
+    if (typeof body.name !== "string" || body.name.length > 80 || !isValidIsoDate(String(body.dob))) {
+      return NextResponse.json({ ok: false, error: "Enter a valid name and a real date of birth (YYYY-MM-DD)." }, { status: 422 });
+    }
+    if (body.time !== undefined && !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(body.time))) {
+      return NextResponse.json({ ok: false, error: "Birth time must be HH:MM (24-hour)." }, { status: 422 });
+    }
 
-    const lat = typeof body.lat === "number" && Number.isFinite(body.lat) ? body.lat : 28.6139;
-    const lng = typeof body.lng === "number" && Number.isFinite(body.lng) ? body.lng : 77.209;
-    const tz = typeof body.tz === "number" && Number.isFinite(body.tz) ? body.tz : 5.5;
+    const inRange = (v: unknown, lo: number, hi: number, fallback: number) =>
+      typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi ? v : fallback;
+    const lat = inRange(body.lat, -90, 90, 28.6139);
+    const lng = inRange(body.lng, -180, 180, 77.209);
+    const tz = inRange(body.tz, -12, 14, 5.5);
 
     const chart = computePersonChart({
       mode: "birth",
@@ -59,6 +73,10 @@ export async function POST(req: Request) {
     });
 
     const db = getDb();
+    const [saved] = await db.select({ n: count() }).from(savedKundlis).where(eq(savedKundlis.userId, ctx.effectiveUserId));
+    if (Number(saved?.n ?? 0) >= 25) {
+      return NextResponse.json({ ok: false, error: "You can keep up to 25 saved horoscopes. Delete one to add another." }, { status: 422 });
+    }
     const [inserted] = await db
       .insert(savedKundlis)
       .values({
@@ -85,10 +103,8 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ ok: true, item: inserted });
   } catch (err) {
-    return NextResponse.json(
-      { ok: false, error: err instanceof Error ? err.message : "Could not save horoscope." },
-      { status: 422 }
-    );
+    console.error("[kundli/saved] save failed:", err);
+    return NextResponse.json({ ok: false, error: "Could not save this horoscope. Please check the birth details." }, { status: 422 });
   }
 }
 
@@ -97,6 +113,8 @@ export async function DELETE(req: Request) {
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
 
+  const denied = forbidDelegate(ctx, "Only the primary member can delete saved horoscopes.");
+  if (denied) return denied;
   const { searchParams } = new URL(req.url);
   const id = searchParams.get("id");
   if (!id || !UUID_RE.test(id)) return NextResponse.json({ ok: false, error: "Invalid horoscope id." }, { status: 400 });

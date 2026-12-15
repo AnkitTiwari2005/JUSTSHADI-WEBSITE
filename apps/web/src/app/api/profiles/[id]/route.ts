@@ -2,15 +2,21 @@ import { NextResponse, after } from "next/server";
 import { and, count, eq, gte, or } from "drizzle-orm";
 import { interests, notifications, photoAccessRequests, profileViews } from "@justshadi/db";
 import { getSessionContext } from "@/lib/auth";
+import { isUuid } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 import { getMemberQuotaSummary, getSingleProfileById } from "@/lib/profile-service";
 
 export async function GET(req: Request, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
   const ctx = await getSessionContext(req);
+  // Full profiles are members-only (C-2). Guests only ever see the teaser cards from the list endpoint.
+  if (!ctx) {
+    return NextResponse.json({ ok: false, error: "Please sign in to view full profiles." }, { status: 401 });
+  }
   const viewerId = ctx?.effectiveUserId ?? null;
   const dbReady = Boolean(ctx && hasDatabase());
-  const isRealMemberId = Boolean(id && !id.startsWith("syn-") && !id.startsWith("demo-"));
+  // Must be a real UUID: a non-UUID id used to reach the interest/photo-request queries and crash Postgres (M-37).
+  const isRealMemberId = isUuid(id);
 
   const [target, quotas, intRows, pReqRows] = await Promise.all([
     getSingleProfileById(id, viewerId),
@@ -75,8 +81,9 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
             href: `/app/profile/${viewerUid}`,
           });
         }
-      } catch {
-        // Non-fatal background view telemetry
+      } catch (err) {
+        // Non-fatal, but never silent: a broken view log hides "who viewed you" regressions.
+        console.error("[profile-view] telemetry failed:", err);
       }
     });
   }

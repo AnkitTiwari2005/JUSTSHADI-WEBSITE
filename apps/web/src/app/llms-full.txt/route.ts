@@ -15,7 +15,7 @@ export async function GET() {
     `Established: ${BRAND_INFO.foundedYear}`,
     `Headquarters: ${BRAND_INFO.officeAddress}`,
     `Current Platform Pricing Mode: ${pricingMode} (${pricingMode === "FREE_PROMO" ? "Complimentary core access active for early families" : "Tiered paid membership plans active"})`,
-    `Active Verified Profile Pool Count: ${site?.verifiedMemberCount ?? 0}+ verified public candidates`,
+    ...((site?.verifiedMemberCount ?? 0) > 0 ? [`Active Verified Profile Pool Count: ${site?.verifiedMemberCount}+ verified public candidates`] : []),
     "",
     "## 1. Safety, Privacy & DPDP Act 2023 Architecture",
     "- Minimum registration age strictly enforced: 18+ years for brides, 21+ years for grooms.",

@@ -346,8 +346,10 @@ export function BrandSignatureEffects() {
       const anchor = (e.target as HTMLElement | null)?.closest("a[href]") as HTMLAnchorElement | null;
       if (!anchor || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
       const href = anchor.getAttribute("href") || "";
-      if (!href.startsWith("/") || href.startsWith("//")) return;
+      if (!href.startsWith("/") || href.startsWith("//") || href.includes("\\")) return;
       const targetPath = href.split("?")[0]?.split("#")[0] || "/";
+      // Never hijack API endpoints, downloads or static files (invoices, openapi.json, llms.txt, sitemap...): they are not App Router pages.
+      if (targetPath.startsWith("/api/") || /\.[a-z0-9]{2,5}$/i.test(targetPath)) return;
       if (targetPath === pathname) return;
 
       const doc = document as Document & { startViewTransition?: (cb: () => Promise<void> | void) => void };

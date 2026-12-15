@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { notifications, profileMedia, profiles, users } from "@justshadi/db";
 import { COMMUNITY_CANONICAL_MAP } from "@justshadi/shared";
-import { getSessionContext, isStaffRole, readJsonBody, writeAuditLog } from "@/lib/auth";
+import { getSessionContext, isBillingOrRmRole, isStaffRole, readJsonBody, writeAuditLogStrict } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -76,7 +76,14 @@ export async function POST(req: Request) {
   if (!body) return NextResponse.json({ ok: false, error: "Invalid request payload." }, { status: 400 });
   const db = getDb();
 
+  // Identity verification (the Blue-Shield trust badge) is performed by RMs / Super Admins only: a moderator reviewing photos
+  // must not be able to hand out the badge without ID evidence.
+  const canVerifyIdentity = isBillingOrRmRole(ctx.user.role);
+
   if (body.action === "approve_blue_shield" && body.userId && UUID_RE.test(body.userId)) {
+    if (!canVerifyIdentity) {
+      return NextResponse.json({ ok: false, error: "Only an RM or Super Admin can grant Blue-Shield verification." }, { status: 403 });
+    }
     const [target] = await db.select({ userId: profiles.userId }).from(profiles).where(eq(profiles.userId, body.userId)).limit(1);
     if (!target) return NextResponse.json({ ok: false, error: "Profile not found." }, { status: 404 });
 
@@ -91,12 +98,17 @@ export async function POST(req: Request) {
       body: "Your profile now displays the verified Blue-Shield badge across Search and Swipe.",
       href: `/app/profile/${body.userId}`,
     });
-    await writeAuditLog(ctx.user.id, "BLUE_SHIELD_APPROVED", "profiles", body.userId);
+    await writeAuditLogStrict(ctx.user.id, "BLUE_SHIELD_APPROVED", "profiles", body.userId);
     return NextResponse.json({ ok: true });
   }
 
   if ((body.action === "approve_media" || body.action === "reject_media") && body.mediaId && UUID_RE.test(body.mediaId)) {
     const status = body.action === "approve_media" ? "APPROVED" : "REJECTED";
+    const [existingMedia] = await db.select({ mediaType: profileMedia.mediaType }).from(profileMedia).where(eq(profileMedia.id, body.mediaId)).limit(1);
+    if (!existingMedia) return NextResponse.json({ ok: false, error: "Media item not found." }, { status: 404 });
+    if (existingMedia.mediaType === "GOVT_ID" && !canVerifyIdentity) {
+      return NextResponse.json({ ok: false, error: "Only an RM or Super Admin can review identity documents." }, { status: 403 });
+    }
     const [m] = await db
       .update(profileMedia)
       .set({ approvalStatus: status })
@@ -117,7 +129,7 @@ export async function POST(req: Request) {
         href: "/app",
       });
     }
-    await writeAuditLog(ctx.user.id, `MEDIA_${status}`, "profile_media", body.mediaId);
+    await writeAuditLogStrict(ctx.user.id, `MEDIA_${status}`, "profile_media", body.mediaId);
     return NextResponse.json({ ok: true });
   }
 
@@ -131,6 +143,17 @@ export async function POST(req: Request) {
       typeof body.citySlug === "string" && body.citySlug.trim()
         ? body.citySlug.toLowerCase().trim().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "")
         : undefined;
+    // Staff edits apply to member profiles only (never to staff accounts), and the audit row records what changed.
+    const [editTarget] = await db
+      .select({ role: users.role })
+      .from(profiles)
+      .innerJoin(users, eq(users.id, profiles.userId))
+      .where(eq(profiles.userId, body.userId))
+      .limit(1);
+    if (!editTarget) return NextResponse.json({ ok: false, error: "Profile not found." }, { status: 404 });
+    if (editTarget.role !== "MEMBER") {
+      return NextResponse.json({ ok: false, error: "Only member profiles can be edited here." }, { status: 403 });
+    }
     await db
       .update(profiles)
       .set({
@@ -142,7 +165,11 @@ export async function POST(req: Request) {
         updatedAt: new Date(),
       })
       .where(eq(profiles.userId, body.userId));
-    await writeAuditLog(ctx.user.id, "PROFILE_EDITED_BY_STAFF", "profiles", body.userId);
+    await writeAuditLogStrict(ctx.user.id, "PROFILE_EDITED_BY_STAFF", "profiles", body.userId, {
+      fields: ["communitySlug", "citySlug", "ownGotra", "educationDetail", "occupationTitle"].filter(
+        (k) => typeof (body as Record<string, unknown>)[k] === "string"
+      ),
+    });
     return NextResponse.json({ ok: true });
   }
 

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { safeRedirectPath } from "@justshadi/shared/utils";
 import { LoginClient } from "@/components/LoginClient";
 import { isStagingDemoEnabled } from "@/lib/auth";
 
@@ -14,6 +15,6 @@ export default async function LoginPage({
   searchParams: Promise<{ next?: string }>;
 }) {
   const sp = await searchParams;
-  const rawNext = typeof sp.next === "string" && sp.next.startsWith("/") && !sp.next.startsWith("//") ? sp.next : "/app";
+  const rawNext = safeRedirectPath(sp.next, "/app");
   return <LoginClient showDemoQuickSignIn={isStagingDemoEnabled()} nextPath={rawNext} />;
 }

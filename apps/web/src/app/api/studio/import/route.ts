@@ -9,8 +9,9 @@ import {
   subscriptions,
   users,
 } from "@justshadi/db";
-import { COMMUNITY_CANONICAL_MAP } from "@justshadi/shared";
-import { getSessionContext, isStaffRole, normalizeIndianMobile, readJsonBody, writeAuditLog } from "@/lib/auth";
+import { COMMUNITY_CANONICAL_MAP, LEGAL_MIN_AGE, computeAgeFromDob } from "@justshadi/shared";
+import { isValidIsoDate } from "@justshadi/shared/utils";
+import { getSessionContext, isBillingOrRmRole, normalizeIndianMobile, readJsonBody, writeAuditLogStrict } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 
 interface ImportRow {
@@ -76,7 +77,8 @@ function parseCsvRows(csvText: string): ImportRow[] {
       firstName,
       lastName,
       gender: rawGender === "groom" ? "groom" : "bride",
-      dob: /^\d{4}-\d{2}-\d{2}$/.test(cols[idx("dob")] || "") ? cols[idx("dob")]! : "1998-05-15",
+      // No more silent default DOB (it fabricated an age for members with a missing/garbled date): the row is rejected below.
+      dob: cols[idx("dob")] || "",
       mobile,
       communitySlug: cols[idx("community_slug")] || cols[idx("community")] || "agarwal",
       ownGotra: cols[idx("own_gotra")] || cols[idx("gotra")] || undefined,
@@ -94,20 +96,45 @@ function parseCsvRows(csvText: string): ImportRow[] {
 export async function POST(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
-  if (!ctx || !isStaffRole(ctx.user.role)) {
-    return NextResponse.json({ ok: false, error: "Staff RBAC required." }, { status: 403 });
+  // Creating accounts on behalf of families is an RM / Super Admin task (not for content moderators).
+  if (!ctx || !isBillingOrRmRole(ctx.user.role)) {
+    return NextResponse.json({ ok: false, error: "RM or Super Admin access required." }, { status: 403 });
   }
 
   const body = await readJsonBody<{ mode?: "single" | "csv"; csvText?: string; row?: ImportRow }>(req);
   if (!body) return NextResponse.json({ ok: false, error: "Invalid request payload." }, { status: 400 });
-  const rows: ImportRow[] = body.mode === "csv" ? parseCsvRows(body.csvText ?? "") : body.row ? [body.row] : [];
+  const str = (v: unknown, max = 120) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+  // The single-row path used to trust the raw JSON object (a missing/non-string field threw a 500 mid-import).
+  const coerceRow = (r: Partial<Record<keyof ImportRow, unknown>>): ImportRow => ({
+    firstName: str(r.firstName, 60),
+    lastName: str(r.lastName, 60) || "Member",
+    gender: r.gender === "groom" ? "groom" : "bride",
+    dob: str(r.dob, 10),
+    mobile: str(r.mobile, 20),
+    communitySlug: str(r.communitySlug, 60) || "agarwal",
+    ownGotra: str(r.ownGotra, 60) || undefined,
+    citySlug: str(r.citySlug, 60) || "new-delhi",
+    heightCm: num(r.heightCm) && num(r.heightCm)! >= 120 && num(r.heightCm)! <= 225 ? Math.round(num(r.heightCm)!) : undefined,
+    weightKg: num(r.weightKg) && num(r.weightKg)! >= 35 && num(r.weightKg)! <= 160 ? Math.round(num(r.weightKg)!) : undefined,
+    educationDetail: str(r.educationDetail) || undefined,
+    occupationTitle: str(r.occupationTitle) || undefined,
+    diet: str(r.diet, 32) || "pure_veg",
+  });
+  const rows: ImportRow[] = (
+    body.mode === "csv" ? parseCsvRows(body.csvText ?? "") : body.row && typeof body.row === "object" ? [coerceRow(body.row)] : []
+  ).filter((r) => r.firstName && r.mobile);
 
   if (rows.length === 0) {
     return NextResponse.json({ ok: false, error: "Provide valid biodata fields or a CSV with header + data rows." }, { status: 422 });
   }
 
   const db = getDb();
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://justshadi-preview.vercel.app";
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? (process.env.NODE_ENV === "production" ? "" : "http://localhost:3000");
+  if (!baseUrl) {
+    // Activation links carry a one-time secret: never build them against a guessed host.
+    return NextResponse.json({ ok: false, error: "NEXT_PUBLIC_SITE_URL is not configured; cannot create activation links." }, { status: 503 });
+  }
   const createdLinks: { firstName: string; mobile: string; memberCode: string; activationUrl: string }[] = [];
   const skipped: string[] = [];
 
@@ -115,6 +142,16 @@ export async function POST(req: Request) {
     const mobile = normalizeIndianMobile(r.mobile);
     if (!/^[6-9][0-9]{9}$/.test(mobile)) {
       skipped.push(`${r.firstName} (invalid mobile)`);
+      continue;
+    }
+    if (!isValidIsoDate(r.dob)) {
+      skipped.push(`${r.firstName} (missing or invalid date of birth)`);
+      continue;
+    }
+    const minAge = r.gender === "groom" ? LEGAL_MIN_AGE.GROOM : LEGAL_MIN_AGE.BRIDE;
+    const importAge = computeAgeFromDob(r.dob);
+    if (importAge === null || importAge < minAge) {
+      skipped.push(`${r.firstName} (below legal marriage age of ${minAge})`);
       continue;
     }
     const [dupe] = await db.select().from(users).where(eq(users.phoneE164, mobile)).limit(1);
@@ -128,67 +165,77 @@ export async function POST(req: Request) {
     const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
     const memberCode = `JS-OFF-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 
-    const [u] = await db
-      .insert(users)
-      .values({
-        memberCode,
-        phoneE164: mobile,
-        role: "MEMBER",
-        accountStatus: "ACTIVE",
-        officeCreated: true,
-        activationTokenHash: tokenHash,
-        activationExpiresAt: expiresAt,
-      })
-      .returning();
+    try {
+    await db.transaction(async (tx) => {
+      const [u] = await tx
+        .insert(users)
+        .values({
+          memberCode,
+          phoneE164: mobile,
+          role: "MEMBER",
+          accountStatus: "ACTIVE",
+          officeCreated: true,
+          activationTokenHash: tokenHash,
+          activationExpiresAt: expiresAt,
+        })
+        .returning();
 
-    if (!u) continue;
+      if (!u) throw new Error("user insert returned no row");
 
-    const rawComm = r.communitySlug.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-");
-    const comm = COMMUNITY_CANONICAL_MAP[rawComm] ?? (rawComm || "agarwal");
-    const citySlug = r.citySlug.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "new-delhi";
+      const rawComm = r.communitySlug.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-");
+      const comm = COMMUNITY_CANONICAL_MAP[rawComm] ?? (rawComm || "agarwal");
+      const citySlug = r.citySlug.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "new-delhi";
 
-    await db.insert(profiles).values({
-      userId: u.id,
-      createdFor: r.gender === "bride" ? "daughter" : "son",
-      gender: r.gender,
-      firstName: r.firstName.trim().slice(0, 60),
-      lastName: (r.lastName || "Family").trim().slice(0, 60),
-      dob: /^\d{4}-\d{2}-\d{2}$/.test(r.dob) ? r.dob : "1998-05-15",
-      religion: comm === "jain" ? "jain" : comm === "sikh" ? "sikh" : "hindu",
-      communitySlug: comm,
-      ownGotra: r.ownGotra?.trim().slice(0, 60) ?? null,
-      citySlug,
-      metroCluster: ["delhi", "new-delhi", "rohini", "gurugram", "noida", "faridabad"].includes(citySlug)
-        ? "delhi-ncr"
-        : null,
-      heightCm: r.heightCm ?? null,
-      weightKg: r.weightKg ?? null,
-      educationDetail: r.educationDetail?.trim().slice(0, 120) ?? null,
-      occupationTitle: r.occupationTitle?.trim().slice(0, 120) ?? "Verified Family Profile",
-      diet: r.diet?.trim().slice(0, 32) ?? "pure_veg",
-      officeBiodataVerified: true,
-      onboardingStage: 2,
-      profileCompletionPct: 55,
-      hideEmployerPublicly: true,
+      await tx.insert(profiles).values({
+        userId: u.id,
+        createdFor: r.gender === "bride" ? "daughter" : "son",
+        gender: r.gender,
+        firstName: r.firstName.trim().slice(0, 60),
+        lastName: (r.lastName || "Family").trim().slice(0, 60),
+        dob: r.dob,
+        religion: comm === "jain" ? "jain" : comm === "sikh" ? "sikh" : "hindu",
+        communitySlug: comm,
+        ownGotra: r.ownGotra?.trim().slice(0, 60) ?? null,
+        citySlug,
+        metroCluster: ["delhi", "new-delhi", "rohini", "gurugram", "noida", "faridabad"].includes(citySlug)
+          ? "delhi-ncr"
+          : null,
+        heightCm: r.heightCm ?? null,
+        weightKg: r.weightKg ?? null,
+        educationDetail: r.educationDetail?.trim().slice(0, 120) ?? null,
+        occupationTitle: r.occupationTitle?.trim().slice(0, 120) ?? "Verified Family Profile",
+        diet: r.diet?.trim().slice(0, 32) ?? "pure_veg",
+        officeBiodataVerified: true,
+        onboardingStage: 2,
+        profileCompletionPct: 55,
+        hideEmployerPublicly: true,
+      });
+
+      await tx.insert(partnerPreferences).values({
+        userId: u.id,
+        preferredGender: r.gender === "groom" ? "bride" : "groom",
+        ageMin: 21,
+        ageMax: 35,
+        acceptedCommunities: [comm],
+        excludeSameGotra: true,
+      });
+
+      await tx.insert(subscriptions).values({
+        userId: u.id,
+        planCode: "FREE",
+        billingCycle: "OFFICE_MANUAL",
+        status: "ACTIVE",
+        activatedManuallyById: ctx.user.id,
+        endsAt: new Date("2028-12-31T23:59:59Z"),
+      });
+
+
     });
-
-    await db.insert(partnerPreferences).values({
-      userId: u.id,
-      preferredGender: r.gender === "groom" ? "bride" : "groom",
-      ageMin: 21,
-      ageMax: 35,
-      acceptedCommunities: [comm],
-      excludeSameGotra: true,
-    });
-
-    await db.insert(subscriptions).values({
-      userId: u.id,
-      planCode: "FREE",
-      billingCycle: "OFFICE_MANUAL",
-      status: "ACTIVE",
-      activatedManuallyById: ctx.user.id,
-      endsAt: new Date("2028-12-31T23:59:59Z"),
-    });
+    } catch (err) {
+      console.error("[studio/import] row failed:", err);
+      skipped.push(`${r.firstName} (could not be created)`);
+      continue;
+    }
 
     createdLinks.push({
       firstName: r.firstName,
@@ -198,15 +245,14 @@ export async function POST(req: Request) {
     });
   }
 
-  await writeAuditLog(ctx.user.id, "OFFICE_BIODATA_IMPORT", "users", null, {
+  await writeAuditLogStrict(ctx.user.id, "OFFICE_BIODATA_IMPORT", "users", null, {
     importedCount: createdLinks.length,
     skippedCount: skipped.length,
   });
 
-  return NextResponse.json({
-    ok: true,
-    importedCount: createdLinks.length,
-    createdLinks,
-    skipped,
-  });
+  // The response carries one-time activation secrets: never cache it.
+  return NextResponse.json(
+    { ok: true, importedCount: createdLinks.length, createdLinks, skipped },
+    { headers: { "Cache-Control": "no-store" } }
+  );
 }

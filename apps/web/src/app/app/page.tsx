@@ -12,7 +12,7 @@ import type { PublicProfileCardDTO } from "@/lib/demo-profiles";
 
 interface MeResponse {
   ok: boolean;
-  user?: { id: string; role: string; mobile: string };
+  user?: { id: string; role: string; mobile: string; phoneVerified?: boolean };
   actingAsDelegate?: { primaryName: string; relationship: string } | null;
   profile?: (StagePrefillData & {
     firstName: string;
@@ -61,7 +61,6 @@ interface MeResponse {
 }
 
 const STRICT_RULES = [
-  { key: "legal_age", label: "Legal Age Gate (18+ / 21+)" },
   { key: "exclude_same_gotra", label: "Same Own Gotra Exclusion" },
   { key: "exclude_maternal_gotra", label: "Maternal Gotra Exclusion" },
   { key: "marital_status", label: "Exact Marital Status" },
@@ -79,6 +78,9 @@ export default function MemberDashboardPage() {
   const [stageModalOpen, setStageModalOpen] = useState(false);
   const [confirmDeleteKundliId, setConfirmDeleteKundliId] = useState<string | null>(null);
   const [toast, setToast] = useState("");
+  const [verifyOtpSent, setVerifyOtpSent] = useState(false);
+  const [verifyOtpCode, setVerifyOtpCode] = useState("");
+  const [verifyOtpBusy, setVerifyOtpBusy] = useState(false);
   const [strictList, setStrictList] = useState<string[]>([]);
   const [prefForm, setPrefForm] = useState({
     ageMin: 22,
@@ -118,7 +120,7 @@ export default function MemberDashboardPage() {
         });
       }
 
-      const pRes = await fetch("/api/profiles?sort=fit", { cache: "no-store" });
+      const pRes = await fetch("/api/profiles?sort=fit&limit=48", { cache: "no-store" });
       if (pRes.ok) {
         const pJson = (await pRes.json()) as { profiles?: PublicProfileCardDTO[] };
         setMatches(pJson.profiles ?? []);
@@ -188,6 +190,56 @@ export default function MemberDashboardPage() {
       loadDashboard();
     } catch {
       pushToast.error("Network error switching accounts.");
+    }
+  }
+
+  async function sendPhoneVerifyOtp() {
+    if (!me?.user?.mobile) return;
+    setVerifyOtpBusy(true);
+    try {
+      const res = await fetch("/api/auth/otp/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mobile: me.user.mobile, purpose: "verify" }),
+      });
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; message?: string; otpPreviewCode?: string };
+      if (!res.ok) {
+        pushToast.error(j.error ?? "Unable to send verification OTP.");
+        return;
+      }
+      setVerifyOtpSent(true);
+      if (j.otpPreviewCode) setVerifyOtpCode(j.otpPreviewCode);
+      pushToast.success(j.message ?? "Verification OTP sent to your mobile.");
+    } catch {
+      pushToast.error("Network error sending verification OTP.");
+    } finally {
+      setVerifyOtpBusy(false);
+    }
+  }
+
+  async function confirmPhoneVerifyOtp(e: React.FormEvent) {
+    e.preventDefault();
+    if (!me?.user?.mobile) return;
+    setVerifyOtpBusy(true);
+    try {
+      const res = await fetch("/api/auth/otp/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mobile: me.user.mobile, code: verifyOtpCode, purpose: "verify" }),
+      });
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; message?: string };
+      if (!res.ok || !j.ok) {
+        pushToast.error(j.error ?? "Invalid or expired OTP code.");
+        return;
+      }
+      pushToast.success(j.message ?? "Mobile verified! Interests, uploads & chat are unlocked.");
+      setVerifyOtpSent(false);
+      setVerifyOtpCode("");
+      await loadDashboard();
+    } catch {
+      pushToast.error("Network error verifying OTP.");
+    } finally {
+      setVerifyOtpBusy(false);
     }
   }
 
@@ -306,6 +358,47 @@ export default function MemberDashboardPage() {
             </div>
           </div>
         </div>
+
+        {me.user?.phoneVerified === false && (
+          <div className="mb-6 p-5 rounded-3xl bg-cream border border-gold/60 shadow-card flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-xs">
+            <div className="space-y-1">
+              <div className="font-bold text-maroon-deep text-sm">
+                Verify Mobile +91 {me.user.mobile} to Unlock Interests, Uploads &amp; Chat
+              </div>
+              <p className="text-ink-muted">
+                You skipped OTP during sign-up. Confirm your number once to express interest, request photos, upload Blue-Shield ID, or start family chat.
+              </p>
+            </div>
+            {!verifyOtpSent ? (
+              <button
+                type="button"
+                disabled={verifyOtpBusy}
+                onClick={sendPhoneVerifyOtp}
+                className="min-h-[42px] px-5 rounded-full bg-maroon-deep text-ivory font-bold shrink-0"
+              >
+                {verifyOtpBusy ? "Sending OTP..." : "Send Verification OTP →"}
+              </button>
+            ) : (
+              <form onSubmit={confirmPhoneVerifyOtp} className="flex flex-wrap items-center gap-2 shrink-0">
+                <input
+                  value={verifyOtpCode}
+                  onChange={(e) => setVerifyOtpCode(e.target.value)}
+                  maxLength={6}
+                  required
+                  placeholder="6-digit OTP"
+                  className="w-32 min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white font-bold tracking-widest text-sm"
+                />
+                <button
+                  type="submit"
+                  disabled={verifyOtpBusy}
+                  className="min-h-[42px] px-5 rounded-full bg-maroon-deep text-ivory font-bold"
+                >
+                  {verifyOtpBusy ? "Verifying..." : "Verify Mobile"}
+                </button>
+              </form>
+            )}
+          </div>
+        )}
 
         {toast && (
           <div className="mb-6 p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex justify-between">

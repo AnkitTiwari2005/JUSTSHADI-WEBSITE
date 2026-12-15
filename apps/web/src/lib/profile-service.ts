@@ -1,6 +1,8 @@
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { and, count, desc, eq, gte, inArray, or } from "drizzle-orm";
+import { normalizeGotra } from "@justshadi/shared/utils";
+import { parseIncomeRank } from "./income.ts";
 import {
   cmsBlogPosts,
   cmsFaqs,
@@ -67,18 +69,6 @@ function labelManglik(status: string | null | undefined): string {
   if (status === "anshik_manglik") return "Anshik Manglik";
   if (status === "non_manglik") return "Non-Manglik";
   return "Horoscope Confidential";
-}
-
-function parseIncomeRank(bracket: string | null | undefined): number | null {
-  if (!bracket) return null;
-  const b = bracket.toLowerCase().replace(/[-–_]+/g, "_");
-  if (b.includes("50") || b.includes("cr") || b.includes("1_crore") || b.includes("high")) return 9;
-  if (b.includes("30") || b.includes("25_50") || b.includes("35") || b.includes("40")) return 8;
-  if (b.includes("18") || b.includes("20") || b.includes("15_25") || b.includes("22")) return 7;
-  if (b.includes("10_15") || b.includes("12") || b.includes("15 lpa")) return 6;
-  if (b.includes("6_10") || b.includes("8") || b.includes("10 lpa")) return 5;
-  if (b.includes("3_6") || b.includes("5")) return 4;
-  return 6;
 }
 
 export function dbProfileToMatchMember(
@@ -193,16 +183,21 @@ function applyDemoOptions(
   excludeOwnGotra?: string,
   excludeMaternalGotra?: string
 ): ScoredProfileWithExtras[] {
-  const exOwn = excludeOwnGotra?.trim().toLowerCase() ?? "";
-  const exMat = excludeMaternalGotra?.trim().toLowerCase() ?? "";
+  const exOwn = normalizeGotra(excludeOwnGotra);
+  const exMat = normalizeGotra(excludeMaternalGotra);
   const filtered = list.filter((p) => {
     if (minIncomeRank && (p.raw.incomeRank ?? 0) < minIncomeRank) return false;
-    if (exOwn && p.ownGotra.trim().toLowerCase() === exOwn) return false;
-    if (exMat && p.maternalGotra.trim().toLowerCase() === exMat) return false;
+    if (exOwn && normalizeGotra(p.ownGotra) === exOwn) return false;
+    if (exMat && normalizeGotra(p.maternalGotra) === exMat) return false;
     return true;
   });
   if (!sortByIncome) return filtered;
   return [...filtered].sort((a, b) => (b.raw.incomeRank ?? 0) - (a.raw.incomeRank ?? 0));
+}
+
+/** Synthetic demo members are a dev/staging aid. In production a DB outage must show an empty/error state, never fake people. */
+function demoDataAllowed(): boolean {
+  return process.env.NODE_ENV !== "production" || process.env.ALLOW_DEMO_DATA === "true";
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -405,10 +400,10 @@ export async function getSingleProfileById(
   viewerUserId: string | null = null
 ): Promise<ScoredProfileWithExtras | null> {
   if (targetId.startsWith("syn-")) {
-    return getScoredDemoProfiles().find((p) => p.userId === targetId) ?? null;
+    return demoDataAllowed() ? (getScoredDemoProfiles().find((p) => p.userId === targetId) ?? null) : null;
   }
   if (!hasDatabase()) {
-    return getScoredDemoProfiles().find((p) => p.userId === targetId) ?? null;
+    return demoDataAllowed() ? (getScoredDemoProfiles().find((p) => p.userId === targetId) ?? null) : null;
   }
   if (!UUID_RE.test(targetId)) {
     return null;
@@ -540,7 +535,8 @@ export async function getSingleProfileById(
       shortlistedIds: new Set(shortlistRows.length ? [targetId] : []),
       candPrefRow: candPrefsRows[0] ?? null,
     });
-  } catch {
+  } catch (err) {
+    console.error("[profile-service] single-profile query failed:", err);
     return null;
   }
 }
@@ -555,6 +551,7 @@ async function fetchDirectoryProfilesCore(options?: {
   excludeMaternalGotra?: string;
 }): Promise<ScoredProfileWithExtras[]> {
   if (!hasDatabase()) {
+    if (!demoDataAllowed()) return [];
     return applyDemoOptions(
       getScoredDemoProfiles(options?.seekerGenderView),
       options?.minIncomeRank,
@@ -767,7 +764,9 @@ async function fetchDirectoryProfilesCore(options?: {
     }
 
     return cards;
-  } catch {
+  } catch (err) {
+    console.error("[profile-service] directory query failed:", err);
+    if (!demoDataAllowed()) return [];
     return applyDemoOptions(
       getScoredDemoProfiles(options?.seekerGenderView),
       options?.minIncomeRank,
@@ -905,7 +904,7 @@ const fetchSiteRuntimeDataCached = unstable_cache(
       siteSeoTitle: "JustShadi | Trusted Family-First Hindu Matrimony & Kundli",
       siteSeoDescription:
         "Delhi NCR and Pan-India verified matrimonial profiles, 36-Guna Kundli matching, Gotra exclusion & Family Mode.",
-      verifiedMemberCount: 6,
+      verifiedMemberCount: 0, // unknown without a database: never publish an invented member count
     };
 
     if (!hasDatabase()) return fallback;
@@ -936,9 +935,10 @@ const fetchSiteRuntimeDataCached = unstable_cache(
         services: services.length ? services : fallback.services,
         jobs,
         posts,
-        verifiedMemberCount: Number(profCount?.value ?? 6),
+        verifiedMemberCount: Number(profCount?.value ?? 0),
       };
-    } catch {
+    } catch (err) {
+      console.error("[site-runtime] database read failed, serving fallback content:", err);
       return fallback;
     }
   },

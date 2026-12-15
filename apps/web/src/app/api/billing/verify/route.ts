@@ -1,124 +1,89 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
-import { gstInvoices, notifications, razorpayOrders, subscriptions, timingSafeHexEqual } from "@justshadi/db";
+import { razorpayOrders, timingSafeHexEqual } from "@justshadi/db";
 import { getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
-import { buildInvoiceNumber, computeGstBreakdown, normalizeAndValidateGstin } from "@/lib/gst-invoice";
+import { fulfillMembershipOrder } from "@/lib/billing";
+
+/** Sandbox settlement is a development/preview aid: never in production, and never next to live keys. */
+function sandboxSettlementAllowed(): boolean {
+  if (process.env.RAZORPAY_KEY_SECRET) return false;
+  return process.env.NODE_ENV !== "production" || process.env.ALLOW_SANDBOX_PAYMENTS === "true";
+}
 
 export async function POST(req: Request) {
-  if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
-  const ctx = await getSessionContext(req);
-  if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  try {
+    if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
+    const ctx = await getSessionContext(req);
+    if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
 
-  const body = await readJsonBody<{
-    razorpayOrderId?: string;
-    razorpayPaymentId?: string;
-    razorpaySignature?: string;
-    customerGstin?: string;
-  }>(req);
-  if (!body?.razorpayOrderId) return NextResponse.json({ ok: false, error: "Missing order id." }, { status: 400 });
+    const body = await readJsonBody<{
+      razorpayOrderId?: unknown;
+      razorpayPaymentId?: unknown;
+      razorpaySignature?: unknown;
+    }>(req, 8 * 1024);
+    const orderId = typeof body?.razorpayOrderId === "string" ? body.razorpayOrderId : "";
+    if (!orderId || orderId.length > 80) return NextResponse.json({ ok: false, error: "Missing order id." }, { status: 400 });
 
-  const gstCheck = normalizeAndValidateGstin(body.customerGstin);
-  if (!gstCheck.valid) {
-    return NextResponse.json({ ok: false, error: "Invalid 15-character GSTIN format." }, { status: 422 });
-  }
-
-  const db = getDb();
-  const [order] = await db
-    .select()
-    .from(razorpayOrders)
-    .where(eq(razorpayOrders.razorpayOrderId, body.razorpayOrderId))
-    .limit(1);
-
-  if (!order || order.userId !== ctx.effectiveUserId) {
-    return NextResponse.json({ ok: false, error: "Order not found for your account." }, { status: 404 });
-  }
-  if (order.status === "PAID") {
-    return NextResponse.json({ ok: true, message: "Payment already verified and active." });
-  }
-
-  const secret = process.env.RAZORPAY_KEY_SECRET ?? "";
-  const isSandboxOrder = order.razorpayOrderId.startsWith("order_sandbox_");
-
-  // Block sandbox orders whenever live Razorpay secret is active
-  if (isSandboxOrder && secret) {
-    return NextResponse.json(
-      { ok: false, error: "Sandbox payment orders cannot be settled while live Razorpay keys are active." },
-      { status: 400 }
-    );
-  }
-
-  if (!isSandboxOrder) {
-    if (!secret) {
-      return NextResponse.json({ ok: false, error: "Razorpay secret not configured for live order." }, { status: 500 });
+    const db = getDb();
+    const [order] = await db.select().from(razorpayOrders).where(eq(razorpayOrders.razorpayOrderId, orderId)).limit(1);
+    if (!order || order.userId !== ctx.effectiveUserId || order.kind !== "MEMBERSHIP") {
+      return NextResponse.json({ ok: false, error: "Order not found for your account." }, { status: 404 });
     }
-    const payId = body.razorpayPaymentId ?? "";
-    const sig = body.razorpaySignature ?? "";
-    const expected = crypto.createHmac("sha256", secret).update(`${order.razorpayOrderId}|${payId}`).digest("hex");
-    if (!timingSafeHexEqual(expected, sig)) {
-      return NextResponse.json({ ok: false, error: "Razorpay signature verification failed." }, { status: 400 });
+
+    const secret = process.env.RAZORPAY_KEY_SECRET ?? "";
+    const isSandboxOrder = order.razorpayOrderId.startsWith("order_sandbox_");
+    let paymentId: string;
+
+    if (isSandboxOrder) {
+      if (!sandboxSettlementAllowed()) {
+        return NextResponse.json({ ok: false, error: "Sandbox payment orders cannot be settled in this environment." }, { status: 400 });
+      }
+      paymentId = `pay_sandbox_${crypto.randomBytes(6).toString("hex")}`;
+    } else {
+      if (!secret) {
+        return NextResponse.json({ ok: false, error: "Payments are not configured." }, { status: 503 });
+      }
+      paymentId = typeof body?.razorpayPaymentId === "string" ? body.razorpayPaymentId : "";
+      const sig = typeof body?.razorpaySignature === "string" ? body.razorpaySignature : "";
+      const expected = crypto.createHmac("sha256", secret).update(`${order.razorpayOrderId}|${paymentId}`).digest("hex");
+      if (!paymentId || !timingSafeHexEqual(expected, sig)) {
+        return NextResponse.json({ ok: false, error: "Razorpay signature verification failed." }, { status: 400 });
+      }
     }
+
+    const result = await fulfillMembershipOrder(db, {
+      razorpayOrderId: order.razorpayOrderId,
+      paymentId,
+      requiredUserId: ctx.effectiveUserId,
+      actorUserId: ctx.user.id,
+      source: "verify",
+    });
+
+    if (result.status === "not_found" || result.status === "wrong_kind") {
+      return NextResponse.json({ ok: false, error: "This order can no longer be activated." }, { status: 409 });
+    }
+
+    if (result.status === "fulfilled") {
+      await writeAuditLog(ctx.user.id, "RAZORPAY_PAYMENT_VERIFIED", "subscriptions", null, {
+        planCode: result.planCode,
+        invoiceNumber: result.invoiceNumber,
+        sandbox: isSandboxOrder,
+      });
+    }
+
+    return NextResponse.json({
+      ok: true,
+      message: result.status === "already_fulfilled" ? "Payment already verified and active." : undefined,
+      planCode: result.planCode,
+      invoiceId: result.invoiceId ?? undefined,
+      invoiceNumber: result.invoiceNumber ?? undefined,
+      endsAt: result.endsAt?.toISOString(),
+    });
+  } catch (err) {
+    console.error("[billing/verify] failed", err instanceof Error ? err.message : err);
+    // Nothing was committed (single transaction), so the customer can safely retry.
+    return NextResponse.json({ ok: false, error: "We could not finalise your payment right now. Please retry — you will not be charged twice." }, { status: 500 });
   }
-
-  const finalPaymentId = body.razorpayPaymentId || `pay_sandbox_${Date.now().toString(36)}`;
-  await db
-    .update(razorpayOrders)
-    .set({ razorpayPaymentId: finalPaymentId, status: "PAID" })
-    .where(eq(razorpayOrders.id, order.id));
-
-  const durationDays = order.billingCycle === "ANNUAL" ? 365 : 30;
-  const endsAt = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000);
-
-  await db.update(subscriptions).set({ status: "EXPIRED" }).where(eq(subscriptions.userId, ctx.effectiveUserId));
-  const [sub] = await db
-    .insert(subscriptions)
-    .values({
-      userId: ctx.effectiveUserId,
-      planCode: order.planCode,
-      billingCycle: order.billingCycle,
-      status: "ACTIVE",
-      paymentReference: finalPaymentId,
-      endsAt,
-    })
-    .returning();
-
-  const totalInr = Math.round(order.amountPaise / 100);
-  const gst = computeGstBreakdown(totalInr);
-  const invoiceNumber = buildInvoiceNumber();
-
-  const [inv] = await db
-    .insert(gstInvoices)
-    .values({
-      invoiceNumber,
-      userId: ctx.effectiveUserId,
-      subscriptionId: sub?.id ?? null,
-      subtotalInr: gst.subtotalInr,
-      gstAmountInr: gst.gstAmountInr,
-      totalInr: gst.totalInr,
-      customerGstin: gstCheck.value,
-    })
-    .returning();
-
-  await db.insert(notifications).values({
-    userId: ctx.effectiveUserId,
-    kind: "SUBSCRIPTION_ACTIVE",
-    title: `${order.planCode} Membership Activated`,
-    body: `GST Invoice ${invoiceNumber} issued cleanly (${order.billingCycle}).`,
-    href: `/api/billing/invoice/${inv?.id ?? ""}`,
-  });
-
-  await writeAuditLog(ctx.user.id, "RAZORPAY_PAYMENT_VERIFIED", "subscriptions", sub?.id ?? null, {
-    planCode: order.planCode,
-    invoiceNumber,
-    sandbox: isSandboxOrder,
-  });
-
-  return NextResponse.json({
-    ok: true,
-    planCode: order.planCode,
-    invoiceId: inv?.id,
-    invoiceNumber,
-    endsAt: endsAt.toISOString(),
-  });
 }

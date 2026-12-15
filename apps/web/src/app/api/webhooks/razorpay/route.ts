@@ -1,76 +1,104 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
-import { gstInvoices, razorpayOrders, subscriptions, timingSafeHexEqual } from "@justshadi/db";
+import { and, eq } from "drizzle-orm";
+import { razorpayOrders, subscriptions, timingSafeHexEqual, webhookEvents } from "@justshadi/db";
 import { writeAuditLog } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
-import { buildInvoiceNumber, computeGstBreakdown } from "@/lib/gst-invoice";
+import { fulfillMembershipOrder, settleConsultationToken } from "@/lib/billing";
+
+interface PaymentEntity {
+  id?: string;
+  order_id?: string;
+  amount?: number;
+  currency?: string;
+  status?: string;
+}
+interface RazorpayEvent {
+  event?: string;
+  payload?: {
+    payment?: { entity?: PaymentEntity };
+    order?: { entity?: { id?: string } };
+    refund?: { entity?: { payment_id?: string } };
+  };
+}
 
 export async function POST(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false }, { status: 503 });
 
   const rawBody = await req.text();
+  if (rawBody.length > 512 * 1024) return NextResponse.json({ ok: false, error: "Payload too large." }, { status: 413 });
   const signature = req.headers.get("x-razorpay-signature") ?? "";
   const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET ?? "";
 
   if (!webhookSecret) {
-    return NextResponse.json({ ok: false, error: "Webhook secret missing." }, { status: 400 });
+    console.error("[razorpay webhook] RAZORPAY_WEBHOOK_SECRET is not configured");
+    return NextResponse.json({ ok: false, error: "Webhook secret missing." }, { status: 503 });
   }
   const expected = crypto.createHmac("sha256", webhookSecret).update(rawBody).digest("hex");
   if (!timingSafeHexEqual(expected, signature)) {
     return NextResponse.json({ ok: false, error: "Invalid signature." }, { status: 401 });
   }
 
-  let event: {
-    event?: string;
-    payload?: { payment?: { entity?: { id?: string; order_id?: string } } };
-  };
+  let event: RazorpayEvent;
   try {
-    event = JSON.parse(rawBody) as typeof event;
+    event = JSON.parse(rawBody) as RazorpayEvent;
   } catch {
     return NextResponse.json({ ok: false, error: "Invalid webhook JSON." }, { status: 400 });
   }
 
-  if (event.event === "payment.captured") {
-    const orderId = event.payload?.payment?.entity?.order_id;
-    const paymentId = event.payload?.payment?.entity?.id;
-    if (orderId) {
-      const db = getDb();
+  const eventType = typeof event.event === "string" ? event.event.slice(0, 60) : "unknown";
+  const eventId = (req.headers.get("x-razorpay-event-id") ?? "").slice(0, 120) || `body:${crypto.createHash("sha256").update(rawBody).digest("hex")}`;
+  const db = getDb();
+
+  try {
+    // Razorpay delivers at-least-once; skip events we have already fully processed.
+    const [seen] = await db.select({ id: webhookEvents.eventId }).from(webhookEvents).where(eq(webhookEvents.eventId, eventId)).limit(1);
+    if (seen) return NextResponse.json({ ok: true, duplicate: true });
+
+    const payment = event.payload?.payment?.entity;
+    const orderId = payment?.order_id ?? event.payload?.order?.entity?.id;
+
+    if ((eventType === "payment.captured" || eventType === "order.paid") && orderId && payment?.id) {
       const [order] = await db.select().from(razorpayOrders).where(eq(razorpayOrders.razorpayOrderId, orderId)).limit(1);
-      if (order && order.status !== "PAID" && order.userId) {
-        await db
-          .update(razorpayOrders)
-          .set({ status: "PAID", razorpayPaymentId: paymentId ?? null })
-          .where(eq(razorpayOrders.id, order.id));
-
-        await db.update(subscriptions).set({ status: "EXPIRED" }).where(eq(subscriptions.userId, order.userId));
-
-        const durationDays = order.billingCycle === "ANNUAL" ? 365 : 30;
-        const [sub] = await db
-          .insert(subscriptions)
-          .values({
-            userId: order.userId,
-            planCode: order.planCode,
-            billingCycle: order.billingCycle,
-            status: "ACTIVE",
-            paymentReference: paymentId ?? orderId,
-            endsAt: new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000),
-          })
-          .returning();
-
-        const gst = computeGstBreakdown(Math.round(order.amountPaise / 100));
-        await db.insert(gstInvoices).values({
-          invoiceNumber: buildInvoiceNumber(),
-          userId: order.userId,
-          subscriptionId: sub?.id ?? null,
-          subtotalInr: gst.subtotalInr,
-          gstAmountInr: gst.gstAmountInr,
-          totalInr: gst.totalInr,
+      if (order) {
+        // Never trust the order alone: the captured amount/currency must match what we asked Razorpay to charge.
+        const amountMatches = typeof payment.amount === "number" && payment.amount === order.amountPaise && (payment.currency ?? "INR") === "INR";
+        if (!amountMatches) {
+          await writeAuditLog(order.userId, "RAZORPAY_WEBHOOK_AMOUNT_MISMATCH", "razorpay_orders", order.id, {
+            expected: order.amountPaise,
+            got: payment.amount ?? null,
+          });
+        } else if (order.kind === "CONSULTATION_TOKEN") {
+          const r = await settleConsultationToken(db, { razorpayOrderId: orderId, paymentId: payment.id });
+          if (r.status === "settled") await writeAuditLog(order.userId, "RAZORPAY_WEBHOOK_TOKEN_PAID", "razorpay_orders", order.id, { bookingRef: r.bookingRef });
+        } else {
+          const r = await fulfillMembershipOrder(db, { razorpayOrderId: orderId, paymentId: payment.id, source: "webhook" });
+          if (r.status === "fulfilled") await writeAuditLog(order.userId, "RAZORPAY_WEBHOOK_CAPTURED", "razorpay_orders", order.id, { planCode: r.planCode, invoiceNumber: r.invoiceNumber });
+        }
+      }
+    } else if ((eventType === "refund.processed" || eventType === "refund.created") && event.payload?.refund?.entity?.payment_id) {
+      const refundedPaymentId = event.payload.refund.entity.payment_id;
+      const [order] = await db.select().from(razorpayOrders).where(eq(razorpayOrders.razorpayPaymentId, refundedPaymentId)).limit(1);
+      if (order && eventType === "refund.processed") {
+        await db.transaction(async (tx) => {
+          await tx.update(razorpayOrders).set({ status: "REFUNDED" }).where(eq(razorpayOrders.id, order.id));
+          if (order.kind === "MEMBERSHIP" && order.userId) {
+            // Revoke the entitlement that this payment bought.
+            await tx
+              .update(subscriptions)
+              .set({ status: "EXPIRED" })
+              .where(and(eq(subscriptions.userId, order.userId), eq(subscriptions.paymentReference, refundedPaymentId)));
+          }
         });
-        await writeAuditLog(order.userId, "RAZORPAY_WEBHOOK_CAPTURED", "subscriptions", sub?.id ?? null);
+        await writeAuditLog(order.userId, "RAZORPAY_REFUND_PROCESSED", "razorpay_orders", order.id, { paymentId: refundedPaymentId });
       }
     }
-  }
 
-  return NextResponse.json({ ok: true });
+    await db.insert(webhookEvents).values({ eventId, eventType }).onConflictDoNothing();
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error("[razorpay webhook] processing failed", eventType, err instanceof Error ? err.message : err);
+    // 500 makes Razorpay retry; nothing partial was committed because fulfilment is a single transaction.
+    return NextResponse.json({ ok: false, error: "Processing failed." }, { status: 500 });
+  }
 }

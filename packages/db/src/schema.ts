@@ -13,6 +13,7 @@ import {
   uniqueIndex,
   index,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 export const userRoleEnum = pgEnum("user_role", [
   "MEMBER",
@@ -65,6 +66,11 @@ export const users = pgTable(
     officeCreated: boolean("office_created").default(false).notNull(),
     activationTokenHash: varchar("activation_token_hash", { length: 128 }),
     activationExpiresAt: timestamp("activation_expires_at", { withTimezone: true }),
+    /** Set only after the owner proves control of the mobile number via OTP. */
+    phoneVerifiedAt: timestamp("phone_verified_at", { withTimezone: true }),
+    /** Per-account brute-force protection that works across serverless instances. */
+    failedLoginAttempts: integer("failed_login_attempts").default(0).notNull(),
+    lockedUntil: timestamp("locked_until", { withTimezone: true }),
     lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
@@ -524,6 +530,11 @@ export const razorpayOrders = pgTable("razorpay_orders", {
   userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
   planCode: varchar("plan_code", { length: 24 }).notNull(),
   billingCycle: varchar("billing_cycle", { length: 16 }).notNull(),
+  /** MEMBERSHIP orders create subscriptions + GST invoices; CONSULTATION_TOKEN orders must never do so. */
+  kind: varchar("kind", { length: 24 }).default("MEMBERSHIP").notNull(),
+  bookingRef: varchar("booking_ref", { length: 24 }),
+  /** Buyer GSTIN captured at checkout so webhook-fulfilled invoices carry it too. */
+  customerGstin: varchar("customer_gstin", { length: 24 }),
   razorpayOrderId: varchar("razorpay_order_id", { length: 80 }).notNull().unique(),
   razorpayPaymentId: varchar("razorpay_payment_id", { length: 80 }).unique(),
   amountPaise: integer("amount_paise").notNull(),
@@ -697,4 +708,51 @@ export const notifications = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("idx_notif_user_time").on(t.userId, t.createdAt)]
+);
+
+/** Razorpay delivers webhooks at-least-once; this table makes processing idempotent by event id. */
+export const webhookEvents = pgTable("webhook_events", {
+  eventId: varchar("event_id", { length: 120 }).primaryKey(),
+  provider: varchar("provider", { length: 24 }).default("razorpay").notNull(),
+  eventType: varchar("event_type", { length: 60 }),
+  receivedAt: timestamp("received_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+/** Gapless, per-financial-year invoice sequence (GST rules require sequential numbering). */
+export const invoiceCounters = pgTable("invoice_counters", {
+  fiscalYear: varchar("fiscal_year", { length: 9 }).primaryKey(),
+  lastNumber: integer("last_number").default(0).notNull(),
+});
+
+/** Pandit-Ji consultation bookings. The partial unique index gives race-free, one-booking-per-slot capacity. */
+export const consultationBookings = pgTable(
+  "consultation_bookings",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    bookingRef: varchar("booking_ref", { length: 24 }).notNull().unique(),
+    slotDate: date("slot_date", { mode: "string" }).notNull(),
+    slotTime: varchar("slot_time", { length: 16 }).notNull(),
+    channel: varchar("channel", { length: 24 }).notNull(),
+    topic: varchar("topic", { length: 80 }).notNull(),
+    name: varchar("name", { length: 100 }).notNull(),
+    mobile: varchar("mobile", { length: 20 }).notNull(),
+    email: varchar("email", { length: 160 }),
+    city: varchar("city", { length: 80 }),
+    notes: text("notes"),
+    kundliSummary: text("kundli_summary"),
+    wantsPriorityToken: boolean("wants_priority_token").default(false).notNull(),
+    /** NONE | PENDING | PAID — only PAID after the Razorpay signature/webhook is verified. */
+    priorityStatus: varchar("priority_status", { length: 12 }).default("NONE").notNull(),
+    /** RESERVED | CANCELLED | COMPLETED */
+    status: varchar("status", { length: 12 }).default("RESERVED").notNull(),
+    razorpayOrderId: varchar("razorpay_order_id", { length: 80 }),
+    leadId: uuid("lead_id").references(() => crmLeads.id, { onDelete: "set null" }),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    consentAcceptedAt: timestamp("consent_accepted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("uq_consult_active_slot").on(t.slotDate, t.slotTime).where(sql`${t.status} <> 'CANCELLED'`),
+    index("idx_consult_date").on(t.slotDate),
+  ]
 );

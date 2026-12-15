@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { profiles } from "@justshadi/db";
 import { getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
+import { forbidDelegate } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 
 export async function POST(req: Request) {
@@ -11,7 +12,10 @@ export async function POST(req: Request) {
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Sign in to save Match DNA to your profile." }, { status: 401 });
 
-  const body = await readJsonBody<{ vector?: unknown[] }>(req);
+  const denied = forbidDelegate(ctx, "Only the primary member can change Match DNA.");
+  if (denied) return denied;
+
+  const body = await readJsonBody<{ vector?: unknown[] }>(req, 2 * 1024);
   if (!body || !Array.isArray(body.vector) || body.vector.length !== 6) {
     return NextResponse.json({ ok: false, error: "Match DNA requires all 6 compatibility pillars." }, { status: 422 });
   }

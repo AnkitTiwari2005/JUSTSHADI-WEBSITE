@@ -1,7 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { getSessionContext } from "@/lib/auth";
-import { getDirectoryProfiles } from "@/lib/profile-service";
+import { compactHomeProfile, getDirectoryProfiles } from "@/lib/profile-service";
 import { SwipeDeck } from "@/components/SwipeDeck";
 import { PortalNav } from "@/components/PortalNav";
 
@@ -14,11 +14,12 @@ export const metadata = {
 
 export default async function SwipePage() {
   const ctx = await getSessionContext();
-  const profiles = await getDirectoryProfiles({
+  const rawProfiles = await getDirectoryProfiles({
     viewerUserId: ctx?.effectiveUserId ?? null,
     seekerGenderView: "groom",
     excludeSwiped: Boolean(ctx),
   });
+  const profiles = ctx ? rawProfiles : rawProfiles.slice(0, 12).map(compactHomeProfile);
 
   return (
     <div className="py-10 sm:py-14 bg-ivory min-h-[80vh]">

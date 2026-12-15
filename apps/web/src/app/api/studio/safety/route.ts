@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { mediaBlobs, profileMedia, profiles, safetyReports, sessions, users } from "@justshadi/db";
-import { getSessionContext, isStaffRole, isSuperAdmin, readJsonBody, writeAuditLog } from "@/lib/auth";
+import { canActOnRole, getSessionContext, isStaffRole, isSuperAdmin, readJsonBody, writeAuditLogStrict } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const json = (body: Record<string, unknown>, status = 200) => NextResponse.json(body, { status });
 
 export async function GET(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, reports: [], deletionRequests: [] });
@@ -39,7 +40,7 @@ export async function POST(req: Request) {
       .update(safetyReports)
       .set({ status: "RESOLVED", resolvedById: ctx.user.id, resolvedAt: new Date() })
       .where(eq(safetyReports.id, body.reportId));
-    await writeAuditLog(ctx.user.id, "SAFETY_REPORT_RESOLVED", "safety_reports", body.reportId);
+    await writeAuditLogStrict(ctx.user.id, "SAFETY_REPORT_RESOLVED", "safety_reports", body.reportId);
     return NextResponse.json({ ok: true });
   }
 
@@ -47,42 +48,64 @@ export async function POST(req: Request) {
     if (body.targetUserId === ctx.user.id) {
       return NextResponse.json({ ok: false, error: "Cannot suspend your own active session." }, { status: 400 });
     }
-    const [target] = await db.select({ id: users.id }).from(users).where(eq(users.id, body.targetUserId)).limit(1);
-    if (!target) return NextResponse.json({ ok: false, error: "User not found." }, { status: 404 });
-
-    await db
-      .update(users)
-      .set({ accountStatus: "SUSPENDED", updatedAt: new Date() })
-      .where(eq(users.id, body.targetUserId));
-    await db.update(profiles).set({ isPaused: true }).where(eq(profiles.userId, body.targetUserId));
-    await db.update(sessions).set({ revokedAt: new Date() }).where(eq(sessions.userId, body.targetUserId));
-    if (body.reportId && UUID_RE.test(body.reportId)) {
-      await db
-        .update(safetyReports)
-        .set({ status: "SUSPENDED", resolvedById: ctx.user.id, resolvedAt: new Date() })
-        .where(eq(safetyReports.id, body.reportId));
+    const [target] = await db.select({ id: users.id, role: users.role }).from(users).where(eq(users.id, body.targetUserId)).limit(1);
+    if (!target) return json({ ok: false, error: "User not found." }, 404);
+    // Staff hierarchy (H-13): a moderator can never suspend an RM or Super Admin, and nobody acts on their peers.
+    if (!canActOnRole(ctx.user.role, target.role)) {
+      return json({ ok: false, error: "You cannot take action on an account of equal or higher staff rank." }, 403);
     }
-    await writeAuditLog(ctx.user.id, "ACCOUNT_SUSPENDED", "users", body.targetUserId);
-    return NextResponse.json({ ok: true });
+
+    const targetId = body.targetUserId;
+    const reportId = body.reportId && UUID_RE.test(body.reportId) ? body.reportId : null;
+    // Suspension + session revocation + audit commit together: a half-applied suspension leaves a live session.
+    await db.transaction(async (tx) => {
+      await tx.update(users).set({ accountStatus: "SUSPENDED", updatedAt: new Date() }).where(eq(users.id, targetId));
+      await tx.update(profiles).set({ isPaused: true }).where(eq(profiles.userId, targetId));
+      await tx.update(sessions).set({ revokedAt: new Date() }).where(eq(sessions.userId, targetId));
+      if (reportId) {
+        await tx
+          .update(safetyReports)
+          .set({ status: "SUSPENDED", resolvedById: ctx.user.id, resolvedAt: new Date() })
+          .where(eq(safetyReports.id, reportId));
+      }
+    });
+    await writeAuditLogStrict(ctx.user.id, "ACCOUNT_SUSPENDED", "users", targetId, { reportId });
+    return json({ ok: true });
   }
 
   if (body.action === "purge_deleted_user" && body.targetUserId && UUID_RE.test(body.targetUserId)) {
     if (!isSuperAdmin(ctx.user.role)) {
       return NextResponse.json({ ok: false, error: "Only Super Admin may execute hard DPDP erasure." }, { status: 403 });
     }
-    const [target] = await db.select({ id: users.id }).from(users).where(eq(users.id, body.targetUserId)).limit(1);
-    if (!target) return NextResponse.json({ ok: false, error: "User not found." }, { status: 404 });
-
-    const mediaRows = await db.select().from(profileMedia).where(eq(profileMedia.userId, body.targetUserId));
-    for (const m of mediaRows) {
-      await db.delete(mediaBlobs).where(eq(mediaBlobs.mediaKey, m.storageKeyOriginal));
-      if (m.storageKeyWatermarked && m.storageKeyWatermarked !== m.storageKeyOriginal) {
-        await db.delete(mediaBlobs).where(eq(mediaBlobs.mediaKey, m.storageKeyWatermarked));
-      }
+    const [target] = await db
+      .select({ id: users.id, role: users.role, accountStatus: users.accountStatus })
+      .from(users)
+      .where(eq(users.id, body.targetUserId))
+      .limit(1);
+    if (!target) return json({ ok: false, error: "User not found." }, 404);
+    // Hard erasure is irreversible: only an account that the member themselves asked to delete may be purged,
+    // and never a staff account (a super admin could otherwise be erased by a single mis-click or a stolen session).
+    if (target.accountStatus !== "DELETION_PENDING") {
+      return json({ ok: false, error: "Only accounts with a pending deletion request can be purged." }, 409);
     }
-    await db.delete(users).where(eq(users.id, body.targetUserId));
-    await writeAuditLog(ctx.user.id, "DPDP_ERASURE_EXECUTED", "users", body.targetUserId);
-    return NextResponse.json({ ok: true });
+    if (target.role !== "MEMBER" && target.role !== "PARENT_DELEGATE") {
+      return json({ ok: false, error: "Staff accounts cannot be purged from here." }, 403);
+    }
+
+    const targetId = body.targetUserId;
+    // Audit FIRST (strict): if the trail cannot be written, the erasure does not happen.
+    await writeAuditLogStrict(ctx.user.id, "DPDP_ERASURE_EXECUTED", "users", targetId, { memberRole: target.role });
+    await db.transaction(async (tx) => {
+      const mediaRows = await tx.select().from(profileMedia).where(eq(profileMedia.userId, targetId));
+      for (const m of mediaRows) {
+        await tx.delete(mediaBlobs).where(eq(mediaBlobs.mediaKey, m.storageKeyOriginal));
+        if (m.storageKeyWatermarked && m.storageKeyWatermarked !== m.storageKeyOriginal) {
+          await tx.delete(mediaBlobs).where(eq(mediaBlobs.mediaKey, m.storageKeyWatermarked));
+        }
+      }
+      await tx.delete(users).where(eq(users.id, targetId));
+    });
+    return json({ ok: true });
   }
 
   return NextResponse.json({ ok: false, error: "Invalid safety action." }, { status: 400 });

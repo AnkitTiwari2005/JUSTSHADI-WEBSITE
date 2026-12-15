@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { and, count, eq, gte, or } from "drizzle-orm";
 import { interests, notifications, photoAccessRequests, profileViews } from "@justshadi/db";
 import { getSessionContext } from "@/lib/auth";
+import { isUuid } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 import { getMemberQuotaSummary, getSingleProfileById } from "@/lib/profile-service";
 import { ProfileDetailClient } from "@/components/ProfileDetailClient";
@@ -16,7 +17,8 @@ export default async function FullProfilePage({ params }: { params: Promise<{ id
 
   // Query single target profile directly + member states in parallel (never scans entire directory)
   const dbReady = Boolean(ctx && hasDatabase());
-  const isRealMemberId = Boolean(id && !id.startsWith("syn-") && !id.startsWith("demo-"));
+  // Must be a real UUID: a non-UUID id used to reach the interest/photo-request queries and crash Postgres (M-37).
+  const isRealMemberId = isUuid(id);
 
   const [target, quotas, intRows, pReqRows] = await Promise.all([
     getSingleProfileById(id, viewerId),
@@ -78,8 +80,8 @@ export default async function FullProfilePage({ params }: { params: Promise<{ id
             href: `/app/profile/${viewerUid}`,
           });
         }
-      } catch {
-        // Non-fatal post-response view logging
+      } catch (err) {
+        console.error("[profile-view] telemetry failed:", err);
       }
     });
   }

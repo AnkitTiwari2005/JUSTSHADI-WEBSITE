@@ -183,3 +183,23 @@ test("evaluateMatch distinguishes opposite Match DNA vectors and enforces bidire
   assert.equal(rBi.eligible, true);
   assert.equal(blockedBi.eligible, false);
 });
+
+test("same-gotra exclusion honours spelling variants and dashboard strict keys; age preference affects score", () => {
+  const seeker: MatchMemberProfile = { ...baseSeeker, ownGotra: "Kashyap" };
+  const cand: MatchMemberProfile = { ...baseSeeker, userId: "c1", gender: "bride", age: 26, ownGotra: "Kashyapa Gotra", maternalGotra: "Mittal", heightCm: 163, weightKg: 55 };
+  const viaStrictKey = evaluateMatch(
+    seeker,
+    { ...basePrefs, excludeSameGotra: false, strictDealbreakers: ["exclude_same_gotra"] },
+    cand
+  );
+  assert.equal(viaStrictKey.eligible, false);
+  assert.ok(viaStrictKey.disqualificationReasons.some((r) => /gotra/i.test(r)));
+
+  const loose = { ...basePrefs, strictDealbreakers: [] as string[], excludeSameGotra: false, excludeMaternalGotra: false };
+  const ok = evaluateMatch(seeker, loose, { ...cand, ownGotra: "Goyal" });
+  assert.equal(ok.eligible, true);
+
+  const inRange = evaluateMatch(seeker, loose, { ...cand, ownGotra: "Goyal", age: 27 });
+  const outRange = evaluateMatch(seeker, loose, { ...cand, ownGotra: "Goyal", age: 41 });
+  assert.ok(inRange.overallScore > outRange.overallScore, "age outside the preferred range must lower the score even if not strict");
+});

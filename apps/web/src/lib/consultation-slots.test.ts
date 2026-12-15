@@ -55,6 +55,7 @@ test("ConsultationBookSchema validates mobile, defaults free callback, and accep
     channel: "whatsapp_video",
     topic: "36-Guna Kundli & Ashtakoot",
     attachedKundliSummary: "Rohan Sharma × Ananya Verma (27/36 Guna)",
+    consent: true,
   });
   assert.equal(okRes.success, true);
   if (okRes.success) {
@@ -70,6 +71,24 @@ test("ConsultationBookSchema validates mobile, defaults free callback, and accep
     topic: "Kundli",
   });
   assert.equal(badRes.success, false);
+});
+
+test("ConsultationBookSchema rejects free-text slots/topics and missing consent", () => {
+  const base = {
+    name: "Rajesh Sharma",
+    mobile: "9811012345",
+    slotDate: "2026-12-16",
+    slotTime: "11:00 AM",
+    topic: "36-Guna Kundli & Ashtakoot",
+    consent: true as const,
+  };
+  assert.equal(ConsultationBookSchema.safeParse(base).success, true);
+  assert.equal(ConsultationBookSchema.safeParse({ ...base, slotTime: "11:07 AM" }).success, false);
+  assert.equal(ConsultationBookSchema.safeParse({ ...base, topic: "anything at all" }).success, false);
+  assert.equal(ConsultationBookSchema.safeParse({ ...base, consent: false }).success, false);
+  const { consent: _omit, ...noConsent } = base;
+  assert.equal(ConsultationBookSchema.safeParse(noConsent).success, false);
+  assert.equal(ConsultationBookSchema.safeParse({ ...base, mobile: "5811012345" }).success, false);
 });
 
 test("isValidIstBookingDate rejects past dates and dates past 14-day window", () => {

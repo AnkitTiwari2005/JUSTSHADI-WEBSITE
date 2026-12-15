@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
-import { profiles, shortlists } from "@justshadi/db";
-import { getSessionContext, readJsonBody } from "@/lib/auth";
+import { profiles, shortlists, users } from "@justshadi/db";
+import { checkRateLimit, getSessionContext, readJsonBody } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -17,26 +17,31 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Delegate does not have shortlist permission." }, { status: 403 });
   }
 
-  const body = await readJsonBody<{ targetId?: string }>(req);
+  if (!checkRateLimit(`shortlist:${ctx.effectiveUserId}`, 200, 60 * 60 * 1000)) {
+    return NextResponse.json({ ok: false, error: "Too many shortlist actions. Please slow down." }, { status: 429 });
+  }
+  const body = await readJsonBody<{ targetId?: string }>(req, 2 * 1024);
   if (!body?.targetId || !UUID_RE.test(body.targetId) || body.targetId === ctx.effectiveUserId) {
     return NextResponse.json({ ok: false, error: "Valid targetId required." }, { status: 400 });
   }
 
   const db = getDb();
-  const [targetProf] = await db.select({ userId: profiles.userId }).from(profiles).where(eq(profiles.userId, body.targetId)).limit(1);
+  const [targetProf] = await db
+    .select({ userId: profiles.userId })
+    .from(profiles)
+    .innerJoin(users, eq(users.id, profiles.userId))
+    .where(and(eq(profiles.userId, body.targetId), eq(profiles.isPaused, false), eq(users.accountStatus, "ACTIVE"), eq(users.role, "MEMBER")))
+    .limit(1);
   if (!targetProf) return NextResponse.json({ ok: false, error: "Target profile not found." }, { status: 404 });
 
-  const [existing] = await db
-    .select()
-    .from(shortlists)
+  // Atomic toggle: delete-if-present, otherwise insert-if-absent. (The old select-then-write could double-insert or
+  // report the wrong state when two taps raced.)
+  const removed = await db
+    .delete(shortlists)
     .where(and(eq(shortlists.userId, ctx.effectiveUserId), eq(shortlists.targetId, body.targetId)))
-    .limit(1);
+    .returning({ id: shortlists.id });
+  if (removed.length > 0) return NextResponse.json({ ok: true, shortlisted: false });
 
-  if (existing) {
-    await db.delete(shortlists).where(eq(shortlists.id, existing.id));
-    return NextResponse.json({ ok: true, shortlisted: false });
-  }
-
-  await db.insert(shortlists).values({ userId: ctx.effectiveUserId, targetId: body.targetId });
+  await db.insert(shortlists).values({ userId: ctx.effectiveUserId, targetId: body.targetId }).onConflictDoNothing();
   return NextResponse.json({ ok: true, shortlisted: true });
 }

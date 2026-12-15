@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { gstInvoices, profiles, subscriptions, users } from "@justshadi/db";
-import { getSessionContext, isStaffRole } from "@/lib/auth";
+import { getSessionContext, isBillingOrRmRole } from "@/lib/auth";
+import { isUuid } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 import { renderGstInvoiceHtml } from "@/lib/gst-invoice";
 
@@ -11,11 +12,12 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
   if (!ctx) return new NextResponse("Unauthorized", { status: 401 });
 
   const { id } = await context.params;
+  if (!isUuid(id)) return new NextResponse("Invoice not found", { status: 404 });
   const db = getDb();
   const [inv] = await db.select().from(gstInvoices).where(eq(gstInvoices.id, id)).limit(1);
   if (!inv) return new NextResponse("Invoice not found", { status: 404 });
 
-  if (inv.userId !== ctx.effectiveUserId && !isStaffRole(ctx.user.role)) {
+  if (inv.userId !== ctx.effectiveUserId && !isBillingOrRmRole(ctx.user.role)) {
     return new NextResponse("Forbidden", { status: 403 });
   }
 
@@ -48,6 +50,10 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
+      // The invoice is a self-contained printable page: lock it down so even a future escaping slip cannot load remote content.
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     },
   });
 }

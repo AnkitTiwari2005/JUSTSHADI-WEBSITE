@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { desc, eq } from "drizzle-orm";
+import { asc, desc, eq, inArray } from "drizzle-orm";
 import { notifications, pushTokens } from "@justshadi/db";
-import { getSessionContext, readJsonBody } from "@/lib/auth";
+import { checkRateLimit, getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 
 export async function GET(req: Request) {
@@ -25,23 +25,35 @@ export async function POST(req: Request) {
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
 
-  const body = await readJsonBody<{ expoPushToken?: string; platform?: string }>(req);
-  if (!body?.expoPushToken || typeof body.expoPushToken !== "string" || body.expoPushToken.length < 10) {
+  if (!checkRateLimit(`pushtoken:${ctx.user.id}`, 20, 60 * 60 * 1000)) {
+    return NextResponse.json({ ok: false, error: "Too many requests." }, { status: 429 });
+  }
+  const body = await readJsonBody<{ expoPushToken?: string; platform?: string }>(req, 4 * 1024);
+  const token = typeof body?.expoPushToken === "string" ? body.expoPushToken.trim() : "";
+  // Only genuine Expo tokens are accepted: arbitrary strings were stored (and later used as notification targets).
+  if (!/^(Exponent|Expo)PushToken\[[A-Za-z0-9_-]{10,200}\]$/.test(token)) {
     return NextResponse.json({ ok: false, error: "Valid push token required." }, { status: 422 });
   }
 
   const db = getDb();
-  await db
-    .insert(pushTokens)
-    .values({
-      userId: ctx.user.id,
-      expoPushToken: body.expoPushToken.slice(0, 240),
-      platform: body.platform === "ios" ? "ios" : "android",
-    })
-    .onConflictDoUpdate({
-      target: pushTokens.expoPushToken,
-      set: { userId: ctx.user.id, updatedAt: new Date() },
-    });
+  const userId = ctx.user.id;
+  // Re-registering a token that currently belongs to someone else moves it to this account (device hand-over / re-login),
+  // which is legitimate, but it is audited so a token-takeover attempt leaves a trail.
+  const [prior] = await db.select({ userId: pushTokens.userId }).from(pushTokens).where(eq(pushTokens.expoPushToken, token)).limit(1);
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(pushTokens)
+      .values({ userId, expoPushToken: token, platform: body?.platform === "ios" ? "ios" : "android" })
+      .onConflictDoUpdate({ target: pushTokens.expoPushToken, set: { userId, updatedAt: new Date() } });
+    // Keep only the 5 most recent devices per account.
+    const mine = await tx.select({ id: pushTokens.id }).from(pushTokens).where(eq(pushTokens.userId, userId)).orderBy(asc(pushTokens.updatedAt));
+    if (mine.length > 5) {
+      await tx.delete(pushTokens).where(inArray(pushTokens.id, mine.slice(0, mine.length - 5).map((r) => r.id)));
+    }
+  });
+  if (prior && prior.userId !== userId) {
+    await writeAuditLog(userId, "PUSH_TOKEN_REASSIGNED", "push_tokens", null, { fromUserId: prior.userId });
+  }
 
   return NextResponse.json({ ok: true });
 }

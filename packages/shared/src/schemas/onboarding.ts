@@ -1,21 +1,32 @@
 import { z } from "zod";
 import { LEGAL_MIN_AGE } from "../constants/directories.ts";
+import {
+  isValidIndianMobile,
+  normalizeIndianMobile,
+  parseIsoDate,
+  passwordStrengthIssue,
+} from "../utils/validation.ts";
 
 export function computeAgeFromDob(dobStr: string, now: Date = new Date()): number | null {
-  const parsed = new Date(dobStr);
-  if (Number.isNaN(parsed.getTime())) return null;
-  let age = now.getUTCFullYear() - parsed.getUTCFullYear();
-  const m = now.getUTCMonth() - parsed.getUTCMonth();
-  if (m < 0 || (m === 0 && now.getUTCDate() < parsed.getUTCDate())) {
+  const parts = parseIsoDate(dobStr);
+  if (!parts) return null;
+  let age = now.getUTCFullYear() - parts.year;
+  const m = now.getUTCMonth() + 1 - parts.month;
+  if (m < 0 || (m === 0 && now.getUTCDate() < parts.day)) {
     age--;
   }
   return age;
 }
 
+/** Letters (any script), combining marks, spaces and . ' - only. Blocks markup and digits in names. */
+const PERSON_NAME_RE = /^[\p{L}\p{M}][\p{L}\p{M} .'’-]*$/u;
+const personName = (min: number, minMsg: string) =>
+  z.string().trim().min(min, minMsg).max(60).regex(PERSON_NAME_RE, "Names may contain letters, spaces, . ' and - only.");
+
 export const IndianMobileSchema = z
   .string()
   .trim()
-  .transform((v) => v.replace(/\s+/g, "").replace(/^\+?91/, ""))
+  .transform((v) => normalizeIndianMobile(v))
   .refine((v) => /^[6-9][0-9]{9}$/.test(v), {
     message: "Please enter a valid 10-digit Indian mobile number starting with 6–9.",
   });
@@ -25,8 +36,8 @@ export const Stage0RegisterSchema = z
   .object({
     createdFor: z.enum(["myself", "son", "daughter", "brother", "sister", "relative_friend"]),
     gender: z.enum(["bride", "groom"]),
-    firstName: z.string().trim().min(2, "First name must be at least 2 characters").max(60),
-    lastName: z.string().trim().min(1).max(60),
+    firstName: personName(2, "First name must be at least 2 characters"),
+    lastName: personName(1, "Last name is required"),
     dob: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date of birth must be YYYY-MM-DD"),
     community: z.string().trim().min(2).max(60),
     city: z.string().trim().min(2).max(80),
@@ -38,9 +49,17 @@ export const Stage0RegisterSchema = z
     }),
   })
   .superRefine((data, ctx) => {
+    const pwIssue = passwordStrengthIssue(data.password, { mobile: data.mobile, email: data.email });
+    if (pwIssue) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["password"], message: pwIssue });
+    }
     const age = computeAgeFromDob(data.dob);
     if (age === null) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["dob"], message: "Invalid date of birth." });
+      return;
+    }
+    if (age < 0) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["dob"], message: "Date of birth cannot be in the future." });
       return;
     }
     const minReq = data.gender === "bride" ? LEGAL_MIN_AGE.BRIDE : LEGAL_MIN_AGE.GROOM;
@@ -160,7 +179,14 @@ export const LeadEnquirySchema = z
   .object({
     source: z.enum(["contact", "callback", "exit_review", "advisor", "service", "pandit_ji", "newsletter"]),
     name: z.string().trim().min(2, "Please enter your name.").max(80).optional(),
-    mobile: z.string().trim().max(20).optional(),
+    mobile: z
+      .string()
+      .trim()
+      .max(20)
+      .refine((v) => v === "" || isValidIndianMobile(v) || /^\+?\d{8,15}$/.test(v.replace(/[\s()-]/g, "")), {
+        message: "Please enter a valid mobile number.",
+      })
+      .optional(),
     email: z.string().trim().email("Please enter a valid email address.").optional().or(z.literal("")),
     profileFor: z.string().trim().max(40).optional(),
     city: z.string().trim().max(60).optional(),

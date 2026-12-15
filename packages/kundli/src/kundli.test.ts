@@ -82,3 +82,16 @@ test("computePersonChart rejects nonexistent calendar dates and invalid times", 
     })
   );
 });
+
+test("name / nakshatra modes never claim a Manglik finding", async () => {
+  const { computePersonChart, calculateAshtakootMatch } = await import("./match.ts");
+  const byName = computePersonChart({ name: "Aarav", mode: "name" });
+  const byNak = computePersonChart({ name: "Riya", mode: "nakshatra", nakshatraIndex: 3, charan: 2 });
+  assert.equal(byName.manglikKnown, false);
+  assert.equal(byNak.manglikKnown, false);
+  assert.equal(byName.manglikCancelled, false, "must not fabricate a cancellation");
+  const res = calculateAshtakootMatch({ name: "Aarav", mode: "name" }, { name: "Riya", mode: "nakshatra", nakshatraIndex: 3 }, "en");
+  assert.equal(res.manglikAssessed, false);
+  const birth = computePersonChart({ name: "X", mode: "birth", dob: "1995-03-10", time: "10:30" });
+  assert.equal(birth.manglikKnown, true);
+});

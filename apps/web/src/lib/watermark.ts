@@ -1,5 +1,8 @@
 import sharp from "sharp";
-import { WATERMARK_OVERLAY_WEBP_BASE64 } from "./watermark-assets";
+
+/** Decompression-bomb guard: 40 MP is far above any phone camera upload but stops 60000x60000 "zip bombs". */
+const SHARP_OPTS = { limitInputPixels: 40_000_000, failOn: "error" as const };
+import { WATERMARK_OVERLAY_WEBP_BASE64 } from "./watermark-assets.ts";
 
 let cachedTileBuffer: Buffer | null = null;
 
@@ -19,14 +22,15 @@ export async function processProtectedPortrait(rawBuf: Buffer): Promise<{
   watermarkedBase64: string;
   mimeType: string;
 }> {
-  const { data: cleanBuf, info } = await sharp(rawBuf)
+  const { data: cleanBuf, info } = await sharp(rawBuf, SHARP_OPTS)
     .rotate()
     .resize({ width: 1200, height: 1500, fit: "inside", withoutEnlargement: true })
     .webp({ quality: 84, effort: 4 })
     .toBuffer({ resolveWithObject: true });
 
-  const w = Math.max(120, info.width || 720);
-  const h = Math.max(120, info.height || 900);
+  // Use the real dimensions: a floor of 120px made the tile larger than tiny images and sharp refused to composite.
+  const w = Math.max(1, info.width || 720);
+  const h = Math.max(1, info.height || 900);
 
   const scaledTile = await sharp(getWatermarkTileBuffer())
     .resize(w, h, { fit: "fill" })
@@ -51,7 +55,7 @@ export async function processPrivateIdImage(rawBuf: Buffer): Promise<{
   cleanBase64: string;
   mimeType: string;
 }> {
-  const cleanBuf = await sharp(rawBuf)
+  const cleanBuf = await sharp(rawBuf, SHARP_OPTS)
     .rotate()
     .resize({ width: 1600, height: 2000, fit: "inside", withoutEnlargement: true })
     .webp({ quality: 88, effort: 4 })

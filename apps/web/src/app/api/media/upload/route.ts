@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { and, count, eq } from "drizzle-orm";
-import { generateRandomHex, mediaBlobs, profileMedia, profiles } from "@justshadi/db";
+import { encryptAtRest, generateRandomHex, isEncryptionConfigured, mediaBlobs, profileMedia, profiles } from "@justshadi/db";
 import { checkRateLimit, getClientIp, getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
+import { forbidDelegate, requirePhoneVerified } from "@/lib/guards";
 import { processPrivateIdImage, processProtectedPortrait } from "@/lib/watermark";
 
+const MAX_REQUEST_BYTES = 6 * 1024 * 1024; // 3.5 MB file + multipart / base64 overhead
 const ALLOWED_IMAGE_MIME = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"]);
 const ALLOWED_ID_MIME = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp", "application/pdf"]);
 const ALLOWED_VIDEO_MIME = new Set(["video/mp4", "video/webm", "video/quicktime"]);
@@ -26,6 +28,16 @@ export async function POST(req: Request) {
   }
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Sign in to upload media." }, { status: 401 });
+
+  // Uploads (especially ID documents) belong to the account owner: never a family delegate, never an unverified phone.
+  const denied = forbidDelegate(ctx, "Family delegates cannot upload media for this account.") ?? requirePhoneVerified(ctx);
+  if (denied) return denied;
+
+  // Cheap pre-check so oversized bodies are refused before they are buffered in memory.
+  const declaredLen = Number(req.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declaredLen) && declaredLen > MAX_REQUEST_BYTES) {
+    return NextResponse.json({ ok: false, error: "File is too large (max 3.5 MB)." }, { status: 413 });
+  }
 
   const ip = getClientIp(req);
   if (!checkRateLimit(`upload:${ctx.effectiveUserId}:${ip}`, 15, 10 * 60 * 1000)) {
@@ -61,7 +73,7 @@ export async function POST(req: Request) {
         visibility?: "ALL_SIGNED_IN" | "ACCEPTED_ONLY" | "ON_REQUEST";
         mimeType?: string;
         dataBase64?: string;
-      }>(req);
+      }>(req, MAX_REQUEST_BYTES);
       if (!body) {
         return NextResponse.json({ ok: false, error: "Invalid upload payload." }, { status: 400 });
       }
@@ -69,7 +81,7 @@ export async function POST(req: Request) {
       if (body.visibility === "ACCEPTED_ONLY" || body.visibility === "ON_REQUEST") visibility = body.visibility;
       declaredMime = (body.mimeType ?? "image/jpeg").toLowerCase();
       const cleaned = (body.dataBase64 ?? "").replace(/^data:[^;]+;base64,/, "");
-      if (!cleaned || cleaned.length > 5_000_000) {
+      if (!cleaned || cleaned.length > 4_900_000) {
         return NextResponse.json({ ok: false, error: "Missing or oversized payload." }, { status: 400 });
       }
       rawBuf = Buffer.from(cleaned, "base64");
@@ -127,37 +139,40 @@ export async function POST(req: Request) {
       }
     }
 
-    await db.insert(mediaBlobs).values({
-      mediaKey: baseKey,
-      mimeType: storedMime,
-      dataBase64: storedOriginalBase64,
+    // AES-256-GCM at rest, bound to the blob key (AAD) so ciphertext cannot be swapped between rows.
+    // ID documents are ALWAYS encrypted (production without DATA_ENCRYPTION_KEY refuses the upload).
+    // Photos/videos are encrypted whenever a key is configured.
+    const mustEncrypt = mediaType === "GOVT_ID";
+    const encrypted = mustEncrypt || isEncryptionConfigured();
+    const seal = (b64: string, key: string) => (encrypted ? encryptAtRest(b64, key) : b64);
+    const sealedOriginal = seal(storedOriginalBase64, baseKey);
+    const sealedWatermarked = mediaType === "PHOTO" ? seal(storedWatermarkedBase64, watermarkedKey) : null;
+
+    // Blobs + metadata are written atomically so a failure cannot leave an orphan blob or a row pointing at nothing.
+    const inserted = await db.transaction(async (tx) => {
+      await tx.insert(mediaBlobs).values({ mediaKey: baseKey, mimeType: storedMime, dataBase64: sealedOriginal });
+      if (mediaType === "PHOTO" && sealedWatermarked) {
+        await tx.insert(mediaBlobs).values({ mediaKey: watermarkedKey, mimeType: storedMime, dataBase64: sealedWatermarked });
+        await tx
+          .update(profileMedia)
+          .set({ isPrimary: false })
+          .where(and(eq(profileMedia.userId, ctx.effectiveUserId), eq(profileMedia.mediaType, "PHOTO")));
+      }
+      const [row] = await tx
+        .insert(profileMedia)
+        .values({
+          userId: ctx.effectiveUserId,
+          mediaType,
+          storageKeyOriginal: baseKey,
+          storageKeyWatermarked: mediaType === "PHOTO" ? watermarkedKey : baseKey,
+          isPrimary: mediaType === "PHOTO",
+          visibility: mediaType === "GOVT_ID" ? "ON_REQUEST" : visibility,
+          approvalStatus: mediaType === "GOVT_ID" ? "PENDING" : "APPROVED",
+          exifStripped: didStripExif,
+        })
+        .returning();
+      return row;
     });
-
-    if (mediaType === "PHOTO") {
-      await db.insert(mediaBlobs).values({
-        mediaKey: watermarkedKey,
-        mimeType: storedMime,
-        dataBase64: storedWatermarkedBase64,
-      });
-      await db
-        .update(profileMedia)
-        .set({ isPrimary: false })
-        .where(and(eq(profileMedia.userId, ctx.effectiveUserId), eq(profileMedia.mediaType, "PHOTO")));
-    }
-
-    const [inserted] = await db
-      .insert(profileMedia)
-      .values({
-        userId: ctx.effectiveUserId,
-        mediaType,
-        storageKeyOriginal: baseKey,
-        storageKeyWatermarked: mediaType === "PHOTO" ? watermarkedKey : baseKey,
-        isPrimary: mediaType === "PHOTO",
-        visibility: mediaType === "GOVT_ID" ? "ON_REQUEST" : visibility,
-        approvalStatus: mediaType === "GOVT_ID" ? "PENDING" : "APPROVED",
-        exifStripped: didStripExif,
-      })
-      .returning();
 
     if (mediaType === "GOVT_ID") {
       await db.update(profiles).set({ updatedAt: new Date() }).where(eq(profiles.userId, ctx.effectiveUserId));
@@ -173,12 +188,16 @@ export async function POST(req: Request) {
       exifStripped: didStripExif,
       message:
         mediaType === "GOVT_ID"
-          ? "Government ID encrypted & queued cleanly for Rohini Blue-Shield verification."
+          ? "Government ID stored encrypted and queued for Blue-Shield verification."
           : mediaType === "PHOTO"
             ? "Portrait uploaded cleanly: EXIF GPS metadata removed & JustShadi watermark applied."
             : "60-second intro video uploaded cleanly under private gating.",
     });
-  } catch {
+  } catch (err) {
+    console.error("[media/upload] failed:", err);
+    if (err instanceof Error && /DATA_ENCRYPTION_KEY/.test(err.message)) {
+      return NextResponse.json({ ok: false, error: "Secure document storage is not available right now. Please try again later." }, { status: 503 });
+    }
     return NextResponse.json({ ok: false, error: "Media upload failed. Check file format and try again." }, { status: 400 });
   }
 }

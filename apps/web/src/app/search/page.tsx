@@ -2,7 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { COMMUNITY_CANONICAL_MAP, LEGAL_MIN_AGE, METRO_CITY_GROUPS, TOP_GOTRAS } from "@justshadi/shared";
 import { getSessionContext } from "@/lib/auth";
-import { getDirectoryProfiles } from "@/lib/profile-service";
+import { compactHomeProfile, getDirectoryProfiles } from "@/lib/profile-service";
 import { ProfileCard } from "@/components/ProfileCard";
 import { SwipeDeckGlyph } from "@/components/BespokeSvgElements";
 import {
@@ -129,13 +129,29 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
   const currentPage = finiteInt(firstStr(sp.page), 1, 1, 200);
 
   const ctx = await getSessionContext();
+  const isGuest = !ctx;
+  const memberOnlyFilterRequested =
+    isGuest &&
+    (incomeMin > 0 ||
+      sortBy === "income_desc" ||
+      excludeMaternalGotra ||
+      diets.length > 0 ||
+      Boolean(maritalStatus) ||
+      professions.length > 0 ||
+      educations.length > 0 ||
+      Boolean(manglikFilter) ||
+      heightMinCm > 120 ||
+      heightMaxCm < 220 ||
+      verifiedOnly ||
+      withPhotoOnly);
+
   const all = await getDirectoryProfiles({
     viewerUserId: ctx?.effectiveUserId ?? null,
-    seekerGenderView: g === "groom" ? "bride" : undefined,
-    minIncomeRank: incomeMin > 0 ? incomeMin : undefined,
-    sortByIncome: sortBy === "income_desc",
+    seekerGenderView: g === "groom" ? "bride" : g === "bride" ? "groom" : undefined,
+    minIncomeRank: !isGuest && incomeMin > 0 ? incomeMin : undefined,
+    sortByIncome: !isGuest && sortBy === "income_desc",
     excludeOwnGotra: excludeGotra && gotra ? gotra : undefined,
-    excludeMaternalGotra: excludeMaternalGotra && gotra ? gotra : undefined,
+    excludeMaternalGotra: !isGuest && excludeMaternalGotra && gotra ? gotra : undefined,
   });
 
   // Base pool matching gender for clean live facet counters
@@ -150,8 +166,6 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
   const filtered = genderPool
     .filter((p) => {
       if (p.age < ageMin || p.age > ageMax) return false;
-      const ht = p.raw.heightCm ?? 165;
-      if (ht < heightMinCm || ht > heightMaxCm) return false;
       if (religion && p.raw.religion.toLowerCase() !== religion) return false;
       if (canonicalComms.length > 0) {
         const pCanon = COMMUNITY_CANONICAL_MAP[p.raw.communitySlug] ?? p.raw.communitySlug;
@@ -160,6 +174,15 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
       if (cities.length > 0 && !cities.some((c) => matchesCity(p.raw.citySlug, p.raw.metroCluster, c))) {
         return false;
       }
+      if (isGuest) {
+        if (q) {
+          const hay = `${p.displayName} ${p.cityLabel} ${p.communityLabel}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      }
+      const ht = p.raw.heightCm ?? 165;
+      if (ht < heightMinCm || ht > heightMaxCm) return false;
       if (diets.length > 0 && !diets.includes((p.raw.diet ?? "").toLowerCase())) return false;
       if (maritalStatus && p.raw.maritalStatus !== maritalStatus) return false;
       if (professions.length > 0 && !professions.includes((p.raw.professionSector ?? "").toLowerCase())) return false;
@@ -177,15 +200,19 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
     .sort((a, b) => {
       if (sortBy === "age_asc") return a.age - b.age;
       if (sortBy === "age_desc") return b.age - a.age;
+      if (isGuest) return 0;
       if (sortBy === "income_desc") return (b.raw.incomeRank ?? 0) - (a.raw.incomeRank ?? 0);
       if (sortBy === "recent") return (a.raw.lastActiveDaysAgo ?? 0) - (b.raw.lastActiveDaysAgo ?? 0);
       return (b.match?.overallScore ?? 0) - (a.match?.overallScore ?? 0);
     });
 
   const pageSize = 12;
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const rawTotalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const totalPages = isGuest ? Math.min(rawTotalPages, 3) : rawTotalPages;
   const safePage = Math.min(currentPage, totalPages);
-  const pageItems = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const rawSlice = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const pageItems = isGuest ? rawSlice.map(compactHomeProfile) : rawSlice;
+  const displayCount = isGuest ? Math.min(filtered.length, pageSize * 3) : filtered.length;
 
   const countCommunity = (slug: string) => {
     const canon = COMMUNITY_CANONICAL_MAP[slug] ?? slug;
@@ -201,20 +228,20 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
   const activeChips = [
     g !== "all" ? `Gender: ${g}` : null,
     ageMin > minFloor || ageMax < 70 ? `Age: ${ageMin}–${ageMax}` : null,
-    heightMinCm > 120 || heightMaxCm < 220 ? `Height: ${heightMinCm}–${heightMaxCm} cm` : null,
-    incomeMin > 0 ? `Income Bracket ${incomeMin}+` : null,
+    !isGuest && (heightMinCm > 120 || heightMaxCm < 220) ? `Height: ${heightMinCm}–${heightMaxCm} cm` : null,
+    !isGuest && incomeMin > 0 ? `Income Bracket ${incomeMin}+` : null,
     religion ? `Religion: ${religion}` : null,
     ...communities.map((c) => `Community: ${c}`),
     ...cities.map((c) => `Region: ${c}`),
-    ...educations.map((e) => `Education: ${e.replace(/_/g, "/")}`),
-    ...professions.map((pr) => `Profession: ${pr}`),
-    ...diets.map((d) => `Diet: ${d.replace(/_/g, " ")}`),
-    maritalStatus ? `Status: ${maritalStatus.replace(/_/g, " ")}` : null,
-    verifiedOnly ? "Blue-Shield ID Verified" : null,
-    withPhotoOnly ? "With Photo Only" : null,
+    ...(!isGuest ? educations.map((e) => `Education: ${e.replace(/_/g, "/")}`) : []),
+    ...(!isGuest ? professions.map((pr) => `Profession: ${pr}`) : []),
+    ...(!isGuest ? diets.map((d) => `Diet: ${d.replace(/_/g, " ")}`) : []),
+    !isGuest && maritalStatus ? `Status: ${maritalStatus.replace(/_/g, " ")}` : null,
+    !isGuest && verifiedOnly ? "Blue-Shield ID Verified" : null,
+    !isGuest && withPhotoOnly ? "With Photo Only" : null,
     excludeGotra && gotra ? `Excluding ${gotra} Gotra` : null,
-    excludeMaternalGotra && gotra ? `Excl. Maternal ${gotra}` : null,
-    manglikFilter === "manglik_anshik" ? "Manglik / Anshik" : manglikFilter === "non_manglik" ? "Non-Manglik" : null,
+    !isGuest && excludeMaternalGotra && gotra ? `Excl. Maternal ${gotra}` : null,
+    !isGuest && manglikFilter === "manglik_anshik" ? "Manglik / Anshik" : !isGuest && manglikFilter === "non_manglik" ? "Non-Manglik" : null,
     q ? `Query: ${q}` : null,
   ].filter(Boolean) as string[];
 
@@ -508,7 +535,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
           <div className="bg-cream border border-maroon/12 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h1 className="font-serif text-2xl sm:text-3xl font-bold text-maroon-deep tabular-nums">
-                <SearchMatchHeading count={filtered.length} />
+                <SearchMatchHeading count={displayCount} />
               </h1>
               <p className="text-xs text-ink-muted mt-0.5">
                 <SearchLocaleText
@@ -533,6 +560,17 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
               <SwipeDeckGlyph className="w-4 h-4 text-gold-soft shrink-0" /> <SearchLocaleText k="switchToSwipe" fallback="Switch to Swipe Mode →" />
             </Link>
           </div>
+
+          {memberOnlyFilterRequested && (
+            <div className="bg-cream border border-gold/50 rounded-2xl px-4 py-3 text-xs text-maroon-deep flex flex-wrap items-center justify-between gap-2">
+              <span>
+                Showing public preview cards (gender, age, religion, community &amp; city). Sign in free to apply Income, Height, Diet, Education &amp; Gotra filters.
+              </span>
+              <Link href="/login?next=%2Fsearch" className="px-3.5 py-1.5 rounded-full bg-maroon-deep text-ivory font-bold shrink-0">
+                Sign In Free →
+              </Link>
+            </div>
+          )}
 
           {filtered.length === 0 ? (
             <div className="bg-cream border border-gold/45 rounded-2xl p-10 text-center space-y-3 shadow-card">

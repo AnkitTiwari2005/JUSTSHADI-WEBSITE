@@ -16,6 +16,7 @@ export async function GET(req: Request) {
       firstName: ctx.profile?.firstName ?? (ctx.user.role === "SUPER_ADMIN" ? "Rohini Admin" : "Member"),
       onboardingStage: ctx.profile?.onboardingStage ?? 0,
       activePlanCode: ctx.activePlanCode,
+      phoneVerified: ctx.phoneVerified,
     },
   });
 }

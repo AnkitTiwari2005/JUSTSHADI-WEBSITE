@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Smartphone, KeyRound, ShieldCheck } from "lucide-react";
+import { safeRedirectPath } from "@justshadi/shared/utils";
 import { useToast } from "@/components/ToastProvider";
 
 export function LoginClient({
@@ -28,7 +29,7 @@ export function LoginClient({
 
   function resolveDestination(role?: string) {
     if (role && !["MEMBER", "PARENT_DELEGATE"].includes(role)) return "/studio";
-    return nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : "/app";
+    return safeRedirectPath(nextPath, "/app");
   }
 
   async function handleOtpSend(e: React.FormEvent) {

@@ -19,3 +19,6 @@ Thumbs.db
 
 # Keep mobile app local only; this repository hosts the website & shared packages
 apps/mobile/
+
+.vercel
+.env*

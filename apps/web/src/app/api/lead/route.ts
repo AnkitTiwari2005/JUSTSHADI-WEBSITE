@@ -9,7 +9,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Too many enquiry submissions. Please call 011-41424098 directly." }, { status: 429 });
   }
 
-  const body = await readJsonBody<Record<string, unknown>>(req);
+  const body = await readJsonBody<Record<string, unknown>>(req, 16 * 1024);
   if (!body) return NextResponse.json({ ok: false, error: "Invalid request payload." }, { status: 400 });
 
   const parsed = LeadEnquirySchema.safeParse(body);
@@ -19,7 +19,14 @@ export async function POST(req: Request) {
   }
 
   const d = parsed.data;
-  if (hasDatabase()) {
+  // Never tell a visitor "recorded" when nothing was stored.
+  if (!hasDatabase()) {
+    return NextResponse.json({ ok: false, error: "We could not record your request right now. Please call 011-41424098." }, { status: 503 });
+  }
+  if (d.mobile && !checkRateLimit(`lead-mobile:${d.mobile}`, 5, 24 * 60 * 60 * 1000)) {
+    return NextResponse.json({ ok: false, error: "We already have your request. Our desk will call you shortly." }, { status: 429 });
+  }
+  try {
     const db = getDb();
     await db.insert(crmLeads).values({
       source: d.source,
@@ -33,6 +40,9 @@ export async function POST(req: Request) {
       message: d.message ?? null,
       status: "NEW",
     });
+  } catch (err) {
+    console.error("[lead] insert failed:", err);
+    return NextResponse.json({ ok: false, error: "We could not record your request right now. Please call 011-41424098." }, { status: 503 });
   }
 
   return NextResponse.json({ ok: true, message: "Thank you — your request has been recorded." });
