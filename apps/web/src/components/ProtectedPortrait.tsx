@@ -54,6 +54,7 @@ export function ProtectedPortrait({
   }
 
   const isPlaceholderSvg = src.includes("no-portrait");
+  const skipOptimizer = src.startsWith("/api/") || isPlaceholderSvg;
   return (
     <div
       className="absolute inset-0 select-none"
@@ -64,6 +65,7 @@ export function ProtectedPortrait({
         src={src}
         alt={alt}
         fill
+        unoptimized={skipOptimizer}
         sizes={sizes}
         priority={priority}
         loading={loading}
