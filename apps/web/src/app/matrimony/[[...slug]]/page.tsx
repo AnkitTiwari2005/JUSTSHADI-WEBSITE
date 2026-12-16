@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { COMMUNITY_CANONICAL_MAP, MATRIMONY_DIRECTORIES, findDirectoryBySlugPath } from "@justshadi/shared";
 import { getSessionContext } from "@/lib/auth";
-import { getDirectoryProfiles, getSeoDirectoryOverride } from "@/lib/profile-service";
+import { compactHomeProfile, getDirectoryProfiles, getSeoDirectoryOverride } from "@/lib/profile-service";
 import { ProfileCard } from "@/components/ProfileCard";
 import { JsonLd } from "@/components/JsonLd";
 import { ShieldCheck } from "lucide-react";
@@ -184,7 +184,9 @@ export default async function MatrimonyDirectoryPage({ params }: { params: Param
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {matching.map((p) => (
+              {/* ProfileCard is a client component: everything passed here is serialised into the page payload.
+                  Guests therefore get capped teaser cards only (no raw attributes / prompts); members get a capped list. */}
+              {(ctx ? matching.slice(0, 48) : matching.slice(0, 12).map(compactHomeProfile)).map((p) => (
                 <ProfileCard key={p.userId} profile={p} signedIn={Boolean(ctx)} />
               ))}
             </div>
