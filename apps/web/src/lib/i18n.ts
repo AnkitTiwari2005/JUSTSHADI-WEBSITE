@@ -143,7 +143,7 @@ export const SITE_DICTIONARY: Record<SiteLang, SiteDictionary> = {
       titleBefore: "Where family heritage meets",
       titleEmphasis: "verified certainty.",
       subtitle:
-        "India's family-first matrimony house — Blue-Shield ID verified profiles, Pandit-guided bilingual 36-Guna Kundlis, Own & Maternal Gotra exclusion, and progressive privacy controls built with dignity.",
+        "India's family-first matrimony platform. We offer Blue-Shield ID verification, Pandit-guided bilingual 36-Guna Kundli matching, Gotra exclusion filters, and privacy controls built with dignity.",
       ctaRegister: "Register Free · 45 Seconds",
       ctaSwipe: "Try Swipe Deck",
       lookingFor: "Looking for a",

@@ -44,8 +44,8 @@ export function HeroTranslatedCopy() {
           h.subtitle
         ) : (
           <>
-            India&apos;s family-first matrimony house — Blue-Shield ID verified profiles, Pandit-guided bilingual{" "}
-            <strong className="text-maroon-deep">36-Guna Kundlis</strong>, Own &amp; Maternal Gotra exclusion, and progressive privacy controls built with dignity.
+            India&apos;s family-first matrimony platform. We offer Blue-Shield ID verification, Pandit-guided bilingual{" "}
+            <strong className="text-maroon-deep">36-Guna Kundli</strong> matching, Gotra exclusion filters, and privacy controls built with dignity.
           </>
         )}
       </p>

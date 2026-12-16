@@ -543,6 +543,7 @@ export default async function HomePage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
               {MEMBERSHIP_PLANS.map((plan, idx) => {
                 const isPopular = plan.code === "GOLD";
+                const isFree = plan.monthlyInr === 0;
                 return (
                   <RevealInView key={plan.code} delay={idx * 0.06} className="h-full">
                     <TiltedCard maxTilt={3} className="h-full">
@@ -578,13 +579,15 @@ export default async function HomePage() {
                         </div>
                         <Link
                           href={`/app/upgrade?plan=${plan.code.toLowerCase()}`}
-                          className={`btn-shimmer active:scale-[0.98] min-h-[44px] w-full py-2.5 rounded-xl text-center text-xs font-bold flex items-center justify-center transition-all ${
+                          className={`active:scale-[0.98] min-h-[44px] w-full py-2.5 rounded-xl text-center text-xs font-bold flex items-center justify-center transition-all ${
                             isPopular
-                              ? "bg-gold text-maroon-deep hover:bg-gold-soft"
-                              : "bg-maroon-deep text-ivory hover:bg-maroon"
+                              ? "btn-shimmer bg-gold text-maroon-deep hover:bg-gold-soft"
+                              : isFree
+                                ? "border border-maroon/25 text-maroon-deep hover:border-gold hover:bg-ivory/80"
+                                : "btn-shimmer bg-maroon-deep text-ivory hover:bg-maroon"
                           }`}
                         >
-                          {plan.monthlyInr === 0 ? "Join Free" : `Choose ${plan.name}`}
+                          {isFree ? "Join Free" : `Choose ${plan.name}`}
                         </Link>
                       </div>
                     </TiltedCard>
