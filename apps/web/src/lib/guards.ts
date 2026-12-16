@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { isNotNull } from "drizzle-orm";
+import { users } from "@justshadi/db";
 import { isPhoneVerificationRequired, type SessionContext } from "./auth";
 
 type DelegatePermission = keyof NonNullable<SessionContext["actingAsDelegate"]>["permissions"];
@@ -54,4 +56,13 @@ export function isUniqueViolation(err: unknown, constraint?: string): boolean {
     }
   }
   return false;
+}
+
+/**
+ * SQL predicate: only members whose mobile number is verified may be discovered, viewed, shortlisted or contacted.
+ * Keeps unverified (possibly fake or squatted) sign-ups out of other members' feeds. Honors REQUIRE_PHONE_VERIFICATION.
+ * Returns undefined when enforcement is off, which `and(...)` ignores.
+ */
+export function discoverableOnly() {
+  return isPhoneVerificationRequired() ? isNotNull(users.phoneVerifiedAt) : undefined;
 }

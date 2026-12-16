@@ -210,11 +210,15 @@ export default function PrivacySettingsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "delete_account", confirmDelete: deleteText }),
       });
-      const j = (await res.json()) as { ok?: boolean; error?: string };
+      const j = (await res.json()) as { ok?: boolean; error?: string; code?: string };
       if (!res.ok) {
         const m = j.error ?? "Deletion failed.";
         setErr(m);
         toast.error(m);
+        if (j.code === "REAUTH_REQUIRED") {
+          setDeleteDialogOpen(false);
+          router.push("/login?next=/app/settings");
+        }
         return;
       }
       setDeleteDialogOpen(false);
@@ -381,6 +385,21 @@ export default function PrivacySettingsPage() {
               </div>
             )}
           </div>
+        </div>
+
+        {/* DPDP right of access */}
+        <div className="bg-white border border-maroon/10 rounded-3xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
+          <div className="space-y-1">
+            <h2 className="font-serif text-xl font-bold text-maroon-deep">Download My Data (DPDP Act 2023)</h2>
+            <p className="text-ink-muted">Get a copy of the personal data JustShadi holds about you as a JSON file.</p>
+          </div>
+          <a
+            href="/api/profile/export"
+            download
+            className="shrink-0 min-h-[40px] px-4 inline-flex items-center rounded-xl border border-maroon/20 bg-white text-maroon-deep font-bold"
+          >
+            Download my data
+          </a>
         </div>
 
         {/* Permanent DPDP Account Erasure */}

@@ -120,8 +120,22 @@ export async function readJsonBody<T extends Record<string, unknown>>(
   try {
     const declared = Number(req.headers.get("content-length") ?? "0");
     if (Number.isFinite(declared) && declared > maxBytes) return null;
-    const text = await req.text();
-    if (text.length > maxBytes) return null;
+    // Stream with a hard cap so a chunked upload with no Content-Length cannot make us buffer an unbounded body.
+    const reader = req.body?.getReader();
+    if (!reader) return null;
+    const chunks: Uint8Array[] = [];
+    let received = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      received += value.byteLength;
+      if (received > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        return null;
+      }
+      chunks.push(value);
+    }
+    const text = new TextDecoder().decode(Buffer.concat(chunks));
     const parsed = JSON.parse(text) as unknown;
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
     return parsed as T;
@@ -454,18 +468,17 @@ export async function getSessionContext(req?: Request): Promise<SessionContext |
     }
   }
 
-  const [prof] = await db.select().from(profiles).where(eq(profiles.userId, effectiveUserId)).limit(1);
-  const [prefs] = await db
-    .select()
-    .from(partnerPreferences)
-    .where(eq(partnerPreferences.userId, effectiveUserId))
-    .limit(1);
-  const [sub] = await db
-    .select()
-    .from(subscriptions)
-    .where(and(eq(subscriptions.userId, effectiveUserId), eq(subscriptions.status, "ACTIVE"), gt(subscriptions.endsAt, new Date())))
-    .orderBy(desc(subscriptions.endsAt))
-    .limit(1);
+  // Independent lookups: run them concurrently (this runs on every authenticated request).
+  const [[prof], [prefs], [sub]] = await Promise.all([
+    db.select().from(profiles).where(eq(profiles.userId, effectiveUserId)).limit(1),
+    db.select().from(partnerPreferences).where(eq(partnerPreferences.userId, effectiveUserId)).limit(1),
+    db
+      .select()
+      .from(subscriptions)
+      .where(and(eq(subscriptions.userId, effectiveUserId), eq(subscriptions.status, "ACTIVE"), gt(subscriptions.endsAt, new Date())))
+      .orderBy(desc(subscriptions.endsAt))
+      .limit(1),
+  ]);
 
   return {
     sessionId: row.session.id,

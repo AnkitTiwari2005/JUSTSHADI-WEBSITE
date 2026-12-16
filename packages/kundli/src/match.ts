@@ -139,9 +139,21 @@ export function computePersonChart(person: KundliPersonInput) {
     }
     localHour = Number(tMatch[1]) + Number(tMatch[2]) / 60;
   }
-  const tz = typeof person.tzOffsetHours === "number" && Number.isFinite(person.tzOffsetHours) ? person.tzOffsetHours : 5.5;
-  const lat = typeof person.lat === "number" && Number.isFinite(person.lat) ? person.lat : 28.6139;
-  const lng = typeof person.lng === "number" && Number.isFinite(person.lng) ? person.lng : 77.209;
+  const inRange = (v: unknown, min: number, max: number): v is number =>
+    typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
+  // Out-of-range values are rejected rather than silently producing a meaningless chart.
+  if (person.tzOffsetHours !== undefined && !inRange(person.tzOffsetHours, -14, 14)) {
+    throw new Error(`Invalid timezone offset for ${person.name}.`);
+  }
+  if (person.lat !== undefined && !inRange(person.lat, -90, 90)) {
+    throw new Error(`Invalid birth-place latitude for ${person.name}.`);
+  }
+  if (person.lng !== undefined && !inRange(person.lng, -180, 180)) {
+    throw new Error(`Invalid birth-place longitude for ${person.name}.`);
+  }
+  const tz = typeof person.tzOffsetHours === "number" ? person.tzOffsetHours : 5.5;
+  const lat = typeof person.lat === "number" ? person.lat : 28.6139;
+  const lng = typeof person.lng === "number" ? person.lng : 77.209;
   const jd = toJulianDay(year, month, day, localHour - tz);
 
   const moonDeg = siderealMoonLongitude(jd);

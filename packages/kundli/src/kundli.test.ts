@@ -95,3 +95,13 @@ test("name / nakshatra modes never claim a Manglik finding", async () => {
   const birth = computePersonChart({ name: "X", mode: "birth", dob: "1995-03-10", time: "10:30" });
   assert.equal(birth.manglikKnown, true);
 });
+
+test("computePersonChart rejects out-of-range coordinates and timezone offsets", async () => {
+  const { computePersonChart } = await import("./match.ts");
+  const ok = { mode: "birth" as const, name: "X", dob: "1995-03-10", time: "10:30" };
+  assert.doesNotThrow(() => computePersonChart({ ...ok, lat: 19.07, lng: 72.87, tzOffsetHours: 5.5 }));
+  assert.throws(() => computePersonChart({ ...ok, lat: 91 }), /latitude/);
+  assert.throws(() => computePersonChart({ ...ok, lng: -181 }), /longitude/);
+  assert.throws(() => computePersonChart({ ...ok, tzOffsetHours: 1e9 }), /timezone/);
+  assert.throws(() => computePersonChart({ ...ok, lat: 1e308 }), /latitude/);
+});

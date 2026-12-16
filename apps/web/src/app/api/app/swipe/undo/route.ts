@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { and, desc, eq } from "drizzle-orm";
 import { swipes } from "@justshadi/db";
-import { getSessionContext } from "@/lib/auth";
+import { checkRateLimit, getSessionContext } from "@/lib/auth";
+import { requirePhoneVerified } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 
 export async function POST(req: Request) {
@@ -12,6 +13,12 @@ export async function POST(req: Request) {
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   if (ctx.actingAsDelegate && !ctx.actingAsDelegate.permissions.canShortlist) {
     return NextResponse.json({ ok: false, error: "Delegate permission cannot undo swipes." }, { status: 403 });
+  }
+
+  const unverified = requirePhoneVerified(ctx);
+  if (unverified) return unverified;
+  if (!checkRateLimit(`swipe-undo:${ctx.effectiveUserId}`, 60, 60 * 60 * 1000)) {
+    return NextResponse.json({ ok: false, error: "Too many undo actions. Please slow down." }, { status: 429 });
   }
 
   const db = getDb();

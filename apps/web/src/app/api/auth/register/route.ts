@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { eq, or } from "drizzle-orm";
 import {
   dpdpConsents,
+  ensureReferenceData,
   hashPasswordAsync,
   partnerPreferences,
   profiles,
@@ -23,6 +24,9 @@ import {
   wantsBodyToken,
   writeAuditLog,
 } from "@/lib/auth";
+
+/** Membership plans are a foreign-key target for every new subscription; make sure they exist (once per instance). */
+let referenceDataReady: Promise<void> | null = null;
 
 const FREE_PLAN_NEVER_EXPIRES = new Date("2099-12-31T23:59:59Z");
 
@@ -55,6 +59,11 @@ export async function POST(req: Request) {
 
     const d = parsed.data;
     const db = getDb();
+    referenceDataReady ??= ensureReferenceData(db).catch((err) => {
+      referenceDataReady = null; // retry on the next request
+      throw err;
+    });
+    await referenceDataReady;
     const mobile = normalizeIndianMobile(d.mobile);
     const emailLower = d.email ? d.email.trim().toLowerCase() : null;
 

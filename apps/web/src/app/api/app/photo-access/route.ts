@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, eq, or } from "drizzle-orm";
 import { notifications, photoAccessRequests, profiles, userBlocks, users } from "@justshadi/db";
 import { checkRateLimit, getSessionContext, readJsonBody } from "@/lib/auth";
-import { forbidDelegate, requirePhoneVerified } from "@/lib/guards";
+import { forbidDelegate, requirePhoneVerified, discoverableOnly } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -57,7 +57,7 @@ export async function POST(req: Request) {
     .select({ userId: profiles.userId })
     .from(profiles)
     .innerJoin(users, eq(users.id, profiles.userId))
-    .where(and(eq(profiles.userId, body.ownerId), eq(profiles.isPaused, false), eq(users.accountStatus, "ACTIVE"), eq(users.role, "MEMBER")))
+    .where(and(eq(profiles.userId, body.ownerId), eq(profiles.isPaused, false), eq(users.accountStatus, "ACTIVE"), eq(users.role, "MEMBER"), discoverableOnly()))
     .limit(1);
   if (!targetProf) return NextResponse.json({ ok: false, error: "Member not found." }, { status: 404 });
 

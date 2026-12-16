@@ -32,6 +32,7 @@ import {
 } from "@justshadi/matching";
 import { COMMUNITY_CANONICAL_MAP, CONCIERGE_SERVICES, computeAgeFromDob } from "@justshadi/shared";
 import { getDb, hasDatabase } from "./db";
+import { discoverableOnly } from "./guards";
 import {
   DEMO_SEEKER,
   DEMO_SEEKER_PREFS,
@@ -196,7 +197,7 @@ function applyDemoOptions(
 }
 
 /** Synthetic demo members are a dev/staging aid. In production a DB outage must show an empty/error state, never fake people. */
-function demoDataAllowed(): boolean {
+export function demoDataAllowed(): boolean {
   return process.env.NODE_ENV !== "production" || process.env.ALLOW_DEMO_DATA === "true";
 }
 
@@ -422,7 +423,8 @@ export async function getSingleProfileById(
           eq(users.id, targetId),
           eq(users.accountStatus, "ACTIVE"),
           eq(profiles.isPaused, false),
-          eq(users.role, "MEMBER")
+          eq(users.role, "MEMBER"),
+          discoverableOnly()
         )
       )
       .limit(1);
@@ -595,7 +597,8 @@ async function fetchDirectoryProfilesCore(options?: {
         and(
           eq(users.accountStatus, "ACTIVE"),
           eq(profiles.isPaused, false),
-          eq(users.role, "MEMBER")
+          eq(users.role, "MEMBER"),
+          discoverableOnly()
         )
       );
 

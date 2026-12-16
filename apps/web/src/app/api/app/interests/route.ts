@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, desc, eq, or } from "drizzle-orm";
 import { chatThreads, interests, notifications, profiles, shortlists, userBlocks, users } from "@justshadi/db";
 import { checkRateLimit, getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
-import { isUniqueViolation, requirePhoneVerified } from "@/lib/guards";
+import { isUniqueViolation, requirePhoneVerified, discoverableOnly } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 import { getDirectoryProfiles, getMemberQuotaSummary } from "@/lib/profile-service";
 
@@ -102,7 +102,7 @@ export async function POST(req: Request) {
     .select({ userId: profiles.userId })
     .from(profiles)
     .innerJoin(users, eq(users.id, profiles.userId))
-    .where(and(eq(profiles.userId, body.targetId), eq(profiles.isPaused, false), eq(users.accountStatus, "ACTIVE"), eq(users.role, "MEMBER")))
+    .where(and(eq(profiles.userId, body.targetId), eq(profiles.isPaused, false), eq(users.accountStatus, "ACTIVE"), eq(users.role, "MEMBER"), discoverableOnly()))
     .limit(1);
   if (!targetProfile) {
     return NextResponse.json({ ok: false, error: "Recipient profile not found." }, { status: 404 });

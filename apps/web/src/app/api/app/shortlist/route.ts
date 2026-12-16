@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
-import { profiles, shortlists, users } from "@justshadi/db";
+import { and, eq, or } from "drizzle-orm";
+import { profiles, shortlists, userBlocks, users } from "@justshadi/db";
 import { checkRateLimit, getSessionContext, readJsonBody } from "@/lib/auth";
+import { discoverableOnly } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -30,9 +31,20 @@ export async function POST(req: Request) {
     .select({ userId: profiles.userId })
     .from(profiles)
     .innerJoin(users, eq(users.id, profiles.userId))
-    .where(and(eq(profiles.userId, body.targetId), eq(profiles.isPaused, false), eq(users.accountStatus, "ACTIVE"), eq(users.role, "MEMBER")))
+    .where(and(eq(profiles.userId, body.targetId), eq(profiles.isPaused, false), eq(users.accountStatus, "ACTIVE"), eq(users.role, "MEMBER"), discoverableOnly()))
     .limit(1);
   if (!targetProf) return NextResponse.json({ ok: false, error: "Target profile not found." }, { status: 404 });
+  const [blocked] = await db
+    .select({ id: userBlocks.id })
+    .from(userBlocks)
+    .where(
+      or(
+        and(eq(userBlocks.blockerId, ctx.effectiveUserId), eq(userBlocks.blockedId, body.targetId)),
+        and(eq(userBlocks.blockerId, body.targetId), eq(userBlocks.blockedId, ctx.effectiveUserId))
+      )
+    )
+    .limit(1);
+  if (blocked) return NextResponse.json({ ok: false, error: "Target profile not found." }, { status: 404 });
 
   // Atomic toggle: delete-if-present, otherwise insert-if-absent. (The old select-then-write could double-insert or
   // report the wrong state when two taps raced.)

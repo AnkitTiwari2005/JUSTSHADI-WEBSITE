@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
-import { profiles } from "@justshadi/db";
+import { and, eq, or } from "drizzle-orm";
+import { profiles, userBlocks, users } from "@justshadi/db";
 import { calculateAshtakootMatch, type KundliPersonInput } from "@justshadi/kundli";
-import { getSessionContext, readJsonBody } from "@/lib/auth";
+import { checkRateLimit, getClientIp, getSessionContext, readJsonBody } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { discoverableOnly, isUuid, jsonError, requirePhoneVerified } from "@/lib/guards";
+import { demoDataAllowed } from "@/lib/profile-service";
 
 function profileToKundliPerson(p: typeof profiles.$inferSelect): KundliPersonInput {
   if (/^\d{4}-\d{2}-\d{2}$/.test(p.dob)) {
@@ -25,6 +25,10 @@ function profileToKundliPerson(p: typeof profiles.$inferSelect): KundliPersonInp
 
 export async function POST(req: Request) {
   try {
+    // The ephemeris maths is CPU-heavy and this endpoint is public, so it is rate limited per client.
+    if (!checkRateLimit(`kundli:${getClientIp(req)}`, 40, 10 * 60 * 1000)) {
+      return jsonError(429, "Too many Kundli calculations. Please try again in a few minutes.");
+    }
     const body = await readJsonBody<{
       mode?: "profile_pair";
       targetUserId?: string;
@@ -41,18 +45,50 @@ export async function POST(req: Request) {
       if (!ctx || !ctx.profile) {
         return NextResponse.json({ ok: false, error: "Sign in to compare charts with a member." }, { status: 401 });
       }
+      const unverified = requirePhoneVerified(ctx);
+      if (unverified) return unverified;
       let targetPerson: KundliPersonInput | null = null;
       let targetGender: "bride" | "groom" = ctx.profile.gender === "groom" ? "bride" : "groom";
-      if (hasDatabase() && UUID_RE.test(body.targetUserId)) {
+      if (hasDatabase() && isUuid(body.targetUserId)) {
         const db = getDb();
-        const [cand] = await db.select().from(profiles).where(eq(profiles.userId, body.targetUserId)).limit(1);
-        if (cand) {
-          targetPerson = profileToKundliPerson(cand);
-          targetGender = cand.gender;
+        // Only a member who is visible to this viewer may be compared: active, not paused, not a staff account and
+        // not blocked in either direction. Anything else behaves exactly like "not found" (no existence oracle).
+        const [cand] = await db
+          .select({ profile: profiles })
+          .from(profiles)
+          .innerJoin(users, eq(users.id, profiles.userId))
+          .where(
+            and(
+              eq(profiles.userId, body.targetUserId),
+              eq(profiles.isPaused, false),
+              eq(users.accountStatus, "ACTIVE"),
+              eq(users.role, "MEMBER"),
+              discoverableOnly()
+            )
+          )
+          .limit(1);
+        const [blocked] = cand
+          ? await db
+              .select({ id: userBlocks.id })
+              .from(userBlocks)
+              .where(
+                or(
+                  and(eq(userBlocks.blockerId, ctx.effectiveUserId), eq(userBlocks.blockedId, body.targetUserId)),
+                  and(eq(userBlocks.blockerId, body.targetUserId), eq(userBlocks.blockedId, ctx.effectiveUserId))
+                )
+              )
+              .limit(1)
+          : [];
+        if (cand && !blocked) {
+          targetPerson = profileToKundliPerson(cand.profile);
+          targetGender = cand.profile.gender;
         }
       }
+      if (!targetPerson && demoDataAllowed() && body.targetUserId.startsWith("syn-")) {
+        targetPerson = { mode: "name", name: "Member" }; // synthetic demo profiles have no birth data
+      }
       if (!targetPerson) {
-        targetPerson = { mode: "name", name: "Member" };
+        return jsonError(404, "Member not found.");
       }
       const selfPerson = profileToKundliPerson(ctx.profile);
       const groom = ctx.profile.gender === "groom" ? selfPerson : targetGender === "groom" ? targetPerson : selfPerson;

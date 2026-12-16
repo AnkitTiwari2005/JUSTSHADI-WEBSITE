@@ -1,6 +1,7 @@
 import { CONCIERGE_SERVICES, MATRIMONY_DIRECTORIES, MEMBERSHIP_PLANS } from "@justshadi/shared";
 import {
   createDb,
+  ensureReferenceData,
   hashPassword,
   platformSettings,
   membershipPlans,
@@ -80,21 +81,7 @@ export async function runSeed() {
     })
     .onConflictDoNothing();
 
-  for (const plan of MEMBERSHIP_PLANS) {
-    await db
-      .insert(membershipPlans)
-      .values({
-        code: plan.code,
-        name: plan.name,
-        monthlyInr: plan.monthlyInr,
-        annualInr: plan.annualInr,
-        dailyViewLimit: plan.dailyViewLimit,
-        monthlyInterestLimit: plan.monthlyInterestLimit,
-        monthlyBoosts: plan.monthlyBoosts,
-        features: [...plan.features],
-      })
-      .onConflictDoNothing();
-  }
+  await ensureReferenceData(db);
 
   for (let i = 0; i < CONCIERGE_SERVICES.length; i++) {
     const svc = CONCIERGE_SERVICES[i]!;

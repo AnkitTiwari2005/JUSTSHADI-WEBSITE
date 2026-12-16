@@ -1,19 +1,24 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq, or } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import {
+  eraseMemberAccount,
   familyDelegates,
-  mediaBlobs,
   notifications,
   profileMedia,
   profilePrompts,
   profiles,
   profileViews,
   savedKundlis,
+  sessions,
   users,
 } from "@justshadi/db";
-import { clearSessionCookies, getSessionContext, readJsonBody, revokeAllUserSessions, writeAuditLog } from "@/lib/auth";
+import { checkRateLimit, clearSessionCookies, getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
+import { jsonError, requireDelegatePermission } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 import { getMemberQuotaSummary } from "@/lib/profile-service";
+
+/** Maximum age of the current sign-in for irreversible actions such as account erasure. */
+const RECENT_LOGIN_MS = 30 * 60 * 1000;
 
 export async function GET(req: Request) {
   if (!hasDatabase()) {
@@ -146,79 +151,43 @@ export async function PATCH(req: Request) {
     if (ctx.actingAsDelegate) {
       return NextResponse.json({ ok: false, error: "Only the primary account holder may delete this profile." }, { status: 403 });
     }
+    if (ctx.user.role !== "MEMBER") {
+      return jsonError(403, "Staff accounts cannot be erased here. Ask a Super Admin.");
+    }
     if (body.confirmDelete !== "DELETE") {
       return NextResponse.json({ ok: false, error: "Type DELETE to confirm permanent account erasure." }, { status: 422 });
     }
-
-    const existingMedia = await db.select().from(profileMedia).where(eq(profileMedia.userId, ctx.user.id));
-    for (const m of existingMedia) {
-      await db.delete(mediaBlobs).where(eq(mediaBlobs.mediaKey, m.storageKeyOriginal));
-      if (m.storageKeyWatermarked && m.storageKeyWatermarked !== m.storageKeyOriginal) {
-        await db.delete(mediaBlobs).where(eq(mediaBlobs.mediaKey, m.storageKeyWatermarked));
-      }
+    if (!checkRateLimit(`erase:${ctx.user.id}`, 5, 60 * 60 * 1000)) {
+      return jsonError(429, "Too many attempts. Please try again later.");
     }
-    await db.delete(profileMedia).where(eq(profileMedia.userId, ctx.user.id));
-    await db.delete(profilePrompts).where(eq(profilePrompts.userId, ctx.user.id));
-    await db.delete(savedKundlis).where(eq(savedKundlis.userId, ctx.user.id));
-    await db
-      .delete(familyDelegates)
-      .where(or(eq(familyDelegates.primaryUserId, ctx.user.id), eq(familyDelegates.delegateUserId, ctx.user.id)));
+    // Irreversible action: the sign-in must be recent, so a stolen or forgotten-open session cannot erase the account.
+    const [sess] = await db.select({ createdAt: sessions.createdAt }).from(sessions).where(eq(sessions.id, ctx.sessionId)).limit(1);
+    if (!sess || Date.now() - sess.createdAt.getTime() > RECENT_LOGIN_MS) {
+      return jsonError(401, "For your security, please sign in again, then delete your account.", { code: "REAUTH_REQUIRED" });
+    }
 
-    await db
-      .update(users)
-      .set({
-        accountStatus: "DELETION_PENDING",
-        phoneE164: `del-${ctx.user.id.slice(0, 12)}`,
-        email: null,
-        passwordHash: null,
-        activationTokenHash: null,
-        updatedAt: new Date(),
-      })
-      .where(eq(users.id, ctx.user.id));
-
-    await db
-      .update(profiles)
-      .set({
-        isPaused: true,
-        firstName: "Deleted",
-        lastName: "Member",
-        dob: "1970-01-01",
-        ownGotra: null,
-        maternalGotra: null,
-        grandmotherGotra: null,
-        fatherOccupation: null,
-        motherOccupation: null,
-        siblingsSummary: null,
-        birthTime: null,
-        birthPlace: null,
-        birthLat: null,
-        birthLng: null,
-        educationDetail: null,
-        occupationTitle: null,
-        employerName: null,
-        familyType: null,
-        incomeBracketPersonal: null,
-        incomeBracketFamily: null,
-        bioShort: null,
-        updatedAt: new Date(),
-      })
-      .where(eq(profiles.userId, ctx.user.id));
-
-    await revokeAllUserSessions(ctx.user.id);
+    const result = await eraseMemberAccount(db, ctx.user.id);
+    if (!result.ok) {
+      return jsonError(result.reason === "not_found" ? 404 : 409, "This account could not be erased.");
+    }
     await clearSessionCookies();
-    await writeAuditLog(ctx.user.id, "DPDP_SELF_ERASURE", "users", ctx.user.id);
-    return NextResponse.json({ ok: true, message: "Your account and personal media have been scheduled for erasure and signed out." });
+    return NextResponse.json({ ok: true, message: "Your account and personal media have been erased and you have been signed out." });
   }
+
+  // Everything below edits the profile owner's data: a family delegate needs the owner's explicit edit permission.
+  const denied = requireDelegatePermission(ctx, "canShortlist");
+  if (denied) return denied;
 
   if (body.action === "pause_toggle" && typeof body.isPaused === "boolean") {
     await db
       .update(profiles)
       .set({ isPaused: body.isPaused, updatedAt: new Date() })
       .where(eq(profiles.userId, ctx.effectiveUserId));
+    // Only ACTIVE <-> PAUSED may be toggled here; a SUSPENDED / DELETION_PENDING status is never overwritten.
     await db
       .update(users)
       .set({ accountStatus: body.isPaused ? "PAUSED" : "ACTIVE", updatedAt: new Date() })
-      .where(eq(users.id, ctx.effectiveUserId));
+      .where(and(eq(users.id, ctx.effectiveUserId), inArray(users.accountStatus, ["ACTIVE", "PAUSED"])));
     await writeAuditLog(ctx.user.id, "PROFILE_PAUSE_TOGGLE", "profiles", ctx.effectiveUserId, { isPaused: body.isPaused });
     return NextResponse.json({ ok: true, isPaused: body.isPaused });
   }
@@ -245,6 +214,9 @@ export async function PATCH(req: Request) {
       .where(and(eq(profileMedia.userId, ctx.effectiveUserId), eq(profileMedia.mediaType, "PHOTO")));
   }
 
+  const touched =
+    typeof body.hideEmployerPublicly === "boolean" || typeof body.bioShort === "string" || Boolean(body.photoVisibility);
+  if (!touched) return jsonError(400, "Unsupported action.");
   await writeAuditLog(ctx.user.id, "PROFILE_PRIVACY_UPDATED", "profiles", ctx.effectiveUserId);
   return NextResponse.json({ ok: true, message: "Privacy & profile settings saved." });
 }

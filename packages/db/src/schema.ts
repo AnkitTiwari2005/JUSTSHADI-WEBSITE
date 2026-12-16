@@ -329,7 +329,7 @@ export const swipes = pgTable(
     isUndone: boolean("is_undone").default(false).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [uniqueIndex("uq_swipe_pair").on(t.actorId, t.targetId)]
+  (t) => [uniqueIndex("uq_swipe_pair").on(t.actorId, t.targetId), index("idx_swipes_target").on(t.targetId)]
 );
 
 export const interests = pgTable(
@@ -348,7 +348,7 @@ export const interests = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     respondedAt: timestamp("responded_at", { withTimezone: true }),
   },
-  (t) => [uniqueIndex("uq_interest_pair").on(t.senderId, t.receiverId)]
+  (t) => [uniqueIndex("uq_interest_pair").on(t.senderId, t.receiverId), index("idx_interests_receiver").on(t.receiverId, t.status)]
 );
 
 export const shortlists = pgTable(
@@ -363,7 +363,7 @@ export const shortlists = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [uniqueIndex("uq_shortlist_pair").on(t.userId, t.targetId)]
+  (t) => [uniqueIndex("uq_shortlist_pair").on(t.userId, t.targetId), index("idx_shortlist_target").on(t.targetId)]
 );
 
 export const profileViews = pgTable(
@@ -378,7 +378,7 @@ export const profileViews = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     viewedAt: timestamp("viewed_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [index("idx_views_target").on(t.viewedId, t.viewedAt)]
+  (t) => [index("idx_views_target").on(t.viewedId, t.viewedAt), index("idx_views_viewer").on(t.viewerId, t.viewedAt)]
 );
 
 export const photoAccessRequests = pgTable(
@@ -394,7 +394,7 @@ export const photoAccessRequests = pgTable(
     status: varchar("status", { length: 24 }).default("PENDING").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [uniqueIndex("uq_photo_access_pair").on(t.requesterId, t.ownerId)]
+  (t) => [uniqueIndex("uq_photo_access_pair").on(t.requesterId, t.ownerId), index("idx_photo_access_owner").on(t.ownerId, t.status)]
 );
 
 export const chatThreads = pgTable(
@@ -409,7 +409,7 @@ export const chatThreads = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     lastMessageAt: timestamp("last_message_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [uniqueIndex("uq_chat_pair").on(t.userAId, t.userBId)]
+  (t) => [uniqueIndex("uq_chat_pair").on(t.userAId, t.userBId), index("idx_chat_user_b").on(t.userBId)]
 );
 
 export const chatMessages = pgTable(
@@ -442,10 +442,11 @@ export const userBlocks = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [uniqueIndex("uq_block_pair").on(t.blockerId, t.blockedId)]
+  (t) => [uniqueIndex("uq_block_pair").on(t.blockerId, t.blockedId), index("idx_block_blocked").on(t.blockedId)]
 );
 
-export const safetyReports = pgTable("safety_reports", {
+export const safetyReports = pgTable("safety_reports",
+  {
   id: uuid("id").defaultRandom().primaryKey(),
   reporterId: uuid("reporter_id").references(() => users.id, { onDelete: "set null" }),
   reportedUserId: uuid("reported_user_id")
@@ -457,7 +458,9 @@ export const safetyReports = pgTable("safety_reports", {
   resolvedById: uuid("resolved_by_id").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   resolvedAt: timestamp("resolved_at", { withTimezone: true }),
-});
+},
+  (t) => [index("idx_safety_status").on(t.status, t.createdAt), index("idx_safety_reported").on(t.reportedUserId)]
+);
 
 // ---------------------------------------------------------------------------
 // 4. Kundli, Billing, Leads CRM & CMS Admin Tables
@@ -525,7 +528,8 @@ export const subscriptions = pgTable(
   (t) => [index("idx_sub_user_status").on(t.userId, t.status)]
 );
 
-export const razorpayOrders = pgTable("razorpay_orders", {
+export const razorpayOrders = pgTable("razorpay_orders",
+  {
   id: uuid("id").defaultRandom().primaryKey(),
   userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
   planCode: varchar("plan_code", { length: 24 }).notNull(),
@@ -540,9 +544,12 @@ export const razorpayOrders = pgTable("razorpay_orders", {
   amountPaise: integer("amount_paise").notNull(),
   status: varchar("status", { length: 24 }).default("CREATED").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-});
+},
+  (t) => [index("idx_orders_user").on(t.userId, t.createdAt)]
+);
 
-export const gstInvoices = pgTable("gst_invoices", {
+export const gstInvoices = pgTable("gst_invoices",
+  {
   id: uuid("id").defaultRandom().primaryKey(),
   invoiceNumber: varchar("invoice_number", { length: 40 }).notNull().unique(),
   userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
@@ -553,7 +560,9 @@ export const gstInvoices = pgTable("gst_invoices", {
   customerGstin: varchar("customer_gstin", { length: 24 }),
   storageKeyPdf: text("storage_key_pdf"),
   issuedAt: timestamp("issued_at", { withTimezone: true }).defaultNow().notNull(),
-});
+},
+  (t) => [index("idx_invoices_user").on(t.userId, t.issuedAt)]
+);
 
 export const crmLeads = pgTable(
   "crm_leads",
@@ -573,7 +582,7 @@ export const crmLeads = pgTable(
     staffNotes: text("staff_notes"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [index("idx_crm_status_source").on(t.status, t.source)]
+  (t) => [index("idx_crm_status_source").on(t.status, t.source), index("idx_crm_mobile").on(t.mobile)]
 );
 
 export const cmsStories = pgTable("cms_stories", {
