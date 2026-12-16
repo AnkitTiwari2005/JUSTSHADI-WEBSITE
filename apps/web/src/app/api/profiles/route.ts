@@ -115,7 +115,7 @@ export async function GET(req: Request) {
       if (motherTongue && (p.raw.motherTongue ?? "").toLowerCase() !== motherTongue) return false;
       if (nriCountry && p.raw.countryCode.toUpperCase() !== nriCountry) return false;
       if (verifiedOnly && !p.blueShieldVerified) return false;
-      if (withPhotoOnly && (!p.photoUrl || p.photoUrl.includes("placeholder") || p.photoAccessGranted === false)) return false;
+      if (withPhotoOnly && (!p.photoUrl || p.photoUrl.includes("placeholder") || p.photoUrl.includes("no-portrait") || p.photoAccessGranted === false)) return false;
       if (manglikOnly && p.raw.manglikStatus === "non_manglik") return false;
       if (q) {
         const hay = `${p.displayName} ${p.cityLabel} ${p.communityLabel} ${p.educationLabel} ${p.professionLabel}`.toLowerCase();

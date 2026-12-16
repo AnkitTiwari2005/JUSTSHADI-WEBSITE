@@ -215,6 +215,8 @@ export function ProfileDetailClient({
                 sizes="(max-width: 1024px) 90vw, 440px"
                 priority
                 locked={profile.photoAccessGranted === false}
+                signedIn={signedIn}
+                photoVisibility={profile.photoVisibility}
                 lockLabel={`Protected Photo (${profile.photoVisibility ?? "Private"})`}
               />
               {profile.photoAccessGranted === false && (

@@ -211,7 +211,7 @@ export function FeaturedProfilesSection({
   useEffect(() => {
     if (!clientSignedIn) return;
     let active = true;
-    fetch("/api/profiles?limit=48", { cache: "no-store" })
+    fetch("/api/profiles?limit=12", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((j: { profiles?: PublicProfileCardDTO[] } | null) => {
         if (active && Array.isArray(j?.profiles) && j.profiles.length > 0) {

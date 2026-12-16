@@ -20,6 +20,7 @@ export interface PublicProfileCardDTO {
   blueShieldVerified: boolean;
   officeBiodataVerified: boolean;
   isElite: boolean;
+  photoVisibility?: string;
   photoAccessGranted?: boolean;
   prompts: { q: string; a: string }[];
   hobbies: string[];

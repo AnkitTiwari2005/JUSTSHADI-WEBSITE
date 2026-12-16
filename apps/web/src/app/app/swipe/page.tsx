@@ -19,7 +19,7 @@ export default async function SwipePage() {
     seekerGenderView: "groom",
     excludeSwiped: Boolean(ctx),
   });
-  const profiles = ctx ? rawProfiles : rawProfiles.slice(0, 12).map(compactHomeProfile);
+  const profiles = ctx ? rawProfiles.slice(0, 48) : rawProfiles.slice(0, 12).map(compactHomeProfile);
 
   return (
     <div className="py-10 sm:py-14 bg-ivory min-h-[80vh]">

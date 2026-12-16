@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" fill="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="bg-no-photo" x1="0" y1="0" x2="400" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FAF6EF" />
+      <stop offset="100%" stop-color="#F1E7D6" />
+    </linearGradient>
+    <linearGradient id="gold-no-photo" x1="120" y1="120" x2="280" y2="340" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C89B45" />
+      <stop offset="50%" stop-color="#E4C178" />
+      <stop offset="100%" stop-color="#9A7128" />
+    </linearGradient>
+  </defs>
+  <rect width="400" height="500" fill="url(#bg-no-photo)" />
+  <circle cx="200" cy="210" r="96" stroke="url(#gold-no-photo)" stroke-width="1.2" stroke-opacity="0.45" stroke-dasharray="4 4" />
+  <circle cx="200" cy="210" r="78" fill="#FFFDF9" stroke="url(#gold-no-photo)" stroke-width="1.5" />
+  <circle cx="200" cy="186" r="24" stroke="#4B1020" stroke-width="2" fill="#FAF6EF" />
+  <path d="M154 252c6-26 24-39 46-39s40 13 46 39" stroke="#4B1020" stroke-width="2" stroke-linecap="round" fill="none" />
+  <path d="M188 122l12-10 12 10" stroke="url(#gold-no-photo)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="200" y="346" text-anchor="middle" font-family="Georgia, serif" font-size="18" font-weight="600" fill="#4B1020">Portrait On Request</text>
+  <text x="200" y="370" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" letter-spacing="1.4" fill="#6E5A4F">BIODATA VERIFIED BY DESK</text>
+</svg>

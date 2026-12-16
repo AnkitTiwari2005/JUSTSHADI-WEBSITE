@@ -18,6 +18,8 @@ export function ProtectedPortrait({
   locked = false,
   lockLabel = "Protected Photo · Request Access",
   showCornerSeal = true,
+  signedIn = false,
+  photoVisibility,
 }: {
   src: string;
   alt: string;
@@ -28,8 +30,15 @@ export function ProtectedPortrait({
   locked?: boolean;
   lockLabel?: string;
   showCornerSeal?: boolean;
+  signedIn?: boolean;
+  photoVisibility?: string;
 }) {
   if (locked) {
+    const guestMembersOnly = !signedIn && photoVisibility === "ALL_SIGNED_IN";
+    const resolvedTitle = guestMembersOnly ? "Sign In to View Portrait" : lockLabel;
+    const resolvedNote = guestMembersOnly
+      ? "Free 45-second sign-in unlocks watermarked photos"
+      : "Visible only after acceptance or photo approval";
     return (
       <div
         className="absolute inset-0 bg-maroon-deep jali-dark flex flex-col items-center justify-center p-4 text-center text-ivory select-none"
@@ -38,14 +47,13 @@ export function ProtectedPortrait({
         <div className="w-11 h-11 rounded-full bg-gold/20 border border-gold/55 flex items-center justify-center mb-2">
           <Lock className="w-5 h-5 text-gold-soft" />
         </div>
-        <span className="text-[11px] font-bold uppercase tracking-wider text-gold-soft">{lockLabel}</span>
-        <span className="text-[10px] text-ivory/75 mt-0.5 max-w-[20ch]">
-          Visible only after acceptance or photo approval
-        </span>
+        <span className="text-[11px] font-bold uppercase tracking-wider text-gold-soft">{resolvedTitle}</span>
+        <span className="text-[10px] text-ivory/75 mt-0.5 max-w-[22ch]">{resolvedNote}</span>
       </div>
     );
   }
 
+  const isPlaceholderSvg = src.includes("no-portrait");
   return (
     <div
       className="absolute inset-0 select-none"
@@ -62,7 +70,7 @@ export function ProtectedPortrait({
         draggable={false}
         className={`${className} select-none`}
       />
-      {showCornerSeal && (
+      {showCornerSeal && !isPlaceholderSvg && (
         <span
           aria-hidden="true"
           className="pointer-events-none absolute top-2.5 left-2.5 z-10 px-2 py-0.5 rounded-md bg-maroon-deep/75 border border-gold/30 text-[9px] font-bold uppercase tracking-[0.16em] text-ivory/90 shadow-xs"

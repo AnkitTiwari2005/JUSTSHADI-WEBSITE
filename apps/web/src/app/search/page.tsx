@@ -188,7 +188,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
       if (professions.length > 0 && !professions.includes((p.raw.professionSector ?? "").toLowerCase())) return false;
       if (educations.length > 0 && !educations.includes((p.raw.educationTier ?? "").toLowerCase())) return false;
       if (verifiedOnly && !p.blueShieldVerified) return false;
-      if (withPhotoOnly && (!p.photoUrl || p.photoUrl.includes("placeholder") || p.photoAccessGranted === false)) return false;
+      if (withPhotoOnly && (!p.photoUrl || p.photoUrl.includes("placeholder") || p.photoUrl.includes("no-portrait") || p.photoAccessGranted === false)) return false;
       if (manglikFilter === "manglik_anshik" && p.raw.manglikStatus === "non_manglik") return false;
       if (manglikFilter === "non_manglik" && p.raw.manglikStatus !== "non_manglik") return false;
       if (q) {

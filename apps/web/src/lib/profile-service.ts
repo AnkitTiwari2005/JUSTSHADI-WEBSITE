@@ -73,12 +73,54 @@ function labelManglik(status: string | null | undefined): string {
 }
 
 export function dbProfileToMatchMember(
-  row: typeof profiles.$inferSelect,
-  lastActiveAt: Date | null
+  row: {
+    userId: string;
+    gender: "bride" | "groom";
+    dob: string;
+    religion: string;
+    communitySlug: string;
+    maritalStatus: string;
+    childrenStatus: string;
+    ownGotra: string | null;
+    maternalGotra: string | null;
+    heightCm: number | null;
+    weightKg: number | null;
+    bodyType: string | null;
+    bloodGroup: string | null;
+    physicalStatus: string;
+    motherTongue: string | null;
+    spokenLanguages: string[];
+    citySlug: string;
+    stateSlug: string | null;
+    metroCluster: string | null;
+    countryCode: string;
+    ownHouse: boolean;
+    relocationWillingness: string | null;
+    educationTier: string | null;
+    professionSector: string | null;
+    incomeBracketPersonal: string | null;
+    workingAfterMarriage: string | null;
+    diet: string | null;
+    smoking: string | null;
+    drinking: string | null;
+    dailyRoutine: string | null;
+    fitnessLevel: string | null;
+    familyLivingPreference: string | null;
+    petsPreference: string | null;
+    hobbies: string[];
+    familyType: string | null;
+    familyValues: string | null;
+    manglikStatus: string;
+    matchDnaVector: number[];
+    blueShieldVerified: boolean;
+    profileCompletionPct: number;
+  },
+  lastActiveAt: Date | string | null
 ): MatchMemberProfile {
   const age = computeAgeFromDob(row.dob) ?? 26;
-  const daysAgo = lastActiveAt
-    ? Math.max(0, Math.floor((Date.now() - lastActiveAt.getTime()) / (24 * 60 * 60 * 1000)))
+  const activeMs = lastActiveAt ? new Date(lastActiveAt).getTime() : NaN;
+  const daysAgo = Number.isFinite(activeMs)
+    ? Math.max(0, Math.floor((Date.now() - activeMs) / (24 * 60 * 60 * 1000)))
     : 1;
 
   return {
@@ -127,7 +169,29 @@ export function dbProfileToMatchMember(
 }
 
 export function dbPrefsToEnginePrefs(
-  prefs: typeof partnerPreferences.$inferSelect | null,
+  prefs: {
+    preferredGender: "bride" | "groom";
+    ageMin: number;
+    ageMax: number;
+    heightMinCm: number;
+    heightMaxCm: number;
+    weightMinKg: number | null;
+    weightMaxKg: number | null;
+    acceptedReligions: string[];
+    acceptedCommunities: string[];
+    excludeSameGotra: boolean;
+    excludeMaternalGotra: boolean;
+    acceptedMaritalStatuses: string[];
+    acceptedCities: string[];
+    acceptedDiets: string[];
+    acceptedEducationTiers: string[];
+    acceptedProfessions: string[];
+    preferNonSmoker: boolean;
+    preferNonDrinker: boolean;
+    preferManglikMatch: boolean;
+    preferKundliGunaMin: number;
+    strictDealbreakers: string[];
+  } | null,
   fallbackGender: "bride" | "groom"
 ): MemberPreferences {
   if (!prefs) {
@@ -203,19 +267,91 @@ export function demoDataAllowed(): boolean {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+interface DirectoryUserLite {
+  id: string;
+  memberCode: string;
+  lastLoginAt: Date | string | null;
+}
+
+interface DirectoryProfileLite {
+  userId: string;
+  gender: "bride" | "groom";
+  firstName: string;
+  lastName: string;
+  dob: string;
+  religion: string;
+  communitySlug: string;
+  maritalStatus: string;
+  childrenStatus: string;
+  ownGotra: string | null;
+  maternalGotra: string | null;
+  heightCm: number | null;
+  weightKg: number | null;
+  bodyType: string | null;
+  bloodGroup: string | null;
+  physicalStatus: string;
+  motherTongue: string | null;
+  spokenLanguages: string[];
+  citySlug: string;
+  stateSlug: string | null;
+  metroCluster: string | null;
+  countryCode: string;
+  ownHouse: boolean;
+  relocationWillingness: string | null;
+  educationTier: string | null;
+  educationDetail: string | null;
+  professionSector: string | null;
+  occupationTitle: string | null;
+  employerName: string | null;
+  hideEmployerPublicly: boolean;
+  incomeBracketPersonal: string | null;
+  workingAfterMarriage: string | null;
+  diet: string | null;
+  smoking: string | null;
+  drinking: string | null;
+  dailyRoutine: string | null;
+  fitnessLevel: string | null;
+  familyLivingPreference: string | null;
+  petsPreference: string | null;
+  hobbies: string[];
+  familyType: string | null;
+  familyValues: string | null;
+  manglikStatus: string;
+  matchDnaVector: number[];
+  blueShieldVerified: boolean;
+  officeBiodataVerified: boolean;
+  isElite: boolean;
+  profileCompletionPct: number;
+  bioShort?: string | null;
+  incomeBracketFamily?: string | null;
+  fatherOccupation?: string | null;
+  motherOccupation?: string | null;
+  siblingsSummary?: string | null;
+}
+
+interface DirectoryMediaLite {
+  id: string;
+  userId: string;
+  mediaType: string;
+  storageKeyWatermarked: string | null;
+  isPrimary: boolean;
+  visibility: "ALL_SIGNED_IN" | "ACCEPTED_ONLY" | "ON_REQUEST";
+}
+
 interface HydrateCandidateInput {
-  user: typeof users.$inferSelect;
-  profile: typeof profiles.$inferSelect;
-  mediaRows: (typeof profileMedia.$inferSelect)[];
+  user: DirectoryUserLite;
+  profile: DirectoryProfileLite;
+  mediaRows: DirectoryMediaLite[];
   prompts: { q: string; a: string }[];
   viewerId: string | null;
   seekerMember: MatchMemberProfile;
   seekerPrefs: MemberPreferences;
   seekerGenderView?: "bride" | "groom";
   acceptedPartnerIds: Set<string>;
+  acceptedPhoneByUser: Map<string, string>;
   grantedPhotoOwnerIds: Set<string>;
   shortlistedIds: Set<string>;
-  candPrefRow: typeof partnerPreferences.$inferSelect | null;
+  candPrefRow: Parameters<typeof dbPrefsToEnginePrefs>[0];
   swipeSignals?: SwipeSignalSummary;
 }
 
@@ -229,6 +365,7 @@ function hydrateCandidateRowToDTO({
   seekerPrefs,
   seekerGenderView,
   acceptedPartnerIds,
+  acceptedPhoneByUser,
   grantedPhotoOwnerIds,
   shortlistedIds,
   candPrefRow,
@@ -249,7 +386,7 @@ function hydrateCandidateRowToDTO({
         (primaryPhoto.visibility === "ACCEPTED_ONLY" && isAccepted) ||
         grantedPhotoOwnerIds.has(user.id);
 
-  let photoUrl = "/images/profile-anika.webp";
+  let photoUrl = "/images/no-portrait.svg";
   if (primaryPhoto) {
     if (isSeedShowcase && primaryPhoto.storageKeyWatermarked) {
       photoUrl = primaryPhoto.storageKeyWatermarked;
@@ -324,7 +461,12 @@ function hydrateCandidateRowToDTO({
     raw: safeRaw,
     match,
     isShortlisted: shortlistedIds.has(user.id),
-    phoneUnlocked: isAccepted ? user.phoneE164 : undefined,
+    phoneUnlocked: (() => {
+      if (!isAccepted) return undefined;
+      const ph = acceptedPhoneByUser.get(user.id) ?? "";
+      if (!ph || ph.startsWith("OFF-")) return `92502 31375 (Bhagyodya Desk · Ref ${user.memberCode})`;
+      return ph;
+    })(),
     employerUnlocked: isAccepted ? (profile.employerName ?? undefined) : undefined,
     bioShort: viewerId ? (profile.bioShort ?? undefined) : undefined,
     videoUrl: viewerId && videoRow ? `/api/media/${videoRow.id}` : undefined,
@@ -333,7 +475,7 @@ function hydrateCandidateRowToDTO({
     fatherOccupation: viewerId ? (profile.fatherOccupation ?? undefined) : undefined,
     motherOccupation: viewerId ? (profile.motherOccupation ?? undefined) : undefined,
     siblingsSummary: viewerId ? (profile.siblingsSummary ?? undefined) : undefined,
-    photoVisibility: primaryPhoto?.visibility ?? "ALL_SIGNED_IN",
+    photoVisibility: primaryPhoto?.visibility ?? "NO_PHOTO",
     photoAccessGranted,
   };
 }
@@ -360,8 +502,9 @@ export function compactHomeProfile(p: ScoredProfileWithExtras): PublicProfileCar
     blueShieldVerified: p.blueShieldVerified,
     officeBiodataVerified: p.officeBiodataVerified,
     isElite: p.isElite,
+    photoVisibility: p.photoVisibility,
     photoAccessGranted: p.photoAccessGranted,
-    prompts: p.prompts.slice(0, 1),
+    prompts: p.prompts.slice(0, 1).map((pr) => ({ q: pr.q, a: pr.a.slice(0, 140) })),
     hobbies: [],
     raw: {
       userId: p.raw.userId,
@@ -371,8 +514,14 @@ export function compactHomeProfile(p: ScoredProfileWithExtras): PublicProfileCar
       communitySlug: p.raw.communitySlug,
       maritalStatus: p.raw.maritalStatus,
       childrenStatus: p.raw.childrenStatus,
+      physicalStatus: p.raw.physicalStatus,
+      motherTongue: p.raw.motherTongue,
       citySlug: p.raw.citySlug,
+      stateSlug: p.raw.stateSlug,
+      metroCluster: p.raw.metroCluster,
       countryCode: p.raw.countryCode,
+      professionSector: p.raw.professionSector,
+      diet: p.raw.diet,
       spokenLanguages: [],
       hobbies: [],
       manglikStatus: p.raw.manglikStatus,
@@ -389,7 +538,7 @@ export function compactHomeProfile(p: ScoredProfileWithExtras): PublicProfileCar
           disqualificationReasons: [],
           overallScore: p.match.overallScore,
           matrixScores: p.match.matrixScores,
-          highlights: p.match.highlights.slice(0, 3),
+          highlights: p.match.highlights.slice(0, 2),
           gaps: [],
         }
       : undefined,
@@ -533,6 +682,7 @@ export async function getSingleProfileById(
       seekerMember,
       seekerPrefs,
       acceptedPartnerIds: new Set(acceptedRows.length ? [targetId] : []),
+      acceptedPhoneByUser: new Map(acceptedRows.length ? [[found.user.id, found.user.phoneE164]] : []),
       grantedPhotoOwnerIds: new Set(photoReqRows.length ? [targetId] : []),
       shortlistedIds: new Set(shortlistRows.length ? [targetId] : []),
       candPrefRow: candPrefsRows[0] ?? null,
@@ -541,6 +691,372 @@ export async function getSingleProfileById(
     console.error("[profile-service] single-profile query failed:", err);
     return null;
   }
+}
+
+type DirectoryPrefLite = NonNullable<Parameters<typeof dbPrefsToEnginePrefs>[0]> & { userId: string };
+
+type UnpackedCatalog = {
+  rows: { user: DirectoryUserLite; profile: DirectoryProfileLite }[];
+  allMedia: DirectoryMediaLite[];
+  allPrompts: { userId: string; q: string; a: string }[];
+  candPrefsRows: DirectoryPrefLite[];
+};
+
+const VIS_VALUES: readonly ("ALL_SIGNED_IN" | "ACCEPTED_ONLY" | "ON_REQUEST")[] = [
+  "ALL_SIGNED_IN",
+  "ACCEPTED_ONLY",
+  "ON_REQUEST",
+];
+
+async function fetchDirectoryCatalogPackedFromDb() {
+  const db = getDb();
+  const rows = await db
+    .select({
+      user: {
+        id: users.id,
+        memberCode: users.memberCode,
+        lastLoginAt: users.lastLoginAt,
+      },
+      profile: {
+        userId: profiles.userId,
+        gender: profiles.gender,
+        firstName: profiles.firstName,
+        lastName: profiles.lastName,
+        dob: profiles.dob,
+        religion: profiles.religion,
+        communitySlug: profiles.communitySlug,
+        maritalStatus: profiles.maritalStatus,
+        childrenStatus: profiles.childrenStatus,
+        ownGotra: profiles.ownGotra,
+        maternalGotra: profiles.maternalGotra,
+        heightCm: profiles.heightCm,
+        weightKg: profiles.weightKg,
+        bodyType: profiles.bodyType,
+        bloodGroup: profiles.bloodGroup,
+        physicalStatus: profiles.physicalStatus,
+        motherTongue: profiles.motherTongue,
+        spokenLanguages: profiles.spokenLanguages,
+        citySlug: profiles.citySlug,
+        stateSlug: profiles.stateSlug,
+        metroCluster: profiles.metroCluster,
+        countryCode: profiles.countryCode,
+        ownHouse: profiles.ownHouse,
+        relocationWillingness: profiles.relocationWillingness,
+        educationTier: profiles.educationTier,
+        educationDetail: profiles.educationDetail,
+        professionSector: profiles.professionSector,
+        occupationTitle: profiles.occupationTitle,
+        employerName: profiles.employerName,
+        hideEmployerPublicly: profiles.hideEmployerPublicly,
+        incomeBracketPersonal: profiles.incomeBracketPersonal,
+        workingAfterMarriage: profiles.workingAfterMarriage,
+        diet: profiles.diet,
+        smoking: profiles.smoking,
+        drinking: profiles.drinking,
+        dailyRoutine: profiles.dailyRoutine,
+        fitnessLevel: profiles.fitnessLevel,
+        familyLivingPreference: profiles.familyLivingPreference,
+        petsPreference: profiles.petsPreference,
+        hobbies: profiles.hobbies,
+        familyType: profiles.familyType,
+        familyValues: profiles.familyValues,
+        manglikStatus: profiles.manglikStatus,
+        matchDnaVector: profiles.matchDnaVector,
+        blueShieldVerified: profiles.blueShieldVerified,
+        officeBiodataVerified: profiles.officeBiodataVerified,
+        isElite: profiles.isElite,
+        profileCompletionPct: profiles.profileCompletionPct,
+      },
+    })
+    .from(profiles)
+    .innerJoin(users, eq(profiles.userId, users.id))
+    .where(
+      and(
+        eq(users.accountStatus, "ACTIVE"),
+        eq(profiles.isPaused, false),
+        eq(users.role, "MEMBER"),
+        discoverableOnly()
+      )
+    );
+
+  if (rows.length === 0) {
+    return { r: [], m: [], p: [], c: [] } as const;
+  }
+
+  const targetIds = rows.map((r) => r.profile.userId);
+  const [allMedia, rawPrompts, candPrefsRows] = await Promise.all([
+    db
+      .select({
+        id: profileMedia.id,
+        userId: profileMedia.userId,
+        mediaType: profileMedia.mediaType,
+        storageKeyWatermarked: profileMedia.storageKeyWatermarked,
+        isPrimary: profileMedia.isPrimary,
+        visibility: profileMedia.visibility,
+      })
+      .from(profileMedia)
+      .where(and(inArray(profileMedia.userId, targetIds), eq(profileMedia.approvalStatus, "APPROVED"))),
+    db
+      .select({
+        userId: profilePrompts.userId,
+        promptQuestion: profilePrompts.promptQuestion,
+        promptAnswer: profilePrompts.promptAnswer,
+      })
+      .from(profilePrompts)
+      .where(and(inArray(profilePrompts.userId, targetIds), eq(profilePrompts.slot, 1))),
+    db
+      .select({
+        userId: partnerPreferences.userId,
+        preferredGender: partnerPreferences.preferredGender,
+        ageMin: partnerPreferences.ageMin,
+        ageMax: partnerPreferences.ageMax,
+        heightMinCm: partnerPreferences.heightMinCm,
+        heightMaxCm: partnerPreferences.heightMaxCm,
+        weightMinKg: partnerPreferences.weightMinKg,
+        weightMaxKg: partnerPreferences.weightMaxKg,
+        acceptedReligions: partnerPreferences.acceptedReligions,
+        acceptedCommunities: partnerPreferences.acceptedCommunities,
+        excludeSameGotra: partnerPreferences.excludeSameGotra,
+        excludeMaternalGotra: partnerPreferences.excludeMaternalGotra,
+        acceptedMaritalStatuses: partnerPreferences.acceptedMaritalStatuses,
+        acceptedCities: partnerPreferences.acceptedCities,
+        acceptedDiets: partnerPreferences.acceptedDiets,
+        acceptedEducationTiers: partnerPreferences.acceptedEducationTiers,
+        acceptedProfessions: partnerPreferences.acceptedProfessions,
+        preferNonSmoker: partnerPreferences.preferNonSmoker,
+        preferNonDrinker: partnerPreferences.preferNonDrinker,
+        preferManglikMatch: partnerPreferences.preferManglikMatch,
+        preferKundliGunaMin: partnerPreferences.preferKundliGunaMin,
+        strictDealbreakers: partnerPreferences.strictDealbreakers,
+      })
+      .from(partnerPreferences)
+      .where(inArray(partnerPreferences.userId, targetIds)),
+  ]);
+
+  // Pack rows as positional tuples so JSON serialization stays well below Next.js 2 MB cache ceiling.
+  const packedRows = rows.map(({ user, profile: pr }) => {
+    const flags =
+      (pr.ownHouse ? 1 : 0) |
+      (pr.hideEmployerPublicly ? 2 : 0) |
+      (pr.blueShieldVerified ? 4 : 0) |
+      (pr.officeBiodataVerified ? 8 : 0) |
+      (pr.isElite ? 16 : 0);
+    return [
+      user.id, // 0
+      user.memberCode, // 1
+      user.lastLoginAt ? new Date(user.lastLoginAt).toISOString() : null, // 2
+      pr.gender === "groom" ? 1 : 0, // 3
+      pr.firstName, // 4
+      pr.lastName, // 5
+      pr.dob, // 6
+      pr.religion, // 7
+      pr.communitySlug, // 8
+      pr.maritalStatus, // 9
+      pr.childrenStatus, // 10
+      pr.ownGotra, // 11
+      pr.maternalGotra, // 12
+      pr.heightCm, // 13
+      pr.weightKg, // 14
+      pr.bodyType, // 15
+      pr.bloodGroup, // 16
+      pr.physicalStatus, // 17
+      pr.motherTongue, // 18
+      pr.spokenLanguages, // 19
+      pr.citySlug, // 20
+      pr.stateSlug, // 21
+      pr.metroCluster, // 22
+      pr.countryCode, // 23
+      pr.relocationWillingness, // 24
+      pr.educationTier, // 25
+      pr.educationDetail, // 26
+      pr.professionSector, // 27
+      pr.occupationTitle, // 28
+      pr.employerName, // 29
+      pr.incomeBracketPersonal, // 30
+      pr.workingAfterMarriage, // 31
+      pr.diet, // 32
+      pr.smoking, // 33
+      pr.drinking, // 34
+      pr.dailyRoutine, // 35
+      pr.fitnessLevel, // 36
+      pr.familyLivingPreference, // 37
+      pr.petsPreference, // 38
+      pr.hobbies, // 39
+      pr.familyType, // 40
+      pr.familyValues, // 41
+      pr.manglikStatus, // 42
+      pr.matchDnaVector, // 43
+      flags, // 44
+      pr.profileCompletionPct, // 45
+    ] as const;
+  });
+
+  const packedMedia = allMedia.map((m) => [
+    m.id,
+    m.userId,
+    m.mediaType,
+    m.storageKeyWatermarked?.startsWith("/images/") ? m.storageKeyWatermarked : null,
+    m.isPrimary ? 1 : 0,
+    VIS_VALUES.indexOf(m.visibility),
+  ] as const);
+
+  const packedPrompts = rawPrompts.map((p) => [
+    p.userId,
+    p.promptQuestion,
+    p.promptAnswer.length > 96 ? `${p.promptAnswer.slice(0, 93)}...` : p.promptAnswer,
+  ] as const);
+
+  const packedPrefs = candPrefsRows.map((c) => [
+    c.userId, // 0
+    c.preferredGender === "groom" ? 1 : 0, // 1
+    c.ageMin, // 2
+    c.ageMax, // 3
+    c.heightMinCm, // 4
+    c.heightMaxCm, // 5
+    c.weightMinKg, // 6
+    c.weightMaxKg, // 7
+    c.acceptedReligions, // 8
+    c.acceptedCommunities, // 9
+    (c.excludeSameGotra ? 1 : 0) |
+      (c.excludeMaternalGotra ? 2 : 0) |
+      (c.preferNonSmoker ? 4 : 0) |
+      (c.preferNonDrinker ? 8 : 0) |
+      (c.preferManglikMatch ? 16 : 0), // 10
+    c.acceptedMaritalStatuses, // 11
+    c.acceptedCities, // 12
+    c.acceptedDiets, // 13
+    c.acceptedEducationTiers, // 14
+    c.acceptedProfessions, // 15
+    c.preferKundliGunaMin, // 16
+    c.strictDealbreakers, // 17
+  ] as const);
+
+  return { r: packedRows, m: packedMedia, p: packedPrompts, c: packedPrefs };
+}
+
+function unpackCatalog(packed: Awaited<ReturnType<typeof fetchDirectoryCatalogPackedFromDb>>): UnpackedCatalog {
+  const rows = packed.r.map((t) => {
+    const flags = t[44];
+    return {
+      user: {
+        id: t[0],
+        memberCode: t[1],
+        lastLoginAt: t[2],
+      },
+      profile: {
+        userId: t[0],
+        gender: (t[3] === 1 ? "groom" : "bride") as "bride" | "groom",
+        firstName: t[4],
+        lastName: t[5],
+        dob: t[6],
+        religion: t[7],
+        communitySlug: t[8],
+        maritalStatus: t[9],
+        childrenStatus: t[10],
+        ownGotra: t[11],
+        maternalGotra: t[12],
+        heightCm: t[13],
+        weightKg: t[14],
+        bodyType: t[15],
+        bloodGroup: t[16],
+        physicalStatus: t[17],
+        motherTongue: t[18],
+        spokenLanguages: t[19],
+        citySlug: t[20],
+        stateSlug: t[21],
+        metroCluster: t[22],
+        countryCode: t[23],
+        relocationWillingness: t[24],
+        educationTier: t[25],
+        educationDetail: t[26],
+        professionSector: t[27],
+        occupationTitle: t[28],
+        employerName: t[29],
+        incomeBracketPersonal: t[30],
+        workingAfterMarriage: t[31],
+        diet: t[32],
+        smoking: t[33],
+        drinking: t[34],
+        dailyRoutine: t[35],
+        fitnessLevel: t[36],
+        familyLivingPreference: t[37],
+        petsPreference: t[38],
+        hobbies: t[39],
+        familyType: t[40],
+        familyValues: t[41],
+        manglikStatus: t[42],
+        matchDnaVector: t[43],
+        ownHouse: Boolean(flags & 1),
+        hideEmployerPublicly: Boolean(flags & 2),
+        blueShieldVerified: Boolean(flags & 4),
+        officeBiodataVerified: Boolean(flags & 8),
+        isElite: Boolean(flags & 16),
+        profileCompletionPct: t[45],
+      },
+    };
+  });
+
+  const allMedia: DirectoryMediaLite[] = packed.m.map((m) => ({
+    id: m[0],
+    userId: m[1],
+    mediaType: m[2],
+    storageKeyWatermarked: m[3],
+    isPrimary: Boolean(m[4]),
+    visibility: VIS_VALUES[m[5]] ?? "ALL_SIGNED_IN",
+  }));
+
+  const allPrompts = packed.p.map((p) => ({
+    userId: p[0],
+    q: p[1],
+    a: p[2],
+  }));
+
+  const candPrefsRows: DirectoryPrefLite[] = packed.c.map((c) => {
+    const f = c[10];
+    return {
+      userId: c[0],
+      preferredGender: c[1] === 1 ? "groom" : "bride",
+      ageMin: c[2],
+      ageMax: c[3],
+      heightMinCm: c[4],
+      heightMaxCm: c[5],
+      weightMinKg: c[6],
+      weightMaxKg: c[7],
+      acceptedReligions: c[8],
+      acceptedCommunities: c[9],
+      excludeSameGotra: Boolean(f & 1),
+      excludeMaternalGotra: Boolean(f & 2),
+      preferNonSmoker: Boolean(f & 4),
+      preferNonDrinker: Boolean(f & 8),
+      preferManglikMatch: Boolean(f & 16),
+      acceptedMaritalStatuses: c[11],
+      acceptedCities: c[12],
+      acceptedDiets: c[13],
+      acceptedEducationTiers: c[14],
+      acceptedProfessions: c[15],
+      preferKundliGunaMin: c[16],
+      strictDealbreakers: c[17],
+    };
+  });
+
+  return { rows, allMedia, allPrompts, candPrefsRows };
+}
+
+const getDiscoverableCatalogCached = unstable_cache(
+  fetchDirectoryCatalogPackedFromDb,
+  ["directory-catalog-v3"],
+  { revalidate: 30, tags: ["directory-profiles"] }
+);
+
+let memCatalog: { expiresAt: number; data: UnpackedCatalog } | null = null;
+async function getDiscoverableCatalog(): Promise<UnpackedCatalog> {
+  const now = Date.now();
+  if (memCatalog && memCatalog.expiresAt > now) {
+    return memCatalog.data;
+  }
+  const data = unpackCatalog(await getDiscoverableCatalogCached());
+  memCatalog = { expiresAt: now + 30_000, data };
+  return data;
 }
 
 async function fetchDirectoryProfilesCore(options?: {
@@ -572,6 +1088,7 @@ async function fetchDirectoryProfilesCore(options?: {
     const swipedRightIds = new Set<string>();
     const shortlistedIds = new Set<string>();
     const acceptedPartnerIds = new Set<string>();
+    const acceptedPhoneByUser = new Map<string, string>();
     const grantedPhotoOwnerIds = new Set<string>();
     const swipeSignals: SwipeSignalSummary = {
       passedCommunities: {},
@@ -589,20 +1106,7 @@ async function fetchDirectoryProfilesCore(options?: {
         ? { ...DEMO_SEEKER_PREFS, preferredGender: "groom", heightMinCm: 170, heightMaxCm: 192 }
         : DEMO_SEEKER_PREFS;
 
-    const rowsPromise = db
-      .select({ user: users, profile: profiles })
-      .from(profiles)
-      .innerJoin(users, eq(profiles.userId, users.id))
-      .where(
-        and(
-          eq(users.accountStatus, "ACTIVE"),
-          eq(profiles.isPaused, false),
-          eq(users.role, "MEMBER"),
-          discoverableOnly()
-        )
-      );
-
-    let rows: { user: typeof users.$inferSelect; profile: typeof profiles.$inferSelect }[];
+    let catalog: UnpackedCatalog;
 
     if (viewerId) {
       const [
@@ -614,7 +1118,7 @@ async function fetchDirectoryProfilesCore(options?: {
         accepted,
         pReqs,
         userSwipes,
-        fetchedRows,
+        fetchedCatalog,
       ] = await Promise.all([
         db.select().from(profiles).where(eq(profiles.userId, viewerId)).limit(1),
         db.select().from(users).where(eq(users.id, viewerId)).limit(1),
@@ -641,10 +1145,10 @@ async function fetchDirectoryProfilesCore(options?: {
           .select()
           .from(swipes)
           .where(and(eq(swipes.actorId, viewerId), eq(swipes.isUndone, false))),
-        rowsPromise,
+        getDiscoverableCatalog(),
       ]);
 
-      rows = fetchedRows;
+      catalog = fetchedCatalog;
       const viewerProf = viewerProfs[0];
       const viewerUser = viewerUsers[0];
       const viewerPrefsRow = viewerPrefsRows[0];
@@ -667,10 +1171,19 @@ async function fetchDirectoryProfilesCore(options?: {
         if (sw.action === "LEFT_PASS") swipedLeftIds.add(sw.targetId);
         if (sw.action === "RIGHT_LIKE") swipedRightIds.add(sw.targetId);
       }
+
+      if (acceptedPartnerIds.size > 0) {
+        const phoneRows = await db
+          .select({ id: users.id, phoneE164: users.phoneE164 })
+          .from(users)
+          .where(inArray(users.id, [...acceptedPartnerIds]));
+        for (const pr of phoneRows) acceptedPhoneByUser.set(pr.id, pr.phoneE164);
+      }
     } else {
-      rows = await rowsPromise;
+      catalog = await getDiscoverableCatalog();
     }
 
+    const { rows, allMedia, allPrompts, candPrefsRows } = catalog;
     if (rows.length === 0) {
       return applyDemoOptions(
         getScoredDemoProfiles(options?.seekerGenderView),
@@ -681,20 +1194,8 @@ async function fetchDirectoryProfilesCore(options?: {
       );
     }
 
-    const targetIds = rows.map((r) => r.profile.userId);
-    const [allMedia, allPrompts, candPrefsRows] = await Promise.all([
-      db
-        .select()
-        .from(profileMedia)
-        .where(and(inArray(profileMedia.userId, targetIds), eq(profileMedia.approvalStatus, "APPROVED"))),
-      db.select().from(profilePrompts).where(inArray(profilePrompts.userId, targetIds)),
-      viewerId
-        ? db.select().from(partnerPreferences).where(inArray(partnerPreferences.userId, targetIds))
-        : Promise.resolve([]),
-    ]);
     const candPrefsByUser = new Map(candPrefsRows.map((p) => [p.userId, p]));
 
-    // Build swipe behavioral signals (positive + negative) from historical swipes
     for (const r of rows) {
       if (swipedLeftIds.has(r.profile.userId)) {
         swipeSignals.passedCommunities[r.profile.communitySlug] =
@@ -712,7 +1213,7 @@ async function fetchDirectoryProfilesCore(options?: {
       }
     }
 
-    const mediaByUser = new Map<string, (typeof profileMedia.$inferSelect)[]>();
+    const mediaByUser = new Map<string, DirectoryMediaLite[]>();
     for (const m of allMedia) {
       const list = mediaByUser.get(m.userId) ?? [];
       list.push(m);
@@ -720,9 +1221,9 @@ async function fetchDirectoryProfilesCore(options?: {
     }
 
     const promptsByUser = new Map<string, { q: string; a: string }[]>();
-    for (const p of allPrompts.sort((a, b) => a.slot - b.slot)) {
+    for (const p of allPrompts) {
       const list = promptsByUser.get(p.userId) ?? [];
-      list.push({ q: p.promptQuestion, a: p.promptAnswer });
+      list.push({ q: p.q, a: p.a });
       promptsByUser.set(p.userId, list);
     }
 
@@ -754,6 +1255,7 @@ async function fetchDirectoryProfilesCore(options?: {
           seekerPrefs,
           seekerGenderView: options?.seekerGenderView,
           acceptedPartnerIds,
+          acceptedPhoneByUser,
           grantedPhotoOwnerIds,
           shortlistedIds,
           candPrefRow: viewerId ? candPrefsByUser.get(user.id) ?? null : null,
@@ -764,6 +1266,14 @@ async function fetchDirectoryProfilesCore(options?: {
 
     if (options?.sortByIncome) {
       cards.sort((a, b) => (serverIncomeRanks.get(b.userId) ?? 0) - (serverIncomeRanks.get(a.userId) ?? 0));
+    } else {
+      // Pin curated /images/ showcase photos first, then photo-bearing members, then high-fit cards
+      cards.sort((a, b) => {
+        const aShow = a.photoUrl.startsWith("/images/profile-") ? 2 : a.photoUrl.includes("no-portrait") ? 0 : 1;
+        const bShow = b.photoUrl.startsWith("/images/profile-") ? 2 : b.photoUrl.includes("no-portrait") ? 0 : 1;
+        if (aShow !== bShow) return bShow - aShow;
+        return (b.match?.overallScore ?? 0) - (a.match?.overallScore ?? 0);
+      });
     }
 
     return cards;
@@ -778,6 +1288,20 @@ async function fetchDirectoryProfilesCore(options?: {
       options?.excludeMaternalGotra
     );
   }
+}
+
+function compactPublicCacheEntry(p: ScoredProfileWithExtras): ScoredProfileWithExtras {
+  const c = compactHomeProfile(p);
+  return {
+    ...c,
+    prompts: [],
+    match: c.match
+      ? {
+          ...c.match,
+          highlights: [],
+        }
+      : undefined,
+  };
 }
 
 const getPublicDirectoryCached = unstable_cache(
@@ -795,8 +1319,8 @@ const getPublicDirectoryCached = unstable_cache(
       sortByIncome,
       excludeOwnGotra: excludeOwnGotra ?? undefined,
       excludeMaternalGotra: excludeMaternalGotra ?? undefined,
-    }),
-  ["public-directory-v4"],
+    }).then((items) => items.map(compactPublicCacheEntry)),
+  ["public-directory-v5"],
   { revalidate: 60, tags: ["directory-profiles"] }
 );
 

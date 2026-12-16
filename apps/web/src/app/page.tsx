@@ -99,8 +99,16 @@ export default async function HomePage() {
     getDirectoryProfiles({ viewerUserId: null }),
   ]);
   const signedIn = false;
-  const compactFeatured = scoredProfiles.map(compactHomeProfile);
-  const brideSwipeDeck = compactFeatured.filter((p) => p.gender === "bride");
+  const compactAll = scoredProfiles.map(compactHomeProfile);
+  const compactBrides = compactAll.filter((p) => p.gender === "bride").slice(0, 6);
+  const compactGrooms = compactAll.filter((p) => p.gender === "groom").slice(0, 6);
+  // Interleave 6 showcase brides + 6 showcase grooms so HomePage stays lightweight & sub-1s
+  const compactFeatured: typeof compactAll = [];
+  for (let i = 0; i < Math.max(compactBrides.length, compactGrooms.length); i++) {
+    if (compactGrooms[i]) compactFeatured.push(compactGrooms[i]!);
+    if (compactBrides[i]) compactFeatured.push(compactBrides[i]!);
+  }
+  const brideSwipeDeck = compactAll.filter((p) => p.gender === "bride").slice(0, 12);
   const liveFaqs =
     siteData.faqs.length > 0
       ? siteData.faqs.map((f) => ({ q: f.question, a: f.answer }))

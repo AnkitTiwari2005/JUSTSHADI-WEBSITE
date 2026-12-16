@@ -252,6 +252,8 @@ export function SwipeDeck({ profiles, signedIn = false }: { profiles: PublicProf
                 alt={`${current.displayName} studio portrait`}
                 sizes="(max-width: 640px) 92vw, 280px"
                 locked={current.photoAccessGranted === false}
+                signedIn={signedIn}
+                photoVisibility={current.photoVisibility}
                 showCornerSeal={false}
                 className="object-cover object-top pointer-events-none"
               />

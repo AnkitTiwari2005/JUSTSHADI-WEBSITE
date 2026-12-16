@@ -64,6 +64,8 @@ export function ProfileCard({
               alt={`${profile.displayName} studio portrait`}
               sizes="(max-width: 640px) 92vw, (max-width: 1024px) 46vw, 290px"
               locked={profile.photoAccessGranted === false}
+              signedIn={signedIn}
+              photoVisibility={profile.photoVisibility}
               className="object-cover object-top transition-transform duration-500 hover:scale-[1.03]"
             />
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-22 bg-gradient-to-t from-maroon-deep/92 via-maroon-deep/45 to-transparent" />
@@ -183,6 +185,8 @@ export function ProfileCard({
                   alt={profile.displayName}
                   sizes="80px"
                   locked={profile.photoAccessGranted === false}
+                  signedIn={signedIn}
+                  photoVisibility={profile.photoVisibility}
                   showCornerSeal={false}
                   lockLabel="Protected"
                 />
