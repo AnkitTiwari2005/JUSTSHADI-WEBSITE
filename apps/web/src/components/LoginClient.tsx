@@ -74,14 +74,24 @@ export function LoginClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mobile, code: otpCode, purpose: "login" }),
       });
-      const json = (await res.json()) as { ok?: boolean; error?: string; user?: { role: string } };
+      const json = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        credentialsReset?: boolean;
+        notice?: string;
+        user?: { role: string };
+      };
       if (!res.ok) {
         const m = json.error ?? "Incorrect OTP.";
         setErr(m);
         toast.error(m);
         return;
       }
-      toast.success("Signed in successfully.");
+      if (json.credentialsReset && json.notice) {
+        toast.warning(json.notice);
+      } else {
+        toast.success("Signed in successfully.");
+      }
       router.push(resolveDestination(json.user?.role));
       router.refresh();
     } catch {

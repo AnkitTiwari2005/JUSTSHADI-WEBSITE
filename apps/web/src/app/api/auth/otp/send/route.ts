@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { users } from "@justshadi/db";
@@ -6,11 +6,13 @@ import { IndianMobileSchema } from "@justshadi/shared";
 import { getDb, hasDatabase } from "@/lib/db";
 import {
   checkRateLimit,
-  createOtpChallenge,
+  deliverOtp,
   getClientIp,
   getSessionContext,
   isStaffRole,
+  issueOtp,
   normalizeIndianMobile,
+  otpDeliveryIsRemote,
   readJsonBody,
 } from "@/lib/auth";
 
@@ -39,7 +41,7 @@ export async function POST(req: Request) {
     const purpose = parsedPurpose.data;
     const ip = getClientIp(req);
 
-    if (!checkRateLimit(`otp:ip:${ip}`, 12, 10 * 60 * 1000) || !checkRateLimit(`otp:${purpose}:${mobile}`, 4, 5 * 60 * 1000)) {
+    if (!checkRateLimit(`otp:ip:${ip}`, 12, 10 * 60 * 1000) || !checkRateLimit(`otp:${ip}:${purpose}:${mobile}`, 4, 5 * 60 * 1000)) {
       return NextResponse.json({ ok: false, error: "Please wait before requesting another OTP." }, { status: 429 });
     }
 
@@ -59,19 +61,30 @@ export async function POST(req: Request) {
     // Staff roles must never expose console OTP previews in HTTP JSON, and cannot reset their password by SMS alone.
     if (isStaffRole(existing.role) && purpose === "reset") return uniform();
 
-    const challenge = await createOtpChallenge(mobile, purpose, { allowPreview: !isStaffRole(existing.role) });
-    if (challenge.throttled) {
-      return NextResponse.json({ ok: false, error: "Please wait before requesting another OTP." }, { status: 429 });
-    }
-    if (!challenge.delivered) {
-      return NextResponse.json({ ok: false, error: "We could not send the SMS right now. Please try again shortly." }, { status: 503 });
-    }
+    const issued = await issueOtp(mobile, purpose, ip);
+    // Throttled and undeliverable requests answer EXACTLY like unknown numbers: the response must never reveal whether
+    // an account exists. (Throttling that depends on the number alone would otherwise be an enumeration oracle.)
+    if (!issued) return uniform();
 
+    const allowPreview = !isStaffRole(existing.role);
+    if (otpDeliveryIsRemote()) {
+      // The SMS round-trip is slow and only happens for real accounts — do it after responding so latency is uniform too.
+      after(async () => {
+        try {
+          await deliverOtp(issued, mobile, purpose, { allowPreview });
+        } catch (err) {
+          console.error("[otp/send] deferred delivery failed", err instanceof Error ? err.message : err);
+        }
+      });
+      return uniform();
+    }
+    const out = await deliverOtp(issued, mobile, purpose, { allowPreview });
+    if (!out.delivered) return uniform();
     return NextResponse.json({
       ok: true,
-      expiresAt: challenge.expiresAt.toISOString(),
-      otpPreviewCode: challenge.previewCode,
-      message: challenge.previewCode ? `Console OTP generated (Staging Preview): ${challenge.previewCode}` : UNIFORM_MESSAGE,
+      expiresAt: issued.expiresAt.toISOString(),
+      otpPreviewCode: out.previewCode,
+      message: out.previewCode ? `Console OTP generated (Staging Preview): ${out.previewCode}` : UNIFORM_MESSAGE,
     });
   } catch (err) {
     console.error("[otp/send] failed", err instanceof Error ? err.message : err);

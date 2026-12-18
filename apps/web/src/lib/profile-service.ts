@@ -1,6 +1,6 @@
 import { cache } from "react";
-import { unstable_cache } from "next/cache";
-import { and, count, desc, eq, gte, inArray, or } from "drizzle-orm";
+import { revalidateTag, unstable_cache } from "next/cache";
+import { and, count, desc, eq, gte, inArray, ne, or, sql } from "drizzle-orm";
 import { normalizeGotra } from "@justshadi/shared/utils";
 import { parseIncomeRank } from "./income.ts";
 import {
@@ -33,6 +33,7 @@ import {
 import { COMMUNITY_CANONICAL_MAP, CONCIERGE_SERVICES, computeAgeFromDob } from "@justshadi/shared";
 import { getDb, hasDatabase } from "./db";
 import { discoverableOnly } from "./guards";
+import { utcMonthStart } from "./time";
 import {
   DEMO_SEEKER,
   DEMO_SEEKER_PREFS,
@@ -77,6 +78,7 @@ export function dbProfileToMatchMember(
     userId: string;
     gender: "bride" | "groom";
     dob: string;
+    age?: number;
     religion: string;
     communitySlug: string;
     maritalStatus: string;
@@ -117,7 +119,7 @@ export function dbProfileToMatchMember(
   },
   lastActiveAt: Date | string | null
 ): MatchMemberProfile {
-  const age = computeAgeFromDob(row.dob) ?? 26;
+  const age = row.age ?? computeAgeFromDob(row.dob) ?? 26;
   const activeMs = lastActiveAt ? new Date(lastActiveAt).getTime() : NaN;
   const daysAgo = Number.isFinite(activeMs)
     ? Math.max(0, Math.floor((Date.now() - activeMs) / (24 * 60 * 60 * 1000)))
@@ -279,6 +281,7 @@ interface DirectoryProfileLite {
   firstName: string;
   lastName: string;
   dob: string;
+  age?: number;
   religion: string;
   communitySlug: string;
   maritalStatus: string;
@@ -348,7 +351,7 @@ interface HydrateCandidateInput {
   seekerPrefs: MemberPreferences;
   seekerGenderView?: "bride" | "groom";
   acceptedPartnerIds: Set<string>;
-  acceptedPhoneByUser: Map<string, string>;
+  acceptedMetaByUser: Map<string, { phoneE164: string; memberCode: string; employerName: string | null }>;
   grantedPhotoOwnerIds: Set<string>;
   shortlistedIds: Set<string>;
   candPrefRow: Parameters<typeof dbPrefsToEnginePrefs>[0];
@@ -365,7 +368,7 @@ function hydrateCandidateRowToDTO({
   seekerPrefs,
   seekerGenderView,
   acceptedPartnerIds,
-  acceptedPhoneByUser,
+  acceptedMetaByUser,
   grantedPhotoOwnerIds,
   shortlistedIds,
   candPrefRow,
@@ -417,10 +420,11 @@ function hydrateCandidateRowToDTO({
   // Strict privacy protection: public cards NEVER reveal full last name, employer, mobile, or memberCode
   const surnameInitial = profile.lastName ? `${profile.lastName[0]!.toUpperCase()}.` : "";
   const safeOccupation = profile.occupationTitle || "Verified Professional";
+  const effectiveEmployer = (isAccepted ? acceptedMetaByUser.get(user.id)?.employerName : undefined) ?? profile.employerName;
   const showEmployer = Boolean(viewerId) && (isAccepted || !profile.hideEmployerPublicly);
   const professionLabel =
-    showEmployer && profile.employerName
-      ? `${safeOccupation} · ${profile.employerName}`
+    showEmployer && effectiveEmployer
+      ? `${safeOccupation} · ${effectiveEmployer}`
       : `${safeOccupation} · Employer Private`;
 
   const safeRaw: MatchMemberProfile = viewerId
@@ -463,11 +467,13 @@ function hydrateCandidateRowToDTO({
     isShortlisted: shortlistedIds.has(user.id),
     phoneUnlocked: (() => {
       if (!isAccepted) return undefined;
-      const ph = acceptedPhoneByUser.get(user.id) ?? "";
-      if (!ph || ph.startsWith("OFF-")) return `92502 31375 (Bhagyodya Desk · Ref ${user.memberCode})`;
+      const meta = acceptedMetaByUser.get(user.id);
+      const ph = meta?.phoneE164 ?? "";
+      const code = meta?.memberCode || user.memberCode;
+      if (!ph || ph.startsWith("OFF-")) return `92502 31375 (Bhagyodya Desk · Ref ${code})`;
       return ph;
     })(),
-    employerUnlocked: isAccepted ? (profile.employerName ?? undefined) : undefined,
+    employerUnlocked: isAccepted ? (effectiveEmployer ?? undefined) : undefined,
     bioShort: viewerId ? (profile.bioShort ?? undefined) : undefined,
     videoUrl: viewerId && videoRow ? `/api/media/${videoRow.id}` : undefined,
     incomePersonal: viewerId ? (profile.incomeBracketPersonal ?? undefined) : undefined,
@@ -682,7 +688,11 @@ export async function getSingleProfileById(
       seekerMember,
       seekerPrefs,
       acceptedPartnerIds: new Set(acceptedRows.length ? [targetId] : []),
-      acceptedPhoneByUser: new Map(acceptedRows.length ? [[found.user.id, found.user.phoneE164]] : []),
+      acceptedMetaByUser: new Map(
+        acceptedRows.length
+          ? [[found.user.id, { phoneE164: found.user.phoneE164, memberCode: found.user.memberCode, employerName: found.profile.employerName }]]
+          : []
+      ),
       grantedPhotoOwnerIds: new Set(photoReqRows.length ? [targetId] : []),
       shortlistedIds: new Set(shortlistRows.length ? [targetId] : []),
       candPrefRow: candPrefsRows[0] ?? null,
@@ -714,7 +724,6 @@ async function fetchDirectoryCatalogPackedFromDb() {
     .select({
       user: {
         id: users.id,
-        memberCode: users.memberCode,
         lastLoginAt: users.lastLoginAt,
       },
       profile: {
@@ -732,7 +741,6 @@ async function fetchDirectoryCatalogPackedFromDb() {
         heightCm: profiles.heightCm,
         weightKg: profiles.weightKg,
         bodyType: profiles.bodyType,
-        bloodGroup: profiles.bloodGroup,
         physicalStatus: profiles.physicalStatus,
         motherTongue: profiles.motherTongue,
         spokenLanguages: profiles.spokenLanguages,
@@ -841,14 +849,16 @@ async function fetchDirectoryCatalogPackedFromDb() {
       (pr.blueShieldVerified ? 4 : 0) |
       (pr.officeBiodataVerified ? 8 : 0) |
       (pr.isElite ? 16 : 0);
+    const lastInitial = pr.lastName ? pr.lastName.trim().slice(0, 1).toUpperCase() : "";
+    const computedAge = computeAgeFromDob(pr.dob) ?? 26;
     return [
       user.id, // 0
-      user.memberCode, // 1
+      "", // 1: memberCode omitted from shared cache
       user.lastLoginAt ? new Date(user.lastLoginAt).toISOString() : null, // 2
       pr.gender === "groom" ? 1 : 0, // 3
       pr.firstName, // 4
-      pr.lastName, // 5
-      pr.dob, // 6
+      lastInitial, // 5: initial only, never full surname in shared cache
+      computedAge, // 6: integer age only, never exact DOB in shared cache
       pr.religion, // 7
       pr.communitySlug, // 8
       pr.maritalStatus, // 9
@@ -858,7 +868,7 @@ async function fetchDirectoryCatalogPackedFromDb() {
       pr.heightCm, // 13
       pr.weightKg, // 14
       pr.bodyType, // 15
-      pr.bloodGroup, // 16
+      null, // 16: bloodGroup omitted from shared cache
       pr.physicalStatus, // 17
       pr.motherTongue, // 18
       pr.spokenLanguages, // 19
@@ -871,7 +881,7 @@ async function fetchDirectoryCatalogPackedFromDb() {
       pr.educationDetail, // 26
       pr.professionSector, // 27
       pr.occupationTitle, // 28
-      pr.employerName, // 29
+      pr.hideEmployerPublicly ? null : pr.employerName, // 29: hidden employers kept out of shared cache
       pr.incomeBracketPersonal, // 30
       pr.workingAfterMarriage, // 31
       pr.diet, // 32
@@ -948,7 +958,8 @@ function unpackCatalog(packed: Awaited<ReturnType<typeof fetchDirectoryCatalogPa
         gender: (t[3] === 1 ? "groom" : "bride") as "bride" | "groom",
         firstName: t[4],
         lastName: t[5],
-        dob: t[6],
+        dob: "",
+        age: t[6],
         religion: t[7],
         communitySlug: t[8],
         maritalStatus: t[9],
@@ -1044,19 +1055,56 @@ function unpackCatalog(packed: Awaited<ReturnType<typeof fetchDirectoryCatalogPa
 
 const getDiscoverableCatalogCached = unstable_cache(
   fetchDirectoryCatalogPackedFromDb,
-  ["directory-catalog-v3"],
+  ["directory-catalog-v4"],
   { revalidate: 30, tags: ["directory-profiles"] }
 );
 
 let memCatalog: { expiresAt: number; data: UnpackedCatalog } | null = null;
+/**
+ * Call after anything that changes who is discoverable (pause, suspend, erase, phone verification, media approval).
+ * Clears this instance's copy immediately and marks the shared data cache stale for every instance.
+ */
+export function invalidateDirectoryCache(): void {
+  memCatalog = null;
+  try {
+    revalidateTag("directory-profiles");
+  } catch {
+    // Outside a request/response scope (e.g. a script): the TTL still bounds staleness.
+  }
+}
+
+/**
+ * Members whose visibility was REMOVED in the last few minutes. The cached catalog (≤ ~60 s old, per instance) can still
+ * list them, and `revalidateTag` cannot reach other server instances, so every read subtracts this small, indexed-by-time
+ * set. A suspended/paused/erased member therefore disappears everywhere within one request, not one cache period.
+ */
+async function recentlyHiddenMemberIds(): Promise<Set<string>> {
+  const db = getDb();
+  const rows = await db
+    .select({ id: users.id })
+    .from(users)
+    .leftJoin(profiles, eq(profiles.userId, users.id))
+    .where(
+      and(
+        sql`${users.updatedAt} > now() - interval '10 minutes'`,
+        or(ne(users.accountStatus, "ACTIVE"), ne(users.role, "MEMBER"), eq(profiles.isPaused, true))
+      )
+    );
+  return new Set(rows.map((r) => r.id));
+}
+
 async function getDiscoverableCatalog(): Promise<UnpackedCatalog> {
   const now = Date.now();
+  let catalog: UnpackedCatalog;
   if (memCatalog && memCatalog.expiresAt > now) {
-    return memCatalog.data;
+    catalog = memCatalog.data;
+  } else {
+    catalog = unpackCatalog(await getDiscoverableCatalogCached());
+    memCatalog = { expiresAt: now + 30_000, data: catalog };
   }
-  const data = unpackCatalog(await getDiscoverableCatalogCached());
-  memCatalog = { expiresAt: now + 30_000, data };
-  return data;
+  const hidden = await recentlyHiddenMemberIds();
+  if (hidden.size === 0) return catalog;
+  return { ...catalog, rows: catalog.rows.filter((r) => !hidden.has(r.profile.userId)) };
 }
 
 async function fetchDirectoryProfilesCore(options?: {
@@ -1088,7 +1136,7 @@ async function fetchDirectoryProfilesCore(options?: {
     const swipedRightIds = new Set<string>();
     const shortlistedIds = new Set<string>();
     const acceptedPartnerIds = new Set<string>();
-    const acceptedPhoneByUser = new Map<string, string>();
+    const acceptedMetaByUser = new Map<string, { phoneE164: string; memberCode: string; employerName: string | null }>();
     const grantedPhotoOwnerIds = new Set<string>();
     const swipeSignals: SwipeSignalSummary = {
       passedCommunities: {},
@@ -1173,11 +1221,23 @@ async function fetchDirectoryProfilesCore(options?: {
       }
 
       if (acceptedPartnerIds.size > 0) {
-        const phoneRows = await db
-          .select({ id: users.id, phoneE164: users.phoneE164 })
+        const partnerRows = await db
+          .select({
+            id: users.id,
+            phoneE164: users.phoneE164,
+            memberCode: users.memberCode,
+            employerName: profiles.employerName,
+          })
           .from(users)
+          .leftJoin(profiles, eq(profiles.userId, users.id))
           .where(inArray(users.id, [...acceptedPartnerIds]));
-        for (const pr of phoneRows) acceptedPhoneByUser.set(pr.id, pr.phoneE164);
+        for (const pr of partnerRows) {
+          acceptedMetaByUser.set(pr.id, {
+            phoneE164: pr.phoneE164,
+            memberCode: pr.memberCode,
+            employerName: pr.employerName ?? null,
+          });
+        }
       }
     } else {
       catalog = await getDiscoverableCatalog();
@@ -1255,7 +1315,7 @@ async function fetchDirectoryProfilesCore(options?: {
           seekerPrefs,
           seekerGenderView: options?.seekerGenderView,
           acceptedPartnerIds,
-          acceptedPhoneByUser,
+          acceptedMetaByUser,
           grantedPhotoOwnerIds,
           shortlistedIds,
           candPrefRow: viewerId ? candPrefsByUser.get(user.id) ?? null : null,
@@ -1320,7 +1380,7 @@ const getPublicDirectoryCached = unstable_cache(
       excludeOwnGotra: excludeOwnGotra ?? undefined,
       excludeMaternalGotra: excludeMaternalGotra ?? undefined,
     }).then((items) => items.map(compactPublicCacheEntry)),
-  ["public-directory-v5"],
+  ["public-directory-v6"],
   { revalidate: 60, tags: ["directory-profiles"] }
 );
 
@@ -1373,7 +1433,7 @@ export async function getMemberQuotaSummary(userId: string, planCode: string): P
   }
   const db = getDb();
   const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const monthStart = new Date(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1);
+  const monthStart = utcMonthStart();
 
   const [[settings], [plan], [prof], [viewsRow], [intRow]] = await Promise.all([
     db.select().from(platformSettings).where(eq(platformSettings.id, 1)).limit(1),

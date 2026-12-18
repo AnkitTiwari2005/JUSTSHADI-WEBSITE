@@ -46,6 +46,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Invalid webhook JSON." }, { status: 400 });
   }
 
+  if (!event || typeof event !== "object" || Array.isArray(event)) {
+    return NextResponse.json({ ok: false, error: "Invalid webhook payload." }, { status: 400 });
+  }
   const eventType = typeof event.event === "string" ? event.event.slice(0, 60) : "unknown";
   const eventId = (req.headers.get("x-razorpay-event-id") ?? "").slice(0, 120) || `body:${crypto.createHash("sha256").update(rawBody).digest("hex")}`;
   const db = getDb();

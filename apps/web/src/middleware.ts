@@ -17,7 +17,13 @@ export function middleware(req: NextRequest) {
   if (!decision.allowed) {
     return NextResponse.json({ ok: false, error: "Request blocked.", code: "CSRF_BLOCKED" }, { status: 403 });
   }
-  return NextResponse.next();
+  const res = NextResponse.next();
+  // API responses can carry personal data chosen by the session cookie; never let a shared cache or the bfcache keep them.
+  // Media has its own, deliberate cache policy and sets it in the route.
+  if (!req.nextUrl.pathname.startsWith("/api/media/") && !req.nextUrl.pathname.startsWith("/api/health")) {
+    res.headers.set("Cache-Control", "private, no-store");
+  }
+  return res;
 }
 
 export const config = { matcher: ["/api/:path*"] };

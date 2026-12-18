@@ -13,6 +13,7 @@ import { COMMUNITY_CANONICAL_MAP, LEGAL_MIN_AGE, computeAgeFromDob } from "@just
 import { isValidIsoDate } from "@justshadi/shared/utils";
 import { getSessionContext, isBillingOrRmRole, normalizeIndianMobile, readJsonBody, writeAuditLogStrict } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
+import { invalidateDirectoryCache } from "@/lib/profile-service";
 
 interface ImportRow {
   firstName: string;
@@ -249,6 +250,8 @@ export async function POST(req: Request) {
     importedCount: createdLinks.length,
     skippedCount: skipped.length,
   });
+
+  if (createdLinks.length > 0) invalidateDirectoryCache();
 
   // The response carries one-time activation secrets: never cache it.
   return NextResponse.json(

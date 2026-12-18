@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { and, eq, or } from "drizzle-orm";
-import { decryptAtRest, interests, mediaBlobs, photoAccessRequests, profileMedia, userBlocks } from "@justshadi/db";
+import { decryptAtRest, interests, mediaBlobs, photoAccessRequests, profileMedia, profiles, userBlocks, users } from "@justshadi/db";
 import { getSessionContext, isBillingOrRmRole, isStaffRole, writeAuditLog } from "@/lib/auth";
 import { forbidDelegate } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
+import { invalidateDirectoryCache } from "@/lib/profile-service";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -42,6 +43,18 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
   if (!isOwner && !isStaff) {
     if (media.approvalStatus !== "APPROVED") {
       return NextResponse.json({ ok: false, error: "Media awaiting moderation." }, { status: 403 });
+    }
+
+    // Other members only ever see media of a live, visible member. Suspended, paused, deletion-pending and staff
+    // accounts' photos must stop being served the moment their status changes (the directory list is cached, the media is not).
+    const [owner] = await db
+      .select({ status: users.accountStatus, role: users.role, paused: profiles.isPaused })
+      .from(users)
+      .leftJoin(profiles, eq(profiles.userId, users.id))
+      .where(eq(users.id, media.userId))
+      .limit(1);
+    if (!owner || owner.status !== "ACTIVE" || owner.role !== "MEMBER" || owner.paused) {
+      return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
     }
 
     const [blk] = await db
@@ -157,6 +170,8 @@ export async function DELETE(req: Request, context: { params: Promise<{ id: stri
       await tx.delete(mediaBlobs).where(eq(mediaBlobs.mediaKey, media.storageKeyWatermarked));
     }
   });
+
+  if (media.mediaType !== "GOVT_ID") invalidateDirectoryCache();
 
   return NextResponse.json({ ok: true, message: "Media removed permanently." });
 }

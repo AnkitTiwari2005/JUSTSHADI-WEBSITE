@@ -3,7 +3,7 @@ import { and, count, eq, gte, or } from "drizzle-orm";
 import { interests, notifications, profiles, shortlists, swipes, userBlocks, users } from "@justshadi/db";
 import { checkRateLimit, getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { isUniqueViolation, requirePhoneVerified, discoverableOnly } from "@/lib/guards";
-import { utcMonthStart } from "@/lib/time";
+import { createInterestAtomic } from "@/lib/interest-send";
 import { getDb, hasDatabase } from "@/lib/db";
 import { getDirectoryProfiles, getMemberQuotaSummary } from "@/lib/profile-service";
 
@@ -107,47 +107,24 @@ export async function POST(req: Request) {
     const wantsInterest = body.sendInterest !== false && delegateCanSendInterest && requirePhoneVerified(ctx) === null;
     if (wantsInterest) {
       const quotas = await getMemberQuotaSummary(ctx.effectiveUserId, ctx.activePlanCode);
-      const monthStart = utcMonthStart();
-      const [sentCount] = await db
-        .select({ value: count() })
-        .from(interests)
-        .where(and(eq(interests.senderId, ctx.effectiveUserId), gte(interests.createdAt, monthStart)));
-
-      if (!quotas.monthlyInterestLimit || Number(sentCount?.value ?? 0) < quotas.monthlyInterestLimit) {
-        const [existingInt] = await db
-          .select()
-          .from(interests)
-          .where(
-            or(
-              and(eq(interests.senderId, ctx.effectiveUserId), eq(interests.receiverId, body.targetId)),
-              and(eq(interests.senderId, body.targetId), eq(interests.receiverId, ctx.effectiveUserId))
-            )
-          )
-          .limit(1);
-
-        if (!existingInt) {
-          try {
-            await db.insert(interests).values({
-              senderId: ctx.effectiveUserId,
-              receiverId: body.targetId,
-              actingDelegateId: ctx.actingAsDelegate ? ctx.user.id : null,
-              status: "PENDING",
-              message: safeNote,
-            });
-            await db.insert(notifications).values({
-              userId: body.targetId,
-              kind: "INTEREST_RECEIVED",
-              title: `${ctx.profile?.firstName ?? "A verified match"} sent you an interest`,
-              body: safeNote?.slice(0, 140) || "Open Interests Hub to view profile and respond.",
-              href: "/app/interests",
-            });
-            interestSent = true;
-          } catch (err) {
-            if (!isUniqueViolation(err)) throw err; // a concurrent request already created it
-          }
-        }
-      } else {
+      const outcome = await createInterestAtomic(db, {
+        senderId: ctx.effectiveUserId,
+        receiverId: body.targetId,
+        actingDelegateId: ctx.actingAsDelegate ? ctx.user.id : null,
+        message: safeNote,
+        monthlyLimit: quotas.monthlyInterestLimit,
+      });
+      if (outcome.kind === "quota") {
         quotaBlocked = true;
+      } else if (outcome.kind === "ok") {
+        await db.insert(notifications).values({
+          userId: body.targetId,
+          kind: "INTEREST_RECEIVED",
+          title: `${ctx.profile?.firstName ?? "A verified match"} sent you an interest`,
+          body: safeNote?.slice(0, 140) || "Open Interests Hub to view profile and respond.",
+          href: "/app/interests",
+        });
+        interestSent = true;
       }
     }
   }

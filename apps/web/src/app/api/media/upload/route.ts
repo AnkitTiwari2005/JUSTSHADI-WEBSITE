@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { and, count, eq } from "drizzle-orm";
+import { and, count, eq, sql } from "drizzle-orm";
 import { encryptAtRest, generateRandomHex, isEncryptionConfigured, mediaBlobs, profileMedia, profiles } from "@justshadi/db";
 import { checkRateLimit, getClientIp, getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
+import { invalidateDirectoryCache } from "@/lib/profile-service";
 import { forbidDelegate, requirePhoneVerified } from "@/lib/guards";
 import { processPrivateIdImage, processProtectedPortrait } from "@/lib/watermark";
 
@@ -149,7 +150,15 @@ export async function POST(req: Request) {
     const sealedWatermarked = mediaType === "PHOTO" ? seal(storedWatermarkedBase64, watermarkedKey) : null;
 
     // Blobs + metadata are written atomically so a failure cannot leave an orphan blob or a row pointing at nothing.
+    const maxPerType = mediaType === "PHOTO" ? 8 : mediaType === "GOVT_ID" ? 3 : 2;
     const inserted = await db.transaction(async (tx) => {
+      // Serialize per owner so N parallel uploads cannot all pass the cap check above and blow past it.
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`media-upload:${ctx.effectiveUserId}`}))`);
+      const [again] = await tx
+        .select({ value: count() })
+        .from(profileMedia)
+        .where(and(eq(profileMedia.userId, ctx.effectiveUserId), eq(profileMedia.mediaType, mediaType)));
+      if (Number(again?.value ?? 0) >= maxPerType) return null;
       await tx.insert(mediaBlobs).values({ mediaKey: baseKey, mimeType: storedMime, dataBase64: sealedOriginal });
       if (mediaType === "PHOTO" && sealedWatermarked) {
         await tx.insert(mediaBlobs).values({ mediaKey: watermarkedKey, mimeType: storedMime, dataBase64: sealedWatermarked });
@@ -174,9 +183,18 @@ export async function POST(req: Request) {
       return row;
     });
 
+    if (!inserted) {
+      return NextResponse.json(
+        { ok: false, error: `Maximum ${maxPerType} ${mediaType.toLowerCase()} uploads reached. Delete an older item first.` },
+        { status: 422 }
+      );
+    }
+
     if (mediaType === "GOVT_ID") {
       await db.update(profiles).set({ updatedAt: new Date() }).where(eq(profiles.userId, ctx.effectiveUserId));
     }
+
+    if (mediaType !== "GOVT_ID") invalidateDirectoryCache();
 
     await writeAuditLog(ctx.user.id, `MEDIA_UPLOAD_${mediaType}`, "profile_media", inserted?.id ?? null);
 

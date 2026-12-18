@@ -1,14 +1,16 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { hashPasswordAsync, users } from "@justshadi/db";
 import { IndianMobileSchema, passwordStrengthIssue } from "@justshadi/shared";
 import { getDb, hasDatabase } from "@/lib/db";
 import {
   checkRateLimit,
-  createOtpChallenge,
+  deliverOtp,
   getClientIp,
   isStaffRole,
+  issueOtp,
   normalizeIndianMobile,
+  otpDeliveryIsRemote,
   readJsonBody,
   revokeAllUserSessions,
   verifyOtpChallenge,
@@ -41,7 +43,7 @@ export async function POST(req: Request) {
     const db = getDb();
 
     if (body.action === "request_otp" || !body.action) {
-      if (!checkRateLimit(`fp:ip:${ip}`, 10, 10 * 60 * 1000) || !checkRateLimit(`fp:${mobile}`, 4, 10 * 60 * 1000)) {
+      if (!checkRateLimit(`fp:ip:${ip}`, 10, 10 * 60 * 1000) || !checkRateLimit(`fp:${ip}:${mobile}`, 4, 10 * 60 * 1000)) {
         return NextResponse.json({ ok: false, error: "Please wait before requesting another reset OTP." }, { status: 429 });
       }
       const [user] = await db.select().from(users).where(eq(users.phoneE164, mobile)).limit(1);
@@ -52,15 +54,29 @@ export async function POST(req: Request) {
         await writeAuditLog(user.id, "STAFF_SMS_RESET_BLOCKED", "users", user.id, { ipHash: ip });
         return NextResponse.json({ ok: true, message: UNIFORM_REQUEST_MESSAGE });
       }
-      const otp = await createOtpChallenge(mobile, "reset", { allowPreview: true });
+      const issued = await issueOtp(mobile, "reset", ip);
+      if (!issued) return NextResponse.json({ ok: true, message: UNIFORM_REQUEST_MESSAGE });
+      if (otpDeliveryIsRemote()) {
+        // Send remote SMS after responding so latency is uniform for registered and unknown numbers.
+        after(async () => {
+          try {
+            await deliverOtp(issued, mobile, "reset", { allowPreview: false });
+          } catch (err) {
+            console.error("[forgot-password] deferred delivery failed", err instanceof Error ? err.message : err);
+          }
+        });
+        return NextResponse.json({ ok: true, message: UNIFORM_REQUEST_MESSAGE });
+      }
+      const out = await deliverOtp(issued, mobile, "reset", { allowPreview: true });
+      if (!out.delivered) return NextResponse.json({ ok: true, message: UNIFORM_REQUEST_MESSAGE });
       return NextResponse.json({
         ok: true,
-        otpPreviewCode: otp.previewCode,
-        message: otp.previewCode ? `Reset OTP generated (Staging Preview): ${otp.previewCode}` : UNIFORM_REQUEST_MESSAGE,
+        otpPreviewCode: out.previewCode,
+        message: out.previewCode ? `Reset OTP generated (Staging Preview): ${out.previewCode}` : UNIFORM_REQUEST_MESSAGE,
       });
     }
 
-    if (!checkRateLimit(`fpreset:ip:${ip}`, 12, 10 * 60 * 1000) || !checkRateLimit(`fpreset:${mobile}`, 6, 10 * 60 * 1000)) {
+    if (!checkRateLimit(`fpreset:ip:${ip}`, 12, 10 * 60 * 1000) || !checkRateLimit(`fpreset:${ip}:${mobile}`, 6, 10 * 60 * 1000)) {
       return NextResponse.json({ ok: false, error: "Too many reset attempts. Please wait 10 minutes." }, { status: 429 });
     }
 
@@ -90,6 +106,8 @@ export async function POST(req: Request) {
         lockedUntil: null,
         // The OTP proves the caller controls this number; this also lets the true owner evict a number-squatter.
         phoneVerifiedAt: user.phoneVerifiedAt ?? new Date(),
+        // If nobody had ever proven this number, the e-mail on file was typed by whoever created the account — not by the owner.
+        ...(user.phoneVerifiedAt ? {} : { email: null }),
         updatedAt: new Date(),
       })
       .where(eq(users.id, user.id));

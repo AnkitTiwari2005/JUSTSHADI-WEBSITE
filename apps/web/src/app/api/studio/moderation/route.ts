@@ -4,6 +4,7 @@ import { notifications, profileMedia, profiles, users } from "@justshadi/db";
 import { COMMUNITY_CANONICAL_MAP } from "@justshadi/shared";
 import { getSessionContext, isBillingOrRmRole, isStaffRole, readJsonBody, writeAuditLogStrict } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
+import { invalidateDirectoryCache } from "@/lib/profile-service";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -98,6 +99,7 @@ export async function POST(req: Request) {
       body: "Your profile now displays the verified Blue-Shield badge across Search and Swipe.",
       href: `/app/profile/${body.userId}`,
     });
+    invalidateDirectoryCache();
     await writeAuditLogStrict(ctx.user.id, "BLUE_SHIELD_APPROVED", "profiles", body.userId);
     return NextResponse.json({ ok: true });
   }
@@ -129,6 +131,7 @@ export async function POST(req: Request) {
         href: "/app",
       });
     }
+    invalidateDirectoryCache();
     await writeAuditLogStrict(ctx.user.id, `MEDIA_${status}`, "profile_media", body.mediaId);
     return NextResponse.json({ ok: true });
   }
@@ -165,6 +168,7 @@ export async function POST(req: Request) {
         updatedAt: new Date(),
       })
       .where(eq(profiles.userId, body.userId));
+    invalidateDirectoryCache();
     await writeAuditLogStrict(ctx.user.id, "PROFILE_EDITED_BY_STAFF", "profiles", body.userId, {
       fields: ["communitySlug", "citySlug", "ownGotra", "educationDetail", "occupationTitle"].filter(
         (k) => typeof (body as Record<string, unknown>)[k] === "string"

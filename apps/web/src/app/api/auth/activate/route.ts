@@ -3,6 +3,7 @@ import { and, eq, gt, notInArray } from "drizzle-orm";
 import { dpdpConsents, hashPasswordAsync, profiles, sha256Hex, users } from "@justshadi/db";
 import { passwordStrengthIssue } from "@justshadi/shared";
 import { getDb, hasDatabase } from "@/lib/db";
+import { invalidateDirectoryCache } from "@/lib/profile-service";
 import { checkRateLimit, createSession, getClientIp, readJsonBody, setSessionCookie, wantsBodyToken, writeAuditLog } from "@/lib/auth";
 
 const NO_STORE = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } as const;
@@ -113,6 +114,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: "Activation link expired or already used." }, { status: 404, headers: NO_STORE });
     }
 
+    invalidateDirectoryCache();
     const session = await createSession(activated.id, req.headers.get("user-agent") ?? "web");
     await setSessionCookie(session.rawToken, session.expiresAt);
     await writeAuditLog(activated.id, "OFFICE_ACCOUNT_ACTIVATED", "users", activated.id);

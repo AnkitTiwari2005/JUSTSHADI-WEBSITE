@@ -10,6 +10,7 @@ import {
 import { computePersonChart } from "@justshadi/kundli";
 import { getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
+import { invalidateDirectoryCache } from "@/lib/profile-service";
 
 function computeCompletionPct(p: typeof profiles.$inferSelect): number {
   let pct = 25;
@@ -171,6 +172,7 @@ export async function POST(req: Request) {
   if (updated) {
     const pct = computeCompletionPct(updated);
     await db.update(profiles).set({ profileCompletionPct: pct }).where(eq(profiles.userId, ctx.effectiveUserId));
+    invalidateDirectoryCache();
     await writeAuditLog(ctx.user.id, `ONBOARDING_STAGE_${stage}`, "profiles", ctx.effectiveUserId);
     return NextResponse.json({ ok: true, onboardingStage: updated.onboardingStage, profileCompletionPct: pct });
   }

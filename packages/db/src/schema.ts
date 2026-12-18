@@ -121,12 +121,14 @@ export const otpVerifications = pgTable(
     target: varchar("target", { length: 160 }).notNull(),
     purpose: varchar("purpose", { length: 32 }).notNull(),
     otpHash: varchar("otp_hash", { length: 128 }).notNull(),
+    /** HMAC of the requesting IP. Lets throttles be per-requester so an anonymous attacker cannot exhaust a victim's OTP budget. */
+    ipHash: varchar("ip_hash", { length: 64 }),
     attempts: integer("attempts").default(0).notNull(),
     consumedAt: timestamp("consumed_at", { withTimezone: true }),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [index("idx_otp_target_purpose").on(t.target, t.purpose)]
+  (t) => [index("idx_otp_target_purpose").on(t.target, t.purpose), index("idx_otp_target_created").on(t.target, t.createdAt)]
 );
 
 export const dpdpConsents = pgTable("dpdp_consents", {

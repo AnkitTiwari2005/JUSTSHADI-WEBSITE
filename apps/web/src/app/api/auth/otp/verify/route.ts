@@ -4,14 +4,17 @@ import { z } from "zod";
 import { profiles, users } from "@justshadi/db";
 import { IndianMobileSchema } from "@justshadi/shared";
 import { getDb, hasDatabase } from "@/lib/db";
+import { invalidateDirectoryCache } from "@/lib/profile-service";
 import {
   checkRateLimit,
   createSession,
   getClientIp,
+  getSessionContext,
   isStaffRole,
   markPhoneVerified,
   normalizeIndianMobile,
   readJsonBody,
+  revokeAllUserSessions,
   setSessionCookie,
   verifyOtpChallenge,
   wantsBodyToken,
@@ -46,7 +49,7 @@ export async function POST(req: Request) {
     if (!/^\d{6}$/.test(code)) {
       return NextResponse.json({ ok: false, error: "Enter the 6-digit verification code." }, { status: 422 });
     }
-    if (!checkRateLimit(`otpverify:ip:${ip}`, 15, 5 * 60 * 1000) || !checkRateLimit(`otpverify:${mobile}`, 8, 5 * 60 * 1000)) {
+    if (!checkRateLimit(`otpverify:ip:${ip}`, 15, 5 * 60 * 1000) || !checkRateLimit(`otpverify:${ip}:${mobile}`, 8, 5 * 60 * 1000)) {
       return NextResponse.json({ ok: false, error: "Too many incorrect attempts. Please request a fresh OTP." }, { status: 429 });
     }
 
@@ -64,8 +67,27 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: "This account is currently suspended or pending deletion." }, { status: 403 });
     }
 
-    // A correct OTP is proof of control of this mobile number: persist it (this used to be a no-op).
+    // Pre-hijack defence. Registration does not require an OTP, so anyone can create an account for a number they do not own
+    // and keep its password + session. The first time the REAL owner proves control of the number, everything the account
+    // creator holds must die — unless the caller IS the creator finishing their own verification (same signed-in session).
+    let takeover = false;
+    if (!u.phoneVerifiedAt) {
+      const ctx = await getSessionContext(req);
+      const isCreatorFinishing = Boolean(ctx && ctx.user.id === u.id);
+      if (!isCreatorFinishing) {
+        takeover = true;
+        await revokeAllUserSessions(u.id);
+        await db
+          .update(users)
+          .set({ passwordHash: null, email: null, failedLoginAttempts: 0, lockedUntil: null, updatedAt: new Date() })
+          .where(eq(users.id, u.id));
+        await writeAuditLog(u.id, "UNVERIFIED_ACCOUNT_TAKEOVER_CLEARED", "users", u.id, { purpose });
+      }
+    }
+
+    // A correct OTP is proof of control of this mobile number: persist it.
     await markPhoneVerified(u.id);
+    if (!u.phoneVerifiedAt) invalidateDirectoryCache();
 
     if (purpose === "verify") {
       await writeAuditLog(u.id, "PHONE_VERIFIED", "users", u.id);
@@ -87,6 +109,7 @@ export async function POST(req: Request) {
     return NextResponse.json({
       ok: true,
       verified: true,
+      ...(takeover ? { credentialsReset: true, notice: "This number had been registered by someone else before it was verified. Their password, e-mail and sessions were removed — please set a new password." } : {}),
       ...(wantsBodyToken(req) ? { sessionToken: session.rawToken } : {}),
       user: {
         id: u.id,

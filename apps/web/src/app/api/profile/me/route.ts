@@ -15,7 +15,7 @@ import {
 import { checkRateLimit, clearSessionCookies, getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { jsonError, requireDelegatePermission } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
-import { getMemberQuotaSummary } from "@/lib/profile-service";
+import { getMemberQuotaSummary, invalidateDirectoryCache } from "@/lib/profile-service";
 
 /** Maximum age of the current sign-in for irreversible actions such as account erasure. */
 const RECENT_LOGIN_MS = 30 * 60 * 1000;
@@ -170,6 +170,7 @@ export async function PATCH(req: Request) {
     if (!result.ok) {
       return jsonError(result.reason === "not_found" ? 404 : 409, "This account could not be erased.");
     }
+    invalidateDirectoryCache();
     await clearSessionCookies();
     return NextResponse.json({ ok: true, message: "Your account and personal media have been erased and you have been signed out." });
   }
@@ -188,6 +189,7 @@ export async function PATCH(req: Request) {
       .update(users)
       .set({ accountStatus: body.isPaused ? "PAUSED" : "ACTIVE", updatedAt: new Date() })
       .where(and(eq(users.id, ctx.effectiveUserId), inArray(users.accountStatus, ["ACTIVE", "PAUSED"])));
+    invalidateDirectoryCache();
     await writeAuditLog(ctx.user.id, "PROFILE_PAUSE_TOGGLE", "profiles", ctx.effectiveUserId, { isPaused: body.isPaused });
     return NextResponse.json({ ok: true, isPaused: body.isPaused });
   }
@@ -217,6 +219,7 @@ export async function PATCH(req: Request) {
   const touched =
     typeof body.hideEmployerPublicly === "boolean" || typeof body.bioShort === "string" || Boolean(body.photoVisibility);
   if (!touched) return jsonError(400, "Unsupported action.");
+  invalidateDirectoryCache();
   await writeAuditLog(ctx.user.id, "PROFILE_PRIVACY_UPDATED", "profiles", ctx.effectiveUserId);
   return NextResponse.json({ ok: true, message: "Privacy & profile settings saved." });
 }

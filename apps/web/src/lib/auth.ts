@@ -247,28 +247,48 @@ export interface OtpChallengeResult {
   throttled: boolean;
 }
 
-const OTP_RESEND_COOLDOWN_MS = 30 * 1000;
-const OTP_MAX_PER_HOUR = 6;
+/** Short GLOBAL cooldown (any requester) — bounds SMS-bombing without letting one caller block the owner for long. */
+const OTP_GLOBAL_COOLDOWN_MS = 10 * 1000;
+/** Per-requester (IP) cooldown for the same target+purpose. */
+const OTP_IP_COOLDOWN_MS = 30 * 1000;
+/** Hourly caps. Per-IP is tight; the global ones are generous so a single anonymous caller cannot exhaust the owner's budget. */
+const OTP_MAX_PER_IP_PER_HOUR = 3;
+const OTP_MAX_PER_PURPOSE_PER_HOUR = 12;
+const OTP_MAX_PER_TARGET_PER_HOUR = 24;
 
-export async function createOtpChallenge(
+export interface IssuedOtp {
+  id: string;
+  code: string;
+  expiresAt: Date;
+}
+
+/** Applies DB-backed throttles and stores a fresh challenge. Does NOT send anything. Returns null when throttled. */
+export async function issueOtp(
   target: string,
   purpose: OtpPurpose,
-  options?: { allowPreview?: boolean }
-): Promise<OtpChallengeResult> {
+  ip?: string
+): Promise<IssuedOtp | null> {
   const db = getDb();
   const now = Date.now();
   const expiresAt = new Date(now + 10 * 60 * 1000);
+  const ipHash = ip ? sha256Hex(`otpip:${ip}`, getOtpSecret() ?? getSessionSecret()).slice(0, 32) : null;
 
   // Database-backed throttles: these hold across serverless instances and cannot be reset by flooding.
   const recent = await db
-    .select({ createdAt: otpVerifications.createdAt, purpose: otpVerifications.purpose })
+    .select({ createdAt: otpVerifications.createdAt, purpose: otpVerifications.purpose, ipHash: otpVerifications.ipHash })
     .from(otpVerifications)
     .where(and(eq(otpVerifications.target, target), gte(otpVerifications.createdAt, new Date(now - 60 * 60 * 1000))))
     .orderBy(desc(otpVerifications.createdAt));
-  const lastSame = recent.find((r) => r.purpose === purpose);
-  if (recent.length >= OTP_MAX_PER_HOUR || (lastSame && now - lastSame.createdAt.getTime() < OTP_RESEND_COOLDOWN_MS)) {
-    return { expiresAt, delivered: false, throttled: true };
-  }
+  const samePurpose = recent.filter((r) => r.purpose === purpose);
+  const lastSame = samePurpose[0];
+  const sameIp = ipHash ? samePurpose.filter((r) => r.ipHash === ipHash) : [];
+  const throttled =
+    recent.length >= OTP_MAX_PER_TARGET_PER_HOUR ||
+    samePurpose.length >= OTP_MAX_PER_PURPOSE_PER_HOUR ||
+    (lastSame && now - lastSame.createdAt.getTime() < OTP_GLOBAL_COOLDOWN_MS) ||
+    (sameIp.length >= OTP_MAX_PER_IP_PER_HOUR) ||
+    (sameIp[0] && now - sameIp[0].createdAt.getTime() < OTP_IP_COOLDOWN_MS);
+  if (throttled) return null;
 
   const code = String(crypto.randomInt(100000, 1000000));
   const otpHash = sha256Hex(`${purpose}:${target}:${code}`, getOtpSecret());
@@ -277,16 +297,24 @@ export async function createOtpChallenge(
   await db
     .update(otpVerifications)
     .set({ consumedAt: new Date() })
-    .where(
-      and(
-        eq(otpVerifications.target, target),
-        eq(otpVerifications.purpose, purpose),
-        isNull(otpVerifications.consumedAt)
-      )
-    );
+    .where(and(eq(otpVerifications.target, target), eq(otpVerifications.purpose, purpose), isNull(otpVerifications.consumedAt)));
 
-  const [row] = await db.insert(otpVerifications).values({ target, purpose, otpHash, expiresAt }).returning({ id: otpVerifications.id });
+  const [row] = await db
+    .insert(otpVerifications)
+    .values({ target, purpose, otpHash, expiresAt, ipHash })
+    .returning({ id: otpVerifications.id });
+  return { id: row!.id, code, expiresAt };
+}
 
+/** Hands an issued OTP to the SMS provider (or console in non-production). Revokes the code if it could not be delivered. */
+export async function deliverOtp(
+  issued: IssuedOtp,
+  target: string,
+  purpose: OtpPurpose,
+  options?: { allowPreview?: boolean }
+): Promise<{ delivered: boolean; previewCode?: string }> {
+  const db = getDb();
+  const { code } = issued;
   const provider = process.env.OTP_PROVIDER ?? "console";
   let delivered = false;
   if (provider === "msg91") {
@@ -323,15 +351,29 @@ export async function createOtpChallenge(
     console.error("[JustShadi OTP] OTP_PROVIDER is not 'msg91' in production; no SMS was sent");
   }
 
-  if (!delivered && row) {
+  if (!delivered) {
     // Do not leave a live code behind that the user can never receive.
-    await db.update(otpVerifications).set({ consumedAt: new Date() }).where(eq(otpVerifications.id, row.id));
+    await db.update(otpVerifications).set({ consumedAt: new Date() }).where(eq(otpVerifications.id, issued.id));
   }
 
-  const canShowPreview =
-    delivered && options?.allowPreview !== false && provider === "console" && isStagingDemoEnabled();
+  const canShowPreview = delivered && options?.allowPreview !== false && provider === "console" && isStagingDemoEnabled();
+  return { delivered, previewCode: canShowPreview ? code : undefined };
+}
 
-  return { expiresAt, previewCode: canShowPreview ? code : undefined, delivered, throttled: false };
+/** True when delivery is a slow network call (so callers may run it after responding, keeping response time uniform). */
+export function otpDeliveryIsRemote(): boolean {
+  return (process.env.OTP_PROVIDER ?? "console") === "msg91";
+}
+
+export async function createOtpChallenge(
+  target: string,
+  purpose: OtpPurpose,
+  options?: { allowPreview?: boolean; ip?: string }
+): Promise<OtpChallengeResult> {
+  const issued = await issueOtp(target, purpose, options?.ip);
+  if (!issued) return { expiresAt: new Date(Date.now() + 10 * 60 * 1000), delivered: false, throttled: true };
+  const out = await deliverOtp(issued, target, purpose, options);
+  return { expiresAt: issued.expiresAt, previewCode: out.previewCode, delivered: out.delivered, throttled: false };
 }
 
 /**

@@ -1,3 +1,4 @@
+import { invalidateDirectoryCache } from "@/lib/profile-service";
 import { NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { mediaBlobs, profileMedia, profiles, safetyReports, sessions, users } from "@justshadi/db";
@@ -69,6 +70,7 @@ export async function POST(req: Request) {
           .where(eq(safetyReports.id, reportId));
       }
     });
+    invalidateDirectoryCache();
     await writeAuditLogStrict(ctx.user.id, "ACCOUNT_SUSPENDED", "users", targetId, { reportId });
     return json({ ok: true });
   }
@@ -105,6 +107,7 @@ export async function POST(req: Request) {
       }
       await tx.delete(users).where(eq(users.id, targetId));
     });
+    invalidateDirectoryCache();
     return json({ ok: true });
   }
 

@@ -160,7 +160,7 @@ export async function POST(req: Request) {
       throw err;
     }
 
-    const otp = await createOtpChallenge(mobile, "register");
+    const otp = await createOtpChallenge(mobile, "register", { ip: getClientIp(req) });
     const session = await createSession(newUser.id, req.headers.get("user-agent") ?? "web");
     await setSessionCookie(session.rawToken, session.expiresAt);
     await writeAuditLog(newUser.id, "MEMBER_REGISTER", "users", newUser.id, { createdFor: d.createdFor });

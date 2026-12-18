@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq, or } from "drizzle-orm";
+import { and, count, desc, eq, gte, or, sql } from "drizzle-orm";
 import { chatThreads, interests, notifications, profiles, shortlists, userBlocks, users } from "@justshadi/db";
 import { checkRateLimit, getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { isUniqueViolation, requirePhoneVerified, discoverableOnly } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
+import { createInterestAtomic } from "@/lib/interest-send";
 import { getDirectoryProfiles, getMemberQuotaSummary } from "@/lib/profile-service";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -121,50 +122,28 @@ export async function POST(req: Request) {
   if (blocked) {
     return NextResponse.json({ ok: false, error: "Cannot send an interest to a blocked profile." }, { status: 403 });
   }
-  const quotas = await getMemberQuotaSummary(ctx.effectiveUserId, ctx.activePlanCode);
-  if (quotas.monthlyInterestLimit && quotas.interestsUsedThisMonth >= quotas.monthlyInterestLimit) {
+  const planQuotas = await getMemberQuotaSummary(ctx.effectiveUserId, ctx.activePlanCode);
+  const outcome = await createInterestAtomic(db, {
+    senderId: ctx.effectiveUserId,
+    receiverId: body.targetId,
+    actingDelegateId: ctx.actingAsDelegate ? ctx.user.id : null,
+    message: body.message?.trim().slice(0, 300) || null,
+    monthlyLimit: planQuotas.monthlyInterestLimit,
+  });
+
+  if (outcome.kind === "quota") {
     return NextResponse.json(
       {
         ok: false,
-        error: `Monthly limit (${quotas.monthlyInterestLimit}) reached on ${quotas.planName}. Upgrade to Silver/Gold for more outreach.`,
+        error: `Monthly limit (${outcome.limit}) reached on ${planQuotas.planName}. Upgrade to Silver/Gold for more outreach.`,
       },
       { status: 402 }
     );
   }
-
-  const [existing] = await db
-    .select()
-    .from(interests)
-    .where(
-      or(
-        and(eq(interests.senderId, ctx.effectiveUserId), eq(interests.receiverId, body.targetId)),
-        and(eq(interests.senderId, body.targetId), eq(interests.receiverId, ctx.effectiveUserId))
-      )
-    )
-    .limit(1);
-
-  if (existing) {
-    return NextResponse.json({ ok: false, error: `Interest is already ${existing.status.toLowerCase()}.` }, { status: 409 });
+  if (outcome.kind === "exists") {
+    return NextResponse.json({ ok: false, error: `Interest is already ${outcome.status.toLowerCase()}.` }, { status: 409 });
   }
-
-  let created: typeof interests.$inferSelect | undefined;
-  try {
-    [created] = await db
-      .insert(interests)
-      .values({
-        senderId: ctx.effectiveUserId,
-        receiverId: body.targetId,
-        actingDelegateId: ctx.actingAsDelegate ? ctx.user.id : null,
-        status: "PENDING",
-        message: body.message?.trim().slice(0, 300) || null,
-      })
-      .returning();
-  } catch (err) {
-    if (isUniqueViolation(err)) {
-      return NextResponse.json({ ok: false, error: "An interest between you two already exists." }, { status: 409 });
-    }
-    throw err;
-  }
+  const created = outcome.row;
 
   await db.insert(notifications).values({
     userId: body.targetId,
