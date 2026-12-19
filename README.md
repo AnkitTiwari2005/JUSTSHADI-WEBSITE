@@ -21,7 +21,8 @@ npm run dev:web
 
 Schema is managed with `drizzle-kit push` for development. For an existing production database apply the SQL files in
 `packages/db/migrations/` in order (all are idempotent): `0001`, `0002`, `0003_otp_ip_throttle.sql`
-(adds `otp_verifications.ip_hash`, required by the per-requester OTP throttles — deploy it **before** the new code).
+(adds `otp_verifications.ip_hash`, required by the per-requester OTP throttles — deploy it **before** the new code) and
+`0004_updated_at_indexes.sql` (indexes behind the directory's read-time safety filters; safe to apply at any time).
 
 ## Security regression suites
 

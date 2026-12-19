@@ -213,6 +213,18 @@ describe("ATK-3 HTTP-level", () => {
   });
 });
 
+describe("ATK-3 unauthenticated amplification", () => {
+  it("AMP-1: repeated guest directory reads are served from memory (no per-request catalog rebuild)", async () => {
+    await call("GET", "/api/profiles?g=all&page=1");
+    const ms: number[] = [];
+    for (let i = 0; i < 9; i++) ms.push((await call("GET", "/api/profiles?g=all&page=1")).ms);
+    ms.sort((a, b) => a - b);
+    assert.ok(ms[4]! < 60, `median warm guest read ${Math.round(ms[4]!)}ms — directory is being rebuilt per request`);
+    const t0 = Date.now(); await Promise.all(Array.from({ length: 30 }, () => call("GET", "/api/profiles?g=all&page=1")));
+    assert.ok(Date.now() - t0 < 3000, `30 parallel guest reads took ${Date.now() - t0}ms`);
+  });
+});
+
 describe("ATK-3 route fuzz", () => {
   const routes = [
     "/api/app/boost", "/api/app/chat", "/api/app/family", "/api/app/interests", "/api/app/photo-access", "/api/app/safety", "/api/app/shortlist", "/api/app/swipe", "/api/app/swipe/undo",

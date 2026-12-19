@@ -75,7 +75,7 @@ export const users = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [index("idx_users_role_status").on(t.role, t.accountStatus)]
+  (t) => [index("idx_users_role_status").on(t.role, t.accountStatus), index("idx_users_updated_at").on(t.updatedAt)]
 );
 
 export const familyDelegates = pgTable(
@@ -245,6 +245,7 @@ export const profiles = pgTable(
   (t) => [
     index("idx_profiles_discovery").on(t.gender, t.communitySlug, t.citySlug, t.isPaused),
     index("idx_profiles_ncr_prof").on(t.metroCluster, t.professionSector, t.diet, t.manglikStatus),
+    index("idx_profiles_updated_at").on(t.updatedAt),
   ]
 );
 

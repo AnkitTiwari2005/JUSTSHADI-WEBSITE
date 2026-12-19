@@ -1059,18 +1059,40 @@ const getDiscoverableCatalogCached = unstable_cache(
   { revalidate: 30, tags: ["directory-profiles"] }
 );
 
-let memCatalog: { expiresAt: number; data: UnpackedCatalog } | null = null;
-/**
- * Call after anything that changes who is discoverable (pause, suspend, erase, phone verification, media approval).
- * Clears this instance's copy immediately and marks the shared data cache stale for every instance.
- */
-export function invalidateDirectoryCache(): void {
-  memCatalog = null;
+let memCatalog: { expiresAt: number; builtAt: number; data: UnpackedCatalog } | null = null;
+let catalogDirty = false;
+let catalogGeneration = 0;
+let catalogInflight: Promise<UnpackedCatalog> | null = null;
+let lastTagRevalidateAt = 0;
+let tagRevalidatePending = false;
+
+/** A directory rebuild costs O(all discoverable members). Cap it so a user who edits (or an attacker who loops) cannot keep it cold. */
+const MIN_CATALOG_REBUILD_MS = 2_000;
+
+function tryRevalidateDirectoryTag(): void {
   try {
     revalidateTag("directory-profiles");
+    lastTagRevalidateAt = Date.now();
+    tagRevalidatePending = false;
   } catch {
-    // Outside a request/response scope (e.g. a script): the TTL still bounds staleness.
+    // Called during render or outside a request scope: keep it pending; the next route-handler call or the TTL clears it.
+    tagRevalidatePending = true;
   }
+}
+
+/**
+ * Call after anything that changes what the directory shows (pause, suspend, erase, verification, media, privacy edits).
+ *
+ * This is deliberately cheap and coalescing: any member can trigger it with an ordinary profile edit, so it must never
+ * translate 1:1 into an expensive rebuild. It marks the catalog dirty; the next reader rebuilds, at most once per
+ * MIN_CATALOG_REBUILD_MS per instance, and concurrent readers share one rebuild (single-flight).
+ * Removals that must be instant (suspended / paused / erased / non-member) are handled separately and immediately by the
+ * read-time `recentlyHiddenMemberIds` filter, so the coalescing window never delays a safety action.
+ */
+export function invalidateDirectoryCache(): void {
+  catalogDirty = true;
+  if (Date.now() - lastTagRevalidateAt >= MIN_CATALOG_REBUILD_MS) tryRevalidateDirectoryTag();
+  else tagRevalidatePending = true;
 }
 
 /**
@@ -1093,18 +1115,50 @@ async function recentlyHiddenMemberIds(): Promise<Set<string>> {
   return new Set(rows.map((r) => r.id));
 }
 
-async function getDiscoverableCatalog(): Promise<UnpackedCatalog> {
+async function loadCatalog(): Promise<UnpackedCatalog> {
   const now = Date.now();
-  let catalog: UnpackedCatalog;
-  if (memCatalog && memCatalog.expiresAt > now) {
-    catalog = memCatalog.data;
-  } else {
-    catalog = unpackCatalog(await getDiscoverableCatalogCached());
-    memCatalog = { expiresAt: now + 30_000, data: catalog };
-  }
-  const hidden = await recentlyHiddenMemberIds();
-  if (hidden.size === 0) return catalog;
-  return { ...catalog, rows: catalog.rows.filter((r) => !hidden.has(r.profile.userId)) };
+  const rebuildDue = catalogDirty && (!memCatalog || now - memCatalog.builtAt >= MIN_CATALOG_REBUILD_MS);
+  if (memCatalog && memCatalog.expiresAt > now && !rebuildDue) return memCatalog.data;
+  if (catalogInflight) return catalogInflight;
+  catalogInflight = (async () => {
+    try {
+      if (rebuildDue) {
+        catalogDirty = false;
+        if (tagRevalidatePending) tryRevalidateDirectoryTag();
+      }
+      const data = unpackCatalog(await getDiscoverableCatalogCached());
+      const built = Date.now();
+      memCatalog = { expiresAt: built + 30_000, builtAt: built, data };
+      catalogGeneration++;
+      return data;
+    } finally {
+      catalogInflight = null;
+    }
+  })();
+  return catalogInflight;
+}
+
+/** Members who switched "hide employer" ON recently: applied at read time so hiding is instant (un-hiding may lag harmlessly). */
+async function recentlyEmployerHiddenIds(): Promise<Set<string>> {
+  const rows = await getDb()
+    .select({ id: profiles.userId })
+    .from(profiles)
+    .where(and(eq(profiles.hideEmployerPublicly, true), sql`${profiles.updatedAt} > now() - interval '10 minutes'`));
+  return new Set(rows.map((r) => r.id));
+}
+
+async function getDiscoverableCatalog(): Promise<UnpackedCatalog> {
+  const catalog = await loadCatalog();
+  const [hidden, employerHidden] = await Promise.all([recentlyHiddenMemberIds(), recentlyEmployerHiddenIds()]);
+  if (hidden.size === 0 && employerHidden.size === 0) return catalog;
+  const rows = catalog.rows
+    .filter((r) => !hidden.has(r.profile.userId))
+    .map((r) =>
+      employerHidden.has(r.profile.userId) && !r.profile.hideEmployerPublicly
+        ? { ...r, profile: { ...r.profile, hideEmployerPublicly: true, employerName: null } }
+        : r
+    );
+  return { ...catalog, rows };
 }
 
 async function fetchDirectoryProfilesCore(options?: {
@@ -1364,14 +1418,22 @@ function compactPublicCacheEntry(p: ScoredProfileWithExtras): ScoredProfileWithE
   };
 }
 
-const getPublicDirectoryCached = unstable_cache(
-  async (
-    seekerGenderView: "bride" | "groom" | null,
-    minIncomeRank: number | null,
-    sortByIncome: boolean,
-    excludeOwnGotra: string | null,
-    excludeMaternalGotra: string | null
-  ) =>
+/**
+ * Guest directory. The full scored list is several MB at realistic sizes, which Next's data cache REFUSES to store
+ * (2 MB item limit) — it was silently recomputed on every guest request, an unauthenticated amplifier. Keep it in
+ * per-instance memory instead: single-flight, tied to the catalog generation, small bounded key space.
+ */
+const publicDirectoryMemo = new Map<string, { gen: number; expiresAt: number; promise: Promise<ScoredProfileWithExtras[]> }>();
+const PUBLIC_MEMO_MAX_KEYS = 12;
+
+async function getPublicDirectoryMemo(
+  seekerGenderView: "bride" | "groom" | null,
+  minIncomeRank: number | null,
+  sortByIncome: boolean,
+  excludeOwnGotra: string | null,
+  excludeMaternalGotra: string | null
+): Promise<ScoredProfileWithExtras[]> {
+  const runPublicCore = () =>
     fetchDirectoryProfilesCore({
       viewerUserId: null,
       seekerGenderView: seekerGenderView ?? undefined,
@@ -1379,10 +1441,35 @@ const getPublicDirectoryCached = unstable_cache(
       sortByIncome,
       excludeOwnGotra: excludeOwnGotra ?? undefined,
       excludeMaternalGotra: excludeMaternalGotra ?? undefined,
-    }).then((items) => items.map(compactPublicCacheEntry)),
-  ["public-directory-v6"],
-  { revalidate: 60, tags: ["directory-profiles"] }
-);
+    }).then((items) => items.map(compactPublicCacheEntry));
+
+  if (!hasDatabase()) return runPublicCore();
+  try {
+    await loadCatalog(); // refreshes the catalog (single-flight) and bumps the generation when it was rebuilt
+  } catch (err) {
+    console.error("[profile-service] public catalog refresh failed:", err);
+    return runPublicCore();
+  }
+  const key = JSON.stringify([seekerGenderView, minIncomeRank, sortByIncome, excludeOwnGotra, excludeMaternalGotra]);
+  const now = Date.now();
+  let entry = publicDirectoryMemo.get(key);
+  if (!entry || entry.gen !== catalogGeneration || entry.expiresAt <= now) {
+    const promise = runPublicCore();
+    entry = { gen: catalogGeneration, expiresAt: now + 60_000, promise };
+    if (publicDirectoryMemo.size >= PUBLIC_MEMO_MAX_KEYS) {
+      const oldest = publicDirectoryMemo.keys().next().value;
+      if (oldest !== undefined) publicDirectoryMemo.delete(oldest);
+    }
+    publicDirectoryMemo.set(key, entry);
+    promise.catch(() => {
+      if (publicDirectoryMemo.get(key) === entry) publicDirectoryMemo.delete(key);
+    });
+  }
+  const items = await entry.promise;
+  // Safety removals apply to the memo at read time as well.
+  const hidden = await recentlyHiddenMemberIds().catch(() => new Set<string>());
+  return hidden.size === 0 ? items : items.filter((i) => !hidden.has(i.userId));
+}
 
 export async function getDirectoryProfiles(options?: {
   viewerUserId?: string | null;
@@ -1394,7 +1481,7 @@ export async function getDirectoryProfiles(options?: {
   excludeMaternalGotra?: string;
 }): Promise<ScoredProfileWithExtras[]> {
   if (!options?.viewerUserId && !options?.excludeSwiped) {
-    return getPublicDirectoryCached(
+    return getPublicDirectoryMemo(
       options?.seekerGenderView ?? null,
       options?.minIncomeRank ?? null,
       Boolean(options?.sortByIncome),

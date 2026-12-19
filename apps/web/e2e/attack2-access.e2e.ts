@@ -238,3 +238,63 @@ describe("ATK-2 v8 directory cache", () => {
     assert.ok(!/\b9\d{9}\b/.test(r.text), "10-digit mobile in guest payload");
   });
 });
+
+describe("ATK-2b v9 shared-cache privacy", () => {
+  const pageIds = async (token: string | undefined) => {
+    const out: any[] = [];
+    for (let page = 1; page <= 20; page++) {
+      const r = await call("GET", `/api/profiles?g=all&page=${page}`, { token });
+      assert.equal(r.status, 200, r.text);
+      out.push(...(r.json?.profiles ?? []));
+      if (page >= (r.json?.totalPages ?? 1)) break;
+    }
+    return out;
+  };
+  const find = async (token: string, id: string) => {
+    for (let i = 0; i < 16; i++) { const f = (await pageIds(token)).find((p) => p.userId === id); if (f) return f; await sleep(5000); }
+    assert.fail("member never appeared in directory");
+  };
+  it("CACHE-5: hidden employer stays hidden to strangers, is revealed after an accepted interest, and toggling takes effect immediately", async () => {
+    const owner = await makeMember("bride"); const viewer = await makeMember("groom");
+    await db.update(profiles).set({ employerName: "ZETA-SECRET-CORP", hideEmployerPublicly: true }).where(eq(profiles.userId, owner.id));
+    const card = await find(viewer.token, owner.id);
+    assert.ok(!JSON.stringify(card).includes("ZETA-SECRET-CORP"), "hidden employer leaked to a stranger");
+    // un-hide via the real API → visible at once (cache invalidated)
+    const t = await call("PATCH", "/api/profile/me", { token: owner.token, body: { hideEmployerPublicly: false } });
+    assert.equal(t.status, 200, t.text);
+    await sleep(2600); // coalescing window for non-safety edits is 2s
+    const after = (await pageIds(viewer.token)).find((p) => p.userId === owner.id);
+    assert.ok(JSON.stringify(after).includes("ZETA-SECRET-CORP"), "un-hiding the employer did not take effect within the coalescing window");
+    // hide again → gone at once
+    await call("PATCH", "/api/profile/me", { token: owner.token, body: { hideEmployerPublicly: true } });
+    const hid = (await pageIds(viewer.token)).find((p) => p.userId === owner.id);
+    assert.ok(!JSON.stringify(hid).includes("ZETA-SECRET-CORP"), "re-hiding the employer did not take effect IMMEDIATELY (privacy edit)");
+    // accepted match gets it
+    await acceptInterest(viewer.id, owner.id);
+    const acc = (await pageIds(viewer.token)).find((p) => p.userId === owner.id);
+    assert.ok(JSON.stringify(acc).includes("ZETA-SECRET-CORP"), "accepted partner should see the employer");
+  });
+  it("CACHE-6: directory payload carries no surname beyond an initial, no exact DOB, no blood group, no member code for non-matches", async () => {
+    const owner = await makeMember("bride"); const viewer = await makeMember("groom");
+    await db.update(profiles).set({ lastName: "Zzyzxsurname", bloodGroup: "AB-" }).where(eq(profiles.userId, owner.id));
+    const card = await find(viewer.token, owner.id);
+    const s = JSON.stringify(card);
+    assert.ok(!s.includes("Zzyzxsurname") && !s.includes("1994-06-06") && !s.includes("AB-") && !s.includes("JS-A"), `leak in card: ${s.slice(0, 300)}`);
+    const guest = JSON.stringify(await pageIds(undefined));
+    assert.ok(!guest.includes("Zzyzxsurname") && !guest.includes("1994-06-06"), "guest payload leaks surname/DOB");
+  });
+  it("CACHE-8 (DoS): a member looping profile edits must not degrade directory latency/throughput for everyone else", async () => {
+    const attacker = await makeMember("bride"); const viewers = await Promise.all([makeMember("groom"), makeMember("groom"), makeMember("groom")]);
+    const run = async (attack: boolean, ms: number) => {
+      const lat: number[] = []; let stop = false;
+      const readers = viewers.map(async (v) => { while (!stop) lat.push((await call("GET", "/api/profiles?g=all&page=1", { token: v.token })).ms); });
+      const atk = attack ? (async () => { let i = 0; while (!stop) await call("PATCH", "/api/profile/me", { token: attacker.token, body: { hideEmployerPublicly: i++ % 2 === 0 } }); })() : Promise.resolve();
+      await sleep(ms); stop = true; await Promise.all([...readers, atk]);
+      lat.sort((a, b) => a - b); return { n: lat.length, p50: lat[Math.floor(lat.length / 2)]! };
+    };
+    await run(false, 2000); // warm up
+    const base = await run(false, 8000); const hit = await run(true, 8000);
+    assert.ok(hit.p50 <= base.p50 * 2.5 + 100, `median read latency ${base.p50}ms -> ${hit.p50}ms under an edit loop`);
+    assert.ok(hit.n >= base.n * 0.5, `read throughput ${base.n} -> ${hit.n} under an edit loop`);
+  });
+});
