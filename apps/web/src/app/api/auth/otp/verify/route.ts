@@ -96,7 +96,7 @@ export async function POST(req: Request) {
 
     if (isStaffRole(u.role)) {
       return NextResponse.json(
-        { ok: false, error: "Staff accounts must authenticate using Email/Mobile + Password." },
+        { ok: false, error: "Staff accounts must sign in at /admin." },
         { status: 403 }
       );
     }

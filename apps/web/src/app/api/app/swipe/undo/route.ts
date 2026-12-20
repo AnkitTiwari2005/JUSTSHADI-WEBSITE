@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, desc, eq } from "drizzle-orm";
 import { swipes } from "@justshadi/db";
 import { checkRateLimit, getSessionContext } from "@/lib/auth";
-import { requirePhoneVerified } from "@/lib/guards";
+import { forbidStaff, requirePhoneVerified } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 
 export async function POST(req: Request) {
@@ -11,6 +11,8 @@ export async function POST(req: Request) {
   }
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
   if (ctx.actingAsDelegate && !ctx.actingAsDelegate.permissions.canShortlist) {
     return NextResponse.json({ ok: false, error: "Delegate permission cannot undo swipes." }, { status: 403 });
   }

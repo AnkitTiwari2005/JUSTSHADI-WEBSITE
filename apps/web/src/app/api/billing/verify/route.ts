@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { razorpayOrders, timingSafeHexEqual } from "@justshadi/db";
 import { getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
+import { forbidStaff } from "@/lib/guards";
 import { fulfillMembershipOrder } from "@/lib/billing";
 
 /** Sandbox settlement is a development/preview aid: never in production, and never next to live keys. */
@@ -17,6 +18,8 @@ export async function POST(req: Request) {
     if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
     const ctx = await getSessionContext(req);
     if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+    const staffBlocked = forbidStaff(ctx);
+    if (staffBlocked) return staffBlocked;
 
     const body = await readJsonBody<{
       razorpayOrderId?: unknown;

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, eq, or } from "drizzle-orm";
 import { profiles, shortlists, userBlocks, users } from "@justshadi/db";
 import { checkRateLimit, getSessionContext, readJsonBody } from "@/lib/auth";
-import { discoverableOnly } from "@/lib/guards";
+import { discoverableOnly, forbidStaff } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -13,6 +13,8 @@ export async function POST(req: Request) {
   }
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Sign in to shortlist profiles." }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
 
   if (ctx.actingAsDelegate && !ctx.actingAsDelegate.permissions.canShortlist) {
     return NextResponse.json({ ok: false, error: "Delegate does not have shortlist permission." }, { status: 403 });

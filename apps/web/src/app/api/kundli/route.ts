@@ -4,7 +4,7 @@ import { profiles, userBlocks, users } from "@justshadi/db";
 import { calculateAshtakootMatch, type KundliPersonInput } from "@justshadi/kundli";
 import { checkRateLimit, getClientIp, getSessionContext, readJsonBody } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
-import { discoverableOnly, isUuid, jsonError, requirePhoneVerified } from "@/lib/guards";
+import { discoverableOnly, forbidStaff, isUuid, jsonError, requirePhoneVerified } from "@/lib/guards";
 import { demoDataAllowed } from "@/lib/profile-service";
 
 function profileToKundliPerson(p: typeof profiles.$inferSelect): KundliPersonInput {
@@ -42,6 +42,10 @@ export async function POST(req: Request) {
 
     if (body.mode === "profile_pair" && body.targetUserId) {
       const ctx = await getSessionContext(req);
+      if (ctx) {
+        const staffBlocked = forbidStaff(ctx);
+        if (staffBlocked) return staffBlocked;
+      }
       if (!ctx || !ctx.profile) {
         return NextResponse.json({ ok: false, error: "Sign in to compare charts with a member." }, { status: 401 });
       }

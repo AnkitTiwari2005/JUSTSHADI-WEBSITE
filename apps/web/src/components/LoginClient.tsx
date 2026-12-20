@@ -27,8 +27,8 @@ export function LoginClient({
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
 
-  function resolveDestination(role?: string) {
-    if (role && !["MEMBER", "PARENT_DELEGATE"].includes(role)) return "/studio";
+  function resolveDestination() {
+
     return safeRedirectPath(nextPath, "/app");
   }
 
@@ -92,7 +92,10 @@ export function LoginClient({
       } else {
         toast.success("Signed in successfully.");
       }
-      router.push(resolveDestination(json.user?.role));
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("justshadi:auth-changed"));
+      }
+      router.push(resolveDestination());
       router.refresh();
     } catch {
       const m = "Connection error verifying OTP.";
@@ -122,7 +125,10 @@ export function LoginClient({
         return;
       }
       toast.success("Signed in successfully.");
-      router.push(resolveDestination(json.user?.role));
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("justshadi:auth-changed"));
+      }
+      router.push(resolveDestination());
       router.refresh();
     } catch {
       const m = "Connection error signing in.";
@@ -133,7 +139,7 @@ export function LoginClient({
     }
   }
 
-  async function demoSignIn(preset: "groom" | "bride" | "admin", dest: string) {
+  async function demoSignIn(preset: "groom" | "bride", dest: string) {
     setBusy(true);
     setErr("");
     try {
@@ -144,6 +150,9 @@ export function LoginClient({
       });
       if (res.ok) {
         toast.success(`Signed in with staging ${preset} profile.`);
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new Event("justshadi:auth-changed"));
+        }
         router.push(dest);
         router.refresh();
       } else {
@@ -174,7 +183,7 @@ export function LoginClient({
               </p>
             </div>
             <div className="text-xs text-gold-soft flex items-center gap-2">
-              <Smartphone className="w-4 h-4 shrink-0" /> One account syncs across Web, Studio Admin &amp; Mobile Apps.
+              <Smartphone className="w-4 h-4 shrink-0" /> One member account syncs cleanly across Web &amp; Mobile Apps.
             </div>
           </div>
 
@@ -314,7 +323,7 @@ export function LoginClient({
               <ShieldCheck className="w-5 h-5 text-gold-dark shrink-0 mt-0.5" />
               <div>
                 <strong className="text-maroon-deep block">Staging Demo Access (Synthetic Accounts Only)</strong>
-                <span className="text-ink-muted">Test Member Dashboard, Swipe, Chat, Upgrade &amp; Rohini Studio Admin immediately:</span>
+                <span className="text-ink-muted">Test Member Dashboard, Swipe Deck, Chat &amp; Plans immediately:</span>
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -333,14 +342,6 @@ export function LoginClient({
                 className="min-h-[38px] px-4 py-1.5 rounded-full border border-maroon/25 bg-white text-maroon-deep font-bold"
               >
                 Demo Bride (Anika)
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => demoSignIn("admin", "/studio")}
-                className="min-h-[38px] px-4 py-1.5 rounded-full bg-gold text-maroon-deep font-bold"
-              >
-                Rohini Studio Admin
               </button>
             </div>
           </div>

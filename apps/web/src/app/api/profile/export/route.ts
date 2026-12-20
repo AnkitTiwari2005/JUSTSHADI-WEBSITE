@@ -2,13 +2,15 @@ import { NextResponse } from "next/server";
 import { buildMemberDataExport } from "@justshadi/db";
 import { checkRateLimit, getSessionContext, writeAuditLog } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
-import { forbidDelegate, jsonError } from "@/lib/guards";
+import { forbidDelegate, forbidStaff, jsonError } from "@/lib/guards";
 
 /** DPDP s.11 – right of access. The member downloads everything we hold about them as a JSON file. */
 export async function GET(req: Request) {
   if (!hasDatabase()) return jsonError(503, "Database unavailable.");
   const ctx = await getSessionContext(req);
   if (!ctx) return jsonError(401, "Unauthorized");
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
   // A family delegate must never be able to download the primary member's complete personal data.
   const denied = forbidDelegate(ctx, "Only the account holder can download their data.");
   if (denied) return denied;

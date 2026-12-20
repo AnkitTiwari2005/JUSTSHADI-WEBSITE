@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isNotNull } from "drizzle-orm";
 import { users } from "@justshadi/db";
-import { isPhoneVerificationRequired, type SessionContext } from "./auth";
+import { isPhoneVerificationRequired, isStaffRole, type SessionContext } from "./auth";
 
 type DelegatePermission = keyof NonNullable<SessionContext["actingAsDelegate"]>["permissions"];
 
@@ -33,6 +33,15 @@ export function requireDelegatePermission(ctx: SessionContext, permission: Deleg
 /** Actions that must only ever be performed by the account owner (billing, uploads, boosts, reports, kundli saves…). */
 export function forbidDelegate(ctx: SessionContext, message = "Family delegates cannot perform this action."): NextResponse | null {
   if (ctx.actingAsDelegate) return jsonError(403, message, { code: "DELEGATE_FORBIDDEN" });
+  return null;
+}
+
+/** Blocks staff operator accounts from member-only portal actions so staff & matchmaking states never mix. */
+export function forbidStaff(
+  ctx: SessionContext,
+  message = "Staff accounts operate in Studio Desk, not the Member Portal."
+): NextResponse | null {
+  if (isStaffRole(ctx.user.role)) return jsonError(403, message, { code: "STAFF_MEMBER_PORTAL_FORBIDDEN" });
   return null;
 }
 

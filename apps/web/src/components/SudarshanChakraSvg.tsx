@@ -132,6 +132,7 @@ export function SudarshanChakraSvg({
                 fill="none"
                 stroke="#C8963E"
                 strokeWidth="1.4"
+                className="js-vedic-ring"
                 initial={{ pathLength: 0.7, opacity: 0.6 }}
                 animate={{ pathLength: 1, opacity: 0.9 }}
                 transition={{ duration: 0.55, ease: "easeOut" }}
@@ -144,6 +145,7 @@ export function SudarshanChakraSvg({
                 stroke="#5C1124"
                 strokeOpacity="0.45"
                 strokeWidth="1.3"
+                className="js-vedic-ring"
                 initial={{ pathLength: 0.7, opacity: 0.5 }}
                 animate={{ pathLength: 1, opacity: 0.85 }}
                 transition={{ duration: 0.5, ease: "easeOut" }}

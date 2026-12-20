@@ -59,6 +59,10 @@ async function verifyMobile(m: Member) {
   assert.equal(r.status, 200, `verify: ${r.text}`);
 }
 
+async function adminLogin(identifier: string, password: string, ip?: string) {
+  return call("POST", "/api/admin/auth/login", { ip, headers: { "x-client-type": "mobile" }, body: { identifier, password } });
+}
+
 async function login(identifier: string, password: string, ip?: string) {
   return call("POST", "/api/auth/login", { ip, headers: { "x-client-type": "mobile" }, body: { identifier, password } });
 }
@@ -70,7 +74,7 @@ async function makeStaff(role: "SUPER_ADMIN" | "RM" | "MODERATOR", n: number) {
     .insert(users)
     .values({ memberCode: `JS${role[0]}${RUN}${n}`, phoneE164: `+91${mobile}`, email, role, passwordHash: await hashPasswordAsync(PASSWORD), phoneVerifiedAt: new Date() })
     .returning();
-  const r = await login(email, PASSWORD);
+  const r = await adminLogin(email, PASSWORD);
   assert.equal(r.status, 200, `staff login ${role}: ${r.text}`);
   return { id: u!.id, token: r.json.sessionToken as string, email };
 }

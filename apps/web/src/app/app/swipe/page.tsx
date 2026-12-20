@@ -1,6 +1,6 @@
 import React from "react";
 import Link from "next/link";
-import { getSessionContext } from "@/lib/auth";
+import { getSessionContext, isStaffRole } from "@/lib/auth";
 import { compactHomeProfile, getDirectoryProfiles } from "@/lib/profile-service";
 import { SwipeDeck } from "@/components/SwipeDeck";
 import { PortalNav } from "@/components/PortalNav";
@@ -14,17 +14,24 @@ export const metadata = {
 
 export default async function SwipePage() {
   const ctx = await getSessionContext();
+  const isStaffViewer = Boolean(ctx && isStaffRole(ctx.user.role));
   const rawProfiles = await getDirectoryProfiles({
-    viewerUserId: ctx?.effectiveUserId ?? null,
+    viewerUserId: isStaffViewer ? null : (ctx?.effectiveUserId ?? null),
     seekerGenderView: "groom",
-    excludeSwiped: Boolean(ctx),
+    excludeSwiped: Boolean(ctx && !isStaffViewer),
   });
-  const profiles = ctx ? rawProfiles.slice(0, 48) : rawProfiles.slice(0, 12).map(compactHomeProfile);
+  const profiles = ctx && !isStaffViewer ? rawProfiles.slice(0, 48) : rawProfiles.slice(0, 12).map(compactHomeProfile);
 
   return (
     <div className="py-10 sm:py-14 bg-ivory min-h-[80vh]">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 space-y-6">
-        {ctx && <PortalNav actingAsName={ctx.actingAsDelegate?.primaryName} />}
+        {ctx && !isStaffViewer && <PortalNav actingAsName={ctx.actingAsDelegate?.primaryName} />}
+        {isStaffViewer && (
+          <div className="rounded-2xl bg-cream border border-gold/45 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-maroon-deep">
+            <span><strong>Staff Preview Mode:</strong> Browsing curated discovery stack cleanly without member shortlist state.</span>
+            <Link href="/studio" className="font-bold underline">Open Studio Desk →</Link>
+          </div>
+        )}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <span className="text-xs font-bold uppercase tracking-widest text-gold-dark">Interactive Discovery</span>
@@ -43,7 +50,7 @@ export default async function SwipePage() {
           </Link>
         </div>
 
-        <SwipeDeck profiles={profiles} signedIn={Boolean(ctx)} />
+        <SwipeDeck profiles={profiles} signedIn={Boolean(ctx) && !isStaffViewer} isStaff={isStaffViewer} />
       </div>
     </div>
   );

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, eq, or } from "drizzle-orm";
 import { notifications, photoAccessRequests, profiles, userBlocks, users } from "@justshadi/db";
 import { checkRateLimit, getSessionContext, readJsonBody } from "@/lib/auth";
-import { forbidDelegate, requirePhoneVerified, discoverableOnly } from "@/lib/guards";
+import { forbidDelegate, forbidStaff, requirePhoneVerified, discoverableOnly } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -11,6 +11,8 @@ export async function GET(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, incoming: [] });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
 
   const db = getDb();
   const incoming = await db
@@ -40,6 +42,8 @@ export async function POST(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Sign in to request private photo access." }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
 
   const denied = forbidDelegate(ctx, "Only the primary member can request private photo access.") ?? requirePhoneVerified(ctx);
   if (denied) return denied;
@@ -106,6 +110,8 @@ export async function PATCH(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
   if (ctx.actingAsDelegate) {
     return NextResponse.json({ ok: false, error: "Only the primary member can approve or decline private photos." }, { status: 403 });
   }

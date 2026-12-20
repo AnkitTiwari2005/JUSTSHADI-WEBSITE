@@ -228,7 +228,7 @@ describe("ATK-3 unauthenticated amplification", () => {
 describe("ATK-3 route fuzz", () => {
   const routes = [
     "/api/app/boost", "/api/app/chat", "/api/app/family", "/api/app/interests", "/api/app/photo-access", "/api/app/safety", "/api/app/shortlist", "/api/app/swipe", "/api/app/swipe/undo",
-    "/api/auth/forgot-password", "/api/auth/login", "/api/auth/logout", "/api/auth/otp/send", "/api/auth/otp/verify", "/api/auth/register", "/api/auth/session",
+    "/api/admin/auth/login", "/api/admin/auth/otp/send", "/api/admin/auth/otp/verify", "/api/auth/forgot-password", "/api/auth/login", "/api/auth/logout", "/api/auth/otp/send", "/api/auth/otp/verify", "/api/auth/register", "/api/auth/session",
     "/api/billing/create-order", "/api/billing/status", "/api/billing/verify", "/api/billing/invoice/{id}", "/api/careers/apply", "/api/consultations/book", "/api/kundli", "/api/kundli/saved", "/api/lead",
     "/api/media/{id}", "/api/media/upload", "/api/mobile/push-token", "/api/profile/export", "/api/profile/match-dna", "/api/profile/me", "/api/profile/preferences", "/api/profile/stage",
     "/api/profiles", "/api/profiles/{id}", "/api/studio/billing", "/api/studio/cms", "/api/studio/import", "/api/studio/leads", "/api/studio/moderation", "/api/studio/overview", "/api/studio/safety",

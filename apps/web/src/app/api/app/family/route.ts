@@ -13,7 +13,7 @@ import {
   writeAuditLog,
 } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
-import { requirePhoneVerified } from "@/lib/guards";
+import { forbidStaff, requirePhoneVerified } from "@/lib/guards";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -21,6 +21,8 @@ export async function GET(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, delegates: [], managingProfiles: [] });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
 
   const db = getDb();
   const delegates = await db
@@ -67,6 +69,8 @@ export async function POST(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
 
   const body = await readJsonBody<{
     action?: "invite" | "switch_profile";
@@ -191,6 +195,8 @@ export async function DELETE(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
   if (ctx.actingAsDelegate) {
     return NextResponse.json({ ok: false, error: "Only the primary member can revoke family delegates." }, { status: 403 });
   }

@@ -3,7 +3,7 @@ import { and, count, eq, gte, sql } from "drizzle-orm";
 import { auditLogs, profiles } from "@justshadi/db";
 import { checkRateLimit, getSessionContext } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
-import { forbidDelegate, requirePhoneVerified } from "@/lib/guards";
+import { forbidDelegate, forbidStaff, requirePhoneVerified } from "@/lib/guards";
 import { getMemberQuotaSummary } from "@/lib/profile-service";
 import { utcMonthStart } from "@/lib/time";
 
@@ -11,6 +11,8 @@ export async function POST(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
   const denied = forbidDelegate(ctx, "Only the primary member can activate a Spotlight Boost.") ?? requirePhoneVerified(ctx);
   if (denied) return denied;
   if (!checkRateLimit(`boost:${ctx.effectiveUserId}`, 10, 60 * 60 * 1000)) {

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, count, eq, gte, or } from "drizzle-orm";
 import { interests, notifications, profiles, shortlists, swipes, userBlocks, users } from "@justshadi/db";
 import { checkRateLimit, getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
-import { isUniqueViolation, requirePhoneVerified, discoverableOnly } from "@/lib/guards";
+import { isUniqueViolation, requirePhoneVerified, discoverableOnly, forbidStaff } from "@/lib/guards";
 import { createInterestAtomic } from "@/lib/interest-send";
 import { getDb, hasDatabase } from "@/lib/db";
 import { getDirectoryProfiles, getMemberQuotaSummary } from "@/lib/profile-service";
@@ -13,6 +13,8 @@ export async function GET(req: Request) {
   const ctx = await getSessionContext(req);
   // The swipe deck is a members-only feature. It used to hand the full, unpaginated directory (with `raw` + prompts) to anyone (C-2).
   if (!ctx) return NextResponse.json({ ok: false, error: "Sign in to use the swipe deck." }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
   const items = await getDirectoryProfiles({
     viewerUserId: ctx.effectiveUserId,
     excludeSwiped: true,
@@ -26,6 +28,8 @@ export async function POST(req: Request) {
   }
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Sign in to save swipes & send interests." }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
 
   if (ctx.actingAsDelegate && !ctx.actingAsDelegate.permissions.canShortlist) {
     return NextResponse.json({ ok: false, error: "Your family delegate access does not permit swiping or shortlisting." }, { status: 403 });

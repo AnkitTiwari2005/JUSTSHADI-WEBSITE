@@ -2,7 +2,7 @@ import { NextResponse, after } from "next/server";
 import { and, count, eq, gte, or } from "drizzle-orm";
 import { interests, notifications, photoAccessRequests, profileViews } from "@justshadi/db";
 import { getSessionContext } from "@/lib/auth";
-import { isUuid } from "@/lib/guards";
+import { forbidStaff, isUuid } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 import { getMemberQuotaSummary, getSingleProfileById } from "@/lib/profile-service";
 
@@ -14,6 +14,8 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
     return NextResponse.json({ ok: false, error: "Please sign in to view full profiles." }, { status: 401 });
   }
   const viewerId = ctx?.effectiveUserId ?? null;
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
   const dbReady = Boolean(ctx && hasDatabase());
   // Must be a real UUID: a non-UUID id used to reach the interest/photo-request queries and crash Postgres (M-37).
   const isRealMemberId = isUuid(id);

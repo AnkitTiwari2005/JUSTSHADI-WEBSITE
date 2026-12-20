@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { chatMessages, chatThreads, interests, notifications, profiles, userBlocks, users } from "@justshadi/db";
 import { checkRateLimit, getSessionContext, readJsonBody } from "@/lib/auth";
-import { requirePhoneVerified } from "@/lib/guards";
+import { forbidStaff, requirePhoneVerified } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -11,6 +11,8 @@ export async function GET(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, threads: [], messages: [] });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
 
   const { searchParams } = new URL(req.url);
   const activeThreadId = searchParams.get("threadId");
@@ -101,6 +103,8 @@ export async function POST(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
 
   if (ctx.actingAsDelegate && !ctx.actingAsDelegate.permissions.canChat) {
     return NextResponse.json(

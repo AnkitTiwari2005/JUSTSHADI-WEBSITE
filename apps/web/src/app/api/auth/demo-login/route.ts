@@ -15,10 +15,12 @@ import {
 const DEMO_IDENTIFIERS: Record<string, string> = {
   groom: "9000000001",
   bride: "9000000002",
-  // The seeded admin preset is a development convenience only. It is NEVER available in a production build,
-  // even when ALLOW_DEMO_LOGIN=true is set for a public preview.
-  ...(process.env.NODE_ENV !== "production" ? { admin: "9250231375" } : {}),
 };
+
+
+
+
+
 
 export async function POST(req: Request) {
   if (!isStagingDemoEnabled()) {

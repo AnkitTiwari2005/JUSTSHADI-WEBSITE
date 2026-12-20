@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { partnerPreferences } from "@justshadi/db";
 import { getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
+import { forbidStaff } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 
 const StringListSchema = z.array(z.string().trim().min(1).max(60)).max(50);
@@ -33,6 +34,8 @@ export async function PATCH(req: Request) {
   }
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
   if (ctx.actingAsDelegate && !ctx.actingAsDelegate.permissions.canShortlist) {
     return NextResponse.json({ ok: false, error: "Delegate does not have preference update permission." }, { status: 403 });
   }

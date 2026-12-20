@@ -2,7 +2,7 @@ import React from "react";
 import { after } from "next/server";
 import { and, count, eq, gte, or } from "drizzle-orm";
 import { interests, notifications, photoAccessRequests, profileViews } from "@justshadi/db";
-import { getSessionContext } from "@/lib/auth";
+import { getSessionContext, isStaffRole } from "@/lib/auth";
 import { isUuid } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 import { getMemberQuotaSummary, getSingleProfileById } from "@/lib/profile-service";
@@ -13,10 +13,11 @@ export const dynamic = "force-dynamic";
 export default async function FullProfilePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await getSessionContext();
-  const viewerId = ctx?.effectiveUserId ?? null;
+  const isStaffViewer = Boolean(ctx && isStaffRole(ctx.user.role));
+  const viewerId = isStaffViewer ? null : (ctx?.effectiveUserId ?? null);
 
   // Query single target profile directly + member states in parallel (never scans entire directory)
-  const dbReady = Boolean(ctx && hasDatabase());
+  const dbReady = Boolean(ctx && !isStaffViewer && hasDatabase());
   // Must be a real UUID: a non-UUID id used to reach the interest/photo-request queries and crash Postgres (M-37).
   const isRealMemberId = isUuid(id);
 
@@ -44,7 +45,7 @@ export default async function FullProfilePage({ params }: { params: Promise<{ id
       : Promise.resolve([]),
   ]);
 
-  if (ctx && quotas && ctx.effectiveUserId !== id && quotas.dailyViewLimit && quotas.viewsUsedToday >= quotas.dailyViewLimit) {
+  if (ctx && !isStaffViewer && quotas && ctx.effectiveUserId !== id && quotas.dailyViewLimit && quotas.viewsUsedToday >= quotas.dailyViewLimit) {
     return (
       <ProfileDetailClient
         targetId={id}
@@ -58,7 +59,7 @@ export default async function FullProfilePage({ params }: { params: Promise<{ id
   }
 
   // Record view telemetry after streaming response so SSR latency stays fast
-  if (target && dbReady && ctx && ctx.effectiveUserId !== id && isRealMemberId) {
+  if (target && dbReady && ctx && !isStaffViewer && ctx.effectiveUserId !== id && isRealMemberId) {
     const viewerFirstName = ctx.profile?.firstName ?? "A verified member";
     const viewerUid = ctx.effectiveUserId;
     after(async () => {
@@ -90,7 +91,8 @@ export default async function FullProfilePage({ params }: { params: Promise<{ id
     <ProfileDetailClient
       targetId={id}
       initialProfile={target}
-      initialSignedIn={Boolean(ctx)}
+      initialSignedIn={Boolean(ctx) && !isStaffViewer}
+      isStaffViewer={isStaffViewer}
       initialQuotaBanner=""
       initialInterestState={intRows[0]?.status ?? null}
       initialPhotoReqState={pReqRows[0]?.status ?? null}

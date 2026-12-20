@@ -11,7 +11,7 @@ import { VedicMandalaMedallion } from "@/components/BespokeSvgElements";
 
 export function Footer() {
   const pathname = usePathname();
-  const isStudioRoute = Boolean(pathname?.startsWith("/studio"));
+  const isStudioRoute = Boolean(pathname?.startsWith("/studio") || pathname?.startsWith("/admin"));
   const { toast } = useToast();
   const [nlEmail, setNlEmail] = useState("");
   const [nlState, setNlState] = useState<"idle" | "sending" | "done" | "error">("idle");

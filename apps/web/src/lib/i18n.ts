@@ -5,6 +5,7 @@ export interface SiteDictionary {
     search: string;
     swipe: string;
     directories: string;
+    directoriesShort: string;
     services: string;
     tools: string;
     pandit: string;
@@ -14,6 +15,8 @@ export interface SiteDictionary {
     registerFree: string;
     portalSuffix: string;
     studioCms: string;
+    studioDesk: string;
+    signOut: string;
   };
   hero: {
     estBadge: string;
@@ -128,6 +131,7 @@ export const SITE_DICTIONARY: Record<SiteLang, SiteDictionary> = {
       search: "Search",
       swipe: "Swipe Deck",
       directories: "Directories (86)",
+      directoriesShort: "Directories",
       services: "Services",
       tools: "Kundli & Tools",
       pandit: "Pandit Ji",
@@ -137,6 +141,8 @@ export const SITE_DICTIONARY: Record<SiteLang, SiteDictionary> = {
       registerFree: "Register Free",
       portalSuffix: "Portal",
       studioCms: "Studio CMS",
+      studioDesk: "Studio Desk",
+      signOut: "Sign Out",
     },
     hero: {
       estBadge: "Est. 2005 · New Delhi",
@@ -253,6 +259,7 @@ export const SITE_DICTIONARY: Record<SiteLang, SiteDictionary> = {
       search: "खोजें",
       swipe: "स्वाइप डेक",
       directories: "समुदाय (86)",
+      directoriesShort: "समुदाय",
       services: "सेवाएँ",
       tools: "कुंडली व टूल्स",
       pandit: "पंडित जी",
@@ -262,6 +269,8 @@ export const SITE_DICTIONARY: Record<SiteLang, SiteDictionary> = {
       registerFree: "निःशुल्क पंजीकरण",
       portalSuffix: "पोर्टल",
       studioCms: "स्टूडियो CMS",
+      studioDesk: "स्टूडियो डेस्क",
+      signOut: "लॉग आउट",
     },
     hero: {
       estBadge: "स्थापित 2005 · नई दिल्ली",

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSessionContext } from "@/lib/auth";
+import { formatSessionDisplayName, getSessionContext } from "@/lib/auth";
 
 export async function GET(req: Request) {
   const ctx = await getSessionContext(req);
@@ -13,7 +13,7 @@ export async function GET(req: Request) {
     user: {
       id: ctx.user.id,
       role: ctx.user.role,
-      firstName: ctx.profile?.firstName ?? (ctx.user.role === "SUPER_ADMIN" ? "Rohini Admin" : "Member"),
+      firstName: formatSessionDisplayName(ctx.user.role, ctx.profile?.firstName),
       onboardingStage: ctx.profile?.onboardingStage ?? 0,
       activePlanCode: ctx.activePlanCode,
       phoneVerified: ctx.phoneVerified,

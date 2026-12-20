@@ -9,6 +9,7 @@ import {
 } from "@justshadi/shared";
 import { computePersonChart } from "@justshadi/kundli";
 import { getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
+import { forbidStaff } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 import { invalidateDirectoryCache } from "@/lib/profile-service";
 
@@ -28,6 +29,8 @@ export async function POST(req: Request) {
   }
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Sign in to update your profile." }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
   if (ctx.actingAsDelegate && !ctx.actingAsDelegate.permissions.canShortlist) {
     return NextResponse.json({ ok: false, error: "Your delegate access does not permit profile edits." }, { status: 403 });
   }

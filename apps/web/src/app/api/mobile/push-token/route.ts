@@ -3,11 +3,14 @@ import { asc, desc, eq, inArray } from "drizzle-orm";
 import { notifications, pushTokens } from "@justshadi/db";
 import { checkRateLimit, getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
+import { forbidStaff } from "@/lib/guards";
 
 export async function GET(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, items: [] });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
 
   const db = getDb();
   const items = await db
@@ -24,6 +27,8 @@ export async function POST(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
 
   if (!checkRateLimit(`pushtoken:${ctx.user.id}`, 20, 60 * 60 * 1000)) {
     return NextResponse.json({ ok: false, error: "Too many requests." }, { status: 429 });

@@ -33,6 +33,7 @@ export interface ShortlistedProfileSnap {
 interface ShortlistContextValue {
   items: ShortlistedProfileSnap[];
   signedIn: boolean;
+  isStaff: boolean;
   isSaved: (userId: string) => boolean;
   toggleProfile: (profile: PublicProfileCardDTO) => void;
   addProfile: (profile: PublicProfileCardDTO, silent?: boolean) => void;
@@ -92,6 +93,7 @@ function safeParseSnaps(raw: string | null): ShortlistedProfileSnap[] {
 const ShortlistContext = createContext<ShortlistContextValue>({
   items: [],
   signedIn: false,
+  isStaff: false,
   isSaved: () => false,
   toggleProfile: () => {},
   addProfile: () => {},
@@ -111,6 +113,8 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
   const { toast } = useToast();
   const [items, setItems] = useState<ShortlistedProfileSnap[]>([]);
   const [signedIn, setSignedIn] = useState(false);
+  const [userRole, setUserRole] = useState<string | null>(null);
+  const isStaff = Boolean(userRole && ["SUPER_ADMIN", "RM", "MODERATOR"].includes(userRole));
   const [copied, setCopied] = useState(false);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [compareOpen, setCompareOpen] = useState(false);
@@ -125,14 +129,21 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/auth/session", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { ok?: boolean; signedIn?: boolean } | null) => {
-        if (active) setSignedIn(Boolean(d?.ok && d.signedIn));
-      })
-      .catch(() => {});
+    const syncSession = () => {
+      fetch("/api/auth/session", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: { ok?: boolean; signedIn?: boolean; user?: { role?: string } | null } | null) => {
+          if (!active) return;
+          setSignedIn(Boolean(d?.ok && d.signedIn));
+          setUserRole(d?.ok && d.signedIn ? (d.user?.role ?? null) : null);
+        })
+        .catch(() => {});
+    };
+    syncSession();
+    window.addEventListener("justshadi:auth-changed", syncSession);
     return () => {
       active = false;
+      window.removeEventListener("justshadi:auth-changed", syncSession);
     };
   }, [pathname]);
 
@@ -187,7 +198,7 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      if (signedIn && UUID_RE.test(profile.userId)) {
+      if (signedIn && !isStaff && UUID_RE.test(profile.userId)) {
         fetch("/api/app/shortlist", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -195,7 +206,7 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
         }).catch(() => {});
       }
     },
-    [items, persist, signedIn, toast]
+    [items, isStaff, persist, signedIn, toast]
   );
 
   const addProfile = useCallback(
@@ -220,7 +231,7 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [items, persist, signedIn, toast]
+    [items, isStaff, persist, signedIn, toast]
   );
 
   const removeProfile = useCallback(
@@ -319,7 +330,7 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <ShortlistContext.Provider
-      value={{ items, signedIn, isSaved, toggleProfile, addProfile, removeProfile, clearAll, openDrawer, closeDrawer, openCompare }}
+      value={{ items, signedIn, isStaff, isSaved, toggleProfile, addProfile, removeProfile, clearAll, openDrawer, closeDrawer, openCompare }}
     >
       {children}
 
@@ -512,12 +523,12 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
                   Clear all ({items.length})
                 </button>
                 <Link
-                  href={signedIn ? "/app" : "/register"}
+                  href={isStaff ? "/studio" : signedIn ? "/app" : "/register"}
                   onClick={closeDrawer}
                   className="min-h-[38px] px-4 py-1.5 rounded-full bg-maroon-deep text-ivory text-xs font-bold inline-flex items-center gap-1.5 hover:bg-maroon transition-colors"
                 >
                   <Lock className="w-3 h-3 text-gold-soft" />
-                  {signedIn ? "Open Member Portal →" : "Register Free to Unlock →"}
+                  {isStaff ? "Open Studio Desk →" : signedIn ? "Open Member Portal →" : "Register Free to Unlock →"}
                 </Link>
               </div>
             </div>

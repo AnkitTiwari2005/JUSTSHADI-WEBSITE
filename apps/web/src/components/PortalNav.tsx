@@ -72,6 +72,9 @@ export function PortalNav({
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("justshadi:auth-changed"));
+    }
     toast.success("Signed out safely.");
     router.push("/login");
     router.refresh();

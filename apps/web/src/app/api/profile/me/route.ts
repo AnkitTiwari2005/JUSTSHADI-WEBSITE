@@ -13,7 +13,7 @@ import {
   users,
 } from "@justshadi/db";
 import { checkRateLimit, clearSessionCookies, getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
-import { jsonError, requireDelegatePermission } from "@/lib/guards";
+import { forbidStaff, jsonError, requireDelegatePermission } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 import { getMemberQuotaSummary, invalidateDirectoryCache } from "@/lib/profile-service";
 
@@ -29,7 +29,19 @@ export async function GET(req: Request) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
 
+
+
+
   const db = getDb();
+
+
+
+
+
+
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
+
   const quotas = await getMemberQuotaSummary(ctx.effectiveUserId, ctx.activePlanCode);
   const prompts = await db.select().from(profilePrompts).where(eq(profilePrompts.userId, ctx.effectiveUserId));
   const media = await db.select().from(profileMedia).where(eq(profileMedia.userId, ctx.effectiveUserId));
@@ -126,6 +138,10 @@ export async function PATCH(req: Request) {
   }
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
+
+
 
   const body = await readJsonBody<{
     action?: "update_privacy" | "pause_toggle" | "delete_account" | "mark_notifications_read";
@@ -136,6 +152,9 @@ export async function PATCH(req: Request) {
     confirmDelete?: string;
   }>(req);
   if (!body) return NextResponse.json({ ok: false, error: "Invalid request payload." }, { status: 400 });
+
+
+
 
   const db = getDb();
 

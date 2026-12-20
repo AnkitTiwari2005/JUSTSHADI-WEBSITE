@@ -26,6 +26,7 @@ export function ProfileDetailClient({
   initialQuotaBanner,
   initialInterestState,
   initialPhotoReqState,
+  isStaffViewer = false,
 }: {
   targetId: string;
   initialProfile: ScoredProfileWithExtras | null;
@@ -33,6 +34,7 @@ export function ProfileDetailClient({
   initialQuotaBanner: string;
   initialInterestState: string | null;
   initialPhotoReqState: string | null;
+  isStaffViewer?: boolean;
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -203,7 +205,13 @@ export function ProfileDetailClient({
   return (
     <div className="py-10 bg-ivory min-h-[84vh]">
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
-        {signedIn && <PortalNav />}
+        {signedIn && !isStaffViewer && <PortalNav />}
+        {isStaffViewer && (
+          <div className="mb-5 rounded-2xl bg-cream border border-gold/45 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-maroon-deep">
+            <span><strong>Staff Preview Mode:</strong> Read-only public view. Manage KYC &amp; verification in Studio Desk.</span>
+            <Link href="/studio" className="font-bold underline">Open Studio Desk →</Link>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Left Portrait & Trust Actions */}
@@ -219,7 +227,7 @@ export function ProfileDetailClient({
                 photoVisibility={profile.photoVisibility}
                 lockLabel={`Protected Photo (${profile.photoVisibility ?? "Private"})`}
               />
-              {profile.photoAccessGranted === false && (
+              {!isStaffViewer && profile.photoAccessGranted === false && (
                 <div className="absolute inset-x-0 bottom-16 z-20 flex justify-center px-6">
                   <button
                     type="button"
@@ -252,54 +260,56 @@ export function ProfileDetailClient({
               </div>
             )}
 
-            <div className="bg-cream border border-maroon/12 rounded-2xl p-4 space-y-2.5 text-xs">
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={toggleShortlist}
-                  className="flex-1 min-h-[42px] px-4 rounded-xl border border-maroon/20 bg-white font-bold text-maroon-deep inline-flex items-center justify-center gap-1.5"
-                >
-                  <Heart className={`w-4 h-4 ${profile.isShortlisted ? "fill-maroon-deep" : ""}`} />
-                  {profile.isShortlisted ? "Shortlisted" : "Shortlist"}
-                </button>
-                <button
-                  type="button"
-                  onClick={runQuickKundliCompare}
-                  className="flex-1 min-h-[42px] px-4 rounded-xl border border-gold/45 bg-ivory font-bold text-maroon-deep inline-flex items-center justify-center gap-1.5"
-                >
-                  <Compass className="w-4 h-4 text-gold-dark" /> 1-Click Kundli
-                </button>
-              </div>
-
-              {kundliGuna && (
-                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-semibold">
-                  Ashtakoot Score: {kundliGuna.totalScore}/{kundliGuna.maxScore} · {kundliGuna.label}
-                </div>
-              )}
-
-              {signedIn && (
-                <button
-                  type="button"
-                  onClick={() => setReportOpen(!reportOpen)}
-                  className="w-full py-2 text-[11px] text-ink-muted hover:text-rose-700 inline-flex items-center justify-center gap-1"
-                >
-                  <AlertTriangle className="w-3.5 h-3.5" /> Block or Report Profile
-                </button>
-              )}
-
-              {reportOpen && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-2">
-                  <select value={reportReason} onChange={(e) => setReportReason(e.target.value)} className="w-full p-2 rounded-lg border text-xs bg-white">
-                    <option>Misleading details / spam</option>
-                    <option>Inappropriate messages</option>
-                    <option>Duplicate or fake photo</option>
-                  </select>
-                  <button type="button" onClick={blockOrReport} className="w-full py-2 rounded-lg bg-rose-700 text-white font-bold">
-                    Confirm Block &amp; Submit Safety Report
+            {!isStaffViewer && (
+              <div className="bg-cream border border-maroon/12 rounded-2xl p-4 space-y-2.5 text-xs">
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={toggleShortlist}
+                    className="flex-1 min-h-[42px] px-4 rounded-xl border border-maroon/20 bg-white font-bold text-maroon-deep inline-flex items-center justify-center gap-1.5"
+                  >
+                    <Heart className={`w-4 h-4 ${profile.isShortlisted ? "fill-maroon-deep" : ""}`} />
+                    {profile.isShortlisted ? "Shortlisted" : "Shortlist"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={runQuickKundliCompare}
+                    className="flex-1 min-h-[42px] px-4 rounded-xl border border-gold/45 bg-ivory font-bold text-maroon-deep inline-flex items-center justify-center gap-1.5"
+                  >
+                    <Compass className="w-4 h-4 text-gold-dark" /> 1-Click Kundli
                   </button>
                 </div>
-              )}
-            </div>
+
+                {kundliGuna && (
+                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-semibold">
+                    Ashtakoot Score: {kundliGuna.totalScore}/{kundliGuna.maxScore} · {kundliGuna.label}
+                  </div>
+                )}
+
+                {signedIn && (
+                  <button
+                    type="button"
+                    onClick={() => setReportOpen(!reportOpen)}
+                    className="w-full py-2 text-[11px] text-ink-muted hover:text-rose-700 inline-flex items-center justify-center gap-1"
+                  >
+                    <AlertTriangle className="w-3.5 h-3.5" /> Block or Report Profile
+                  </button>
+                )}
+
+                {reportOpen && (
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-2">
+                    <select value={reportReason} onChange={(e) => setReportReason(e.target.value)} className="w-full p-2 rounded-lg border text-xs bg-white">
+                      <option>Misleading details / spam</option>
+                      <option>Inappropriate messages</option>
+                      <option>Duplicate or fake photo</option>
+                    </select>
+                    <button type="button" onClick={blockOrReport} className="w-full py-2 rounded-lg bg-rose-700 text-white font-bold">
+                      Confirm Block &amp; Submit Safety Report
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Right Detailed Matrix & Outreach */}
@@ -327,7 +337,14 @@ export function ProfileDetailClient({
               </div>
 
               {/* Contact / Interest Gating */}
-              {profile.phoneUnlocked ? (
+              {isStaffViewer ? (
+                <div className="p-4 rounded-2xl bg-ivory border border-gold/45 text-xs text-maroon-deep flex flex-wrap items-center justify-between gap-2">
+                  <span>Staff session active — inspect private contact &amp; moderation controls inside Studio Desk.</span>
+                  <Link href="/studio" className="px-4 py-1.5 rounded-full bg-maroon-deep text-gold-soft font-bold">
+                    Studio Desk →
+                  </Link>
+                </div>
+              ) : profile.phoneUnlocked ? (
                 <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-3">
                   <div className="text-xs text-emerald-900 space-y-0.5">
                     <div className="font-bold flex items-center gap-1.5"><Phone className="w-4 h-4" /> Mutual Consent Active — Phone &amp; Employer Unlocked</div>

@@ -36,7 +36,7 @@ export async function call(
   return { status: res.status, json, headers: res.headers, text, ms };
 }
 
-export type Member = { id: string; mobile: string; email: string; token: string; password: string };
+export type Member = { id: string; mobile: string; email: string; memberCode: string; token: string; password: string };
 let counter = 0;
 const uniq = () => `${RUN}${String(++counter).padStart(3, "0")}`;
 export const mobileOf = (suffix: string) => `9${suffix.padStart(9, "7")}`.slice(0, 10);
@@ -63,13 +63,17 @@ export async function makeMember(
   });
   await db.insert(partnerPreferences).values({ userId: id, preferredGender: gender === "groom" ? "bride" : "groom" });
   await db.insert(subscriptions).values({ userId: id, planCode: "FREE", billingCycle: "MONTHLY", status: "ACTIVE", endsAt: new Date("2099-01-01") });
-  const m: Member = { id, mobile, email, token: "", password: PASSWORD };
-  if ((o.status ?? "ACTIVE") === "ACTIVE") m.token = await loginToken(m);
+  const m: Member = { id, mobile, email, memberCode: `JS-A${u}`, token: "", password: PASSWORD };
+  const isStaff = o.role === "SUPER_ADMIN" || o.role === "RM" || o.role === "MODERATOR";
+  if ((o.status ?? "ACTIVE") === "ACTIVE") m.token = await loginToken(m, undefined, isStaff);
+
   return m;
 }
 
-export async function loginToken(m: { mobile: string; password: string }, base?: string): Promise<string> {
-  const r = await call("POST", "/api/auth/login", { base, headers: { "x-client-type": "mobile" }, body: { identifier: m.mobile, password: m.password } });
+export async function loginToken(m: { mobile: string; password: string }, base?: string, isStaff = false): Promise<string> {
+  const endpoint = isStaff ? "/api/admin/auth/login" : "/api/auth/login";
+  const r = await call("POST", endpoint, { base, headers: { "x-client-type": "mobile" }, body: { identifier: m.mobile, password: m.password } });
+
   assert.equal(r.status, 200, `login ${m.mobile}: ${r.text}`);
   return r.json.sessionToken as string;
 }

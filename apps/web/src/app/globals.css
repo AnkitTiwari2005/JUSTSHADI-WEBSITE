@@ -89,7 +89,7 @@ dialog::backdrop {
   overscroll-behavior: contain;
 }
 
-@media (prefers-reduced-motion: no-preference) {
+@media screen and (prefers-reduced-motion: no-preference) {
   dialog[open] {
     transition:
       opacity 0.28s var(--ease-editorial),
@@ -108,7 +108,7 @@ dialog::backdrop {
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
+@media screen and (prefers-reduced-motion: no-preference) {
   .spring-lift {
     transition: transform 0.36s var(--spring-luxury), box-shadow 0.28s ease;
   }
@@ -178,7 +178,7 @@ dialog::backdrop {
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
+@media screen and (prefers-reduced-motion: no-preference) {
   .animate-marquee {
     animation: marquee 42s linear infinite;
   }
@@ -260,6 +260,32 @@ dialog::backdrop {
     print-color-adjust: exact;
     box-shadow: none !important;
   }
+  .js-vedic-draw,
+  .js-vedic-draw > rect,
+  .js-vedic-draw > line,
+  .js-vedic-draw > polygon,
+  .js-vedic-draw-cell,
+  .js-vedic-ring {
+    animation: none !important;
+    animation-delay: 0s !important;
+    stroke-dasharray: none !important;
+    stroke-dashoffset: 0 !important;
+    stroke-opacity: 1 !important;
+    opacity: 1 !important;
+  }
+  .js-vedic-draw,
+  .js-vedic-draw > rect,
+  .js-vedic-draw > line,
+  .js-vedic-draw > polygon,
+  .js-vedic-draw-cell {
+    stroke: #7a5612 !important;
+    stroke-width: 1.5px !important;
+  }
+  .js-seal-sheen::after,
+  .js-fx-dust-layer {
+    display: none !important;
+    animation: none !important;
+  }
   header,
   footer,
   nav,
@@ -303,7 +329,7 @@ dialog::backdrop {
    JUSTSHADI SIGNATURE BRANDING EFFECTS (A, D, E, H, I, K)
    GPU-composited animations respecting prefers-reduced-motion
    ============================================================================ */
-@media (prefers-reduced-motion: no-preference) {
+@media screen and (prefers-reduced-motion: no-preference) {
   /* Effect A: Brass-Gold Specular Seal Sheen & Hero Arch Halo */
   .js-seal-sheen:not(.absolute):not(.fixed):not(.sticky) {
     position: relative;

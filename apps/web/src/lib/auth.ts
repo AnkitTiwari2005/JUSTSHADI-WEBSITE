@@ -174,6 +174,19 @@ export function normalizeIndianMobile(raw: string): string {
   return normalizeMobileShared(raw);
 }
 
+export function isLiveProductionHost(): boolean {
+  const host = siteHostname();
+  return host === "justshadi.in" || host.endsWith(".justshadi.in");
+}
+
+export function formatSessionDisplayName(role: string, profileFirstName?: string | null): string {
+  if (profileFirstName && profileFirstName.trim()) return profileFirstName.trim();
+  if (role === "SUPER_ADMIN") return "Rohini Super Admin";
+  if (role === "RM") return "Relationship Manager";
+  if (role === "MODERATOR") return "Studio Moderator";
+  return "Member";
+}
+
 export function isPhoneVerificationRequired(): boolean {
   return process.env.REQUIRE_PHONE_VERIFICATION !== "false";
 }
@@ -236,7 +249,7 @@ export async function revokeAllUserSessions(userId: string) {
     .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
 }
 
-export type OtpPurpose = "register" | "login" | "reset" | "verify";
+export type OtpPurpose = "register" | "login" | "reset" | "verify" | "admin_login";
 
 export interface OtpChallengeResult {
   expiresAt: Date;
@@ -311,7 +324,7 @@ export async function deliverOtp(
   issued: IssuedOtp,
   target: string,
   purpose: OtpPurpose,
-  options?: { allowPreview?: boolean }
+  options?: { allowPreview?: boolean; skipRevokeOnFail?: boolean }
 ): Promise<{ delivered: boolean; previewCode?: string }> {
   const db = getDb();
   const { code } = issued;
@@ -351,7 +364,7 @@ export async function deliverOtp(
     console.error("[JustShadi OTP] OTP_PROVIDER is not 'msg91' in production; no SMS was sent");
   }
 
-  if (!delivered) {
+  if (!delivered && !options?.skipRevokeOnFail) {
     // Do not leave a live code behind that the user can never receive.
     await db.update(otpVerifications).set({ consumedAt: new Date() }).where(eq(otpVerifications.id, issued.id));
   }

@@ -151,6 +151,10 @@ export function RegisterClient({ nextPath = "/app" }: { nextPath?: string }) {
         return;
       }
       toast.success("Mobile verified! Entering your matches.");
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("justshadi:auth-changed"));
+      }
+      router.push(safeDest);
       router.push(safeDest);
       router.refresh();
     } catch {

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, count, desc, eq, gte, or, sql } from "drizzle-orm";
 import { chatThreads, interests, notifications, profiles, shortlists, userBlocks, users } from "@justshadi/db";
 import { checkRateLimit, getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
-import { isUniqueViolation, requirePhoneVerified, discoverableOnly } from "@/lib/guards";
+import { isUniqueViolation, requirePhoneVerified, discoverableOnly, forbidStaff } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 import { createInterestAtomic } from "@/lib/interest-send";
 import { getDirectoryProfiles, getMemberQuotaSummary } from "@/lib/profile-service";
@@ -15,6 +15,8 @@ export async function GET(req: Request) {
   }
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
 
   const db = getDb();
   const allProfiles = await getDirectoryProfiles({ viewerUserId: ctx.effectiveUserId });
@@ -78,6 +80,8 @@ export async function POST(req: Request) {
   }
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Sign in to send an interest." }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
 
   if (ctx.actingAsDelegate && !ctx.actingAsDelegate.permissions.canRespondInterest) {
     return NextResponse.json(
@@ -163,6 +167,8 @@ export async function PATCH(req: Request) {
   }
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
 
   if (ctx.actingAsDelegate && !ctx.actingAsDelegate.permissions.canRespondInterest) {
     return NextResponse.json(

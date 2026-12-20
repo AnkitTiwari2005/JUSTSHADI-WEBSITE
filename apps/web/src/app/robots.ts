@@ -4,6 +4,7 @@ import { BRAND_INFO } from "@justshadi/shared";
 const PRIVATE_DISALLOW = [
   "/api/",
   "/studio/",
+  "/admin/",
   "/app/settings",
   "/app/chat",
   "/app/family",

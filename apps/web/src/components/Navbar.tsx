@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { useLanguage } from "@/components/LanguageContext";
 import { useShortlist } from "@/components/ShortlistContext";
@@ -17,6 +17,7 @@ import {
   User,
   ChevronDown,
   PhoneCall,
+  LogOut,
 } from "lucide-react";
 
 const DIRECTORY_QUICK_GROUPS = [
@@ -104,6 +105,7 @@ export function BrandLogoMark({ size = 38 }: { size?: number }) {
 
 export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { lang, setLang } = useLanguage();
   const nav = SITE_DICTIONARY[lang].nav;
   const { items: shortlistedItems, openDrawer: openShortlistDrawer } = useShortlist();
@@ -135,28 +137,46 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
     }
   }, []);
 
-  const isStudioRoute = Boolean(pathname?.startsWith("/studio"));
+  const isWorkspaceRoute = Boolean(pathname?.startsWith("/studio") || pathname?.startsWith("/admin"));
+  const isStaffSession = Boolean(sessionUser && ["SUPER_ADMIN", "RM", "MODERATOR"].includes(sessionUser.role));
 
   useEffect(() => {
     setMegaOpen(false);
     setToolsOpen(false);
     drawerRef.current?.close();
-    if (isStudioRoute) return;
+    if (isWorkspaceRoute) return;
     let cancelled = false;
-    fetch("/api/auth/session", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j: { ok?: boolean; signedIn?: boolean; user?: { role: string; firstName: string } | null } | null) => {
-        if (!cancelled && j?.ok && j.signedIn && j.user) {
-          setSessionUser({ firstName: j.user.firstName, role: j.user.role });
-        } else if (!cancelled) {
-          setSessionUser(null);
-        }
-      })
-      .catch(() => {});
+    const syncSession = () => {
+      fetch("/api/auth/session", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j: { ok?: boolean; signedIn?: boolean; user?: { role: string; firstName: string } | null } | null) => {
+          if (!cancelled && j?.ok && j.signedIn && j.user) {
+            setSessionUser({ firstName: j.user.firstName, role: j.user.role });
+          } else if (!cancelled) {
+            setSessionUser(null);
+          }
+        })
+        .catch(() => {});
+    };
+    syncSession();
+    window.addEventListener("justshadi:auth-changed", syncSession);
     return () => {
       cancelled = true;
+      window.removeEventListener("justshadi:auth-changed", syncSession);
     };
-  }, [pathname]);
+  }, [pathname, isWorkspaceRoute]);
+
+  async function handleNavbarLogout() {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch {}
+    setSessionUser(null);
+    closeDrawer();
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("justshadi:auth-changed"));
+    }
+    router.refresh();
+  }
 
   useEffect(() => {
     if (!megaOpen && !toolsOpen) return;
@@ -204,13 +224,13 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
     }
   }
 
-  if (isStudioRoute) return null;
+  if (isWorkspaceRoute) return null;
 
   return (
     <>
       {/* Top Heritage Utility Strip */}
       <div className="no-print print:hidden bg-maroon-deep text-ivory/90 text-xs border-b border-gold/25">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-1.5 flex items-center justify-between gap-2 sm:gap-3">
+        <div className="max-w-[1380px] mx-auto px-3 sm:px-6 py-1.5 flex items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-2 truncate min-w-0">
             <ShieldCheck className="w-3.5 h-3.5 text-gold shrink-0" />
             <span className="truncate">
@@ -260,7 +280,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
 
       {/* Main Sticky Header */}
       <header className="sticky top-0 z-40 sticky-header-scroll bg-ivory/95 backdrop-blur-xl border-b border-maroon/10">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 sm:h-[60px] flex items-center justify-between gap-2 sm:gap-3 relative">
+        <div className="max-w-[1380px] mx-auto px-3 sm:px-6 h-14 sm:h-[60px] flex items-center justify-between gap-2 sm:gap-4 relative">
           <Link href="/" className="group flex items-center gap-2 sm:gap-2.5 shrink-0">
             <BrandLogoMark />
             <div className="leading-none">
@@ -268,16 +288,16 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
                 <span className="font-sans font-extrabold">Just</span>
                 <span className="font-serif italic font-bold text-gold-dark text-[1.4rem]">Shadi</span>
               </div>
-              <div className="font-dev text-[10px] tracking-[0.2em] uppercase text-ink-muted mt-0.5 hidden sm:block">
+              <div className="font-dev text-[10px] tracking-[0.2em] uppercase text-ink-muted mt-0.5 hidden xl:block">
                 शुभ विवाह · Est. 2005
               </div>
             </div>
           </Link>
 
-          <nav aria-label="Primary" className="hidden lg:flex items-center gap-4 xl:gap-5 text-[13px] font-semibold text-ink whitespace-nowrap">
+          <nav aria-label="Primary" className="hidden lg:flex items-center gap-3.5 xl:gap-4 2xl:gap-5 text-[12.5px] xl:text-[13px] font-semibold text-ink whitespace-nowrap min-w-0">
             <Link
               href="/search"
-              className={`relative py-2 transition-colors hover:text-maroon ${pathname === "/search" ? "text-maroon" : ""}`}
+              className={`relative py-2 shrink-0 transition-colors hover:text-maroon ${pathname === "/search" ? "text-maroon" : ""}`}
             >
               <span>{nav.search}</span>
               {pathname === "/search" && (
@@ -290,7 +310,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
             </Link>
             <Link
               href="/app/swipe"
-              className={`relative py-2 transition-colors hover:text-maroon flex items-center gap-1.5 ${
+              className={`relative py-2 transition-colors hover:text-maroon hidden xl:flex items-center gap-1.5 shrink-0 ${
                 pathname === "/app/swipe" ? "text-maroon" : ""
               }`}
             >
@@ -306,7 +326,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
             </Link>
 
             {/* Accessible Directory Menu Trigger with Outside-Click & Esc */}
-            <div ref={megaRef} className="relative">
+            <div ref={megaRef} className="relative shrink-0">
               <button
                 ref={megaBtnRef}
                 type="button"
@@ -316,11 +336,12 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
                   setToolsOpen(false);
                   setMegaOpen((o) => !o);
                 }}
-                className={`relative py-2 inline-flex items-center gap-1 hover:text-maroon transition-colors ${
+                className={`relative py-2 inline-flex items-center gap-1 shrink-0 whitespace-nowrap hover:text-maroon transition-colors ${
                   pathname.startsWith("/matrimony") ? "text-maroon" : ""
                 }`}
               >
-                <span>{nav.directories}</span>
+                <span className="2xl:hidden">{nav.directoriesShort}</span>
+                <span className="hidden 2xl:inline">{nav.directories}</span>
                 <ChevronDown className={`w-3.5 h-3.5 text-gold-dark transition-transform ${megaOpen ? "rotate-180" : ""}`} />
                 {pathname.startsWith("/matrimony") && (
                   <motion.span
@@ -359,7 +380,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
 
             <Link
               href="/services"
-              className={`relative py-2 hover:text-maroon transition-colors ${
+              className={`relative py-2 shrink-0 hover:text-maroon transition-colors ${
                 pathname === "/services" || pathname.startsWith("/services/") ? "text-maroon" : ""
               }`}
             >
@@ -374,7 +395,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
             </Link>
 
             {/* Accessible Kundli & Tools Mega Menu Trigger */}
-            <div ref={toolsRef} className="relative">
+            <div ref={toolsRef} className="relative shrink-0">
               <button
                 ref={toolsBtnRef}
                 type="button"
@@ -384,7 +405,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
                   setMegaOpen(false);
                   setToolsOpen((o) => !o);
                 }}
-                className={`relative py-2 inline-flex items-center gap-1 hover:text-maroon transition-colors ${
+                className={`relative py-2 inline-flex items-center gap-1 shrink-0 whitespace-nowrap hover:text-maroon transition-colors ${
                   toolsActive ? "text-maroon" : ""
                 }`}
               >
@@ -439,7 +460,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
                 <Link
                   key={href}
                   href={href}
-                  className={`relative py-2 inline-flex items-center gap-1.5 whitespace-nowrap hover:text-maroon transition-colors ${active ? "text-maroon" : ""}`}
+                  className={`relative py-2 inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap hover:text-maroon transition-colors ${active ? "text-maroon" : ""}`}
                 >
                   {href === "/pandit-ji" && (
                     <img
@@ -447,7 +468,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
                       alt=""
                       width={24}
                       height={24}
-                      className="w-6 h-6 rounded-full object-cover object-[50%_18%] border border-gold shrink-0"
+                      className="w-5 h-5 xl:w-6 xl:h-6 rounded-full object-cover object-[50%_18%] border border-gold shrink-0"
                     />
                   )}
                   <span>{label}</span>
@@ -483,41 +504,54 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
                 </button>
               ))}
             </div>
-            <button
-              type="button"
-              onClick={openShortlistDrawer}
-              aria-label={`Open saved shortlist drawer (${shortlistedItems.length} saved)`}
-              className={`relative inline-flex items-center justify-center min-h-[40px] px-2 sm:px-3 rounded-full border transition-colors text-xs font-bold ${
-                shortlistedItems.length > 0
-                  ? "bg-gold/20 border-gold text-maroon-deep hover:bg-gold/30"
-                  : "bg-cream border-maroon/15 text-maroon-deep hover:border-gold"
-              }`}
-            >
-              <Heart className={`w-4 h-4 ${shortlistedItems.length > 0 ? "fill-current text-maroon-deep" : "text-gold-dark"}`} />
-              <span className="hidden sm:inline ml-1.5 tabular-nums">
-                {shortlistedItems.length > 0 ? `${nav.saved} (${shortlistedItems.length})` : nav.saved}
-              </span>
-              {shortlistedItems.length > 0 && (
-                <span className="sm:hidden ml-1 text-[11px] tabular-nums">{shortlistedItems.length}</span>
-              )}
-            </button>
+            {!isStaffSession && (
+              <button
+                type="button"
+                onClick={openShortlistDrawer}
+                aria-label={`Open saved shortlist drawer (${shortlistedItems.length} saved)`}
+                className={`relative inline-flex items-center justify-center min-h-[40px] px-2.5 xl:px-3 rounded-full border transition-colors text-xs font-bold shrink-0 ${
+                  shortlistedItems.length > 0
+                    ? "bg-gold/20 border-gold text-maroon-deep hover:bg-gold/30"
+                    : "bg-cream border-maroon/15 text-maroon-deep hover:border-gold"
+                }`}
+              >
+                <Heart className={`w-4 h-4 ${shortlistedItems.length > 0 ? "fill-current text-maroon-deep" : "text-gold-dark"}`} />
+                <span className="hidden xl:inline ml-1.5 tabular-nums whitespace-nowrap">
+                  {shortlistedItems.length > 0 ? `${nav.saved} (${shortlistedItems.length})` : nav.saved}
+                </span>
+                {shortlistedItems.length > 0 && (
+                  <span className="xl:hidden ml-1 text-[11px] tabular-nums">{shortlistedItems.length}</span>
+                )}
+              </button>
+            )}
             {sessionUser ? (
-              <>
-                {["SUPER_ADMIN", "RM", "MODERATOR"].includes(sessionUser.role) && (
+              isStaffSession ? (
+                <>
                   <Link
                     href="/studio"
-                    className="hidden sm:inline-flex items-center justify-center min-h-[40px] px-3.5 rounded-full bg-gold/25 border border-gold text-xs font-bold text-maroon-deep hover:bg-gold/40"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 sm:px-4 rounded-full bg-maroon-deep text-gold-soft text-xs font-bold border border-gold/65 hover:bg-maroon transition-colors shadow-sm whitespace-nowrap shrink-0"
                   >
-                    {nav.studioCms}
+                    <ShieldCheck className="w-3.5 h-3.5 text-gold shrink-0" />
+                    <span>{nav.studioDesk} →</span>
                   </Link>
-                )}
+                  <button
+                    type="button"
+                    onClick={() => void handleNavbarLogout()}
+                    className="hidden sm:inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 rounded-full border border-maroon/20 bg-cream text-xs font-semibold text-maroon-deep hover:border-rose-400 hover:text-rose-800 transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <LogOut className="w-3.5 h-3.5 shrink-0" />
+                    <span>{nav.signOut}</span>
+                  </button>
+                </>
+              ) : (
                 <Link
                   href="/app"
-                  className="inline-flex items-center justify-center min-h-[40px] sm:min-h-[44px] px-3 sm:px-5 rounded-full bg-maroon-deep text-ivory text-[11px] sm:text-sm font-semibold border border-gold/50 hover:bg-maroon transition-all shadow-sm whitespace-nowrap"
+                  className="inline-flex items-center justify-center min-h-[40px] sm:min-h-[42px] px-3 sm:px-4 rounded-full bg-maroon-deep text-ivory text-[11px] sm:text-xs xl:text-sm font-semibold border border-gold/50 hover:bg-maroon transition-all shadow-sm whitespace-nowrap shrink-0"
                 >
-                  {sessionUser.firstName} · {nav.portalSuffix} →
+                  <span className="truncate max-w-[96px]">{sessionUser.firstName}</span>
+                  <span className="shrink-0">&nbsp;· {nav.portalSuffix} →</span>
                 </Link>
-              </>
+              )
             ) : (
               <>
                 <Link
@@ -608,8 +642,8 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
               ["Concierge Services", "/services"],
               ["JustShadi Elite", "/elite"],
               ["Membership Plans", "/membership"],
-              ...(sessionUser && ["SUPER_ADMIN", "RM", "MODERATOR"].includes(sessionUser.role)
-                ? ([["Studio Admin CMS", "/studio"]] as const)
+              ...(isStaffSession
+                ? ([["Studio Desk", "/studio"]] as const)
                 : []),
             ] as readonly (readonly [string, string])[]).map(([label, href]) => (
               <Link
@@ -645,13 +679,32 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
               <PhoneCall className="w-3.5 h-3.5 text-gold-dark" /> Rohini Desk · 011-41424098
             </a>
             {sessionUser ? (
-              <Link
-                href="/app"
-                onClick={closeDrawer}
-                className="w-full min-h-[44px] py-2 rounded-xl bg-maroon-deep text-ivory text-center text-xs font-bold border border-gold/40 flex items-center justify-center"
-              >
-                Open Member Portal ({sessionUser.firstName}) →
-              </Link>
+              isStaffSession ? (
+                <div className="grid grid-cols-2 gap-2">
+                  <Link
+                    href="/studio"
+                    onClick={closeDrawer}
+                    className="min-h-[44px] py-2 rounded-xl bg-maroon-deep text-gold-soft text-center text-xs font-bold border border-gold/40 flex items-center justify-center"
+                  >
+                    Open Studio Desk →
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => void handleNavbarLogout()}
+                    className="min-h-[44px] py-2 rounded-xl border border-maroon/25 text-center text-xs font-bold text-maroon-deep flex items-center justify-center gap-1"
+                  >
+                    <LogOut className="w-3.5 h-3.5" /> Sign Out
+                  </button>
+                </div>
+              ) : (
+                <Link
+                  href="/app"
+                  onClick={closeDrawer}
+                  className="w-full min-h-[44px] py-2 rounded-xl bg-maroon-deep text-ivory text-center text-xs font-bold border border-gold/40 flex items-center justify-center"
+                >
+                  Open Member Portal ({sessionUser.firstName}) →
+                </Link>
+              )
             ) : (
               <div className="grid grid-cols-2 gap-2">
                 <Link
@@ -685,9 +738,9 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
           { label: lang === "hi" ? "स्वाइप" : "Swipe", href: "/app/swipe", Icon: Heart, highlight: true },
           { label: lang === "hi" ? "टूल्स" : "Tools", href: "/tools", Icon: ShieldCheck },
           {
-            label: sessionUser ? nav.portalSuffix : lang === "hi" ? "जुड़ें" : "Join",
-            href: sessionUser ? "/app" : "/register",
-            Icon: User,
+            label: isStaffSession ? nav.studioDesk : sessionUser ? nav.portalSuffix : lang === "hi" ? "जुड़ें" : "Join",
+            href: isStaffSession ? "/studio" : sessionUser ? "/app" : "/register",
+            Icon: isStaffSession ? ShieldCheck : User,
           },
         ].map(({ label, href, Icon, highlight }) => {
           const active = pathname === href || (href === "/tools" && toolsActive);

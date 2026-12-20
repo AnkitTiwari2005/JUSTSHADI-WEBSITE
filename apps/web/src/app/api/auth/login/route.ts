@@ -12,7 +12,9 @@ import { getDb, hasDatabase } from "@/lib/db";
 import {
   checkRateLimit,
   createSession,
+  formatSessionDisplayName,
   getClientIp,
+  isStaffRole,
   normalizeIndianMobile,
   readJsonBody,
   setSessionCookie,
@@ -95,6 +97,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: "Account is deactivated or suspended." }, { status: 403 });
     }
 
+    // Staff operators have a dedicated portal (/admin) and may never sign in through the normal member form.
+    if (isStaffRole(u.role)) {
+      await writeAuditLog(u.id, "MEMBER_LOGIN_STAFF_BLOCKED", "users", u.id, { role: u.role });
+      return NextResponse.json(
+        { ok: false, error: "Staff accounts must sign in at /admin.", code: "STAFF_PORTAL_REQUIRED" },
+        { status: 403 }
+      );
+    }
+
     // Transparently upgrade legacy scrypt parameters on successful login.
     const upgrade = passwordNeedsRehash(u.passwordHash) ? { passwordHash: await hashPasswordAsync(password) } : {};
     await db
@@ -113,7 +124,7 @@ export async function POST(req: Request) {
       user: {
         id: u.id,
         role: u.role,
-        firstName: prof?.firstName ?? (u.role === "SUPER_ADMIN" ? "Rohini Admin" : "Member"),
+        firstName: formatSessionDisplayName(u.role, prof?.firstName),
         mobile: u.phoneE164,
         onboardingStage: prof?.onboardingStage ?? 0,
         phoneVerified: Boolean(u.phoneVerifiedAt),

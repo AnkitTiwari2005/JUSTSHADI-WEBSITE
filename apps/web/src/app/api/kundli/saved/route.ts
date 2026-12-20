@@ -4,7 +4,7 @@ import { savedKundlis } from "@justshadi/db";
 import { computePersonChart } from "@justshadi/kundli";
 import { isValidIsoDate } from "@justshadi/shared/utils";
 import { getSessionContext, readJsonBody } from "@/lib/auth";
-import { forbidDelegate } from "@/lib/guards";
+import { forbidDelegate, forbidStaff } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -13,6 +13,8 @@ export async function GET(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, items: [] });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
 
   const db = getDb();
   const items = await db
@@ -29,6 +31,8 @@ export async function POST(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Sign in to save horoscopes to your account." }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
 
   const denied = forbidDelegate(ctx, "Only the primary member can save horoscopes.");
   if (denied) return denied;
@@ -112,6 +116,8 @@ export async function DELETE(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
 
   const denied = forbidDelegate(ctx, "Only the primary member can delete saved horoscopes.");
   if (denied) return denied;

@@ -30,7 +30,15 @@ interface SwipeActionRecord {
   action: "RIGHT_LIKE" | "LEFT_PASS";
 }
 
-export function SwipeDeck({ profiles, signedIn = false }: { profiles: PublicProfileCardDTO[]; signedIn?: boolean }) {
+export function SwipeDeck({
+  profiles,
+  signedIn = false,
+  isStaff = false,
+}: {
+  profiles: PublicProfileCardDTO[];
+  signedIn?: boolean;
+  isStaff?: boolean;
+}) {
   const { toast } = useToast();
   const { addProfile, removeProfile } = useShortlist();
   const [index, setIndex] = useState(0);
@@ -59,8 +67,12 @@ export function SwipeDeck({ profiles, signedIn = false }: { profiles: PublicProf
     setIndex((i) => i + 1);
     x.set(0);
     setShowBreakdown(false);
-    if (action === "RIGHT_LIKE") {
+    if (action === "RIGHT_LIKE" && !isStaff) {
       addProfile(current, !signedIn);
+    }
+    if (isStaff) {
+      setSyncNotice("Staff preview mode — cards advance cleanly without saving member interests.");
+      return;
     }
 
     try {
@@ -104,13 +116,14 @@ export function SwipeDeck({ profiles, signedIn = false }: { profiles: PublicProf
   async function undoLast() {
     if (history.length === 0) return;
     const last = history[history.length - 1];
-    if (last?.action === "RIGHT_LIKE") {
+    if (last?.action === "RIGHT_LIKE" && !isStaff) {
       removeProfile(last.profile.userId);
     }
     setHistory((prev) => prev.slice(0, -1));
     setIndex((i) => Math.max(0, i - 1));
     x.set(0);
     setShowBreakdown(false);
+    if (isStaff) return;
     try {
       const r = await fetch("/api/app/swipe/undo", { method: "POST" });
       if (signedIn && r.ok) {
@@ -161,10 +174,10 @@ export function SwipeDeck({ profiles, signedIn = false }: { profiles: PublicProf
             Replay Curated Stack
           </button>
           <Link
-            href={signedIn ? "/app" : "/register"}
+            href={isStaff ? "/studio" : signedIn ? "/app" : "/register"}
             className="min-h-[44px] px-6 py-2.5 rounded-full border border-maroon/25 text-maroon-deep font-semibold text-sm flex items-center"
           >
-            {signedIn ? "Open Member Portal →" : "Register Free to Save →"}
+            {isStaff ? "Open Studio Desk →" : signedIn ? "Open Member Portal →" : "Register Free to Save →"}
           </Link>
         </div>
       </motion.div>
@@ -388,7 +401,7 @@ export function SwipeDeck({ profiles, signedIn = false }: { profiles: PublicProf
                 {syncNotice && (
                   <div className="text-[11px] text-center text-maroon-deep font-semibold">
                     {syncNotice}{" "}
-                    {!signedIn && (
+                    {!signedIn && !isStaff && (
                       <Link href="/register" className="underline text-gold-dark">Register Free</Link>
                     )}
                   </div>

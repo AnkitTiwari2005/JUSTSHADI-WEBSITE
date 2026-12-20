@@ -39,7 +39,7 @@ const ARCHIVAL_CURTAIN_SESSION_KEY = "js_archival_unveil_v1";
 export function BrandSignatureEffects() {
   const router = useRouter();
   const pathname = usePathname();
-  const isStudioRoute = Boolean(pathname?.startsWith("/studio"));
+  const isStudioRoute = Boolean(pathname?.startsWith("/studio") || pathname?.startsWith("/admin"));
   const [reducedMotion, setReducedMotion] = useState(false);
   const [fxReady, setFxReady] = useState(false);
 

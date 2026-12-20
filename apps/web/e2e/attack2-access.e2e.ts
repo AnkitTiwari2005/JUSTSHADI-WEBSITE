@@ -189,10 +189,37 @@ describe("ATK-2 staff surface", () => {
     const r2 = await call("POST", "/api/studio/safety", { token: mod.token, body: { action: "purge_deleted_user", targetUserId: m.id } });
     assert.equal(r2.status, 403);
   });
-  it("STAFF-2: staff can't be reset by SMS or logged in by OTP", async () => {
+  it("STAFF-2: staff can't be reset by SMS or logged in by OTP without explicit verified admin channel", async () => {
     const admin = await staff("SUPER_ADMIN");
     const r = await call("POST", "/api/auth/otp/send", { body: { mobile: admin.mobile, purpose: "login" } });
-    assert.ok(!r.json?.otpPreviewCode, "staff OTP preview leaked");
+    assert.ok(!r.json?.otpPreviewCode, "staff OTP preview leaked on /api/auth/otp/send");
+    const a1 = await call("POST", "/api/admin/auth/otp/send", { body: { identifier: admin.memberCode } });
+    const a2 = await call("POST", "/api/admin/auth/otp/send", { body: { identifier: "JS-NOPE999" } });
+    assert.equal(a1.status, a2.status);
+    assert.ok(!a1.json?.otpPreviewCode, "staff OTP preview leaked on /api/admin/auth/otp/send");
+  });
+  it("STAFF-3: normal member login refuses staff; /admin auth accepts staff code/email/mobile and refuses members", async () => {
+    const m = await makeMember();
+    const admin = await staff("SUPER_ADMIN");
+    const staffViaMemberLogin = await call("POST", "/api/auth/login", { headers: { "x-client-type": "mobile" }, body: { identifier: admin.email, password: admin.password } });
+    assert.equal(staffViaMemberLogin.status, 403, `staff logged into normal member endpoint (${staffViaMemberLogin.status})`);
+    assert.ok(!staffViaMemberLogin.json?.sessionToken);
+
+    const staffOnMemberPortalApi = await call("GET", "/api/profile/me", { token: admin.token });
+    assert.equal(staffOnMemberPortalApi.status, 403, "staff must not access /api/profile/me");
+
+    const memberViaAdminLogin = await call("POST", "/api/admin/auth/login", { headers: { "x-client-type": "mobile" }, body: { identifier: m.email, password: m.password } });
+    assert.equal(memberViaAdminLogin.status, 401, "member logged into /api/admin/auth/login");
+    assert.ok(!memberViaAdminLogin.json?.sessionToken);
+
+    const memberViaAdminOtp = await call("POST", "/api/admin/auth/otp/verify", { headers: { "x-client-type": "mobile" }, body: { identifier: m.mobile, code: "123456" } });
+    assert.equal(memberViaAdminOtp.status, 401);
+
+    for (const id of [admin.memberCode, admin.email, admin.mobile]) {
+      const ok = await call("POST", "/api/admin/auth/login", { headers: { "x-client-type": "mobile" }, body: { identifier: id, password: admin.password } });
+      assert.equal(ok.status, 200, `admin login failed for ${id}: ${ok.text}`);
+      assert.ok(ok.json?.sessionToken);
+    }
   });
 });
 

@@ -3,12 +3,15 @@ import { eq } from "drizzle-orm";
 import { generateRandomHex, membershipPlans, platformSettings, razorpayOrders } from "@justshadi/db";
 import { checkRateLimit, getClientIp, getSessionContext, readJsonBody } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
+import { forbidStaff } from "@/lib/guards";
 import { normalizeAndValidateGstin } from "@/lib/gst-invoice";
 
 export async function POST(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Sign in to upgrade membership." }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
 
   const ip = getClientIp(req);
   if (!checkRateLimit(`bill:${ctx.effectiveUserId}:${ip}`, 10, 10 * 60 * 1000)) {
