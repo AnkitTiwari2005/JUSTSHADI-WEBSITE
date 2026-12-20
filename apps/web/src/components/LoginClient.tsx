@@ -3,15 +3,13 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, Smartphone, KeyRound, ShieldCheck } from "lucide-react";
+import { Eye, EyeOff, Smartphone } from "lucide-react";
 import { safeRedirectPath } from "@justshadi/shared/utils";
 import { useToast } from "@/components/ToastProvider";
 
 export function LoginClient({
-  showDemoQuickSignIn = false,
   nextPath = "/app",
 }: {
-  showDemoQuickSignIn?: boolean;
   nextPath?: string;
 }) {
   const router = useRouter();
@@ -28,7 +26,6 @@ export function LoginClient({
   const [err, setErr] = useState("");
 
   function resolveDestination() {
-
     return safeRedirectPath(nextPath, "/app");
   }
 
@@ -139,37 +136,6 @@ export function LoginClient({
     }
   }
 
-  async function demoSignIn(preset: "groom" | "bride", dest: string) {
-    setBusy(true);
-    setErr("");
-    try {
-      const res = await fetch("/api/auth/demo-login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ preset }),
-      });
-      if (res.ok) {
-        toast.success(`Signed in with staging ${preset} profile.`);
-        if (typeof window !== "undefined") {
-          window.dispatchEvent(new Event("justshadi:auth-changed"));
-        }
-        router.push(dest);
-        router.refresh();
-      } else {
-        const j = (await res.json().catch(() => ({}))) as { error?: string };
-        const m = j.error ?? "Demo login failed.";
-        setErr(m);
-        toast.error(m);
-      }
-    } catch {
-      const m = "Network error during demo login.";
-      setErr(m);
-      toast.error(m);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <div className="py-12 bg-ivory min-h-[82vh]">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-8">
@@ -228,7 +194,7 @@ export function LoginClient({
                       required
                       value={mobile}
                       onChange={(e) => setMobile(e.target.value)}
-                      placeholder="e.g. 9000000001"
+                      placeholder="e.g. 9811000001"
                       className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white"
                     />
                   </div>
@@ -316,36 +282,6 @@ export function LoginClient({
             </div>
           </div>
         </div>
-
-        {showDemoQuickSignIn && (
-          <div className="bg-cream border border-gold/40 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs">
-            <div className="flex items-start gap-2.5">
-              <ShieldCheck className="w-5 h-5 text-gold-dark shrink-0 mt-0.5" />
-              <div>
-                <strong className="text-maroon-deep block">Staging Demo Access (Synthetic Accounts Only)</strong>
-                <span className="text-ink-muted">Test Member Dashboard, Swipe Deck, Chat &amp; Plans immediately:</span>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => demoSignIn("groom", nextPath !== "/app" ? nextPath : "/app")}
-                className="min-h-[38px] px-4 py-1.5 rounded-full bg-maroon-deep text-ivory font-bold inline-flex items-center gap-1.5"
-              >
-                <KeyRound className="w-3.5 h-3.5 text-gold-soft" /> Demo Groom (Rohan)
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => demoSignIn("bride", nextPath !== "/app" ? nextPath : "/app")}
-                className="min-h-[38px] px-4 py-1.5 rounded-full border border-maroon/25 bg-white text-maroon-deep font-bold"
-              >
-                Demo Bride (Anika)
-              </button>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

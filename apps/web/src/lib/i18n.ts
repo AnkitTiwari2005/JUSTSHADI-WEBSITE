@@ -167,8 +167,7 @@ export const SITE_DICTIONARY: Record<SiteLang, SiteDictionary> = {
     featured: {
       kicker: "Curated for Families",
       title: "Featured Verified Profiles",
-      subtitle:
-        "Illustrative preview profiles showing watermark safeguards, Blue-Shield checks, Gotra clarity & 6-Matrix fit.",
+      subtitle: "Verified family profiles with watermark safeguards, Blue-Shield checks, Gotra clarity & 6-Matrix fit.",
       all: "All",
       brides: "Brides",
       grooms: "Grooms",

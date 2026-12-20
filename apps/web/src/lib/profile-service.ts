@@ -1,7 +1,6 @@
 import { cache } from "react";
 import { revalidateTag, unstable_cache } from "next/cache";
 import { and, count, desc, eq, gte, inArray, ne, or, sql } from "drizzle-orm";
-import { normalizeGotra } from "@justshadi/shared/utils";
 import { parseIncomeRank } from "./income.ts";
 import {
   cmsBlogPosts,
@@ -37,7 +36,6 @@ import { utcMonthStart } from "./time";
 import {
   DEMO_SEEKER,
   DEMO_SEEKER_PREFS,
-  getScoredDemoProfiles,
   type PublicProfileCardDTO,
 } from "./demo-profiles";
 
@@ -243,28 +241,9 @@ export interface ScoredProfileWithExtras extends PublicProfileCardDTO {
   photoAccessGranted?: boolean;
 }
 
-function applyDemoOptions(
-  list: ScoredProfileWithExtras[],
-  minIncomeRank?: number,
-  sortByIncome?: boolean,
-  excludeOwnGotra?: string,
-  excludeMaternalGotra?: string
-): ScoredProfileWithExtras[] {
-  const exOwn = normalizeGotra(excludeOwnGotra);
-  const exMat = normalizeGotra(excludeMaternalGotra);
-  const filtered = list.filter((p) => {
-    if (minIncomeRank && (p.raw.incomeRank ?? 0) < minIncomeRank) return false;
-    if (exOwn && normalizeGotra(p.ownGotra) === exOwn) return false;
-    if (exMat && normalizeGotra(p.maternalGotra) === exMat) return false;
-    return true;
-  });
-  if (!sortByIncome) return filtered;
-  return [...filtered].sort((a, b) => (b.raw.incomeRank ?? 0) - (a.raw.incomeRank ?? 0));
-}
-
 /** Synthetic demo members are a dev/staging aid. In production a DB outage must show an empty/error state, never fake people. */
 export function demoDataAllowed(): boolean {
-  return process.env.NODE_ENV !== "production" || process.env.ALLOW_DEMO_DATA === "true";
+  return false;
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -555,11 +534,8 @@ export async function getSingleProfileById(
   targetId: string,
   viewerUserId: string | null = null
 ): Promise<ScoredProfileWithExtras | null> {
-  if (targetId.startsWith("syn-")) {
-    return demoDataAllowed() ? (getScoredDemoProfiles().find((p) => p.userId === targetId) ?? null) : null;
-  }
-  if (!hasDatabase()) {
-    return demoDataAllowed() ? (getScoredDemoProfiles().find((p) => p.userId === targetId) ?? null) : null;
+  if (targetId.startsWith("syn-") || !hasDatabase()) {
+    return null;
   }
   if (!UUID_RE.test(targetId)) {
     return null;
@@ -1244,14 +1220,7 @@ async function fetchDirectoryProfilesCore(options?: {
   excludeMaternalGotra?: string;
 }): Promise<ScoredProfileWithExtras[]> {
   if (!hasDatabase()) {
-    if (!demoDataAllowed()) return [];
-    return applyDemoOptions(
-      getScoredDemoProfiles(options?.seekerGenderView),
-      options?.minIncomeRank,
-      options?.sortByIncome,
-      options?.excludeOwnGotra,
-      options?.excludeMaternalGotra
-    );
+    return [];
   }
 
   try {
@@ -1372,13 +1341,7 @@ async function fetchDirectoryProfilesCore(options?: {
 
     const { rows, allMedia, allPrompts, candPrefsRows } = catalog;
     if (rows.length === 0) {
-      return applyDemoOptions(
-        getScoredDemoProfiles(options?.seekerGenderView),
-        options?.minIncomeRank,
-        options?.sortByIncome,
-        options?.excludeOwnGotra,
-        options?.excludeMaternalGotra
-      );
+      return [];
     }
 
     const candPrefsByUser = new Map(candPrefsRows.map((p) => [p.userId, p]));
@@ -1456,8 +1419,8 @@ async function fetchDirectoryProfilesCore(options?: {
     } else {
       // Pin curated /images/ showcase photos first, then photo-bearing members, then high-fit cards
       cards.sort((a, b) => {
-        const aShow = a.photoUrl.startsWith("/images/profile-") ? 2 : a.photoUrl.includes("no-portrait") ? 0 : 1;
-        const bShow = b.photoUrl.startsWith("/images/profile-") ? 2 : b.photoUrl.includes("no-portrait") ? 0 : 1;
+        const aShow = a.photoUrl.includes("no-portrait") ? 0 : 1;
+        const bShow = b.photoUrl.includes("no-portrait") ? 0 : 1;
         if (aShow !== bShow) return bShow - aShow;
         return (b.match?.overallScore ?? 0) - (a.match?.overallScore ?? 0);
       });
@@ -1466,14 +1429,7 @@ async function fetchDirectoryProfilesCore(options?: {
     return cards;
   } catch (err) {
     console.error("[profile-service] directory query failed:", err);
-    if (!demoDataAllowed()) return [];
-    return applyDemoOptions(
-      getScoredDemoProfiles(options?.seekerGenderView),
-      options?.minIncomeRank,
-      options?.sortByIncome,
-      options?.excludeOwnGotra,
-      options?.excludeMaternalGotra
-    );
+    return [];
   }
 }
 

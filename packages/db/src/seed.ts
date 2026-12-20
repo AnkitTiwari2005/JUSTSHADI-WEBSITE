@@ -42,7 +42,7 @@ export async function runSeed() {
     console.warn("[seed] ADMIN_SEED_PASSWORD not set: generated a one-time admin password (shown once below).");
   }
   // Synthetic members share a password, so they are dev/staging only unless explicitly requested.
-  const seedDemo = !isProd || process.env.SEED_DEMO_MEMBERS === "true";
+  const seedDemo = process.env.SEED_DEMO_MEMBERS === "true";
   const demoPassword = process.env.SEED_DEMO_PASSWORD || randomPassword();
 
   const db = createDb();

@@ -5,7 +5,7 @@ import { calculateAshtakootMatch, type KundliPersonInput } from "@justshadi/kund
 import { checkRateLimit, getClientIp, getSessionContext, readJsonBody } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { discoverableOnly, forbidStaff, isUuid, jsonError, requirePhoneVerified } from "@/lib/guards";
-import { demoDataAllowed } from "@/lib/profile-service";
+// demo profiles disabled
 
 function profileToKundliPerson(p: typeof profiles.$inferSelect): KundliPersonInput {
   if (/^\d{4}-\d{2}-\d{2}$/.test(p.dob)) {
@@ -88,7 +88,7 @@ export async function POST(req: Request) {
           targetGender = cand.profile.gender;
         }
       }
-      if (!targetPerson && demoDataAllowed() && body.targetUserId.startsWith("syn-")) {
+      if (false) { // disabled syn- demo fallback
         targetPerson = { mode: "name", name: "Member" }; // synthetic demo profiles have no birth data
       }
       if (!targetPerson) {
