@@ -1,21 +1,27 @@
 import { NextResponse } from "next/server";
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { eraseMemberAccount, profiles, safetyReports, sessions, users } from "@justshadi/db";
 import { canActOnRole, getSessionContext, isStaffRole, isSuperAdmin, readJsonBody, writeAuditLogStrict } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { isUuid } from "@/lib/guards";
 import { invalidateDirectoryCache } from "@/lib/profile-service";
+import { safeRoute } from "@/lib/api-safe";
 
 const json = (body: Record<string, unknown>, status = 200) => NextResponse.json(body, { status });
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, reports: [], deletionRequests: [] });
   const ctx = await getSessionContext(req);
   if (!ctx || !isStaffRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
 
   const db = getDb();
   const [reportsRaw, deletionRequests] = await Promise.all([
-    db.select().from(safetyReports).orderBy(desc(safetyReports.createdAt)).limit(80),
+    db
+      .select()
+      .from(safetyReports)
+      // Open reports first, so a busy week can never push an unhandled report out of the list.
+      .orderBy(sql`(${safetyReports.status} = 'OPEN') DESC`, desc(safetyReports.createdAt))
+      .limit(120),
     db
       .select({ id: users.id, memberCode: users.memberCode, updatedAt: users.updatedAt })
       .from(users)
@@ -65,25 +71,34 @@ export async function GET(req: Request) {
   });
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Unavailable" }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx || !isStaffRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
 
   const body = await readJsonBody<{
-    action?: "resolve_report" | "suspend_user" | "purge_deleted_user";
+    action?: "resolve_report" | "dismiss_report" | "suspend_user" | "purge_deleted_user";
     reportId?: string;
     targetUserId?: string;
   }>(req);
   if (!body) return NextResponse.json({ ok: false, error: "Invalid request payload." }, { status: 400 });
   const db = getDb();
 
-  if (body.action === "resolve_report" && body.reportId && isUuid(body.reportId)) {
-    await db
+  if ((body.action === "resolve_report" || body.action === "dismiss_report") && body.reportId && isUuid(body.reportId)) {
+    const next = body.action === "resolve_report" ? "RESOLVED" : "DISMISSED";
+    // Only an OPEN report can be closed: a second click (or a second moderator) must not overwrite who handled it.
+    const [closed] = await db
       .update(safetyReports)
-      .set({ status: "RESOLVED", resolvedById: ctx.user.id, resolvedAt: new Date() })
-      .where(eq(safetyReports.id, body.reportId));
-    await writeAuditLogStrict(ctx.user.id, "SAFETY_REPORT_RESOLVED", "safety_reports", body.reportId);
+      .set({ status: next, resolvedById: ctx.user.id, resolvedAt: new Date() })
+      .where(and(eq(safetyReports.id, body.reportId), eq(safetyReports.status, "OPEN")))
+      .returning({ id: safetyReports.id });
+    if (!closed) {
+      const [exists] = await db.select({ id: safetyReports.id }).from(safetyReports).where(eq(safetyReports.id, body.reportId)).limit(1);
+      return exists
+        ? json({ ok: false, error: "This report has already been handled." }, 409)
+        : json({ ok: false, error: "That report no longer exists. Refresh the list." }, 404);
+    }
+    await writeAuditLogStrict(ctx.user.id, next === "RESOLVED" ? "SAFETY_REPORT_RESOLVED" : "SAFETY_REPORT_DISMISSED", "safety_reports", body.reportId);
     return NextResponse.json({ ok: true });
   }
 
@@ -91,8 +106,16 @@ export async function POST(req: Request) {
     if (body.targetUserId === ctx.user.id) {
       return NextResponse.json({ ok: false, error: "Cannot suspend your own active session." }, { status: 400 });
     }
-    const [target] = await db.select({ id: users.id, role: users.role }).from(users).where(eq(users.id, body.targetUserId)).limit(1);
+    const [target] = await db
+      .select({ id: users.id, role: users.role, accountStatus: users.accountStatus })
+      .from(users)
+      .where(eq(users.id, body.targetUserId))
+      .limit(1);
     if (!target) return json({ ok: false, error: "User not found." }, 404);
+    // Suspending an account that is waiting for erasure would block the legally required deletion.
+    if (target.accountStatus === "DELETION_PENDING") {
+      return json({ ok: false, error: "This member has asked for deletion. Handle it from the erasure queue instead." }, 409);
+    }
     if (!canActOnRole(ctx.user.role, target.role)) {
       return json({ ok: false, error: "You cannot take action on an account of equal or higher staff rank." }, 403);
     }
@@ -142,3 +165,6 @@ export async function POST(req: Request) {
 
   return NextResponse.json({ ok: false, error: "Invalid safety action." }, { status: 400 });
 }
+
+export const GET = safeRoute(handleGET);
+export const POST = safeRoute(handlePOST);

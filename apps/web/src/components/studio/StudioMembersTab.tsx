@@ -59,7 +59,7 @@ export function StudioMembersTab({ staffRole, initialQuery = "" }: StudioMembers
       if (community) sp.set("community", community);
 
       const res = await fetch(`/api/studio/members?${sp.toString()}`, { cache: "no-store" });
-      const data = (await res.json()) as {
+      const data = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         members?: StudioMemberRow[];
         total?: number;

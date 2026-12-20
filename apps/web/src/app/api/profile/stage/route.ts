@@ -12,6 +12,7 @@ import { getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { forbidStaff } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 import { invalidateDirectoryCache } from "@/lib/profile-service";
+import { safeRoute } from "@/lib/api-safe";
 
 function computeCompletionPct(p: typeof profiles.$inferSelect): number {
   let pct = 25;
@@ -23,7 +24,7 @@ function computeCompletionPct(p: typeof profiles.$inferSelect): number {
   return Math.min(100, pct);
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!hasDatabase()) {
     return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   }
@@ -181,3 +182,5 @@ export async function POST(req: Request) {
   }
   return NextResponse.json({ ok: true });
 }
+
+export const POST = safeRoute(handlePOST);

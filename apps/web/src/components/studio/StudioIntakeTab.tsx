@@ -123,7 +123,7 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
     try {
       const res = await fetch(`/api/studio/members?q=${encodeURIComponent(digits)}&limit=5`, { cache: "no-store" });
       if (!res.ok) return;
-      const j = (await res.json()) as { members?: { firstName: string; lastName: string; memberCode: string }[] };
+      const j = (await res.json().catch(() => ({}))) as { members?: { firstName: string; lastName: string; memberCode: string }[] };
       const hit = j.members?.[0];
       if (hit) setDuplicateNote(`Duplicate Warning: ${hit.firstName} ${hit.lastName} (${hit.memberCode}) already uses this mobile.`);
       else setDuplicateNote("Mobile clear — no existing account found.");
@@ -148,7 +148,7 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
           },
         }),
       });
-      const j = (await res.json()) as {
+      const j = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         importedCount?: number;
         createdLinks?: CreatedLink[];
@@ -156,6 +156,7 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
         error?: string;
       };
       if (!res.ok) {
+        if (j.skipped?.length) setSkippedRows(j.skipped);
         toast.error(j.error ?? "Failed to create office biodata.");
         return;
       }
@@ -184,7 +185,7 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mode: "csv", csvText }),
       });
-      const j = (await res.json()) as {
+      const j = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         importedCount?: number;
         createdLinks?: CreatedLink[];
@@ -192,6 +193,7 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
         error?: string;
       };
       if (!res.ok) {
+        if (j.skipped?.length) setSkippedRows(j.skipped);
         toast.error(j.error ?? "CSV import failed.");
         return;
       }
@@ -502,7 +504,7 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
               type="button"
               onClick={() => {
                 const text = createdLinks.map((c) => `${c.firstName} (${c.memberCode}): ${c.activationUrl}`).join("\n");
-                void navigator.clipboard.writeText(text);
+                void navigator.clipboard.writeText(text).catch(() => {});
                 toast.info("All activation links copied.");
               }}
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-emerald-800 text-white text-xs font-semibold"

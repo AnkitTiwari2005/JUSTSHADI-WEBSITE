@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ToastProvider";
 import { MemberInspectorDrawer } from "@/components/studio/MemberInspectorDrawer";
+import { StudioAuditTab } from "@/components/studio/StudioAuditTab";
 import { StudioBillingTab } from "@/components/studio/StudioBillingTab";
 import { StudioCmsTeamTab } from "@/components/studio/StudioCmsTeamTab";
 import { StudioIntakeTab } from "@/components/studio/StudioIntakeTab";
@@ -30,25 +31,27 @@ export function StudioWorkspace({ onSignedOut }: { onSignedOut?: () => void }) {
   const [memberSearchSeed, setMemberSearchSeed] = useState("");
   const [intakeDraft, setIntakeDraft] = useState<IntakeDraftPrefill | null>(null);
   const [globalInspectId, setGlobalInspectId] = useState<string | null>(null);
+  const onSignedOutRef = useRef(onSignedOut);
+  onSignedOutRef.current = onSignedOut;
 
   const loadOverview = useCallback(async () => {
     try {
       const res = await fetch("/api/studio/overview", { cache: "no-store" });
       if (res.status === 401 || res.status === 403) {
         setOverview(null);
-        if (onSignedOut) {
-          onSignedOut();
+        if (onSignedOutRef.current) {
+          onSignedOutRef.current();
         } else {
           router.replace("/admin");
           router.refresh();
         }
         return;
       }
-      const data = (await res.json()) as OverviewResponse;
+      const data = (await res.json().catch(() => ({}))) as OverviewResponse;
       if (data.ok) {
         setOverview(data);
-      } else if (onSignedOut) {
-        onSignedOut();
+      } else if (onSignedOutRef.current) {
+        onSignedOutRef.current();
       } else {
         router.replace("/admin");
       }
@@ -57,7 +60,7 @@ export function StudioWorkspace({ onSignedOut }: { onSignedOut?: () => void }) {
     } finally {
       setLoading(false);
     }
-  }, [onSignedOut, router, toast]);
+  }, [router, toast]);
 
   useEffect(() => {
     void loadOverview();
@@ -71,8 +74,8 @@ export function StudioWorkspace({ onSignedOut }: { onSignedOut?: () => void }) {
       }
       setOverview(null);
       toast.info("Signed out of Studio Desk.");
-      if (onSignedOut) {
-        onSignedOut();
+      if (onSignedOutRef.current) {
+        onSignedOutRef.current();
       } else {
         router.replace("/admin");
       }
@@ -106,6 +109,7 @@ export function StudioWorkspace({ onSignedOut }: { onSignedOut?: () => void }) {
     if (activeTab === "intake" || activeTab === "consultations" || activeTab === "leads" || activeTab === "billing") {
       return canAccessTab(staffRole, "RM") ? activeTab : "overview";
     }
+    if (activeTab === "audit") return staffRole === "SUPER_ADMIN" ? activeTab : "overview";
     return activeTab;
   })();
 
@@ -174,6 +178,8 @@ export function StudioWorkspace({ onSignedOut }: { onSignedOut?: () => void }) {
       {effectiveTab === "cms" && (
         <StudioCmsTeamTab staffRole={staffRole} onSettingsUpdated={() => void loadOverview()} />
       )}
+
+      {effectiveTab === "audit" && <StudioAuditTab />}
 
       <MemberInspectorDrawer
         memberId={globalInspectId}

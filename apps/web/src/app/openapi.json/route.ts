@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { BRAND_INFO } from "@justshadi/shared";
+import { safeRoute } from "@/lib/api-safe";
 
-export async function GET() {
+async function handleGET() {
   const spec = {
     openapi: "3.1.0",
     info: {
@@ -103,3 +104,5 @@ export async function GET() {
     },
   });
 }
+
+export const GET = safeRoute(handleGET);

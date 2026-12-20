@@ -5,10 +5,11 @@ import { passwordStrengthIssue } from "@justshadi/shared";
 import { getDb, hasDatabase } from "@/lib/db";
 import { invalidateDirectoryCache } from "@/lib/profile-service";
 import { checkRateLimit, createSession, getClientIp, readJsonBody, setSessionCookie, wantsBodyToken, writeAuditLog } from "@/lib/auth";
+import { safeRoute } from "@/lib/api-safe";
 
 const NO_STORE = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } as const;
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   if (!hasDatabase()) {
     return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503, headers: NO_STORE });
   }
@@ -47,7 +48,7 @@ export async function GET(req: Request) {
   );
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   try {
     if (!hasDatabase()) {
       return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503, headers: NO_STORE });
@@ -125,3 +126,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Activation failed." }, { status: 500, headers: NO_STORE });
   }
 }
+
+export const GET = safeRoute(handleGET);
+export const POST = safeRoute(handlePOST);

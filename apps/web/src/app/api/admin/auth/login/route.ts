@@ -10,11 +10,12 @@ import {
 import { getDb, hasDatabase } from "@/lib/db";
 import { checkRateLimit, getClientIp, readJsonBody } from "@/lib/auth";
 import { finalizeAdminSession, findStaffUserByParsed, parseStaffIdentifier } from "@/lib/admin-auth";
+import { safeRoute } from "@/lib/api-safe";
 
 const MAX_FAILED_ATTEMPTS = 8;
 const LOCK_MINUTES = 15;
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   try {
     if (!hasDatabase()) {
       return NextResponse.json({ ok: false, error: "Database is not configured." }, { status: 503 });
@@ -83,3 +84,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Admin sign-in failed. Please try again." }, { status: 500 });
   }
 }
+
+export const POST = safeRoute(handlePOST);

@@ -9,13 +9,14 @@ import {
   type AllowedMediaType,
   type AllowedMediaVisibility,
 } from "@/lib/media-storage";
+import { safeRoute } from "@/lib/api-safe";
 
 function parseVisibility(raw: unknown): AllowedMediaVisibility | undefined {
   if (raw === "ALL_SIGNED_IN" || raw === "ACCEPTED_ONLY" || raw === "ON_REQUEST") return raw;
   return undefined;
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!hasDatabase()) {
     return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   }
@@ -115,3 +116,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Media upload failed. Check file format and try again." }, { status: 400 });
   }
 }
+
+export const POST = safeRoute(handlePOST);

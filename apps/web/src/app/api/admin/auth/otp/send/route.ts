@@ -8,11 +8,12 @@ import {
   getAdminOtpChannelStatus,
   parseStaffIdentifier,
 } from "@/lib/admin-auth";
+import { safeRoute } from "@/lib/api-safe";
 
 const UNIFORM_ADMIN_OTP_MESSAGE =
   "If an active staff account matches this identifier, a 6-digit verification code has been dispatched.";
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   try {
     if (!hasDatabase()) {
       return NextResponse.json({ ok: false, error: "Database is not configured." }, { status: 503 });
@@ -80,3 +81,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Unable to dispatch Admin OTP right now." }, { status: 500 });
   }
 }
+
+export const POST = safeRoute(handlePOST);

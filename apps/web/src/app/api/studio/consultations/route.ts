@@ -4,12 +4,13 @@ import { consultationBookings, profiles, savedKundlis, users } from "@justshadi/
 import { getSessionContext, isBillingOrRmRole, readJsonBody, writeAuditLogStrict } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { isUuid } from "@/lib/guards";
+import { safeRoute } from "@/lib/api-safe";
 
 function escapeLike(raw: string): string {
   return raw.replace(/[\\%_]/g, "\\$&");
 }
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, bookings: [], horoscopes: [] }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx || !isBillingOrRmRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
@@ -99,7 +100,7 @@ export async function GET(req: Request) {
   });
 }
 
-export async function PATCH(req: Request) {
+async function handlePATCH(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Unavailable" }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx || !isBillingOrRmRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
@@ -115,7 +116,10 @@ export async function PATCH(req: Request) {
   }
 
   const allowedStatus = new Set(["RESERVED", "COMPLETED", "CANCELLED"]);
-  const nextStatus = body.status && allowedStatus.has(body.status) ? body.status : undefined;
+  if (body.status !== undefined && !allowedStatus.has(body.status)) {
+    return NextResponse.json({ ok: false, error: "Unknown booking status." }, { status: 422 });
+  }
+  const nextStatus = body.status;
   const db = getDb();
 
   let cleanStaffId: string | null | undefined = undefined;
@@ -153,3 +157,6 @@ export async function PATCH(req: Request) {
 
   return NextResponse.json({ ok: true, booking: updated });
 }
+
+export const GET = safeRoute(handleGET);
+export const PATCH = safeRoute(handlePATCH);

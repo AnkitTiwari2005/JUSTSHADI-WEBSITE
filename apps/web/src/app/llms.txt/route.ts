@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { BRAND_INFO, CONCIERGE_SERVICES, MEMBERSHIP_PLANS } from "@justshadi/shared";
+import { safeRoute } from "@/lib/api-safe";
 
-export async function GET() {
+async function handleGET() {
   const lines = [
     `# ${BRAND_INFO.brandName} (${BRAND_INFO.legalEntity})`,
     "",
@@ -53,3 +54,5 @@ export async function GET() {
     },
   });
 }
+
+export const GET = safeRoute(handleGET);

@@ -6,8 +6,9 @@ import { getDb, hasDatabase } from "@/lib/db";
 import { forbidDelegate, forbidStaff, requirePhoneVerified } from "@/lib/guards";
 import { getMemberQuotaSummary } from "@/lib/profile-service";
 import { utcMonthStart } from "@/lib/time";
+import { safeRoute } from "@/lib/api-safe";
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
@@ -64,3 +65,5 @@ export async function POST(req: Request) {
     message: "Your profile is boosted to the top of directory & match queues for 7 days.",
   });
 }
+
+export const POST = safeRoute(handlePOST);

@@ -10,10 +10,11 @@
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test \"src/**/*.test.ts\"",
     "e2e": "node --experimental-strip-types --test --test-concurrency=1 e2e/flows.e2e.ts",
-    "attack": "node --experimental-strip-types --test --test-concurrency=1 e2e/attack1-auth.e2e.ts e2e/attack2-access.e2e.ts e2e/attack3-surface.e2e.ts e2e/attack4-business.e2e.ts",
+    "attack": "node --experimental-strip-types --test --test-concurrency=1 e2e/attack1-auth.e2e.ts e2e/attack2-access.e2e.ts e2e/attack3-surface.e2e.ts e2e/attack4-business.e2e.ts e2e/attack5-studio.e2e.ts",
     "attack:2": "node --experimental-strip-types --test --test-concurrency=1 e2e/attack2-access.e2e.ts",
     "attack:3": "node --experimental-strip-types --test --test-concurrency=1 e2e/attack3-surface.e2e.ts",
-    "attack:4": "node --experimental-strip-types --test --test-concurrency=1 e2e/attack4-business.e2e.ts"
+    "attack:4": "node --experimental-strip-types --test --test-concurrency=1 e2e/attack4-business.e2e.ts",
+    "attack:5": "node --experimental-strip-types --test --test-concurrency=1 e2e/attack5-studio.e2e.ts"
   },
   "dependencies": {
     "@justshadi/db": "*",

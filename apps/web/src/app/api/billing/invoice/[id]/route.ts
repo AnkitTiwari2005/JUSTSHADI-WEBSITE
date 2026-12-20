@@ -5,8 +5,9 @@ import { getSessionContext, isBillingOrRmRole } from "@/lib/auth";
 import { isUuid } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 import { renderGstInvoiceHtml } from "@/lib/gst-invoice";
+import { safeRoute } from "@/lib/api-safe";
 
-export async function GET(req: Request, context: { params: Promise<{ id: string }> }) {
+async function handleGET(req: Request, context: { params: Promise<{ id: string }> }) {
   if (!hasDatabase()) return new NextResponse("Unavailable", { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx) return new NextResponse("Unauthorized", { status: 401 });
@@ -57,3 +58,5 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
     },
   });
 }
+
+export const GET = safeRoute(handleGET);

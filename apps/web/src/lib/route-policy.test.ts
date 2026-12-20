@@ -70,6 +70,7 @@ export const ROUTE_POLICY: Record<string, Policy> = {
   "/api/billing/invoice/[id]": { access: "member", note: "owner, or billing staff" },
 
   "/api/studio/overview": { access: "staff" },
+  "/api/studio/audit": { access: "admin", note: "full audit trail viewer + CSV export (Super Admin only)" },
   "/api/studio/moderation": { access: "staff", note: "identity verification actions are billing+" },
   "/api/studio/safety": { access: "staff", note: "suspend is hierarchy-checked; purge is admin only" },
   "/api/studio/billing": { access: "staff", note: "GET billing+; manual_activate billing+ (RM capped); pricing admin only" },
@@ -149,9 +150,9 @@ test("member routes require a session; staff routes check the role on the server
       assert.match(src, /getSessionContext\(/, `${path} must resolve the session`);
       assert.match(src, /401/, `${path} must answer 401 to guests`);
     }
-    if (p.access === "staff") assert.match(src, /isStaffRole\(|isBillingOrRmRole\(|isSuperAdmin\(/, `${path} must check a staff role`);
-    if (p.access === "billing") assert.match(src, /isBillingOrRmRole\(|isSuperAdmin\(/, `${path} must check billing role`);
-    if (p.access === "admin") assert.match(src, /isSuperAdmin\(/, `${path} must check super admin`);
+    if (p.access === "staff") assert.match(src, /requireStudio\(req,\s*"(staff|billing|admin)"\)|isStaffRole\(|isBillingOrRmRole\(|isSuperAdmin\(/, `${path} must check a staff role`);
+    if (p.access === "billing") assert.match(src, /requireStudio\(req,\s*"(billing|admin)"\)|isBillingOrRmRole\(|isSuperAdmin\(/, `${path} must check billing role`);
+    if (p.access === "admin") assert.match(src, /requireStudio\(req,\s*"admin"\)|isSuperAdmin\(/, `${path} must check super admin`);
   }
 });
 
@@ -210,5 +211,20 @@ test("no route handler exposes raw error objects or stack traces to clients", ()
   for (const [path, src] of routes) {
     assert.doesNotMatch(src, /\.stack\b/, `${path} must not return stack traces`);
     assert.doesNotMatch(src, /error:\s*err\b(?!\w)/, `${path} must not return a raw error object`);
+  }
+});
+
+test("every route handler is wrapped in safeRoute so a failure is always well-formed JSON", () => {
+  for (const [path, src] of routes) {
+    for (const m of methodsOf(src)) {
+      assert.match(src, new RegExp(`export\\s+const\\s+${m}\\s*=\\s*safeRoute\\(`), `${path} ${m} must be exported through safeRoute(...)`);
+    }
+  }
+});
+
+test("studio routes never write audit rows with the swallow-errors helper", () => {
+  for (const [path, src] of routes) {
+    if (!path.startsWith("/api/studio/")) continue;
+    assert.doesNotMatch(src, /\bwriteAuditLog\(/, `${path} must use writeAuditLogStrict (an admin action must never go unlogged)`);
   }
 });

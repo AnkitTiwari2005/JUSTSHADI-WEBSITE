@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { BRAND_INFO } from "@justshadi/shared";
+import { safeRoute } from "@/lib/api-safe";
 
-export async function GET() {
+async function handleGET() {
   const manifest = {
     schema_version: "v1",
     name_for_human: `${BRAND_INFO.brandName} Matrimony & Kundli`,
@@ -29,3 +30,5 @@ export async function GET() {
     },
   });
 }
+
+export const GET = safeRoute(handleGET);

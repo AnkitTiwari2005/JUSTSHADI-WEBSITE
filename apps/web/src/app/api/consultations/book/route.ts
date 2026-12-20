@@ -13,6 +13,7 @@ import {
   getIstDateParts,
   isValidIstBookingDate,
 } from "@/lib/consultation-slots";
+import { safeRoute } from "@/lib/api-safe";
 
 const SLOT_INDEX = "uq_consult_active_slot";
 const DEFAULT_TOKEN_INR = 251;
@@ -26,7 +27,7 @@ function resolveTokenInr(raw: unknown): number {
 }
 
 /** Public, non-sensitive: which (date, slot) pairs are already taken, so the UI can grey them out. */
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   if (!checkRateLimit(`consult-slots:${getClientIp(req)}`, 120, 60 * 60 * 1000)) {
     return jsonError(429, "Too many requests.");
   }
@@ -65,7 +66,7 @@ export async function GET(req: Request) {
   }
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const ip = getClientIp(req);
   if (!checkRateLimit(`consult:${ip}`, 12, 60 * 60 * 1000)) {
     return jsonError(429, "Too many slot booking attempts. Please call 011-41424098 directly.");
@@ -300,7 +301,7 @@ export async function POST(req: Request) {
   });
 }
 
-export async function PATCH(req: Request) {
+async function handlePATCH(req: Request) {
   const ip = getClientIp(req);
   if (!checkRateLimit(`consult-pay:${ip}`, 30, 60 * 60 * 1000)) return jsonError(429, "Too many attempts.");
 
@@ -350,3 +351,7 @@ export async function PATCH(req: Request) {
     return jsonError(500, "We could not confirm the payment just now. If you were charged, your slot will be confirmed automatically within a few minutes.");
   }
 }
+
+export const GET = safeRoute(handleGET);
+export const POST = safeRoute(handlePOST);
+export const PATCH = safeRoute(handlePATCH);

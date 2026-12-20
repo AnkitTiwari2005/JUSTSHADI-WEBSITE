@@ -5,6 +5,7 @@ import { partnerPreferences } from "@justshadi/db";
 import { getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { forbidStaff } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
+import { safeRoute } from "@/lib/api-safe";
 
 const StringListSchema = z.array(z.string().trim().min(1).max(60)).max(50);
 
@@ -28,7 +29,7 @@ const PreferencesPatchSchema = z.object({
   strictDealbreakers: StringListSchema.optional(),
 });
 
-export async function PATCH(req: Request) {
+async function handlePATCH(req: Request) {
   if (!hasDatabase()) {
     return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   }
@@ -88,3 +89,5 @@ export async function PATCH(req: Request) {
   await writeAuditLog(ctx.user.id, "PARTNER_PREFERENCES_UPDATED", "partner_preferences", ctx.effectiveUserId);
   return NextResponse.json({ ok: true, message: "Partner preferences & Must-Have switches updated." });
 }
+
+export const PATCH = safeRoute(handlePATCH);

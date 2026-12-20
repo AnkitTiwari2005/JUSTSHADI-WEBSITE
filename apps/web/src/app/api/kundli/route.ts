@@ -5,6 +5,7 @@ import { calculateAshtakootMatch, type KundliPersonInput } from "@justshadi/kund
 import { checkRateLimit, getClientIp, getSessionContext, readJsonBody } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { discoverableOnly, forbidStaff, isUuid, jsonError, requirePhoneVerified } from "@/lib/guards";
+import { safeRoute } from "@/lib/api-safe";
 // demo profiles disabled
 
 function profileToKundliPerson(p: typeof profiles.$inferSelect): KundliPersonInput {
@@ -23,7 +24,7 @@ function profileToKundliPerson(p: typeof profiles.$inferSelect): KundliPersonInp
   return { mode: "name", name: p.firstName };
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   try {
     // The ephemeris maths is CPU-heavy and this endpoint is public, so it is rate limited per client.
     if (!checkRateLimit(`kundli:${getClientIp(req)}`, 40, 10 * 60 * 1000)) {
@@ -111,3 +112,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: msg }, { status: 422 });
   }
 }
+
+export const POST = safeRoute(handlePOST);

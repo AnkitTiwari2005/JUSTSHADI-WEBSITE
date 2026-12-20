@@ -12,9 +12,10 @@ import {
   platformSettings,
   type DeskConfig,
 } from "@justshadi/db";
-import { getSessionContext, isBillingOrRmRole, isStaffRole, isSuperAdmin, readJsonBody, writeAuditLog } from "@/lib/auth";
+import { getSessionContext, isBillingOrRmRole, isStaffRole, isSuperAdmin, readJsonBody, writeAuditLogStrict } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { isUuid } from "@/lib/guards";
+import { safeRoute } from "@/lib/api-safe";
 
 const SITE_EDITORIAL_IMAGES = [
   "/images/hero-mandap.webp",
@@ -39,7 +40,7 @@ function sanitizeLocalImagePath(raw: unknown, fallback: string): string {
   return fallback;
 }
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false });
   const ctx = await getSessionContext(req);
   if (!ctx || !isStaffRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
@@ -70,7 +71,7 @@ export async function GET(req: Request) {
   });
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Unavailable" }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx || !isBillingOrRmRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
@@ -102,7 +103,7 @@ export async function POST(req: Request) {
       isFeatured: p.isFeatured !== false,
       isPublished: true,
     });
-    await writeAuditLog(ctx.user.id, "CMS_STORY_ADDED", "cms_stories");
+    await writeAuditLogStrict(ctx.user.id, "CMS_STORY_ADDED", "cms_stories");
     revalidateTag("site-runtime");
     revalidatePath("/success-stories");
     return NextResponse.json({ ok: true });
@@ -124,6 +125,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: `A blog post with slug "${slug}" already exists.` }, { status: 409 });
     }
     const bodyText = String(p.bodyMarkdown ?? p.body ?? "").trim();
+    if (p.isPublished !== false && (bodyText.length < 20 || String(p.excerpt ?? "").trim().length < 10)) {
+      return NextResponse.json(
+        { ok: false, error: "A published article needs an excerpt (10+ characters) and a body (20+ characters). Save it as a draft otherwise." },
+        { status: 422 }
+      );
+    }
     await db.insert(cmsBlogPosts).values({
       slug,
       title: title.slice(0, 180),
@@ -134,7 +141,7 @@ export async function POST(req: Request) {
       isPublished: p.isPublished !== false,
       publishedAt: new Date(),
     });
-    await writeAuditLog(ctx.user.id, "CMS_BLOG_PUBLISHED", "cms_blog_posts", slug);
+    await writeAuditLogStrict(ctx.user.id, "CMS_BLOG_PUBLISHED", "cms_blog_posts", slug);
     revalidateTag("site-runtime");
     revalidatePath("/blog");
     revalidatePath(`/blog/${slug}`);
@@ -152,7 +159,7 @@ export async function POST(req: Request) {
       description: String(p.description ?? "").trim().slice(0, 4000),
       isActive: true,
     });
-    await writeAuditLog(ctx.user.id, "CMS_JOB_ADDED", "cms_jobs");
+    await writeAuditLogStrict(ctx.user.id, "CMS_JOB_ADDED", "cms_jobs");
     revalidateTag("site-runtime");
     revalidatePath("/careers");
     return NextResponse.json({ ok: true });
@@ -169,7 +176,7 @@ export async function POST(req: Request) {
       answer: a.slice(0, 4000),
       isPublished: true,
     });
-    await writeAuditLog(ctx.user.id, "CMS_FAQ_ADDED", "cms_faqs");
+    await writeAuditLogStrict(ctx.user.id, "CMS_FAQ_ADDED", "cms_faqs");
     revalidateTag("site-runtime");
     revalidatePath("/faq");
     return NextResponse.json({ ok: true });
@@ -182,7 +189,7 @@ export async function POST(req: Request) {
     const slug = String(p.slug ?? "").trim();
     if (!slug) return NextResponse.json({ ok: false, error: "Service slug is required." }, { status: 422 });
     const priceInr = typeof p.priceInr === "number" && Number.isFinite(p.priceInr) ? Math.max(0, Math.round(p.priceInr)) : null;
-    await db
+    const [svc] = await db
       .update(cmsServices)
       .set({
         priceLabel: String(p.priceLabel ?? "Custom").trim().slice(0, 60),
@@ -190,8 +197,10 @@ export async function POST(req: Request) {
         tagline: String(p.tagline ?? "").trim().slice(0, 1000),
         updatedAt: new Date(),
       })
-      .where(eq(cmsServices.slug, slug));
-    await writeAuditLog(ctx.user.id, "CMS_SERVICE_UPDATED", "cms_services", slug);
+      .where(eq(cmsServices.slug, slug))
+      .returning({ slug: cmsServices.slug });
+    if (!svc) return NextResponse.json({ ok: false, error: `No service with slug "${slug}".` }, { status: 404 });
+    await writeAuditLogStrict(ctx.user.id, "CMS_SERVICE_UPDATED", "cms_services", slug);
     revalidateTag("site-runtime");
     revalidatePath("/services");
     revalidatePath(`/services/${slug}`);
@@ -206,16 +215,23 @@ export async function POST(req: Request) {
     if (!path.startsWith("/matrimony")) {
       return NextResponse.json({ ok: false, error: "Invalid directory path." }, { status: 422 });
     }
-    await db
+    const seoTitle = String(p.seoTitle ?? "").trim().slice(0, 80);
+    const seoDescription = String(p.seoDescription ?? "").trim().slice(0, 180);
+    if (!seoTitle || !seoDescription) {
+      return NextResponse.json({ ok: false, error: "A page title and description are both required." }, { status: 422 });
+    }
+    const [dir] = await db
       .update(cmsSeoDirectories)
       .set({
-        seoTitle: String(p.seoTitle ?? "").trim().slice(0, 80),
-        seoDescription: String(p.seoDescription ?? "").trim().slice(0, 180),
+        seoTitle,
+        seoDescription,
         ...(typeof p.introBody === "string" ? { introBody: p.introBody.trim().slice(0, 1500) || null } : {}),
         updatedAt: new Date(),
       })
-      .where(eq(cmsSeoDirectories.path, path));
-    await writeAuditLog(ctx.user.id, "CMS_SEO_META_UPDATED", "cms_seo_directories", path);
+      .where(eq(cmsSeoDirectories.path, path))
+      .returning({ path: cmsSeoDirectories.path });
+    if (!dir) return NextResponse.json({ ok: false, error: "That directory page does not exist." }, { status: 404 });
+    await writeAuditLogStrict(ctx.user.id, "CMS_SEO_META_UPDATED", "cms_seo_directories", path);
     revalidatePath(path);
     return NextResponse.json({ ok: true });
   }
@@ -224,18 +240,26 @@ export async function POST(req: Request) {
     if (!isSuperAdmin(ctx.user.role)) {
       return NextResponse.json({ ok: false, error: "Only Super Admin may edit global site SEO." }, { status: 403 });
     }
+    const siteSeoTitle = String(p.siteSeoTitle ?? "").trim().slice(0, 120);
+    const siteSeoDescription = String(p.siteSeoDescription ?? "").trim().slice(0, 240);
+    if (siteSeoTitle.length < 10 || siteSeoDescription.length < 30) {
+      return NextResponse.json(
+        { ok: false, error: "The site title needs 10+ characters and the description 30+ so search results never go blank." },
+        { status: 422 }
+      );
+    }
     await db
       .update(platformSettings)
       .set({
-        siteSeoTitle: String(p.siteSeoTitle ?? "").trim().slice(0, 120),
-        siteSeoDescription: String(p.siteSeoDescription ?? "").trim().slice(0, 240),
+        siteSeoTitle,
+        siteSeoDescription,
         ...(typeof p.announcementText === "string" && p.announcementText.trim()
           ? { announcementText: p.announcementText.trim().slice(0, 180) }
           : {}),
         updatedAt: new Date(),
       })
       .where(eq(platformSettings.id, 1));
-    await writeAuditLog(ctx.user.id, "CMS_SITE_SEO_UPDATED", "platform_settings", "1");
+    await writeAuditLogStrict(ctx.user.id, "CMS_SITE_SEO_UPDATED", "platform_settings", "1");
     revalidateTag("site-runtime");
     return NextResponse.json({ ok: true });
   }
@@ -260,7 +284,7 @@ export async function POST(req: Request) {
       .update(platformSettings)
       .set({ panditGallery: cleaned, updatedAt: new Date() })
       .where(eq(platformSettings.id, 1));
-    await writeAuditLog(ctx.user.id, "CMS_PANDIT_GALLERY_UPDATED", "platform_settings", "1");
+    await writeAuditLogStrict(ctx.user.id, "CMS_PANDIT_GALLERY_UPDATED", "platform_settings", "1");
     revalidateTag("site-runtime");
     revalidatePath("/pandit-ji");
     return NextResponse.json({ ok: true });
@@ -319,7 +343,7 @@ export async function POST(req: Request) {
         updatedAt: new Date(),
       })
       .where(eq(platformSettings.id, 1));
-    await writeAuditLog(ctx.user.id, "CMS_DESK_CONFIG_UPDATED", "platform_settings", "1");
+    await writeAuditLogStrict(ctx.user.id, "CMS_DESK_CONFIG_UPDATED", "platform_settings", "1");
     revalidateTag("site-runtime");
     return NextResponse.json({ ok: true, deskConfig: nextConfig });
   }
@@ -327,7 +351,7 @@ export async function POST(req: Request) {
   return NextResponse.json({ ok: false, error: "Unsupported CMS entity." }, { status: 400 });
 }
 
-export async function PATCH(req: Request) {
+async function handlePATCH(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Unavailable" }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx || !isBillingOrRmRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
@@ -342,6 +366,11 @@ export async function PATCH(req: Request) {
   if (body.entity === "blog") {
     const [existing] = await db.select().from(cmsBlogPosts).where(eq(cmsBlogPosts.id, body.id)).limit(1);
     if (!existing) return NextResponse.json({ ok: false, error: "Article not found." }, { status: 404 });
+    const nextBody = typeof p.bodyMarkdown === "string" ? p.bodyMarkdown.trim() : existing.bodyMarkdown;
+    const nextPublished = typeof p.isPublished === "boolean" ? p.isPublished : existing.isPublished;
+    if (nextPublished && nextBody.trim().length < 20) {
+      return NextResponse.json({ ok: false, error: "A published article needs a body of at least 20 characters." }, { status: 422 });
+    }
     await db
       .update(cmsBlogPosts)
       .set({
@@ -353,7 +382,7 @@ export async function PATCH(req: Request) {
         ...(typeof p.isPublished === "boolean" ? { isPublished: p.isPublished } : {}),
       })
       .where(eq(cmsBlogPosts.id, body.id));
-    await writeAuditLog(ctx.user.id, "CMS_BLOG_UPDATED", "cms_blog_posts", existing.slug);
+    await writeAuditLogStrict(ctx.user.id, "CMS_BLOG_UPDATED", "cms_blog_posts", existing.slug);
     revalidateTag("site-runtime");
     revalidatePath("/blog");
     revalidatePath(`/blog/${existing.slug}`);
@@ -361,46 +390,56 @@ export async function PATCH(req: Request) {
   }
 
   if (body.entity === "story") {
-    await db
+    const [row] = await db
       .update(cmsStories)
       .set({
+        ...(typeof p.coupleNames === "string" && p.coupleNames.trim() ? { coupleNames: p.coupleNames.trim().slice(0, 120) } : {}),
+        ...(typeof p.cityLabel === "string" && p.cityLabel.trim() ? { cityLabel: p.cityLabel.trim().slice(0, 80) } : {}),
+        ...(typeof p.marriedDateLabel === "string" && p.marriedDateLabel.trim() ? { marriedDateLabel: p.marriedDateLabel.trim().slice(0, 40) } : {}),
         ...(typeof p.isFeatured === "boolean" ? { isFeatured: p.isFeatured } : {}),
         ...(typeof p.isPublished === "boolean" ? { isPublished: p.isPublished } : {}),
         ...(typeof p.quote === "string" && p.quote.trim() ? { quote: p.quote.trim().slice(0, 1200) } : {}),
         ...(typeof p.photoStorageKey === "string" ? { photoStorageKey: sanitizeLocalImagePath(p.photoStorageKey, "/images/hero-story-couple.webp") } : {}),
       })
-      .where(eq(cmsStories.id, body.id));
-    await writeAuditLog(ctx.user.id, "CMS_STORY_UPDATED", "cms_stories", body.id);
+      .where(eq(cmsStories.id, body.id))
+      .returning({ id: cmsStories.id });
+    if (!row) return NextResponse.json({ ok: false, error: "That story no longer exists. Refresh the list." }, { status: 404 });
+    await writeAuditLogStrict(ctx.user.id, "CMS_STORY_UPDATED", "cms_stories", body.id);
     revalidateTag("site-runtime");
     revalidatePath("/success-stories");
     return NextResponse.json({ ok: true });
   }
 
   if (body.entity === "faq") {
-    await db
+    const [row] = await db
       .update(cmsFaqs)
       .set({
         ...(typeof p.question === "string" && p.question.trim() ? { question: p.question.trim().slice(0, 240) } : {}),
         ...(typeof p.answer === "string" && p.answer.trim() ? { answer: p.answer.trim().slice(0, 4000) } : {}),
         ...(typeof p.isPublished === "boolean" ? { isPublished: p.isPublished } : {}),
       })
-      .where(eq(cmsFaqs.id, body.id));
-    await writeAuditLog(ctx.user.id, "CMS_FAQ_UPDATED", "cms_faqs", body.id);
+      .where(eq(cmsFaqs.id, body.id))
+      .returning({ id: cmsFaqs.id });
+    if (!row) return NextResponse.json({ ok: false, error: "That FAQ no longer exists. Refresh the list." }, { status: 404 });
+    await writeAuditLogStrict(ctx.user.id, "CMS_FAQ_UPDATED", "cms_faqs", body.id);
     revalidateTag("site-runtime");
     revalidatePath("/faq");
     return NextResponse.json({ ok: true });
   }
 
   if (body.entity === "job") {
-    await db
+    const [row] = await db
       .update(cmsJobs)
       .set({
+        ...(typeof p.title === "string" && p.title.trim() ? { title: p.title.trim().slice(0, 120) } : {}),
         ...(typeof p.isActive === "boolean" ? { isActive: p.isActive } : {}),
         ...(typeof p.locationType === "string" && p.locationType.trim() ? { locationType: p.locationType.trim().slice(0, 80) } : {}),
         ...(typeof p.description === "string" && p.description.trim() ? { description: p.description.trim().slice(0, 4000) } : {}),
       })
-      .where(eq(cmsJobs.id, body.id));
-    await writeAuditLog(ctx.user.id, "CMS_JOB_UPDATED", "cms_jobs", body.id);
+      .where(eq(cmsJobs.id, body.id))
+      .returning({ id: cmsJobs.id });
+    if (!row) return NextResponse.json({ ok: false, error: "That job no longer exists. Refresh the list." }, { status: 404 });
+    await writeAuditLogStrict(ctx.user.id, "CMS_JOB_UPDATED", "cms_jobs", body.id);
     revalidateTag("site-runtime");
     revalidatePath("/careers");
     return NextResponse.json({ ok: true });
@@ -409,7 +448,7 @@ export async function PATCH(req: Request) {
   return NextResponse.json({ ok: false, error: "Unsupported CMS update entity." }, { status: 400 });
 }
 
-export async function DELETE(req: Request) {
+async function handleDELETE(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Unavailable" }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx || !isSuperAdmin(ctx.user.role)) {
@@ -424,24 +463,34 @@ export async function DELETE(req: Request) {
   }
 
   const db = getDb();
+  let removedCount = 0;
   if (entity === "story") {
-    await db.delete(cmsStories).where(eq(cmsStories.id, id));
+    removedCount = (await db.delete(cmsStories).where(eq(cmsStories.id, id)).returning({ id: cmsStories.id })).length;
     revalidatePath("/success-stories");
   } else if (entity === "blog") {
-    const [removed] = await db.delete(cmsBlogPosts).where(eq(cmsBlogPosts.id, id)).returning({ slug: cmsBlogPosts.slug });
+    const removed = await db.delete(cmsBlogPosts).where(eq(cmsBlogPosts.id, id)).returning({ slug: cmsBlogPosts.slug });
+    removedCount = removed.length;
     revalidatePath("/blog");
-    if (removed?.slug) revalidatePath(`/blog/${removed.slug}`);
+    if (removed[0]?.slug) revalidatePath(`/blog/${removed[0].slug}`);
   } else if (entity === "job") {
-    await db.delete(cmsJobs).where(eq(cmsJobs.id, id));
+    removedCount = (await db.delete(cmsJobs).where(eq(cmsJobs.id, id)).returning({ id: cmsJobs.id })).length;
     revalidatePath("/careers");
   } else if (entity === "faq") {
-    await db.delete(cmsFaqs).where(eq(cmsFaqs.id, id));
+    removedCount = (await db.delete(cmsFaqs).where(eq(cmsFaqs.id, id)).returning({ id: cmsFaqs.id })).length;
     revalidatePath("/faq");
+  } else if (entity === "application") {
+    removedCount = (await db.delete(cmsJobApplications).where(eq(cmsJobApplications.id, id)).returning({ id: cmsJobApplications.id })).length;
   } else {
     return NextResponse.json({ ok: false, error: "Unsupported CMS delete entity." }, { status: 400 });
   }
+  if (!removedCount) return NextResponse.json({ ok: false, error: "That record was already removed. Refresh the list." }, { status: 404 });
 
-  await writeAuditLog(ctx.user.id, `CMS_DELETE_${entity.toUpperCase()}`, `cms_${entity}`, id);
+  await writeAuditLogStrict(ctx.user.id, `CMS_DELETE_${entity.toUpperCase()}`, `cms_${entity}`, id);
   revalidateTag("site-runtime");
   return NextResponse.json({ ok: true });
 }
+
+export const GET = safeRoute(handleGET);
+export const POST = safeRoute(handlePOST);
+export const PATCH = safeRoute(handlePATCH);
+export const DELETE = safeRoute(handleDELETE);

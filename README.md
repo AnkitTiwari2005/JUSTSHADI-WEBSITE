@@ -22,12 +22,30 @@ npm run dev:web
 Schema is managed with `drizzle-kit push` for development. For an existing production database apply the SQL files in
 `packages/db/migrations/` in order (all are idempotent): `0001`, `0002`, `0003_otp_ip_throttle.sql`
 (adds `otp_verifications.ip_hash`, required by the per-requester OTP throttles — deploy it **before** the new code) and
-`0004_updated_at_indexes.sql` (indexes behind the directory's read-time safety filters; safe to apply at any time).
+`0004_updated_at_indexes.sql` (indexes behind the directory's read-time safety filters; safe to apply at any time) and
+`0005_studio_admin_v2.sql` (admin v2: the `member_notes` table plus new CRM, careers, consultation and settings columns — deploy it **before** the new code).
+
+## Admin portal
+
+* Staff sign in at **`/admin`** (password, or OTP sent to the staff mobile/email). Staff are refused by the member login, and
+  members are refused by the admin login. `/studio` redirects anyone who is not signed-in staff to `/admin`.
+* Create the first Super Admin on the server (never through the website):
+  `ADMIN_PHONE=9XXXXXXXXX ADMIN_EMAIL=you@example.com npm run db:create-admin`
+  (add `ADMIN_PASSWORD=...` of at least 12 characters, or one is generated and printed once; `ADMIN_RESET=true` resets an
+  existing *staff* account's password and unlocks it; a member account is never converted). Further staff are invited
+  from **Editorial CMS & Team**.
+* **Governance → Audit Trail** (Super Admin only) searches/filters every staff action and exports CSV.
+* Every API route is wrapped in `safeRoute` (`apps/web/src/lib/api-safe.ts`): an unexpected failure always returns JSON
+  `{ ok:false, error, code }` (never an empty 500) and is logged server-side. `route-policy.test.ts` fails the build if a
+  new route is not wrapped, or if a studio route writes audit rows with the error-swallowing helper.
+* Admin OTP needs `RESEND_API_KEY` and/or `MSG91_*` configured in production (the console OTP is dev-only).
 
 ## Security regression suites
 
 * `npm test` — unit and integration tests (no server needed).
 * `npm run e2e -w apps/web` — end-to-end product flows against a running server.
+* `npm run attack:5 -w apps/web` — the admin portal battery (role matrix of every studio endpoint, admin sign-in, member/staff
+  management rules, moderation, safety, billing, CMS, leads, import, audit).
 * `npm run attack -w apps/web` — adversarial suites (account takeover, OTP abuse, IDOR, races, payments/webhooks,
   uploads, CSRF, path/verb tricks, route fuzzing). Each test asserts the *secure* outcome; a failure is a vulnerability.
   Needs a running server (`BASE_URL`, default `http://localhost:3100`) on a **throw-away** database, `DATABASE_URL`,

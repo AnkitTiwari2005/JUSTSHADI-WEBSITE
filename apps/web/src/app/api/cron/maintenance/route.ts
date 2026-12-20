@@ -3,6 +3,7 @@ import { runRetentionCleanup } from "@justshadi/db";
 import { getDb, hasDatabase } from "@/lib/db";
 import { jsonError } from "@/lib/guards";
 import { NextResponse } from "next/server";
+import { safeRoute } from "@/lib/api-safe";
 
 function digest(v: string) {
   return createHash("sha256").update(v).digest();
@@ -22,5 +23,8 @@ async function handle(req: Request) {
   return NextResponse.json({ ok: true, report });
 }
 
-export const GET = handle;
-export const POST = handle;
+const handleGET = handle;
+const handlePOST = handle;
+
+export const GET = safeRoute(handleGET);
+export const POST = safeRoute(handlePOST);

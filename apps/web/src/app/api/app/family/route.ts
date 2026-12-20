@@ -14,10 +14,11 @@ import {
 } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { forbidStaff, requirePhoneVerified } from "@/lib/guards";
+import { safeRoute } from "@/lib/api-safe";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, delegates: [], managingProfiles: [] });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
@@ -65,7 +66,7 @@ export async function GET(req: Request) {
   });
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
@@ -191,7 +192,7 @@ export async function POST(req: Request) {
   });
 }
 
-export async function DELETE(req: Request) {
+async function handleDELETE(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
@@ -215,3 +216,7 @@ export async function DELETE(req: Request) {
   await writeAuditLog(ctx.user.id, "FAMILY_DELEGATE_REVOKED", "family_delegates", delegateId);
   return NextResponse.json({ ok: true });
 }
+
+export const GET = safeRoute(handleGET);
+export const POST = safeRoute(handlePOST);
+export const DELETE = safeRoute(handleDELETE);

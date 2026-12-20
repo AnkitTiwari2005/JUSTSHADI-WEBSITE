@@ -4,10 +4,11 @@ import { chatMessages, chatThreads, interests, notifications, profiles, userBloc
 import { checkRateLimit, getSessionContext, readJsonBody } from "@/lib/auth";
 import { forbidStaff, requirePhoneVerified } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
+import { safeRoute } from "@/lib/api-safe";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, threads: [], messages: [] });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
@@ -99,7 +100,7 @@ export async function GET(req: Request) {
   return NextResponse.json({ ok: true, threads: enriched, messages, activeThreadId: targetThreadId ?? null });
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
@@ -237,3 +238,6 @@ export async function POST(req: Request) {
     },
   });
 }
+
+export const GET = safeRoute(handleGET);
+export const POST = safeRoute(handlePOST);

@@ -4,10 +4,11 @@ import { notifications, photoAccessRequests, profiles, userBlocks, users } from 
 import { checkRateLimit, getSessionContext, readJsonBody } from "@/lib/auth";
 import { forbidDelegate, forbidStaff, requirePhoneVerified, discoverableOnly } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
+import { safeRoute } from "@/lib/api-safe";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, incoming: [] });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
@@ -38,7 +39,7 @@ export async function GET(req: Request) {
   });
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Sign in to request private photo access." }, { status: 401 });
@@ -106,7 +107,7 @@ export async function POST(req: Request) {
   return NextResponse.json({ ok: true, status: "PENDING" });
 }
 
-export async function PATCH(req: Request) {
+async function handlePATCH(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
@@ -140,3 +141,7 @@ export async function PATCH(req: Request) {
   }
   return NextResponse.json({ ok: true, status: body.status });
 }
+
+export const GET = safeRoute(handleGET);
+export const POST = safeRoute(handlePOST);
+export const PATCH = safeRoute(handlePATCH);

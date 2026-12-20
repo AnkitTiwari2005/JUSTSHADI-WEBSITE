@@ -6,10 +6,11 @@ import { isUniqueViolation, requirePhoneVerified, discoverableOnly, forbidStaff 
 import { getDb, hasDatabase } from "@/lib/db";
 import { createInterestAtomic } from "@/lib/interest-send";
 import { getDirectoryProfiles, getMemberQuotaSummary } from "@/lib/profile-service";
+import { safeRoute } from "@/lib/api-safe";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   if (!hasDatabase()) {
     return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   }
@@ -74,7 +75,7 @@ export async function GET(req: Request) {
   });
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!hasDatabase()) {
     return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   }
@@ -161,7 +162,7 @@ export async function POST(req: Request) {
   return NextResponse.json({ ok: true, interest: created });
 }
 
-export async function PATCH(req: Request) {
+async function handlePATCH(req: Request) {
   if (!hasDatabase()) {
     return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   }
@@ -236,3 +237,7 @@ export async function PATCH(req: Request) {
   await writeAuditLog(ctx.user.id, `INTEREST_${body.status}`, "interests", row.id);
   return NextResponse.json({ ok: true, status: body.status });
 }
+
+export const GET = safeRoute(handleGET);
+export const POST = safeRoute(handlePOST);
+export const PATCH = safeRoute(handlePATCH);

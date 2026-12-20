@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq, gt, inArray } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull } from "drizzle-orm";
 import {
+  auditLogs,
   generateRandomHex,
   memberNotes,
   partnerPreferences,
+  notifications,
   profileMedia,
   profiles,
   savedKundlis,
@@ -15,6 +17,7 @@ import {
 import { COMMUNITY_CANONICAL_MAP } from "@justshadi/shared";
 import {
   canActOnRole,
+  isSuperAdmin,
   getSessionContext,
   isBillingOrRmRole,
   isStaffRole,
@@ -25,10 +28,17 @@ import { getDb, hasDatabase } from "@/lib/db";
 import { isUuid } from "@/lib/guards";
 import { MAX_MEDIA_FILE_BYTES, MAX_MEDIA_REQUEST_BYTES, storeMemberMedia, type AllowedMediaVisibility } from "@/lib/media-storage";
 import { invalidateDirectoryCache } from "@/lib/profile-service";
+import { safeRoute } from "@/lib/api-safe";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
-export async function GET(req: Request, context: { params: Promise<{ id: string }> }) {
+// Closed value sets (they mirror the onboarding schema). Free text here used to be stored verbatim and then silently
+// broke matching, filters and the Kundli screens.
+const DIET_VALUES = new Set(["pure_veg", "no_onion_garlic", "jain", "eggetarian", "non_veg"]);
+const MANGLIK_VALUES = new Set(["non_manglik", "manglik", "anshik_manglik", "dont_know"]);
+const MARITAL_VALUES = new Set(["never_married", "divorced", "awaiting_divorce", "widow_widower", "annulled"]);
+
+async function handleGET(req: Request, context: { params: Promise<{ id: string }> }) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx || !isStaffRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
@@ -112,7 +122,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
   );
 }
 
-export async function PATCH(req: Request, context: { params: Promise<{ id: string }> }) {
+async function handlePATCH(req: Request, context: { params: Promise<{ id: string }> }) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx || !isStaffRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
@@ -129,30 +139,23 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
     return NextResponse.json({ ok: false, error: "Only member accounts can be edited here." }, { status: 403 });
   }
 
+  const invalid: string[] = [];
   const strOpt = (key: string, max = 120) =>
     typeof body[key] === "string" ? String(body[key]).trim().slice(0, max) : undefined;
   const numOpt = (key: string, min: number, max: number) => {
     if (body[key] === undefined || body[key] === null || body[key] === "") return undefined;
     const n = Number(body[key]);
-    return Number.isFinite(n) && n >= min && n <= max ? Math.round(n) : undefined;
+    if (Number.isFinite(n) && n >= min && n <= max) return Math.round(n);
+    invalid.push(`${key} must be between ${min} and ${max}`);
+    return undefined;
   };
-
-  const nextStatus = body.accountStatus;
-  if (nextStatus === "ACTIVE" || nextStatus === "PAUSED" || nextStatus === "SUSPENDED") {
-    if (!canActOnRole(ctx.user.role, target.accountStatus === "DELETION_PENDING" ? "SUPER_ADMIN" : target.role)) {
-      return NextResponse.json({ ok: false, error: "Insufficient role rank to change account status." }, { status: 403 });
-    }
-    if (target.accountStatus === "DELETION_PENDING") {
-      return NextResponse.json({ ok: false, error: "Account is awaiting DPDP erasure and cannot be restored." }, { status: 409 });
-    }
-    await db.transaction(async (tx) => {
-      await tx.update(users).set({ accountStatus: nextStatus, updatedAt: new Date() }).where(eq(users.id, id));
-      await tx.update(profiles).set({ isPaused: nextStatus !== "ACTIVE", updatedAt: new Date() }).where(eq(profiles.userId, id));
-      if (nextStatus === "SUSPENDED") {
-        await tx.update(sessions).set({ revokedAt: new Date() }).where(eq(sessions.userId, id));
-      }
-    });
-  }
+  const enumOpt = (key: string, allowed: Set<string>) => {
+    const v = strOpt(key, 40);
+    if (v === undefined || v === "") return undefined;
+    if (allowed.has(v)) return v;
+    invalid.push(`${key} has an unsupported value`);
+    return undefined;
+  };
 
   const rawComm = strOpt("communitySlug", 60);
   const cleanComm = rawComm
@@ -173,9 +176,9 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
   const occupationTitle = strOpt("occupationTitle", 120);
   const employerName = strOpt("employerName", 120);
   const incomeBracketPersonal = strOpt("incomeBracketPersonal", 48);
-  const diet = strOpt("diet", 32);
-  const manglikStatus = strOpt("manglikStatus", 24);
-  const maritalStatus = strOpt("maritalStatus", 32);
+  const diet = enumOpt("diet", DIET_VALUES);
+  const manglikStatus = enumOpt("manglikStatus", MANGLIK_VALUES);
+  const maritalStatus = enumOpt("maritalStatus", MARITAL_VALUES);
   const rashi = strOpt("rashi", 40);
   const nakshatra = strOpt("nakshatra", 40);
   const fatherOccupation = strOpt("fatherOccupation", 100);
@@ -222,20 +225,66 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
   }
   if (typeof body.isPaused === "boolean") updates.isPaused = body.isPaused;
 
-  if (Object.keys(updates).length > 1) {
-    await db.update(profiles).set(updates).where(eq(profiles.userId, id));
+  // Nothing is written for a rejected value: the person sees exactly which field to fix.
+  if (invalid.length) {
+    return NextResponse.json({ ok: false, error: `Please correct: ${invalid.join("; ")}.` }, { status: 422 });
+  }
+  const nextStatus = body.accountStatus;
+  if (body.accountStatus !== undefined && nextStatus !== "ACTIVE" && nextStatus !== "PAUSED" && nextStatus !== "SUSPENDED") {
+    return NextResponse.json({ ok: false, error: "Unknown account status." }, { status: 422 });
+  }
+  const statusReason = strOpt("reason", 200);
+  let statusChanged = false;
+  if (nextStatus === "ACTIVE" || nextStatus === "PAUSED" || nextStatus === "SUSPENDED") {
+    if (target.accountStatus === "DELETION_PENDING") {
+      return NextResponse.json(
+        { ok: false, error: "This account is awaiting erasure. A Super Admin can cancel the deletion request first." },
+        { status: 409 }
+      );
+    }
+    // Moderators may pause or suspend (a safety action) but only an RM / Super Admin may bring a member back.
+    if (nextStatus === "ACTIVE" && !isBillingOrRmRole(ctx.user.role)) {
+      return NextResponse.json({ ok: false, error: "Restoring an account needs an RM or Super Admin." }, { status: 403 });
+    }
+    if (!canActOnRole(ctx.user.role, target.role)) {
+      return NextResponse.json({ ok: false, error: "Insufficient role rank to change account status." }, { status: 403 });
+    }
+    if (target.accountStatus === nextStatus) {
+      return NextResponse.json({ ok: false, error: `The account is already ${nextStatus.toLowerCase()}.` }, { status: 409 });
+    }
+    await db.transaction(async (tx) => {
+      await tx.update(users).set({ accountStatus: nextStatus, updatedAt: new Date() }).where(eq(users.id, id));
+      await tx.update(profiles).set({ isPaused: nextStatus !== "ACTIVE", updatedAt: new Date() }).where(eq(profiles.userId, id));
+      if (nextStatus === "SUSPENDED") {
+        await tx.update(sessions).set({ revokedAt: new Date() }).where(and(eq(sessions.userId, id), isNull(sessions.revokedAt)));
+      }
+      await tx.insert(auditLogs).values({
+        actorUserId: ctx.user.id,
+        action: `STUDIO_ACCOUNT_${nextStatus}`,
+        targetTable: "users",
+        targetId: id,
+        metadata: { from: target.accountStatus, to: nextStatus, reason: statusReason ?? null },
+      });
+    });
+    statusChanged = true;
   }
 
-  invalidateDirectoryCache();
-  await writeAuditLogStrict(ctx.user.id, "STUDIO_MEMBER_UPDATED", "profiles", id, {
-    fields: Object.keys(updates).filter((k) => k !== "updatedAt"),
-    accountStatus: nextStatus ?? undefined,
-  });
+  const fieldsChanged = Object.keys(updates).filter((k) => k !== "updatedAt");
+  if (!statusChanged && fieldsChanged.length === 0) {
+    return NextResponse.json({ ok: false, error: "There was nothing to update." }, { status: 422 });
+  }
+  if (fieldsChanged.length) {
+    await db.update(profiles).set(updates).where(eq(profiles.userId, id));
+    await writeAuditLogStrict(ctx.user.id, "STUDIO_MEMBER_UPDATED", "profiles", id, { fields: fieldsChanged });
+  }
 
+  invalidateDirectoryCache(
+    statusChanged ? (nextStatus === "ACTIVE" ? { shownUserId: id } : { hiddenUserId: id }) : undefined
+  );
   return NextResponse.json({ ok: true });
 }
 
-export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
+async function handlePOST(req: Request, context: { params: Promise<{ id: string }> }) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx || !isStaffRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
@@ -253,6 +302,11 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
   if (contentType.includes("multipart/form-data")) {
     if (!isBillingOrRmRole(ctx.user.role)) {
       return NextResponse.json({ ok: false, error: "Only RM or Super Admin may upload member portraits." }, { status: 403 });
+    }
+    // Refuse oversized uploads before they are buffered in memory.
+    const declaredLen = Number(req.headers.get("content-length") ?? "0");
+    if (Number.isFinite(declaredLen) && declaredLen > MAX_MEDIA_REQUEST_BYTES) {
+      return NextResponse.json({ ok: false, error: "Maximum file size is 3.5 MB." }, { status: 413 });
     }
     const form = await req.formData();
     const file = form.get("file");
@@ -278,7 +332,15 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
   }
 
   const body = await readJsonBody<{
-    action?: "reissue_activation" | "add_note" | "set_primary_photo" | "set_photo_visibility" | "upload_member_photo";
+    action?:
+      | "reissue_activation"
+      | "add_note"
+      | "set_primary_photo"
+      | "set_photo_visibility"
+      | "upload_member_photo"
+      | "force_logout"
+      | "unlock"
+      | "cancel_deletion";
     note?: string;
     category?: string;
     mediaId?: string;
@@ -380,5 +442,53 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     return NextResponse.json({ ok: true, mediaId: stored.mediaId, url: stored.url }, { headers: NO_STORE });
   }
 
+  if (body.action === "force_logout") {
+    if (!isBillingOrRmRole(ctx.user.role)) {
+      return NextResponse.json({ ok: false, error: "Only RM or Super Admin may sign a member out everywhere." }, { status: 403 });
+    }
+    const revoked = await db
+      .update(sessions)
+      .set({ revokedAt: new Date() })
+      .where(and(eq(sessions.userId, id), isNull(sessions.revokedAt)))
+      .returning({ id: sessions.id });
+    await writeAuditLogStrict(ctx.user.id, "STUDIO_MEMBER_FORCE_LOGOUT", "users", id, { sessions: revoked.length });
+    return NextResponse.json({ ok: true, revoked: revoked.length }, { headers: NO_STORE });
+  }
+
+  if (body.action === "unlock") {
+    if (!isBillingOrRmRole(ctx.user.role)) {
+      return NextResponse.json({ ok: false, error: "Only RM or Super Admin may unlock an account." }, { status: 403 });
+    }
+    await db.update(users).set({ failedLoginAttempts: 0, lockedUntil: null, updatedAt: new Date() }).where(eq(users.id, id));
+    await writeAuditLogStrict(ctx.user.id, "STUDIO_MEMBER_UNLOCKED", "users", id);
+    return NextResponse.json({ ok: true }, { headers: NO_STORE });
+  }
+
+  if (body.action === "cancel_deletion") {
+    if (!isSuperAdmin(ctx.user.role)) {
+      return NextResponse.json({ ok: false, error: "Only a Super Admin may cancel a deletion request." }, { status: 403 });
+    }
+    const [restored] = await db
+      .update(users)
+      .set({ accountStatus: "PAUSED", updatedAt: new Date() })
+      .where(and(eq(users.id, id), eq(users.accountStatus, "DELETION_PENDING")))
+      .returning({ id: users.id });
+    if (!restored) return NextResponse.json({ ok: false, error: "This account is not waiting for deletion." }, { status: 409 });
+    await db.update(profiles).set({ isPaused: true, updatedAt: new Date() }).where(eq(profiles.userId, id));
+    await db.insert(notifications).values({
+      userId: id,
+      kind: "ACCOUNT_RESTORED",
+      title: "Your deletion request was cancelled",
+      body: "Our team cancelled the pending deletion. Your profile is paused: unpause it from your profile settings whenever you are ready.",
+      href: "/app",
+    });
+    await writeAuditLogStrict(ctx.user.id, "STUDIO_DELETION_CANCELLED", "users", id);
+    return NextResponse.json({ ok: true }, { headers: NO_STORE });
+  }
+
   return NextResponse.json({ ok: false, error: "Invalid member action." }, { status: 400 });
 }
+
+export const GET = safeRoute(handleGET);
+export const PATCH = safeRoute(handlePATCH);
+export const POST = safeRoute(handlePOST);

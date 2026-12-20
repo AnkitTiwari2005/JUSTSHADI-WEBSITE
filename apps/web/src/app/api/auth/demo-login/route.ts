@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { checkRateLimit, getClientIp } from "@/lib/auth";
+import { safeRoute } from "@/lib/api-safe";
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const ip = getClientIp(req);
   if (!checkRateLimit(`demologin:${ip}`, 20, 10 * 60 * 1000)) {
     return NextResponse.json({ ok: false, error: "Too many attempts. Please wait a few minutes." }, { status: 429 });
@@ -11,3 +12,5 @@ export async function POST(req: Request) {
     { status: 410 }
   );
 }
+
+export const POST = safeRoute(handlePOST);

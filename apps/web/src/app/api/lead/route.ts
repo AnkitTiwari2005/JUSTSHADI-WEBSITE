@@ -3,8 +3,9 @@ import { LeadEnquirySchema } from "@justshadi/shared";
 import { crmLeads } from "@justshadi/db";
 import { checkRateLimit, getClientIp, readJsonBody } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
+import { safeRoute } from "@/lib/api-safe";
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!checkRateLimit(`lead:${getClientIp(req)}`, 15, 60 * 60 * 1000)) {
     return NextResponse.json({ ok: false, error: "Too many enquiry submissions. Please call 011-41424098 directly." }, { status: 429 });
   }
@@ -47,3 +48,5 @@ export async function POST(req: Request) {
 
   return NextResponse.json({ ok: true, message: "Thank you — your request has been recorded." });
 }
+
+export const POST = safeRoute(handlePOST);

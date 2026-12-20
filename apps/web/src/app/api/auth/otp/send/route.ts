@@ -15,11 +15,12 @@ import {
   otpDeliveryIsRemote,
   readJsonBody,
 } from "@/lib/auth";
+import { safeRoute } from "@/lib/api-safe";
 
 const PurposeSchema = z.enum(["login", "reset", "verify"]);
 const UNIFORM_MESSAGE = "If an account is registered with this mobile number, a 6-digit verification code has been sent.";
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   try {
     if (!hasDatabase()) {
       return NextResponse.json({ ok: false, error: "Database is not configured." }, { status: 503 });
@@ -91,3 +92,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Unable to send OTP right now." }, { status: 500 });
   }
 }
+
+export const POST = safeRoute(handlePOST);

@@ -57,7 +57,7 @@ export function StudioBillingTab({
     setLoading(true);
     try {
       const res = await fetch("/api/studio/billing", { cache: "no-store" });
-      const j = (await res.json()) as StudioBillingResponse;
+      const j = (await res.json().catch(() => ({}))) as StudioBillingResponse;
       if (res.ok && j.ok) {
         setData(j);
         setAnnouncementDraft(j.settings?.announcementText ?? "");
@@ -93,7 +93,7 @@ export function StudioBillingTab({
     const t = setTimeout(async () => {
       try {
         const res = await fetch(`/api/studio/billing?memberQ=${encodeURIComponent(memberSearch.trim())}`, { cache: "no-store" });
-        const j = (await res.json()) as { memberSuggestions?: MemberSuggestion[] };
+        const j = (await res.json().catch(() => ({}))) as { memberSuggestions?: MemberSuggestion[] };
         if (res.ok) setSuggestions(j.memberSuggestions ?? []);
       } catch {
         // ignore autocomplete errors
@@ -274,7 +274,7 @@ export function StudioBillingTab({
               checked={applyRetroactive}
               onChange={(e) => setApplyRetroactive(e.target.checked)}
             />
-            Apply this policy retroactively to all existing public photos
+            Also tighten existing photos to this level (photos members set to a stricter level are never loosened)
           </label>
           {isSuperAdmin && (
             <div>

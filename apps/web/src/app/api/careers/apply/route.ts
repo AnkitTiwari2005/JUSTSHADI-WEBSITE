@@ -4,10 +4,11 @@ import { cmsJobApplications, cmsJobs } from "@justshadi/db";
 import { IndianMobileSchema } from "@justshadi/shared";
 import { checkRateLimit, getClientIp, normalizeIndianMobile, readJsonBody } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
+import { safeRoute } from "@/lib/api-safe";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!checkRateLimit(`career:${getClientIp(req)}`, 10, 60 * 60 * 1000)) {
     return NextResponse.json({ ok: false, error: "Too many applications submitted. Please try again later." }, { status: 429 });
   }
@@ -65,3 +66,5 @@ export async function POST(req: Request) {
     message: "Application submitted! Our Rohini HR desk reviews applications weekly.",
   });
 }
+
+export const POST = safeRoute(handlePOST);

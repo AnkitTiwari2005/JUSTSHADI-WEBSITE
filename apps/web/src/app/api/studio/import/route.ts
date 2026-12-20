@@ -14,6 +14,7 @@ import { isValidIsoDate } from "@justshadi/shared/utils";
 import { getSessionContext, isBillingOrRmRole, normalizeIndianMobile, readJsonBody, writeAuditLogStrict } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { invalidateDirectoryCache } from "@/lib/profile-service";
+import { safeRoute } from "@/lib/api-safe";
 
 interface ImportRow {
   firstName: string;
@@ -55,22 +56,29 @@ function parseCsvLine(line: string): string[] {
   return result;
 }
 
-function parseCsvRows(csvText: string): ImportRow[] {
+const DIET_VALUES = new Set(["pure_veg", "no_onion_garlic", "jain", "eggetarian", "non_veg"]);
+const MAX_CSV_ROWS = 250;
+
+function parseCsvRows(csvText: string): { rows: ImportRow[]; dropped: string[]; truncated: boolean } {
   const lines = csvText
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean);
-  if (lines.length < 2) return [];
+  if (lines.length < 2) return { rows: [], dropped: [], truncated: false };
   const headers = parseCsvLine(lines[0]!).map((h) => h.toLowerCase());
   const idx = (key: string) => headers.indexOf(key);
 
   const out: ImportRow[] = [];
-  for (let i = 1; i < Math.min(lines.length, 251); i++) {
+  const dropped: string[] = [];
+  for (let i = 1; i < Math.min(lines.length, MAX_CSV_ROWS + 1); i++) {
     const cols = parseCsvLine(lines[i]!);
     const firstName = cols[idx("first_name")] || cols[idx("firstname")] || "";
     const lastName = cols[idx("last_name")] || cols[idx("lastname")] || "Member";
     const mobile = cols[idx("mobile")] || "";
-    if (!firstName || !mobile) continue;
+    if (!firstName || !mobile) {
+      dropped.push(`Row ${i + 1} (${firstName || "no name"}): first_name and mobile are both required`);
+      continue;
+    }
     const rawGender = (cols[idx("gender")] || "bride").toLowerCase();
     const h = Number(cols[idx("height_cm")] || 0);
     const w = Number(cols[idx("weight_kg")] || 0);
@@ -91,10 +99,10 @@ function parseCsvRows(csvText: string): ImportRow[] {
       diet: cols[idx("diet")] || "pure_veg",
     });
   }
-  return out;
+  return { rows: out, dropped, truncated: lines.length - 1 > MAX_CSV_ROWS };
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
   // Creating accounts on behalf of families is an RM / Super Admin task (not for content moderators).
@@ -122,12 +130,23 @@ export async function POST(req: Request) {
     occupationTitle: str(r.occupationTitle) || undefined,
     diet: str(r.diet, 32) || "pure_veg",
   });
-  const rows: ImportRow[] = (
-    body.mode === "csv" ? parseCsvRows(body.csvText ?? "") : body.row && typeof body.row === "object" ? [coerceRow(body.row)] : []
-  ).filter((r) => r.firstName && r.mobile);
+  const parsed =
+    body.mode === "csv"
+      ? parseCsvRows(typeof body.csvText === "string" ? body.csvText.slice(0, 400_000) : "")
+      : { rows: body.row && typeof body.row === "object" ? [coerceRow(body.row)] : [], dropped: [] as string[], truncated: false };
+  const rows: ImportRow[] = [];
+  const preSkipped: string[] = [...parsed.dropped];
+  for (const r of parsed.rows) {
+    if (!r.firstName || !r.mobile) preSkipped.push(`${r.firstName || "Row"} (first name and mobile are both required)`);
+    else if (r.diet && !DIET_VALUES.has(r.diet)) preSkipped.push(`${r.firstName} (diet "${r.diet}" is not one of ${[...DIET_VALUES].join(", ")})`);
+    else rows.push(r);
+  }
 
   if (rows.length === 0) {
-    return NextResponse.json({ ok: false, error: "Provide valid biodata fields or a CSV with header + data rows." }, { status: 422 });
+    return NextResponse.json(
+      { ok: false, error: "No valid rows to import. Provide biodata fields, or a CSV with a header row and data rows.", skipped: preSkipped },
+      { status: 422 }
+    );
   }
 
   const db = getDb();
@@ -137,7 +156,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "NEXT_PUBLIC_SITE_URL is not configured; cannot create activation links." }, { status: 503 });
   }
   const createdLinks: { firstName: string; mobile: string; memberCode: string; activationUrl: string }[] = [];
-  const skipped: string[] = [];
+  const skipped: string[] = [...preSkipped];
 
   for (const r of rows) {
     const mobile = normalizeIndianMobile(r.mobile);
@@ -255,7 +274,9 @@ export async function POST(req: Request) {
 
   // The response carries one-time activation secrets: never cache it.
   return NextResponse.json(
-    { ok: true, importedCount: createdLinks.length, createdLinks, skipped },
+    { ok: true, importedCount: createdLinks.length, createdLinks, skipped, truncated: parsed.truncated, maxRows: MAX_CSV_ROWS },
     { headers: { "Cache-Control": "no-store" } }
   );
 }
+
+export const POST = safeRoute(handlePOST);

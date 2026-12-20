@@ -62,10 +62,17 @@ export function StudioModerationSafetyTab({
   }, [loadAll]);
 
   const handleMediaAction = async (mediaId: string, action: "approve_media" | "reject_media") => {
+    let reason: string | undefined;
+    if (action === "reject_media") {
+      // The member is shown this text, so ask for it (Cancel aborts, an empty answer uses the default message).
+      const answer = typeof window !== "undefined" ? window.prompt("Reason shown to the member (optional):", "") : "";
+      if (answer === null) return;
+      reason = answer.trim().slice(0, 300) || undefined;
+    }
     const res = await fetch("/api/studio/moderation", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action, mediaId }),
+      body: JSON.stringify({ action, mediaId, ...(reason ? { reason } : {}) }),
     });
     const j = (await res.json().catch(() => ({}))) as { error?: string };
     if (!res.ok) {
@@ -93,17 +100,19 @@ export function StudioModerationSafetyTab({
     onQueueChanged();
   };
 
-  const handleResolveReport = async (reportId: string) => {
+  const handleResolveReport = async (reportId: string, action: "resolve_report" | "dismiss_report" = "resolve_report") => {
     const res = await fetch("/api/studio/safety", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "resolve_report", reportId }),
+      body: JSON.stringify({ action, reportId }),
     });
     if (!res.ok) {
-      toast.error("Unable to mark report resolved.");
+      const j = (await res.json().catch(() => ({}))) as { error?: string };
+      toast.error(j.error ?? "Unable to update this report.");
+      await loadAll();
       return;
     }
-    toast.success("Safety report marked resolved.");
+    toast.success(action === "dismiss_report" ? "Report dismissed." : "Safety report marked resolved.");
     await loadAll();
     onQueueChanged();
   };
@@ -352,6 +361,15 @@ export function StudioModerationSafetyTab({
                         className="min-h-[38px] px-3.5 rounded-full bg-emerald-800 text-white font-semibold"
                       >
                         Mark Resolved
+                      </button>
+                    )}
+                    {r.status === "OPEN" && (
+                      <button
+                        type="button"
+                        onClick={() => void handleResolveReport(r.id, "dismiss_report")}
+                        className="min-h-[38px] px-3.5 rounded-full border border-maroon/25 bg-white text-maroon font-semibold"
+                      >
+                        Dismiss
                       </button>
                     )}
                     {r.reportedStatus !== "SUSPENDED" && (

@@ -4,8 +4,9 @@ import { profiles } from "@justshadi/db";
 import { getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { forbidDelegate, forbidStaff } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
+import { safeRoute } from "@/lib/api-safe";
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!hasDatabase()) {
     return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   }
@@ -30,3 +31,5 @@ export async function POST(req: Request) {
   await writeAuditLog(ctx.user.id, "MATCH_DNA_SAVED", "profiles", ctx.effectiveUserId);
   return NextResponse.json({ ok: true, matchDnaVector: clean });
 }
+
+export const POST = safeRoute(handlePOST);

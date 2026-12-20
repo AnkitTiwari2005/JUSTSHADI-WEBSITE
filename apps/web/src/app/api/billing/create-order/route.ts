@@ -5,8 +5,9 @@ import { checkRateLimit, getClientIp, getSessionContext, readJsonBody } from "@/
 import { getDb, hasDatabase } from "@/lib/db";
 import { forbidStaff } from "@/lib/guards";
 import { normalizeAndValidateGstin } from "@/lib/gst-invoice";
+import { safeRoute } from "@/lib/api-safe";
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Sign in to upgrade membership." }, { status: 401 });
@@ -121,3 +122,5 @@ export async function POST(req: Request) {
     customerGstin: gstCheck.value,
   });
 }
+
+export const POST = safeRoute(handlePOST);

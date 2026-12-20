@@ -4,6 +4,7 @@ import { cmsJobApplications, cmsJobs, crmLeads, users } from "@justshadi/db";
 import { getSessionContext, isBillingOrRmRole, isSuperAdmin, readJsonBody, writeAuditLogStrict } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { isUuid } from "@/lib/guards";
+import { safeRoute } from "@/lib/api-safe";
 
 function escapeLike(raw: string): string {
   return raw.replace(/[\\%_]/g, "\\$&");
@@ -12,7 +13,7 @@ function escapeLike(raw: string): string {
 const ALLOWED_LEAD_STATUS = new Set(["NEW", "CALLED", "SHORTLISTED", "CONVERTED", "CLOSED"]);
 const ALLOWED_APP_STATUS = new Set(["NEW", "REVIEWED", "ARCHIVED"]);
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, leads: [], applications: [], staffList: [] });
   const ctx = await getSessionContext(req);
   if (!ctx || !isBillingOrRmRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
@@ -71,7 +72,7 @@ export async function GET(req: Request) {
   });
 }
 
-export async function PATCH(req: Request) {
+async function handlePATCH(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Unavailable" }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx || !isBillingOrRmRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
@@ -94,14 +95,22 @@ export async function PATCH(req: Request) {
     if (!body.applicationId || !isUuid(body.applicationId)) {
       return NextResponse.json({ ok: false, error: "Valid applicationId required." }, { status: 400 });
     }
-    const nextAppStatus = body.status && ALLOWED_APP_STATUS.has(body.status) ? body.status : undefined;
-    await db
+    if (body.status !== undefined && !ALLOWED_APP_STATUS.has(body.status)) {
+      return NextResponse.json({ ok: false, error: "Unknown application status." }, { status: 422 });
+    }
+    const nextAppStatus = body.status;
+    if (nextAppStatus === undefined && typeof body.staffNotes !== "string") {
+      return NextResponse.json({ ok: false, error: "There was nothing to update." }, { status: 422 });
+    }
+    const [appRow] = await db
       .update(cmsJobApplications)
       .set({
         ...(nextAppStatus ? { status: nextAppStatus } : {}),
         ...(typeof body.staffNotes === "string" ? { staffNotes: body.staffNotes.trim().slice(0, 1000) } : {}),
       })
-      .where(eq(cmsJobApplications.id, body.applicationId));
+      .where(eq(cmsJobApplications.id, body.applicationId))
+      .returning({ id: cmsJobApplications.id });
+    if (!appRow) return NextResponse.json({ ok: false, error: "That application no longer exists. Refresh the list." }, { status: 404 });
     await writeAuditLogStrict(ctx.user.id, "CAREERS_APP_UPDATED", "cms_job_applications", body.applicationId, { status: nextAppStatus });
     return NextResponse.json({ ok: true });
   }
@@ -110,13 +119,19 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ ok: false, error: "Valid leadId required." }, { status: 400 });
   }
 
-  const nextStatus = body.status && ALLOWED_LEAD_STATUS.has(body.status) ? body.status : undefined;
+  if (body.status !== undefined && !ALLOWED_LEAD_STATUS.has(body.status)) {
+    return NextResponse.json({ ok: false, error: "Unknown lead status." }, { status: 422 });
+  }
+  const nextStatus = body.status;
   let cleanFollowUp: Date | null | undefined = undefined;
   if (body.followUpAt === null || body.followUpAt === "") {
     cleanFollowUp = null;
   } else if (typeof body.followUpAt === "string") {
     const dt = new Date(body.followUpAt);
-    if (!Number.isNaN(dt.getTime())) cleanFollowUp = dt;
+    if (Number.isNaN(dt.getTime())) {
+      return NextResponse.json({ ok: false, error: "The follow-up date is not valid." }, { status: 422 });
+    }
+    cleanFollowUp = dt;
   }
 
   let nextRmSet: { assignedRmId: string | null } | null = null;
@@ -134,7 +149,7 @@ export async function PATCH(req: Request) {
     nextRmSet = { assignedRmId: rmUser.id };
   }
 
-  await db
+  const [leadRow] = await db
     .update(crmLeads)
     .set({
       ...(nextStatus ? { status: nextStatus } : {}),
@@ -143,13 +158,15 @@ export async function PATCH(req: Request) {
       ...(cleanFollowUp !== undefined ? { followUpAt: cleanFollowUp } : {}),
       ...(nextRmSet ?? { assignedRmId: sql`coalesce(${crmLeads.assignedRmId}, ${ctx.user.id})` }),
     })
-    .where(eq(crmLeads.id, body.leadId));
+    .where(eq(crmLeads.id, body.leadId))
+    .returning({ id: crmLeads.id });
+  if (!leadRow) return NextResponse.json({ ok: false, error: "That lead no longer exists. Refresh the list." }, { status: 404 });
 
   await writeAuditLogStrict(ctx.user.id, "CRM_LEAD_UPDATED", "crm_leads", body.leadId, { status: nextStatus });
   return NextResponse.json({ ok: true });
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Unavailable" }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx || !isBillingOrRmRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
@@ -161,12 +178,12 @@ export async function POST(req: Request) {
   }
 
   const db = getDb();
-  await db.update(crmLeads).set({ status: body.status }).where(inArray(crmLeads.id, rawIds));
-  await writeAuditLogStrict(ctx.user.id, "CRM_LEADS_BULK_STATUS", "crm_leads", null, { count: rawIds.length, status: body.status });
-  return NextResponse.json({ ok: true, updatedCount: rawIds.length });
+  const updated = await db.update(crmLeads).set({ status: body.status }).where(inArray(crmLeads.id, rawIds)).returning({ id: crmLeads.id });
+  await writeAuditLogStrict(ctx.user.id, "CRM_LEADS_BULK_STATUS", "crm_leads", null, { count: updated.length, status: body.status });
+  return NextResponse.json({ ok: true, updatedCount: updated.length });
 }
 
-export async function DELETE(req: Request) {
+async function handleDELETE(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Unavailable" }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx || !isSuperAdmin(ctx.user.role)) {
@@ -177,7 +194,13 @@ export async function DELETE(req: Request) {
   if (!id || !isUuid(id)) return NextResponse.json({ ok: false, error: "Valid lead id required." }, { status: 400 });
 
   const db = getDb();
-  await db.delete(crmLeads).where(eq(crmLeads.id, id));
+  const removed = await db.delete(crmLeads).where(eq(crmLeads.id, id)).returning({ id: crmLeads.id });
+  if (!removed.length) return NextResponse.json({ ok: false, error: "That lead was already removed. Refresh the list." }, { status: 404 });
   await writeAuditLogStrict(ctx.user.id, "CRM_LEAD_DELETED", "crm_leads", id);
   return NextResponse.json({ ok: true });
 }
+
+export const GET = safeRoute(handleGET);
+export const PATCH = safeRoute(handlePATCH);
+export const POST = safeRoute(handlePOST);
+export const DELETE = safeRoute(handleDELETE);

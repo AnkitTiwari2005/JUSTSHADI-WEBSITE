@@ -59,7 +59,7 @@ export function StudioKundliTab({
       if (statusFilter !== "ALL") sp.set("status", statusFilter);
       if (q.trim()) sp.set("q", q.trim());
       const res = await fetch(`/api/studio/consultations?${sp.toString()}`, { cache: "no-store" });
-      const j = (await res.json()) as StudioConsultationsResponse;
+      const j = (await res.json().catch(() => ({}))) as StudioConsultationsResponse;
       if (res.ok && j.ok) setData(j);
     } catch {
       toast.error("Failed to load Pandit Ji desk data.");

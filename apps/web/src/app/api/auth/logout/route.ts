@@ -3,8 +3,9 @@ import { eq } from "drizzle-orm";
 import { sessions } from "@justshadi/db";
 import { getDb, hasDatabase } from "@/lib/db";
 import { clearSessionCookies, getSessionContext } from "@/lib/auth";
+import { safeRoute } from "@/lib/api-safe";
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   try {
     if (hasDatabase()) {
       const ctx = await getSessionContext(req);
@@ -20,3 +21,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true });
   }
 }
+
+export const POST = safeRoute(handlePOST);

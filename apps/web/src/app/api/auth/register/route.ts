@@ -24,6 +24,7 @@ import {
   wantsBodyToken,
   writeAuditLog,
 } from "@/lib/auth";
+import { safeRoute } from "@/lib/api-safe";
 
 /** Membership plans are a foreign-key target for every new subscription; make sure they exist (once per instance). */
 let referenceDataReady: Promise<void> | null = null;
@@ -35,7 +36,7 @@ function isUniqueViolation(err: unknown): boolean {
   return e?.code === "23505" || e?.cause?.code === "23505";
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   try {
     if (!hasDatabase()) {
       return NextResponse.json({ ok: false, error: "Database is not configured." }, { status: 503 });
@@ -187,3 +188,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Could not complete registration right now." }, { status: 500 });
   }
 }
+
+export const POST = safeRoute(handlePOST);

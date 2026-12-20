@@ -5,10 +5,11 @@ import { getSessionContext, isBillingOrRmRole, isStaffRole, writeAuditLog } from
 import { forbidDelegate } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 import { invalidateDirectoryCache } from "@/lib/profile-service";
+import { safeRoute } from "@/lib/api-safe";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function GET(req: Request, context: { params: Promise<{ id: string }> }) {
+async function handleGET(req: Request, context: { params: Promise<{ id: string }> }) {
   if (!hasDatabase()) {
     return NextResponse.json({ ok: false, error: "Unavailable" }, { status: 503 });
   }
@@ -143,7 +144,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
   });
 }
 
-export async function DELETE(req: Request, context: { params: Promise<{ id: string }> }) {
+async function handleDELETE(req: Request, context: { params: Promise<{ id: string }> }) {
   if (!hasDatabase()) {
     return NextResponse.json({ ok: false, error: "Unavailable" }, { status: 503 });
   }
@@ -175,3 +176,6 @@ export async function DELETE(req: Request, context: { params: Promise<{ id: stri
 
   return NextResponse.json({ ok: true, message: "Media removed permanently." });
 }
+
+export const GET = safeRoute(handleGET);
+export const DELETE = safeRoute(handleDELETE);

@@ -15,8 +15,9 @@ import {
 } from "@justshadi/db";
 import { getSessionContext, isStaffRole } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
+import { safeRoute } from "@/lib/api-safe";
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx || !isStaffRole(ctx.user.role)) {
@@ -132,9 +133,13 @@ export async function GET(req: Request) {
       newMembers7d: Number(newMembers7d?.value ?? 0),
     },
     series,
+    // Audit details (target ids, free-text metadata, e-mail addresses) are for Super Admins only.
     auditLogs: logsRaw.map((l) => ({
       ...l,
+      ...(ctx.user.role === "SUPER_ADMIN" ? {} : { metadata: null, targetId: null }),
       actorLabel: l.actorUserId ? (actorMap.get(l.actorUserId) ?? "Staff/Member") : "System",
     })),
   });
 }
+
+export const GET = safeRoute(handleGET);

@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { BRAND_INFO, CONCIERGE_SERVICES, MATRIMONY_DIRECTORIES, MEMBERSHIP_PLANS } from "@justshadi/shared";
 import { getSiteRuntimeData } from "@/lib/profile-service";
+import { safeRoute } from "@/lib/api-safe";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+async function handleGET() {
   const site = await getSiteRuntimeData().catch(() => null);
   const pricingMode = site?.pricingMode ?? "FREE_PROMO";
 
@@ -63,3 +64,5 @@ export async function GET() {
     },
   });
 }
+
+export const GET = safeRoute(handleGET);

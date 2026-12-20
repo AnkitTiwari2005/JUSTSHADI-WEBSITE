@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
-import { and, desc, eq, gt, ilike, inArray, or } from "drizzle-orm";
+import { and, count, desc, eq, gt, ilike, inArray, ne, or } from "drizzle-orm";
 import {
   gstInvoices,
   membershipPlans,
@@ -20,18 +20,19 @@ import {
   isSuperAdmin,
   normalizeIndianMobile,
   readJsonBody,
-  writeAuditLog,
+  writeAuditLogStrict,
 } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { nextInvoiceNumber } from "@/lib/billing";
 import { computeGstBreakdown, normalizeAndValidateGstin } from "@/lib/gst-invoice";
 import { invalidateDirectoryCache } from "@/lib/profile-service";
+import { safeRoute } from "@/lib/api-safe";
 
 function escapeLike(raw: string): string {
   return raw.replace(/[\\%_]/g, "\\$&");
 }
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, invoices: [], orders: [], plans: [] });
   const ctx = await getSessionContext(req);
   if (!ctx || !isBillingOrRmRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
@@ -106,10 +107,10 @@ export async function GET(req: Request) {
       .limit(50),
   ]);
 
-  const activePaidCount = await db
-    .select({ id: subscriptions.id })
+  const [activePaid] = await db
+    .select({ value: count() })
     .from(subscriptions)
-    .where(and(eq(subscriptions.status, "ACTIVE"), gt(subscriptions.endsAt, new Date())));
+    .where(and(eq(subscriptions.status, "ACTIVE"), gt(subscriptions.endsAt, new Date()), ne(subscriptions.planCode, "FREE")));
 
   return NextResponse.json({
     ok: true,
@@ -117,11 +118,11 @@ export async function GET(req: Request) {
     plans,
     invoices,
     orders,
-    activeSubscriptionsCount: activePaidCount.length,
+    activeSubscriptionsCount: Number(activePaid?.value ?? 0),
   });
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Unavailable" }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx || !isStaffRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
@@ -167,7 +168,7 @@ export async function POST(req: Request) {
       })
       .where(eq(platformSettings.id, 1));
     revalidateTag("site-runtime");
-    await writeAuditLog(ctx.user.id, "MASTER_PRICING_SWITCH", "platform_settings", "1", { pricingMode: mode });
+    await writeAuditLogStrict(ctx.user.id, "MASTER_PRICING_SWITCH", "platform_settings", "1", { pricingMode: mode });
     return NextResponse.json({ ok: true, pricingMode: mode });
   }
 
@@ -183,16 +184,28 @@ export async function POST(req: Request) {
       .update(platformSettings)
       .set({ defaultPhotoVisibility: vis, updatedAt: new Date() })
       .where(eq(platformSettings.id, 1));
+    let tightened = 0;
     if (body.applyToExistingPhotos === true) {
-      await db.update(profileMedia).set({ visibility: vis }).where(eq(profileMedia.mediaType, "PHOTO"));
+      // Retroactive changes may only make photos MORE private. A member who chose a stricter setting for their own photos
+      // must never have it loosened by a platform-wide default.
+      const stricterThan = vis === "ON_REQUEST" ? ["ALL_SIGNED_IN", "ACCEPTED_ONLY"] : vis === "ACCEPTED_ONLY" ? ["ALL_SIGNED_IN"] : [];
+      if (stricterThan.length) {
+        const changed = await db
+          .update(profileMedia)
+          .set({ visibility: vis })
+          .where(and(eq(profileMedia.mediaType, "PHOTO"), inArray(profileMedia.visibility, stricterThan as ("ALL_SIGNED_IN" | "ACCEPTED_ONLY")[])))
+          .returning({ id: profileMedia.id });
+        tightened = changed.length;
+      }
       invalidateDirectoryCache();
     }
     revalidateTag("site-runtime");
-    await writeAuditLog(ctx.user.id, "PHOTO_POLICY_UPDATED", "platform_settings", "1", {
+    await writeAuditLogStrict(ctx.user.id, "PHOTO_POLICY_UPDATED", "platform_settings", "1", {
       defaultPhotoVisibility: vis,
       applyToExistingPhotos: Boolean(body.applyToExistingPhotos),
+      photosTightened: tightened,
     });
-    return NextResponse.json({ ok: true, defaultPhotoVisibility: vis });
+    return NextResponse.json({ ok: true, defaultPhotoVisibility: vis, photosTightened: tightened });
   }
 
   if (body.action === "update_plan_price" && body.planCode) {
@@ -223,6 +236,15 @@ export async function POST(req: Request) {
       ? body.features.map((f) => String(f ?? "").trim().slice(0, 120)).filter(Boolean).slice(0, 12)
       : undefined;
 
+    if (
+      monthly === undefined && annual === undefined && dailyViewLimit === undefined && monthlyInterestLimit === undefined &&
+      monthlyBoosts === undefined && features === undefined
+    ) {
+      return NextResponse.json({ ok: false, error: "There was nothing to update." }, { status: 422 });
+    }
+    const planKey = String(body.planCode).toUpperCase();
+    const [planExists] = await db.select({ code: membershipPlans.code }).from(membershipPlans).where(eq(membershipPlans.code, planKey)).limit(1);
+    if (!planExists) return NextResponse.json({ ok: false, error: `Unknown plan code ${planKey}.` }, { status: 404 });
     await db
       .update(membershipPlans)
       .set({
@@ -235,7 +257,7 @@ export async function POST(req: Request) {
         updatedAt: new Date(),
       })
       .where(eq(membershipPlans.code, String(body.planCode).toUpperCase()));
-    await writeAuditLog(ctx.user.id, "PLAN_PRICE_UPDATED", "membership_plans", String(body.planCode).toUpperCase());
+    await writeAuditLogStrict(ctx.user.id, "PLAN_PRICE_UPDATED", "membership_plans", String(body.planCode).toUpperCase());
     return NextResponse.json({ ok: true });
   }
 
@@ -265,6 +287,12 @@ export async function POST(req: Request) {
     }
     if (target.id === ctx.user.id) {
       return NextResponse.json({ ok: false, error: "You cannot activate a plan on your own account." }, { status: 403 });
+    }
+    if (target.role !== "MEMBER") {
+      return NextResponse.json({ ok: false, error: "Plans can only be activated on member accounts." }, { status: 403 });
+    }
+    if (target.accountStatus === "SUSPENDED" || target.accountStatus === "DELETION_PENDING") {
+      return NextResponse.json({ ok: false, error: "This account is suspended or awaiting deletion. Restore it before activating a plan." }, { status: 409 });
     }
 
     const rawDays = Number(body.durationDays ?? 90);
@@ -327,7 +355,7 @@ export async function POST(req: Request) {
       return { sub: createdSub, inv: createdInv, invoiceNumber: number };
     });
 
-    await writeAuditLog(ctx.user.id, "OFFICE_MANUAL_PLAN_ACTIVATED", "subscriptions", sub?.id ?? null, {
+    await writeAuditLogStrict(ctx.user.id, "OFFICE_MANUAL_PLAN_ACTIVATED", "subscriptions", sub?.id ?? null, {
       targetUserId: target.id,
       planCode,
       totalInr,
@@ -341,3 +369,6 @@ export async function POST(req: Request) {
 
   return NextResponse.json({ ok: false, error: "Invalid studio billing request." }, { status: 400 });
 }
+
+export const GET = safeRoute(handleGET);
+export const POST = safeRoute(handlePOST);

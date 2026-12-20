@@ -4,12 +4,13 @@ import { profileMedia, profiles, subscriptions, users } from "@justshadi/db";
 import { computeAgeFromDob } from "@justshadi/shared";
 import { getSessionContext, isStaffRole } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
+import { safeRoute } from "@/lib/api-safe";
 
 function escapeLike(raw: string): string {
   return raw.replace(/[\\%_]/g, "\\$&");
 }
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, members: [], total: 0 }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx || !isStaffRole(ctx.user.role)) {
@@ -162,3 +163,5 @@ export async function GET(req: Request) {
     }),
   });
 }
+
+export const GET = safeRoute(handleGET);

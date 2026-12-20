@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { formatSessionDisplayName, getSessionContext } from "@/lib/auth";
+import { safeRoute } from "@/lib/api-safe";
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   const ctx = await getSessionContext(req);
   if (!ctx) {
     return NextResponse.json({ ok: true, signedIn: false, user: null });
@@ -20,3 +21,5 @@ export async function GET(req: Request) {
     },
   });
 }
+
+export const GET = safeRoute(handleGET);

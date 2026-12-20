@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { COMMUNITY_CANONICAL_MAP, LEGAL_MIN_AGE, METRO_CITY_GROUPS } from "@justshadi/shared";
 import { checkRateLimit, getClientIp, getSessionContext } from "@/lib/auth";
 import { compactHomeProfile, getDirectoryProfiles } from "@/lib/profile-service";
+import { safeRoute } from "@/lib/api-safe";
 
 function finiteInt(raw: string | null, fallback: number, min: number, max: number): number {
   if (!raw) return fallback;
@@ -14,7 +15,7 @@ const GUEST_PAGE_SIZE = 12;
 const MEMBER_DEFAULT_PAGE_SIZE = 24;
 const MAX_PAGE_SIZE = 48;
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   // Scraping guard: each call loads and scores the directory, so it must be cheap to refuse.
   if (!checkRateLimit(`profiles:${getClientIp(req)}`, 90, 60 * 1000)) {
     return NextResponse.json({ ok: false, error: "Too many requests. Please slow down." }, { status: 429, headers: { "Retry-After": "60" } });
@@ -157,3 +158,5 @@ export async function GET(req: Request) {
     { headers: { "Cache-Control": "private, no-store" } }
   );
 }
+
+export const GET = safeRoute(handleGET);

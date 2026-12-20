@@ -3,8 +3,9 @@ import { checkRateLimit, getClientIp, markPhoneVerified, readJsonBody, verifyOtp
 import { hasDatabase } from "@/lib/db";
 import { adminOtpTargetKey } from "@/lib/admin-identifier";
 import { finalizeAdminSession, findStaffUserByParsed, parseStaffIdentifier } from "@/lib/admin-auth";
+import { safeRoute } from "@/lib/api-safe";
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   try {
     if (!hasDatabase()) {
       return NextResponse.json({ ok: false, error: "Database is not configured." }, { status: 503 });
@@ -36,12 +37,9 @@ export async function POST(req: Request) {
     if (!user) {
       return NextResponse.json({ ok: false, error: "Invalid or expired Admin OTP code." }, { status: 401 });
     }
-    if (user.accountStatus === "SUSPENDED" || user.accountStatus === "DELETION_PENDING") {
-      return NextResponse.json({ ok: false, error: "This staff account is deactivated or suspended." }, { status: 403 });
-    }
-
+    // Same answer for "wrong code" and "account deactivated": an outsider must not be able to learn a staff account's status.
     const ok = await verifyOtpChallenge(adminOtpTargetKey(user.id), "admin_login", code);
-    if (!ok) {
+    if (!ok || user.accountStatus === "SUSPENDED" || user.accountStatus === "DELETION_PENDING") {
       return NextResponse.json({ ok: false, error: "Invalid or expired Admin OTP code." }, { status: 401 });
     }
 
@@ -55,3 +53,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Admin OTP verification failed." }, { status: 500 });
   }
 }
+
+export const POST = safeRoute(handlePOST);

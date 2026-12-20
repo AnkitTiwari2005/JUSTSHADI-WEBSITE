@@ -16,11 +16,12 @@ import { checkRateLimit, clearSessionCookies, getSessionContext, readJsonBody, w
 import { forbidStaff, jsonError, requireDelegatePermission } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 import { getMemberQuotaSummary, invalidateDirectoryCache } from "@/lib/profile-service";
+import { safeRoute } from "@/lib/api-safe";
 
 /** Maximum age of the current sign-in for irreversible actions such as account erasure. */
 const RECENT_LOGIN_MS = 30 * 60 * 1000;
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   if (!hasDatabase()) {
     return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   }
@@ -132,7 +133,7 @@ export async function GET(req: Request) {
   });
 }
 
-export async function PATCH(req: Request) {
+async function handlePATCH(req: Request) {
   if (!hasDatabase()) {
     return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   }
@@ -248,3 +249,6 @@ export async function PATCH(req: Request) {
   await writeAuditLog(ctx.user.id, "PROFILE_PRIVACY_UPDATED", "profiles", ctx.effectiveUserId);
   return NextResponse.json({ ok: true, message: "Privacy & profile settings saved." });
 }
+
+export const GET = safeRoute(handleGET);
+export const PATCH = safeRoute(handlePATCH);

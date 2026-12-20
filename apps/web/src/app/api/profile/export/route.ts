@@ -3,9 +3,10 @@ import { buildMemberDataExport } from "@justshadi/db";
 import { checkRateLimit, getSessionContext, writeAuditLog } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { forbidDelegate, forbidStaff, jsonError } from "@/lib/guards";
+import { safeRoute } from "@/lib/api-safe";
 
 /** DPDP s.11 – right of access. The member downloads everything we hold about them as a JSON file. */
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   if (!hasDatabase()) return jsonError(503, "Database unavailable.");
   const ctx = await getSessionContext(req);
   if (!ctx) return jsonError(401, "Unauthorized");
@@ -31,3 +32,5 @@ export async function GET(req: Request) {
     },
   });
 }
+
+export const GET = safeRoute(handleGET);

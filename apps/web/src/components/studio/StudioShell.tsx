@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
+  ScrollText,
   Briefcase,
   Command,
   Compass,
@@ -47,6 +48,7 @@ const TAB_ICONS: Record<StudioTabId, React.ComponentType<{ className?: string }>
   leads: Briefcase,
   billing: CreditCard,
   cms: Activity,
+  audit: ScrollText,
 };
 
 export function StudioShell({

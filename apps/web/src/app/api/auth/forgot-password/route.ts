@@ -16,10 +16,11 @@ import {
   verifyOtpChallenge,
   writeAuditLog,
 } from "@/lib/auth";
+import { safeRoute } from "@/lib/api-safe";
 
 const UNIFORM_REQUEST_MESSAGE = "If an account is registered with this mobile number, a 6-digit password reset OTP has been sent.";
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   try {
     if (!hasDatabase()) {
       return NextResponse.json({ ok: false, error: "Database is not configured." }, { status: 503 });
@@ -124,3 +125,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Password recovery error." }, { status: 500 });
   }
 }
+
+export const POST = safeRoute(handlePOST);

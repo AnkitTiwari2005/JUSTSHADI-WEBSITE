@@ -8,7 +8,8 @@ export type StudioTabId =
   | "consultations"
   | "leads"
   | "billing"
-  | "cms";
+  | "cms"
+  | "audit";
 
 export interface StaffUserSession {
   id: string;
@@ -492,6 +493,10 @@ export const STUDIO_NAV_GROUPS: {
       { id: "billing", label: "Plans, GST & Policy", shortDesc: "Master switches, limits & invoices", minRole: "RM" },
       { id: "cms", label: "Editorial CMS & Team", shortDesc: "Stories, SEO, Analytics & RBAC", minRole: "MODERATOR" },
     ],
+  },
+  {
+    heading: "Governance",
+    items: [{ id: "audit", label: "Audit Trail", shortDesc: "Every staff action, searchable", minRole: "SUPER_ADMIN" }],
   },
 ];
 

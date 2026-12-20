@@ -79,7 +79,7 @@ export function StudioCmsTeamTab({
         fetch("/api/studio/cms", { cache: "no-store" }),
         isSuperAdmin ? fetch("/api/studio/team", { cache: "no-store" }) : Promise.resolve(null),
       ]);
-      const j = (await res.json()) as StudioCmsResponse;
+      const j = (await res.json().catch(() => ({}))) as StudioCmsResponse;
       if (res.ok && j.ok) {
         setCms(j);
         setSiteForm({
@@ -93,7 +93,7 @@ export function StudioCmsTeamTab({
         });
       }
       if (tRes) {
-        const tJson = (await tRes.json()) as { ok?: boolean; staff?: StudioTeamMember[] };
+        const tJson = (await tRes.json().catch(() => ({}))) as { ok?: boolean; staff?: StudioTeamMember[] };
         if (tRes.ok && tJson.ok) setTeam(tJson.staff ?? []);
       }
     } catch {
@@ -879,7 +879,7 @@ export function StudioCmsTeamTab({
                 <button
                   type="button"
                   onClick={() => {
-                    void navigator.clipboard.writeText(inviteLink);
+                    void navigator.clipboard.writeText(inviteLink).catch(() => {});
                     toast.info("Staff invite link copied.");
                   }}
                   className="inline-flex items-center gap-1 px-3 py-1 rounded bg-emerald-800 text-white font-semibold"

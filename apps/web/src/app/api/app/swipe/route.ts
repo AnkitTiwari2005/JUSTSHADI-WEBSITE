@@ -6,10 +6,11 @@ import { isUniqueViolation, requirePhoneVerified, discoverableOnly, forbidStaff 
 import { createInterestAtomic } from "@/lib/interest-send";
 import { getDb, hasDatabase } from "@/lib/db";
 import { getDirectoryProfiles, getMemberQuotaSummary } from "@/lib/profile-service";
+import { safeRoute } from "@/lib/api-safe";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   const ctx = await getSessionContext(req);
   // The swipe deck is a members-only feature. It used to hand the full, unpaginated directory (with `raw` + prompts) to anyone (C-2).
   if (!ctx) return NextResponse.json({ ok: false, error: "Sign in to use the swipe deck." }, { status: 401 });
@@ -22,7 +23,7 @@ export async function GET(req: Request) {
   return NextResponse.json({ ok: true, profiles: items.slice(0, 60) });
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!hasDatabase()) {
     return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   }
@@ -136,3 +137,6 @@ export async function POST(req: Request) {
   await writeAuditLog(ctx.user.id, `SWIPE_${body.action}`, "swipes", body.targetId);
   return NextResponse.json({ ok: true, action: body.action, interestSent, quotaBlocked });
 }
+
+export const GET = safeRoute(handleGET);
+export const POST = safeRoute(handlePOST);

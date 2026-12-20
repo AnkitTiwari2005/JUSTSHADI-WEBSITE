@@ -4,8 +4,9 @@ import { gstInvoices, membershipPlans, platformSettings, subscriptions } from "@
 import { MEMBERSHIP_PLANS } from "@justshadi/shared";
 import { getSessionContext } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
+import { safeRoute } from "@/lib/api-safe";
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   if (!hasDatabase()) {
     return NextResponse.json({
       ok: true,
@@ -47,3 +48,5 @@ export async function GET(req: Request) {
     invoices,
   });
 }
+
+export const GET = safeRoute(handleGET);

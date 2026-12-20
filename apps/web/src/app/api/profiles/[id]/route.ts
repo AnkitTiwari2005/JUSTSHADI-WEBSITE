@@ -5,8 +5,9 @@ import { getSessionContext } from "@/lib/auth";
 import { forbidStaff, isUuid } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 import { getMemberQuotaSummary, getSingleProfileById } from "@/lib/profile-service";
+import { safeRoute } from "@/lib/api-safe";
 
-export async function GET(req: Request, context: { params: Promise<{ id: string }> }) {
+async function handleGET(req: Request, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
   const ctx = await getSessionContext(req);
   // Full profiles are members-only (C-2). Guests only ever see the teaser cards from the list endpoint.
@@ -103,3 +104,5 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
     photoRequestState: pReq?.status ?? null,
   });
 }
+
+export const GET = safeRoute(handleGET);

@@ -4,10 +4,11 @@ import { profiles, shortlists, userBlocks, users } from "@justshadi/db";
 import { checkRateLimit, getSessionContext, readJsonBody } from "@/lib/auth";
 import { discoverableOnly, forbidStaff } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
+import { safeRoute } from "@/lib/api-safe";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!hasDatabase()) {
     return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   }
@@ -59,3 +60,5 @@ export async function POST(req: Request) {
   await db.insert(shortlists).values({ userId: ctx.effectiveUserId, targetId: body.targetId }).onConflictDoNothing();
   return NextResponse.json({ ok: true, shortlisted: true });
 }
+
+export const POST = safeRoute(handlePOST);

@@ -20,10 +20,11 @@ import {
   wantsBodyToken,
   writeAuditLog,
 } from "@/lib/auth";
+import { safeRoute } from "@/lib/api-safe";
 
 const VerifyPurposeSchema = z.enum(["register", "login", "verify"]);
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   try {
     if (!hasDatabase()) {
       return NextResponse.json({ ok: false, error: "Database is not configured." }, { status: 503 });
@@ -125,3 +126,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "OTP verification failed." }, { status: 500 });
   }
 }
+
+export const POST = safeRoute(handlePOST);

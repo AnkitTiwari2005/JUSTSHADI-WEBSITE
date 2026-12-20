@@ -13,10 +13,11 @@ import {
 } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { isUuid } from "@/lib/guards";
+import { safeRoute } from "@/lib/api-safe";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, staff: [] }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx || !isSuperAdmin(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
@@ -54,7 +55,7 @@ export async function GET(req: Request) {
   });
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Unavailable" }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx || !isSuperAdmin(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
@@ -94,7 +95,7 @@ export async function POST(req: Request) {
   const rawToken = generateRandomHex(24);
   const tokenHash = sha256Hex(rawToken);
   const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
-  const memberCode = `JS-STF-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
+  const memberCode = `JS-STF-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
 
   const [created] = await db
     .insert(users)
@@ -122,7 +123,7 @@ export async function POST(req: Request) {
   );
 }
 
-export async function PATCH(req: Request) {
+async function handlePATCH(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Unavailable" }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx || !isSuperAdmin(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
@@ -132,6 +133,7 @@ export async function PATCH(req: Request) {
     assignedRole?: "RM" | "MODERATOR";
     accountStatus?: "ACTIVE" | "SUSPENDED";
     revokeSessions?: boolean;
+    reissueActivation?: boolean;
   }>(req, 8 * 1024);
   if (!body?.staffUserId || !isUuid(body.staffUserId)) {
     return NextResponse.json({ ok: false, error: "Valid staffUserId required." }, { status: 400 });
@@ -149,6 +151,23 @@ export async function PATCH(req: Request) {
   const nextStaffRole = body.assignedRole === "RM" || body.assignedRole === "MODERATOR" ? body.assignedRole : undefined;
   const nextStatus = body.accountStatus === "ACTIVE" || body.accountStatus === "SUSPENDED" ? body.accountStatus : undefined;
 
+  if (!nextStaffRole && !nextStatus && !body.revokeSessions && !body.reissueActivation) {
+    return NextResponse.json({ ok: false, error: "Choose a role, a status or an action to apply." }, { status: 422 });
+  }
+
+  // A fresh single-use link lets a staff member who lost their invite set (or reset) their own password.
+  let activationUrl: string | undefined;
+  if (body.reissueActivation) {
+    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? (process.env.NODE_ENV === "production" ? "" : "http://localhost:3000");
+    if (!baseUrl) return NextResponse.json({ ok: false, error: "NEXT_PUBLIC_SITE_URL is not configured." }, { status: 503 });
+    const rawToken = generateRandomHex(24);
+    await db
+      .update(users)
+      .set({ activationTokenHash: sha256Hex(rawToken), activationExpiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000), updatedAt: new Date() })
+      .where(eq(users.id, target.id));
+    activationUrl = `${baseUrl}/activate/${rawToken}`;
+  }
+
   if (nextStaffRole || nextStatus) {
     await db
       .update(users)
@@ -160,15 +179,21 @@ export async function PATCH(req: Request) {
       .where(eq(users.id, target.id));
   }
 
-  if (body.revokeSessions || nextStatus === "SUSPENDED") {
+  // A changed role must not keep working on the old session, and a suspended person must be signed out at once.
+  if (body.revokeSessions || nextStatus === "SUSPENDED" || (nextStaffRole && nextStaffRole !== target.role)) {
     await revokeAllUserSessions(target.id);
   }
 
   await writeAuditLogStrict(ctx.user.id, "STUDIO_STAFF_UPDATED", "users", target.id, {
     assignedRole: nextStaffRole,
     accountStatus: nextStatus,
-    revokedSessions: Boolean(body.revokeSessions || nextStatus === "SUSPENDED"),
+    revokedSessions: Boolean(body.revokeSessions || nextStatus === "SUSPENDED" || (nextStaffRole && nextStaffRole !== target.role)),
+    reissuedActivation: Boolean(activationUrl),
   });
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, ...(activationUrl ? { activationUrl } : {}) }, { headers: NO_STORE });
 }
+
+export const GET = safeRoute(handleGET);
+export const POST = safeRoute(handlePOST);
+export const PATCH = safeRoute(handlePATCH);

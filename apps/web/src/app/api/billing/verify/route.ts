@@ -6,6 +6,7 @@ import { getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { forbidStaff } from "@/lib/guards";
 import { fulfillMembershipOrder } from "@/lib/billing";
+import { safeRoute } from "@/lib/api-safe";
 
 /** Sandbox settlement is a development/preview aid: never in production, and never next to live keys. */
 function sandboxSettlementAllowed(): boolean {
@@ -13,7 +14,7 @@ function sandboxSettlementAllowed(): boolean {
   return process.env.NODE_ENV !== "production" || process.env.ALLOW_SANDBOX_PAYMENTS === "true";
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   try {
     if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
     const ctx = await getSessionContext(req);
@@ -90,3 +91,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "We could not finalise your payment right now. Please retry — you will not be charged twice." }, { status: 500 });
   }
 }
+
+export const POST = safeRoute(handlePOST);

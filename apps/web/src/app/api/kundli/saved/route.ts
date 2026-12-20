@@ -6,10 +6,11 @@ import { isValidIsoDate } from "@justshadi/shared/utils";
 import { getSessionContext, readJsonBody } from "@/lib/auth";
 import { forbidDelegate, forbidStaff } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
+import { safeRoute } from "@/lib/api-safe";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, items: [] });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
@@ -27,7 +28,7 @@ export async function GET(req: Request) {
   return NextResponse.json({ ok: true, items });
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Sign in to save horoscopes to your account." }, { status: 401 });
@@ -112,7 +113,7 @@ export async function POST(req: Request) {
   }
 }
 
-export async function DELETE(req: Request) {
+async function handleDELETE(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
@@ -129,3 +130,7 @@ export async function DELETE(req: Request) {
   await db.delete(savedKundlis).where(and(eq(savedKundlis.id, id), eq(savedKundlis.userId, ctx.effectiveUserId)));
   return NextResponse.json({ ok: true });
 }
+
+export const GET = safeRoute(handleGET);
+export const POST = safeRoute(handlePOST);
+export const DELETE = safeRoute(handleDELETE);

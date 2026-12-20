@@ -5,6 +5,7 @@ import { razorpayOrders, subscriptions, timingSafeHexEqual, webhookEvents } from
 import { writeAuditLog } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { fulfillMembershipOrder, settleConsultationToken } from "@/lib/billing";
+import { safeRoute } from "@/lib/api-safe";
 
 interface PaymentEntity {
   id?: string;
@@ -22,7 +23,7 @@ interface RazorpayEvent {
   };
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false }, { status: 503 });
 
   const rawBody = await req.text();
@@ -105,3 +106,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Processing failed." }, { status: 500 });
   }
 }
+
+export const POST = safeRoute(handlePOST);

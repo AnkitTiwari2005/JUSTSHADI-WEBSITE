@@ -47,7 +47,7 @@ export function StudioLeadsTab({
       if (q.trim()) sp.set("q", q.trim());
       if (sourceFilter !== "ALL") sp.set("source", sourceFilter);
       const res = await fetch(`/api/studio/leads?${sp.toString()}`, { cache: "no-store" });
-      const j = (await res.json()) as StudioLeadsResponse;
+      const j = (await res.json().catch(() => ({}))) as StudioLeadsResponse;
       if (res.ok && j.ok) setData(j);
     } catch {
       toast.error("Failed to fetch CRM leads & careers inbox.");

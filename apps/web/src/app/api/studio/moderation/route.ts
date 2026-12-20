@@ -1,14 +1,16 @@
 import { NextResponse } from "next/server";
-import { desc, eq } from "drizzle-orm";
+import { and, count, desc, eq, ne, sql } from "drizzle-orm";
 import { notifications, profileMedia, profiles, users } from "@justshadi/db";
 import { COMMUNITY_CANONICAL_MAP } from "@justshadi/shared";
 import { getSessionContext, isBillingOrRmRole, isStaffRole, readJsonBody, writeAuditLogStrict } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
+import { pageWindow } from "@/lib/studio-server";
 import { invalidateDirectoryCache } from "@/lib/profile-service";
+import { safeRoute } from "@/lib/api-safe";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, profiles: [], pendingMedia: [] });
   const ctx = await getSessionContext(req);
   if (!ctx || !isStaffRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
@@ -34,20 +36,45 @@ export async function GET(req: Request) {
     .orderBy(desc(profiles.createdAt))
     .limit(50);
 
-  const mediaRows = await db
-    .select({
-      id: profileMedia.id,
-      userId: profileMedia.userId,
-      mediaType: profileMedia.mediaType,
-      approvalStatus: profileMedia.approvalStatus,
-      createdAt: profileMedia.createdAt,
-      firstName: profiles.firstName,
-      lastName: profiles.lastName,
-    })
-    .from(profileMedia)
-    .innerJoin(profiles, eq(profileMedia.userId, profiles.userId))
-    .orderBy(desc(profileMedia.createdAt))
-    .limit(30);
+  // Identity documents are reviewed by RMs / Super Admins only, so moderators never even see them listed.
+  const canSeeIds = isBillingOrRmRole(ctx.user.role);
+  const sp = new URL(req.url).searchParams;
+  const statusParam = (sp.get("status") ?? "").toUpperCase();
+  const typeParam = (sp.get("type") ?? "").toUpperCase();
+  const { page, pageSize, offset } = pageWindow(sp, 60, 100);
+  const visible = canSeeIds ? undefined : ne(profileMedia.mediaType, "GOVT_ID");
+  const conds = [
+    visible,
+    statusParam === "PENDING" || statusParam === "APPROVED" || statusParam === "REJECTED" ? eq(profileMedia.approvalStatus, statusParam) : undefined,
+    typeParam === "PHOTO" || typeParam === "VIDEO_60S" || typeParam === "GOVT_ID" ? eq(profileMedia.mediaType, typeParam) : undefined,
+  ].filter((c): c is NonNullable<typeof c> => Boolean(c));
+  const where = conds.length ? and(...conds) : undefined;
+
+  const [mediaRows, [mediaTotal], countRows] = await Promise.all([
+    db
+      .select({
+        id: profileMedia.id,
+        userId: profileMedia.userId,
+        mediaType: profileMedia.mediaType,
+        approvalStatus: profileMedia.approvalStatus,
+        createdAt: profileMedia.createdAt,
+        firstName: profiles.firstName,
+        lastName: profiles.lastName,
+      })
+      .from(profileMedia)
+      .innerJoin(profiles, eq(profileMedia.userId, profiles.userId))
+      .where(where)
+      // Pending items always come first, so an old unreviewed upload can never be pushed out of view by newer, already-reviewed ones.
+      .orderBy(sql`(${profileMedia.approvalStatus} = 'PENDING') DESC`, desc(profileMedia.createdAt))
+      .limit(pageSize)
+      .offset(offset),
+    db.select({ value: count() }).from(profileMedia).where(where),
+    db
+      .select({ status: profileMedia.approvalStatus, n: count() })
+      .from(profileMedia)
+      .where(visible)
+      .groupBy(profileMedia.approvalStatus),
+  ]);
 
   return NextResponse.json({
     ok: true,
@@ -56,10 +83,14 @@ export async function GET(req: Request) {
       ...m,
       previewUrl: `/api/media/${m.id}`,
     })),
+    total: Number(mediaTotal?.value ?? 0),
+    page,
+    pageSize,
+    counts: Object.fromEntries(countRows.map((c) => [c.status, Number(c.n)])),
   });
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Unavailable" }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx || !isStaffRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
@@ -68,6 +99,7 @@ export async function POST(req: Request) {
     action?: "approve_blue_shield" | "approve_media" | "reject_media" | "edit_profile";
     userId?: string;
     mediaId?: string;
+    reason?: string;
     communitySlug?: string;
     citySlug?: string;
     ownGotra?: string;
@@ -118,6 +150,18 @@ export async function POST(req: Request) {
       .returning();
     if (!m) return NextResponse.json({ ok: false, error: "Media item not found." }, { status: 404 });
 
+    if (status === "REJECTED") {
+      const why = typeof body.reason === "string" ? body.reason.trim().slice(0, 200) : "";
+      await db.insert(notifications).values({
+        userId: m.userId,
+        kind: "MEDIA_REJECTED",
+        title: m.mediaType === "GOVT_ID" ? "Your ID document could not be accepted" : "A photo you uploaded was not approved",
+        body: why
+          ? `Reason: ${why}. Please upload a clearer item from your profile.`
+          : "It did not meet our guidelines. Please upload a clear, recent item from your profile.",
+        href: "/app",
+      });
+    }
     if (m.mediaType === "GOVT_ID" && status === "APPROVED") {
       await db
         .update(profiles)
@@ -132,7 +176,7 @@ export async function POST(req: Request) {
       });
     }
     invalidateDirectoryCache();
-    await writeAuditLogStrict(ctx.user.id, `MEDIA_${status}`, "profile_media", body.mediaId);
+    await writeAuditLogStrict(ctx.user.id, `MEDIA_${status}`, "profile_media", body.mediaId, { mediaType: m.mediaType });
     return NextResponse.json({ ok: true });
   }
 
@@ -179,3 +223,6 @@ export async function POST(req: Request) {
 
   return NextResponse.json({ ok: false, error: "Invalid moderation action." }, { status: 400 });
 }
+
+export const GET = safeRoute(handleGET);
+export const POST = safeRoute(handlePOST);

@@ -75,7 +75,7 @@ export function MemberInspectorDrawer({
     setActivationUrl(null);
     try {
       const res = await fetch(`/api/studio/members/${id}`, { cache: "no-store" });
-      const data = (await res.json()) as StudioMemberDetailResponse;
+      const data = (await res.json().catch(() => ({}))) as StudioMemberDetailResponse;
       if (!res.ok || !data.ok) {
         toast.error(data.error ?? "Unable to load member dossier.");
         return;
@@ -153,7 +153,7 @@ export function MemberInspectorDrawer({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const j = (await res.json()) as { ok?: boolean; error?: string };
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok) {
         toast.error(j.error ?? "Failed to update profile.");
         return;
@@ -176,7 +176,7 @@ export function MemberInspectorDrawer({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ accountStatus: nextStatus }),
       });
-      const j = (await res.json()) as { ok?: boolean; error?: string };
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok) {
         toast.error(j.error ?? "Status update denied.");
         return;
@@ -190,6 +190,27 @@ export function MemberInspectorDrawer({
     }
   };
 
+  const runMemberAction = async (action: "force_logout" | "unlock" | "cancel_deletion", okMessage: string) => {
+    if (!memberId) return;
+    try {
+      const res = await fetch(`/api/studio/members/${memberId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!res.ok || j.ok === false) {
+        toast.error(j.error ?? "That action could not be completed.");
+        return;
+      }
+      toast.success(okMessage);
+      await loadMember(memberId);
+      onMemberChanged();
+    } catch {
+      toast.error("Network error. Please try again.");
+    }
+  };
+
   const reissueActivationLink = async () => {
     if (!memberId) return;
     try {
@@ -198,7 +219,7 @@ export function MemberInspectorDrawer({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "reissue_activation" }),
       });
-      const j = (await res.json()) as { ok?: boolean; activationUrl?: string; error?: string };
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; activationUrl?: string; error?: string };
       if (!res.ok || !j.activationUrl) {
         toast.error(j.error ?? "Could not issue activation link.");
         return;
@@ -219,7 +240,7 @@ export function MemberInspectorDrawer({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "add_note", category: noteCategory, note: noteText.trim() }),
       });
-      const j = (await res.json()) as { ok?: boolean; error?: string };
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok) {
         toast.error(j.error ?? "Unable to save note.");
         return;
@@ -241,7 +262,7 @@ export function MemberInspectorDrawer({
       fd.append("visibility", "ALL_SIGNED_IN");
       fd.append("setPrimary", "true");
       const res = await fetch(`/api/studio/members/${memberId}`, { method: "POST", body: fd });
-      const j = (await res.json()) as { ok?: boolean; error?: string };
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok) {
         toast.error(j.error ?? "Photo upload failed.");
         return;
@@ -488,7 +509,8 @@ export function MemberInspectorDrawer({
                         className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm"
                       >
                         <option value="pure_veg">Pure Veg</option>
-                        <option value="jain_veg">Jain Veg</option>
+                        <option value="no_onion_garlic">No Onion / No Garlic</option>
+                        <option value="jain">Jain</option>
                         <option value="eggetarian">Eggetarian</option>
                         <option value="non_veg">Non-Veg</option>
                       </select>
@@ -501,7 +523,7 @@ export function MemberInspectorDrawer({
                         className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm"
                       >
                         <option value="non_manglik">Non-Manglik</option>
-                        <option value="anshik">Anshik Manglik</option>
+                        <option value="anshik_manglik">Anshik Manglik</option>
                         <option value="manglik">Manglik</option>
                         <option value="dont_know">To Verify</option>
                       </select>
@@ -694,7 +716,7 @@ export function MemberInspectorDrawer({
                     </div>
 
                     <div className="flex flex-wrap gap-2 pt-2">
-                      {detail.user.accountStatus !== "ACTIVE" && detail.user.accountStatus !== "DELETION_PENDING" && (
+                      {canManageSensitive && detail.user.accountStatus !== "ACTIVE" && detail.user.accountStatus !== "DELETION_PENDING" && (
                         <button
                           type="button"
                           onClick={() => setConfirmStatus("ACTIVE")}
@@ -719,6 +741,33 @@ export function MemberInspectorDrawer({
                           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-red-800 text-white font-semibold"
                         >
                           <ShieldOff className="w-3.5 h-3.5" /> Suspend & Revoke Sessions
+                        </button>
+                      )}
+                      {canManageSensitive && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => void runMemberAction("force_logout", "Signed out of every device.")}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-maroon/25 bg-ivory text-maroon-deep font-semibold"
+                          >
+                            Sign Out Everywhere
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void runMemberAction("unlock", "Login lock cleared.")}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-maroon/25 bg-ivory text-maroon-deep font-semibold"
+                          >
+                            Clear Login Lock
+                          </button>
+                        </>
+                      )}
+                      {staffRole === "SUPER_ADMIN" && detail.user.accountStatus === "DELETION_PENDING" && (
+                        <button
+                          type="button"
+                          onClick={() => void runMemberAction("cancel_deletion", "Deletion request cancelled. The profile is paused.")}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-emerald-800 text-white font-semibold"
+                        >
+                          Cancel Deletion Request
                         </button>
                       )}
                     </div>
@@ -749,7 +798,7 @@ export function MemberInspectorDrawer({
                           <button
                             type="button"
                             onClick={() => {
-                              void navigator.clipboard.writeText(activationUrl);
+                              void navigator.clipboard.writeText(activationUrl).catch(() => {});
                               toast.info("Activation link copied.");
                             }}
                             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-800 text-white font-semibold"
