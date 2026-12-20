@@ -20,8 +20,9 @@ function isAnalyticsAllowed(raw: string | null): boolean {
   return false;
 }
 
-export function AnalyticsLoader() {
-  const gaId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim() || "";
+export function AnalyticsLoader({ gaIdOverride }: { gaIdOverride?: string | null }) {
+  const candidate = (gaIdOverride ?? process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ?? "").trim();
+  const gaId = /^G-[A-Z0-9]{6,16}$/i.test(candidate) ? candidate : "";
   const [enabled, setEnabled] = useState(false);
 
   useEffect(() => {

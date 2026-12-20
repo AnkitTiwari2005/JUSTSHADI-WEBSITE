@@ -179,7 +179,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </ToastProvider>
           </LanguageProvider>
         </MotionRoot>
-        <AnalyticsLoader />
+        <AnalyticsLoader gaIdOverride={site.deskConfig?.ga4MeasurementId} />
       </body>
     </html>
   );

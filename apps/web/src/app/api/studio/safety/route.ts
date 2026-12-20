@@ -1,11 +1,11 @@
-import { invalidateDirectoryCache } from "@/lib/profile-service";
 import { NextResponse } from "next/server";
-import { desc, eq } from "drizzle-orm";
-import { mediaBlobs, profileMedia, profiles, safetyReports, sessions, users } from "@justshadi/db";
+import { desc, eq, inArray } from "drizzle-orm";
+import { eraseMemberAccount, profiles, safetyReports, sessions, users } from "@justshadi/db";
 import { canActOnRole, getSessionContext, isStaffRole, isSuperAdmin, readJsonBody, writeAuditLogStrict } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
+import { isUuid } from "@/lib/guards";
+import { invalidateDirectoryCache } from "@/lib/profile-service";
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const json = (body: Record<string, unknown>, status = 200) => NextResponse.json(body, { status });
 
 export async function GET(req: Request) {
@@ -14,13 +14,55 @@ export async function GET(req: Request) {
   if (!ctx || !isStaffRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
 
   const db = getDb();
-  const reports = await db.select().from(safetyReports).orderBy(desc(safetyReports.createdAt)).limit(50);
-  const deletionRequests = await db
-    .select({ id: users.id, memberCode: users.memberCode, updatedAt: users.updatedAt })
-    .from(users)
-    .where(eq(users.accountStatus, "DELETION_PENDING"));
+  const [reportsRaw, deletionRequests] = await Promise.all([
+    db.select().from(safetyReports).orderBy(desc(safetyReports.createdAt)).limit(80),
+    db
+      .select({ id: users.id, memberCode: users.memberCode, updatedAt: users.updatedAt })
+      .from(users)
+      .where(eq(users.accountStatus, "DELETION_PENDING")),
+  ]);
 
-  return NextResponse.json({ ok: true, reports, deletionRequests });
+  const userIds = [
+    ...new Set(
+      reportsRaw.flatMap((r) => [r.reporterId, r.reportedUserId]).filter((v): v is string => Boolean(v))
+    ),
+  ];
+  const userMap = new Map<string, { memberCode: string; name: string; status: string }>();
+  if (userIds.length > 0) {
+    const rows = await db
+      .select({
+        id: users.id,
+        memberCode: users.memberCode,
+        accountStatus: users.accountStatus,
+        firstName: profiles.firstName,
+        lastName: profiles.lastName,
+      })
+      .from(users)
+      .leftJoin(profiles, eq(profiles.userId, users.id))
+      .where(inArray(users.id, userIds));
+    for (const u of rows) {
+      userMap.set(u.id, {
+        memberCode: u.memberCode,
+        name: u.firstName ? `${u.firstName} ${u.lastName ?? ""}`.trim() : u.memberCode,
+        status: u.accountStatus,
+      });
+    }
+  }
+
+  return NextResponse.json({
+    ok: true,
+    reports: reportsRaw.map((r) => {
+      const rep = r.reporterId ? userMap.get(r.reporterId) : null;
+      const target = userMap.get(r.reportedUserId);
+      return {
+        ...r,
+        reporterLabel: rep ? `${rep.name} (${rep.memberCode})` : "Anonymous / Erased",
+        reportedLabel: target ? `${target.name} (${target.memberCode})` : r.reportedUserId,
+        reportedStatus: target?.status ?? "UNKNOWN",
+      };
+    }),
+    deletionRequests,
+  });
 }
 
 export async function POST(req: Request) {
@@ -36,7 +78,7 @@ export async function POST(req: Request) {
   if (!body) return NextResponse.json({ ok: false, error: "Invalid request payload." }, { status: 400 });
   const db = getDb();
 
-  if (body.action === "resolve_report" && body.reportId && UUID_RE.test(body.reportId)) {
+  if (body.action === "resolve_report" && body.reportId && isUuid(body.reportId)) {
     await db
       .update(safetyReports)
       .set({ status: "RESOLVED", resolvedById: ctx.user.id, resolvedAt: new Date() })
@@ -45,20 +87,18 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true });
   }
 
-  if (body.action === "suspend_user" && body.targetUserId && UUID_RE.test(body.targetUserId)) {
+  if (body.action === "suspend_user" && body.targetUserId && isUuid(body.targetUserId)) {
     if (body.targetUserId === ctx.user.id) {
       return NextResponse.json({ ok: false, error: "Cannot suspend your own active session." }, { status: 400 });
     }
     const [target] = await db.select({ id: users.id, role: users.role }).from(users).where(eq(users.id, body.targetUserId)).limit(1);
     if (!target) return json({ ok: false, error: "User not found." }, 404);
-    // Staff hierarchy (H-13): a moderator can never suspend an RM or Super Admin, and nobody acts on their peers.
     if (!canActOnRole(ctx.user.role, target.role)) {
       return json({ ok: false, error: "You cannot take action on an account of equal or higher staff rank." }, 403);
     }
 
     const targetId = body.targetUserId;
-    const reportId = body.reportId && UUID_RE.test(body.reportId) ? body.reportId : null;
-    // Suspension + session revocation + audit commit together: a half-applied suspension leaves a live session.
+    const reportId = body.reportId && isUuid(body.reportId) ? body.reportId : null;
     await db.transaction(async (tx) => {
       await tx.update(users).set({ accountStatus: "SUSPENDED", updatedAt: new Date() }).where(eq(users.id, targetId));
       await tx.update(profiles).set({ isPaused: true }).where(eq(profiles.userId, targetId));
@@ -70,12 +110,12 @@ export async function POST(req: Request) {
           .where(eq(safetyReports.id, reportId));
       }
     });
-    invalidateDirectoryCache();
+    invalidateDirectoryCache({ hiddenUserId: targetId });
     await writeAuditLogStrict(ctx.user.id, "ACCOUNT_SUSPENDED", "users", targetId, { reportId });
     return json({ ok: true });
   }
 
-  if (body.action === "purge_deleted_user" && body.targetUserId && UUID_RE.test(body.targetUserId)) {
+  if (body.action === "purge_deleted_user" && body.targetUserId && isUuid(body.targetUserId)) {
     if (!isSuperAdmin(ctx.user.role)) {
       return NextResponse.json({ ok: false, error: "Only Super Admin may execute hard DPDP erasure." }, { status: 403 });
     }
@@ -85,8 +125,6 @@ export async function POST(req: Request) {
       .where(eq(users.id, body.targetUserId))
       .limit(1);
     if (!target) return json({ ok: false, error: "User not found." }, 404);
-    // Hard erasure is irreversible: only an account that the member themselves asked to delete may be purged,
-    // and never a staff account (a super admin could otherwise be erased by a single mis-click or a stolen session).
     if (target.accountStatus !== "DELETION_PENDING") {
       return json({ ok: false, error: "Only accounts with a pending deletion request can be purged." }, 409);
     }
@@ -95,19 +133,10 @@ export async function POST(req: Request) {
     }
 
     const targetId = body.targetUserId;
-    // Audit FIRST (strict): if the trail cannot be written, the erasure does not happen.
     await writeAuditLogStrict(ctx.user.id, "DPDP_ERASURE_EXECUTED", "users", targetId, { memberRole: target.role });
-    await db.transaction(async (tx) => {
-      const mediaRows = await tx.select().from(profileMedia).where(eq(profileMedia.userId, targetId));
-      for (const m of mediaRows) {
-        await tx.delete(mediaBlobs).where(eq(mediaBlobs.mediaKey, m.storageKeyOriginal));
-        if (m.storageKeyWatermarked && m.storageKeyWatermarked !== m.storageKeyOriginal) {
-          await tx.delete(mediaBlobs).where(eq(mediaBlobs.mediaKey, m.storageKeyWatermarked));
-        }
-      }
-      await tx.delete(users).where(eq(users.id, targetId));
-    });
-    invalidateDirectoryCache();
+    await eraseMemberAccount(db, targetId);
+    await db.delete(users).where(eq(users.id, targetId));
+    invalidateDirectoryCache({ hiddenUserId: targetId });
     return json({ ok: true });
   }
 

@@ -15,42 +15,53 @@ import {
 } from "@/lib/consultation-slots";
 
 const SLOT_INDEX = "uq_consult_active_slot";
-const TOKEN_AMOUNT_PAISE = 25100;
+const DEFAULT_TOKEN_INR = 251;
 /** An unpaid priority booking releases its slot after this long, so abandoned checkouts cannot hold capacity forever. */
 const UNPAID_HOLD_MS = 30 * 60 * 1000;
+
+function resolveTokenInr(raw: unknown): number {
+  const n = Number(raw);
+  if (Number.isFinite(n) && n >= 51 && n <= 5000) return Math.round(n);
+  return DEFAULT_TOKEN_INR;
+}
 
 /** Public, non-sensitive: which (date, slot) pairs are already taken, so the UI can grey them out. */
 export async function GET(req: Request) {
   if (!checkRateLimit(`consult-slots:${getClientIp(req)}`, 120, 60 * 60 * 1000)) {
     return jsonError(429, "Too many requests.");
   }
-  if (!hasDatabase()) return NextResponse.json({ ok: true, taken: {} });
+  if (!hasDatabase()) return NextResponse.json({ ok: true, taken: {}, priorityTokenInr: DEFAULT_TOKEN_INR });
   try {
+    const db = getDb();
     const days = buildIstScheduleDays(14);
     const first = days[0]!.dateIso;
     const last = days[days.length - 1]!.dateIso;
     const holdCutoff = new Date(Date.now() - UNPAID_HOLD_MS);
-    const rows = await getDb()
-      .select({ d: consultationBookings.slotDate, t: consultationBookings.slotTime })
-      .from(consultationBookings)
-      .where(
-        and(
-          gte(consultationBookings.slotDate, first),
-          lte(consultationBookings.slotDate, last),
-          ne(consultationBookings.status, "CANCELLED"),
-          or(
-            ne(consultationBookings.priorityStatus, "PENDING"),
-            ne(consultationBookings.status, "RESERVED"),
-            gte(consultationBookings.createdAt, holdCutoff)
+    const [rows, [settings]] = await Promise.all([
+      db
+        .select({ d: consultationBookings.slotDate, t: consultationBookings.slotTime })
+        .from(consultationBookings)
+        .where(
+          and(
+            gte(consultationBookings.slotDate, first),
+            lte(consultationBookings.slotDate, last),
+            ne(consultationBookings.status, "CANCELLED"),
+            or(
+              ne(consultationBookings.priorityStatus, "PENDING"),
+              ne(consultationBookings.status, "RESERVED"),
+              gte(consultationBookings.createdAt, holdCutoff)
+            )
           )
-        )
-      );
+        ),
+      db.select({ deskConfig: platformSettings.deskConfig }).from(platformSettings).where(eq(platformSettings.id, 1)).limit(1),
+    ]);
     const taken: Record<string, string[]> = {};
     for (const r of rows) (taken[r.d] ??= []).push(r.t);
-    return NextResponse.json({ ok: true, taken }, { headers: { "Cache-Control": "public, max-age=5, stale-while-revalidate=15" } });
+    const priorityTokenInr = resolveTokenInr(settings?.deskConfig?.priorityTokenInr);
+    return NextResponse.json({ ok: true, taken, priorityTokenInr }, { headers: { "Cache-Control": "public, max-age=5, stale-while-revalidate=15" } });
   } catch (err) {
     console.error("[consultations] taken-slots lookup failed:", err);
-    return NextResponse.json({ ok: true, taken: {} });
+    return NextResponse.json({ ok: true, taken: {}, priorityTokenInr: DEFAULT_TOKEN_INR });
   }
 }
 
@@ -96,13 +107,16 @@ export async function POST(req: Request) {
   const db = getDb();
 
   let pricingMode: "FREE_PROMO" | "PAID_ACTIVE" = "FREE_PROMO";
+  let tokenInr = DEFAULT_TOKEN_INR;
   try {
     const [settings] = await db.select().from(platformSettings).where(eq(platformSettings.id, 1)).limit(1);
     if (settings?.pricingMode === "PAID_ACTIVE") pricingMode = "PAID_ACTIVE";
+    tokenInr = resolveTokenInr(settings?.deskConfig?.priorityTokenInr);
   } catch (err) {
     console.error("[consultations] settings lookup failed:", err);
     return jsonError(503, "Booking is temporarily unavailable. Please try again shortly.");
   }
+  const tokenAmountPaise = tokenInr * 100;
   const needsPayment = d.wantsPriorityToken && pricingMode === "PAID_ACTIVE";
 
   const keyId = process.env.RAZORPAY_KEY_ID ?? "";
@@ -140,7 +154,7 @@ export async function POST(req: Request) {
             `Slot: ${d.slotDate} ${d.slotTime} IST`,
             `Channel: ${channelLabel}`,
             // "Priority" is only claimed once payment is verified (settleConsultationToken appends it).
-            `Token: ${needsPayment ? "Priority ₹251 (payment pending)" : d.wantsPriorityToken ? "Priority (launch promo ₹0)" : "Free Callback"}`,
+            `Token: ${needsPayment ? `Priority ₹${tokenInr} (payment pending)` : d.wantsPriorityToken ? "Priority (launch promo ₹0)" : "Free Callback"}`,
           ];
           if (d.attachedKundliSummary) messageParts.push(`Kundli: ${d.attachedKundliSummary}`);
           if (d.notes) messageParts.push(`Notes: ${d.notes}`);
@@ -234,7 +248,7 @@ export async function POST(req: Request) {
         headers: { "Content-Type": "application/json", Authorization: `Basic ${basicAuth}` },
         signal: AbortSignal.timeout(10_000),
         body: JSON.stringify({
-          amount: TOKEN_AMOUNT_PAISE,
+          amount: tokenAmountPaise,
           currency: "INR",
           receipt: bookingRef,
           notes: { bookingRef, slotDate: d.slotDate, slotTime: d.slotTime, channel: d.channel, source: d.source, kind: "CONSULTATION_TOKEN" },
@@ -259,7 +273,7 @@ export async function POST(req: Request) {
         kind: "CONSULTATION_TOKEN",
         bookingRef,
         razorpayOrderId: rzpOrderId,
-        amountPaise: TOKEN_AMOUNT_PAISE,
+        amountPaise: tokenAmountPaise,
         status: "CREATED",
       });
       await tx.update(consultationBookings).set({ razorpayOrderId: rzpOrderId }).where(eq(consultationBookings.id, bookingId));
@@ -277,11 +291,11 @@ export async function POST(req: Request) {
     sandboxMode: !isLiveGateway,
     razorpayKeyId: isLiveGateway ? keyId : undefined,
     razorpayOrderId: rzpOrderId,
-    amountInr: 251,
-    amountPaise: TOKEN_AMOUNT_PAISE,
+    amountInr: tokenInr,
+    amountPaise: tokenAmountPaise,
     holdMinutes: UNPAID_HOLD_MS / 60000,
     message: isLiveGateway
-      ? "Complete the ₹251 Razorpay token within 30 minutes to lock guaranteed priority."
+      ? `Complete the ₹${tokenInr} Razorpay token within 30 minutes to lock guaranteed priority.`
       : "Priority slot recorded (sandbox). Complete the test payment to confirm.",
   });
 }

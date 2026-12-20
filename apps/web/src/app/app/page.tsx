@@ -71,6 +71,7 @@ const STRICT_RULES = [
 export default function MemberDashboardPage() {
   const { toast: pushToast } = useToast();
   const [loading, setLoading] = useState(true);
+  const [matchesLoading, setMatchesLoading] = useState(true);
   const [unauth, setUnauth] = useState(false);
   const [me, setMe] = useState<MeResponse | null>(null);
   const [matches, setMatches] = useState<PublicProfileCardDTO[]>([]);
@@ -96,11 +97,14 @@ export default function MemberDashboardPage() {
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
+    setMatchesLoading(true);
+    const profilesPromise = fetch("/api/profiles?sort=fit&limit=12", { cache: "no-store" });
     try {
       const res = await fetch("/api/profile/me", { cache: "no-store" });
       if (res.status === 401) {
         setUnauth(true);
         setLoading(false);
+        setMatchesLoading(false);
         return;
       }
       const data = (await res.json()) as MeResponse;
@@ -119,14 +123,16 @@ export default function MemberDashboardPage() {
           preferKundliGunaMin: data.preferences.preferKundliGunaMin,
         });
       }
+      setLoading(false);
 
-      const pRes = await fetch("/api/profiles?sort=fit&limit=48", { cache: "no-store" });
+      const pRes = await profilesPromise;
       if (pRes.ok) {
         const pJson = (await pRes.json()) as { profiles?: PublicProfileCardDTO[] };
         setMatches(pJson.profiles ?? []);
       }
     } finally {
       setLoading(false);
+      setMatchesLoading(false);
     }
   }, []);
 
@@ -433,9 +439,11 @@ export default function MemberDashboardPage() {
 
         {tab === "matches" && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {matches.map((p) => (
-              <ProfileCard key={p.userId} profile={p} signedIn />
-            ))}
+            {matchesLoading && matches.length === 0
+              ? Array.from({ length: 3 }).map((_, i) => (
+                  <div key={i} className="h-96 rounded-3xl border border-gold/25 bg-cream/60 animate-pulse p-6" />
+                ))
+              : matches.map((p) => <ProfileCard key={p.userId} profile={p} signedIn />)}
           </div>
         )}
 

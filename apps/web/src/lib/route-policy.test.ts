@@ -73,6 +73,10 @@ export const ROUTE_POLICY: Record<string, Policy> = {
   "/api/studio/cms": { access: "staff", note: "GET staff; POST billing+; destructive/publishing admin only" },
   "/api/studio/leads": { access: "billing" },
   "/api/studio/import": { access: "billing" },
+  "/api/studio/members": { access: "staff", note: "paginated directory for all staff; edits RM+" },
+  "/api/studio/members/[id]": { access: "staff", note: "GOVT_ID & activation gated to RM+; hierarchy enforced" },
+  "/api/studio/consultations": { access: "billing", note: "Pandit bookings & saved charts desk for billing/RM+" },
+  "/api/studio/team": { access: "admin", note: "SUPER_ADMIN staff roster, invite & revocation desk" },
 
   "/api/webhooks/razorpay": { access: "secret", note: "HMAC-SHA256 signature + event-id idempotency" },
   "/api/cron/maintenance": { access: "secret", note: "Bearer CRON_SECRET, fails closed" },

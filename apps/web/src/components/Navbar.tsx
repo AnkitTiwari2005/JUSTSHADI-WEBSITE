@@ -135,10 +135,13 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
     }
   }, []);
 
+  const isStudioRoute = Boolean(pathname?.startsWith("/studio"));
+
   useEffect(() => {
     setMegaOpen(false);
     setToolsOpen(false);
     drawerRef.current?.close();
+    if (isStudioRoute) return;
     let cancelled = false;
     fetch("/api/auth/session", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
@@ -200,6 +203,8 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
       dialog.close();
     }
   }
+
+  if (isStudioRoute) return null;
 
   return (
     <>
@@ -434,8 +439,17 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
                 <Link
                   key={href}
                   href={href}
-                  className={`relative py-2 hover:text-maroon transition-colors ${active ? "text-maroon" : ""}`}
+                  className={`relative py-2 inline-flex items-center gap-1.5 whitespace-nowrap hover:text-maroon transition-colors ${active ? "text-maroon" : ""}`}
                 >
+                  {href === "/pandit-ji" && (
+                    <img
+                      src="/images/pandit-2.webp"
+                      alt=""
+                      width={24}
+                      height={24}
+                      className="w-6 h-6 rounded-full object-cover object-[50%_18%] border border-gold shrink-0"
+                    />
+                  )}
                   <span>{label}</span>
                   {active && (
                     <motion.span
@@ -606,7 +620,18 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
                   pathname === href ? "bg-maroon-deep text-ivory" : "hover:bg-ivory-deep text-ink"
                 }`}
               >
-                <span>{label}</span>
+                <span className="inline-flex items-center gap-2.5">
+                  {href === "/pandit-ji" && (
+                    <img
+                      src="/images/pandit-2.webp"
+                      alt=""
+                      width={28}
+                      height={28}
+                      className="w-7 h-7 rounded-full object-cover object-[50%_18%] border border-gold shrink-0"
+                    />
+                  )}
+                  <span>{label}</span>
+                </span>
                 <span className={pathname === href ? "text-gold-soft" : "text-gold-dark"}>→</span>
               </Link>
             ))}

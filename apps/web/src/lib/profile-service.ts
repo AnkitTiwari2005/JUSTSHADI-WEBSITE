@@ -1089,30 +1089,87 @@ function tryRevalidateDirectoryTag(): void {
  * Removals that must be instant (suspended / paused / erased / non-member) are handled separately and immediately by the
  * read-time `recentlyHiddenMemberIds` filter, so the coalescing window never delays a safety action.
  */
-export function invalidateDirectoryCache(): void {
+const RECENT_FILTER_TTL_MS = 2_000;
+const LOCAL_OVERRIDE_TTL_MS = 90_000;
+const localHiddenOverrides = new Map<string, number>();
+const localEmployerHiddenOverrides = new Map<string, number>();
+let recentHiddenCache: { expiresAt: number; ids: Set<string> } | null = null;
+let recentHiddenInflight: Promise<Set<string>> | null = null;
+let recentEmployerHiddenCache: { expiresAt: number; ids: Set<string> } | null = null;
+let recentEmployerHiddenInflight: Promise<Set<string>> | null = null;
+
+function pruneAndMergeOverrides(baseIds: Set<string>, overrides: Map<string, number>): Set<string> {
+  if (overrides.size === 0) return baseIds;
+  const now = Date.now();
+  const merged = new Set(baseIds);
+  for (const [id, exp] of overrides) {
+    if (exp <= now) overrides.delete(id);
+    else merged.add(id);
+  }
+  return merged;
+}
+
+export type InvalidateDirectoryOptions = {
+  hiddenUserId?: string;
+  shownUserId?: string;
+  employerHiddenUserId?: string;
+  employerShownUserId?: string;
+};
+
+export function invalidateDirectoryCache(options?: InvalidateDirectoryOptions): void {
+  const overrideExp = Date.now() + LOCAL_OVERRIDE_TTL_MS;
+  if (options?.hiddenUserId) {
+    localHiddenOverrides.set(options.hiddenUserId, overrideExp);
+    publicDirectoryMemo.clear();
+  }
+  if (options?.shownUserId) {
+    localHiddenOverrides.delete(options.shownUserId);
+  }
+  if (options?.employerHiddenUserId) {
+    localEmployerHiddenOverrides.set(options.employerHiddenUserId, overrideExp);
+    publicDirectoryMemo.clear();
+  }
+  if (options?.employerShownUserId) {
+    localEmployerHiddenOverrides.delete(options.employerShownUserId);
+  }
   catalogDirty = true;
   if (Date.now() - lastTagRevalidateAt >= MIN_CATALOG_REBUILD_MS) tryRevalidateDirectoryTag();
   else tagRevalidatePending = true;
 }
 
 /**
- * Members whose visibility was REMOVED in the last few minutes. The cached catalog (≤ ~60 s old, per instance) can still
- * list them, and `revalidateTag` cannot reach other server instances, so every read subtracts this small, indexed-by-time
- * set. A suspended/paused/erased member therefore disappears everywhere within one request, not one cache period.
+ * Members whose visibility was REMOVED in the last few minutes. Coalesced in-memory (2 s single-flight) so repeated
+ * warm reads pay zero remote DB round-trips while instant local overrides still remove a newly hidden member immediately.
  */
 async function recentlyHiddenMemberIds(): Promise<Set<string>> {
-  const db = getDb();
-  const rows = await db
-    .select({ id: users.id })
-    .from(users)
-    .leftJoin(profiles, eq(profiles.userId, users.id))
-    .where(
-      and(
-        sql`${users.updatedAt} > now() - interval '10 minutes'`,
-        or(ne(users.accountStatus, "ACTIVE"), ne(users.role, "MEMBER"), eq(profiles.isPaused, true))
-      )
-    );
-  return new Set(rows.map((r) => r.id));
+  const now = Date.now();
+  if (recentHiddenCache && recentHiddenCache.expiresAt > now) {
+    return pruneAndMergeOverrides(recentHiddenCache.ids, localHiddenOverrides);
+  }
+  if (!recentHiddenInflight) {
+    recentHiddenInflight = (async () => {
+      try {
+        const db = getDb();
+        const rows = await db
+          .select({ id: users.id })
+          .from(users)
+          .leftJoin(profiles, eq(profiles.userId, users.id))
+          .where(
+            and(
+              sql`${users.updatedAt} > now() - interval '10 minutes'`,
+              or(ne(users.accountStatus, "ACTIVE"), ne(users.role, "MEMBER"), eq(profiles.isPaused, true))
+            )
+          );
+        const ids = new Set(rows.map((r) => r.id));
+        recentHiddenCache = { expiresAt: Date.now() + RECENT_FILTER_TTL_MS, ids };
+        return ids;
+      } finally {
+        recentHiddenInflight = null;
+      }
+    })();
+  }
+  const baseIds = await recentHiddenInflight;
+  return pruneAndMergeOverrides(baseIds, localHiddenOverrides);
 }
 
 async function loadCatalog(): Promise<UnpackedCatalog> {
@@ -1138,13 +1195,29 @@ async function loadCatalog(): Promise<UnpackedCatalog> {
   return catalogInflight;
 }
 
-/** Members who switched "hide employer" ON recently: applied at read time so hiding is instant (un-hiding may lag harmlessly). */
+/** Members who switched "hide employer" ON recently: applied immediately via local override + 2 s coalesced DB filter. */
 async function recentlyEmployerHiddenIds(): Promise<Set<string>> {
-  const rows = await getDb()
-    .select({ id: profiles.userId })
-    .from(profiles)
-    .where(and(eq(profiles.hideEmployerPublicly, true), sql`${profiles.updatedAt} > now() - interval '10 minutes'`));
-  return new Set(rows.map((r) => r.id));
+  const now = Date.now();
+  if (recentEmployerHiddenCache && recentEmployerHiddenCache.expiresAt > now) {
+    return pruneAndMergeOverrides(recentEmployerHiddenCache.ids, localEmployerHiddenOverrides);
+  }
+  if (!recentEmployerHiddenInflight) {
+    recentEmployerHiddenInflight = (async () => {
+      try {
+        const rows = await getDb()
+          .select({ id: profiles.userId })
+          .from(profiles)
+          .where(and(eq(profiles.hideEmployerPublicly, true), sql`${profiles.updatedAt} > now() - interval '10 minutes'`));
+        const ids = new Set(rows.map((r) => r.id));
+        recentEmployerHiddenCache = { expiresAt: Date.now() + RECENT_FILTER_TTL_MS, ids };
+        return ids;
+      } finally {
+        recentEmployerHiddenInflight = null;
+      }
+    })();
+  }
+  const baseIds = await recentEmployerHiddenInflight;
+  return pruneAndMergeOverrides(baseIds, localEmployerHiddenOverrides);
 }
 
 async function getDiscoverableCatalog(): Promise<UnpackedCatalog> {
@@ -1585,6 +1658,21 @@ const fetchSiteRuntimeDataCached = unstable_cache(
       siteSeoTitle: "JustShadi | Trusted Family-First Hindu Matrimony & Kundli",
       siteSeoDescription:
         "Delhi NCR and Pan-India verified matrimonial profiles, 36-Guna Kundli matching, Gotra exclusion & Family Mode.",
+      defaultPhotoVisibility: "ALL_SIGNED_IN" as const,
+      deskConfig: {} as {
+        announcementLink?: string;
+        supportPhone?: string;
+        whatsappDisplay?: string;
+        whatsappE164?: string;
+        deskHours?: string;
+        ga4MeasurementId?: string;
+        gscVerification?: string;
+        ayanamsa?: "lahiri" | "raman" | "kp";
+        acceptableGunaThreshold?: number;
+        priorityTokenInr?: number;
+        consultMinutes?: number;
+        kundliGateEnabled?: boolean;
+      },
       verifiedMemberCount: 0, // unknown without a database: never publish an invented member count
     };
 
@@ -1613,6 +1701,8 @@ const fetchSiteRuntimeDataCached = unstable_cache(
           : fallback.panditGallery,
         siteSeoTitle: settings?.siteSeoTitle ?? fallback.siteSeoTitle,
         siteSeoDescription: settings?.siteSeoDescription ?? fallback.siteSeoDescription,
+        defaultPhotoVisibility: settings?.defaultPhotoVisibility ?? fallback.defaultPhotoVisibility,
+        deskConfig: (settings?.deskConfig ?? fallback.deskConfig) as typeof fallback.deskConfig,
         stories: stories.length
           ? stories.map((s) => ({ ...s, photoStorageKey: normalizeLegacyWebpPath(s.photoStorageKey) }))
           : fallback.stories,

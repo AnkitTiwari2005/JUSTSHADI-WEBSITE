@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useId } from "react";
+import React, { useId, useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { BookOpenCheck, CalendarHeart, Compass, Hash, Hand, PhoneCall } from "lucide-react";
@@ -59,6 +59,8 @@ export function PanditJiClient({
 }) {
   const langPillId = useId();
   const { lang, setLang } = useLanguage();
+  const [activePhotoIdx, setActivePhotoIdx] = useState(0);
+  const heroPhoto = gallery[activePhotoIdx] ?? gallery[0];
 
   return (
     <div className="space-y-12">
@@ -125,13 +127,32 @@ export function PanditJiClient({
         <div className="lg:col-span-5">
           <div className="overflow-hidden rounded-3xl border border-gold/30 bg-cream p-3 shadow-md">
             <img
-              src="/images/vedic-kundli-brass.webp"
-              alt={lang === "hi" ? "वैदिक ज्योतिष और कुंडली परामर्श डेस्क" : "Traditional Vedic Patrika & Jyotish Advisory Desk"}
-              className="w-full h-72 sm:h-80 rounded-2xl object-cover"
+              src={heroPhoto?.imageUrl ?? "/images/vedic-kundli-brass.webp"}
+              alt={heroPhoto?.title ?? (lang === "hi" ? "वैदिक ज्योतिष और कुंडली परामर्श डेस्क" : "Traditional Vedic Patrika & Jyotish Advisory Desk")}
+              className="w-full h-72 sm:h-80 rounded-2xl object-cover object-[50%_18%]"
             />
-            <div className="px-2 pt-3 pb-1 flex items-center justify-between text-xs text-maroon/75">
-              <span>Sector 9, Rohini · New Delhi</span>
-              <span className="font-semibold text-maroon">Kashi Parampara · Hindi &amp; English</span>
+            <div className="px-2 pt-3 pb-1 flex flex-wrap items-center justify-between gap-2 text-xs text-maroon/75">
+              <span>{heroPhoto?.title ?? "Sector 9, Rohini · New Delhi"}</span>
+              {gallery.length > 1 ? (
+                <div className="flex items-center gap-1.5" role="group" aria-label={lang === "hi" ? "पंडित जी गैलरी चयन" : "Pandit Ji gallery selector"}>
+                  {gallery.map((g, idx) => (
+                    <button
+                      key={`${g.imageUrl}-${idx}`}
+                      type="button"
+                      onClick={() => setActivePhotoIdx(idx)}
+                      aria-label={g.title || `Photo ${idx + 1}`}
+                      aria-pressed={idx === activePhotoIdx}
+                      className={`h-8 w-8 rounded-full overflow-hidden border-2 transition-transform ${
+                        idx === activePhotoIdx ? "border-maroon scale-110 ring-2 ring-gold/50" : "border-gold/40 opacity-80 hover:opacity-100"
+                      }`}
+                    >
+                      <img src={g.imageUrl} alt="" className="h-full w-full object-cover object-[50%_18%]" />
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <span className="font-semibold text-maroon">Kashi Parampara · Hindi &amp; English</span>
+              )}
             </div>
           </div>
         </div>
@@ -201,7 +222,7 @@ export function PanditJiClient({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {gallery.map((g, i) => (
               <div key={i} className="overflow-hidden rounded-2xl border border-gold/25 bg-cream">
-                <img src={g.imageUrl} alt={g.title} className="w-full h-44 object-cover" />
+                <img src={g.imageUrl} alt={g.title} className="w-full h-56 object-cover object-[50%_18%]" />
                 <div className="p-3">
                   <p className="font-serif text-sm font-bold text-maroon">{g.title}</p>
                   <p className="text-xs text-maroon/70 mt-0.5">{g.caption}</p>

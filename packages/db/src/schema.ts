@@ -484,6 +484,21 @@ export const savedKundlis = pgTable(
   (t) => [index("idx_saved_kundli_user").on(t.userId)]
 );
 
+export interface DeskConfig {
+  announcementLink?: string;
+  supportPhone?: string;
+  whatsappDisplay?: string;
+  whatsappE164?: string;
+  deskHours?: string;
+  ga4MeasurementId?: string;
+  gscVerification?: string;
+  ayanamsa?: "lahiri" | "raman" | "kp";
+  acceptableGunaThreshold?: number;
+  priorityTokenInr?: number;
+  consultMinutes?: number;
+  kundliGateEnabled?: boolean;
+}
+
 export const platformSettings = pgTable("platform_settings", {
   id: integer("id").primaryKey().default(1),
   pricingMode: pricingModeEnum("pricing_mode").default("FREE_PROMO").notNull(),
@@ -496,6 +511,8 @@ export const platformSettings = pgTable("platform_settings", {
     .$type<{ title: string; imageUrl: string; caption: string }[]>()
     .default([])
     .notNull(),
+  defaultPhotoVisibility: mediaVisibilityEnum("default_photo_visibility").default("ALL_SIGNED_IN").notNull(),
+  deskConfig: jsonb("desk_config").$type<DeskConfig>().default({}).notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
@@ -581,6 +598,8 @@ export const crmLeads = pgTable(
     topic: varchar("topic", { length: 80 }),
     message: text("message"),
     status: varchar("status", { length: 24 }).default("NEW").notNull(), // NEW | CALLED | SHORTLISTED | CONVERTED | CLOSED
+    priority: boolean("priority").default(false).notNull(),
+    followUpAt: timestamp("follow_up_at", { withTimezone: true }),
     assignedRmId: uuid("assigned_rm_id").references(() => users.id, { onDelete: "set null" }),
     staffNotes: text("staff_notes"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -634,8 +653,25 @@ export const cmsJobApplications = pgTable("cms_job_applications", {
   email: varchar("email", { length: 160 }).notNull(),
   note: text("note"),
   resumeKey: text("resume_key"),
+  status: varchar("status", { length: 24 }).default("NEW").notNull(), // NEW | REVIEWED | ARCHIVED
+  staffNotes: text("staff_notes"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+export const memberNotes = pgTable(
+  "member_notes",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    authorUserId: uuid("author_user_id").references(() => users.id, { onDelete: "set null" }),
+    category: varchar("category", { length: 24 }).default("GENERAL").notNull(), // GENERAL | VERIFICATION | MATCHMAKING | SAFETY
+    note: text("note").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("idx_member_notes_user").on(t.userId, t.createdAt)]
+);
 
 export const cmsSeoDirectories = pgTable("cms_seo_directories", {
   path: varchar("path", { length: 140 }).primaryKey(),
@@ -757,6 +793,8 @@ export const consultationBookings = pgTable(
     priorityStatus: varchar("priority_status", { length: 12 }).default("NONE").notNull(),
     /** RESERVED | CANCELLED | COMPLETED */
     status: varchar("status", { length: 12 }).default("RESERVED").notNull(),
+    assignedStaffId: uuid("assigned_staff_id").references(() => users.id, { onDelete: "set null" }),
+    staffNotes: text("staff_notes"),
     razorpayOrderId: varchar("razorpay_order_id", { length: 80 }),
     leadId: uuid("lead_id").references(() => crmLeads.id, { onDelete: "set null" }),
     userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),

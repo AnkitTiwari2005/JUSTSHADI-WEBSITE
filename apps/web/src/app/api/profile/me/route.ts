@@ -170,7 +170,7 @@ export async function PATCH(req: Request) {
     if (!result.ok) {
       return jsonError(result.reason === "not_found" ? 404 : 409, "This account could not be erased.");
     }
-    invalidateDirectoryCache();
+    invalidateDirectoryCache({ hiddenUserId: ctx.user.id });
     await clearSessionCookies();
     return NextResponse.json({ ok: true, message: "Your account and personal media have been erased and you have been signed out." });
   }
@@ -189,7 +189,7 @@ export async function PATCH(req: Request) {
       .update(users)
       .set({ accountStatus: body.isPaused ? "PAUSED" : "ACTIVE", updatedAt: new Date() })
       .where(and(eq(users.id, ctx.effectiveUserId), inArray(users.accountStatus, ["ACTIVE", "PAUSED"])));
-    invalidateDirectoryCache();
+    invalidateDirectoryCache(body.isPaused ? { hiddenUserId: ctx.effectiveUserId } : { shownUserId: ctx.effectiveUserId });
     await writeAuditLog(ctx.user.id, "PROFILE_PAUSE_TOGGLE", "profiles", ctx.effectiveUserId, { isPaused: body.isPaused });
     return NextResponse.json({ ok: true, isPaused: body.isPaused });
   }
@@ -219,7 +219,13 @@ export async function PATCH(req: Request) {
   const touched =
     typeof body.hideEmployerPublicly === "boolean" || typeof body.bioShort === "string" || Boolean(body.photoVisibility);
   if (!touched) return jsonError(400, "Unsupported action.");
-  invalidateDirectoryCache();
+  invalidateDirectoryCache(
+    body.hideEmployerPublicly === true
+      ? { employerHiddenUserId: ctx.effectiveUserId }
+      : body.hideEmployerPublicly === false
+        ? { employerShownUserId: ctx.effectiveUserId }
+        : undefined
+  );
   await writeAuditLog(ctx.user.id, "PROFILE_PRIVACY_UPDATED", "profiles", ctx.effectiveUserId);
   return NextResponse.json({ ok: true, message: "Privacy & profile settings saved." });
 }

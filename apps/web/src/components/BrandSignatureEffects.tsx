@@ -39,6 +39,7 @@ const ARCHIVAL_CURTAIN_SESSION_KEY = "js_archival_unveil_v1";
 export function BrandSignatureEffects() {
   const router = useRouter();
   const pathname = usePathname();
+  const isStudioRoute = Boolean(pathname?.startsWith("/studio"));
   const [reducedMotion, setReducedMotion] = useState(false);
   const [fxReady, setFxReady] = useState(false);
 
@@ -89,7 +90,7 @@ export function BrandSignatureEffects() {
 
   // Effect F: Archival Wax-Seal Entrance Curtain (plays once per browser session, never blocks SSR)
   useEffect(() => {
-    if (typeof window === "undefined" || reducedMotion) return;
+    if (typeof window === "undefined" || reducedMotion || isStudioRoute) return;
     try {
       if (window.sessionStorage.getItem(ARCHIVAL_CURTAIN_SESSION_KEY)) return;
       window.sessionStorage.setItem(ARCHIVAL_CURTAIN_SESSION_KEY, "1");
@@ -99,11 +100,11 @@ export function BrandSignatureEffects() {
     setShowCurtain(true);
     const hideTimer = window.setTimeout(() => setShowCurtain(false), 160);
     return () => window.clearTimeout(hideTimer);
-  }, [reducedMotion]);
+  }, [reducedMotion, isStudioRoute]);
 
   // Effect D: Inject crisp lightweight CSS dust motes inside [data-fx-dark="true"] sections safely after hydration
   useEffect(() => {
-    if (typeof window === "undefined" || reducedMotion) {
+    if (typeof window === "undefined" || reducedMotion || isStudioRoute) {
       document.querySelectorAll(".js-fx-dust-layer").forEach((el) => el.remove());
       return;
     }
@@ -140,7 +141,7 @@ export function BrandSignatureEffects() {
       window.clearTimeout(timer);
       observer.disconnect();
     };
-  }, [pathname, reducedMotion, fxReady]);
+  }, [pathname, reducedMotion, fxReady, isStudioRoute]);
 
   // Track pointer origin for Celebration bursts (Effect G)
   useEffect(() => {
@@ -191,7 +192,10 @@ export function BrandSignatureEffects() {
 
   // Effect J: Desktop pointer coordinates for brass cursor halo
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || isStudioRoute) {
+      setHaloVisible(false);
+      return;
+    }
 
     function onMove(e: PointerEvent) {
       if (e.pointerType !== "mouse") {
@@ -217,7 +221,7 @@ export function BrandSignatureEffects() {
       window.removeEventListener("pointermove", onMove);
       document.removeEventListener("mouseleave", onLeave);
     };
-  }, [rawX, rawY, reducedMotion]);
+  }, [rawX, rawY, reducedMotion, isStudioRoute]);
 
   // Effect I: Interactive Scrollytelling Step Spotlight (Steps 01 -> 02 -> 03, hydration-safe)
   const [stepsEpoch, setStepsEpoch] = useState(0);
@@ -339,7 +343,7 @@ export function BrandSignatureEffects() {
 
   // Effect K: Intercept cross-page internal <Link> clicks with native View Transitions API
   useEffect(() => {
-    if (typeof window === "undefined" || reducedMotion) return;
+    if (typeof window === "undefined" || reducedMotion || isStudioRoute) return;
 
     function onDocClick(e: MouseEvent) {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -388,7 +392,9 @@ export function BrandSignatureEffects() {
         vtResolveRef.current = null;
       }
     };
-  }, [pathname, reducedMotion, router]);
+  }, [pathname, reducedMotion, router, isStudioRoute]);
+
+  if (isStudioRoute) return null;
 
   return (
     <>

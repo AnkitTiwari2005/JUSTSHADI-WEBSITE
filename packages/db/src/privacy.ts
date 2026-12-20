@@ -20,6 +20,7 @@ const {
   gstInvoices,
   interests,
   mediaBlobs,
+  memberNotes,
   notifications,
   otpVerifications,
   partnerPreferences,
@@ -74,6 +75,7 @@ export async function eraseMemberAccount(db: AnyDb, userId: string): Promise<Era
     await tx.delete(profileMedia).where(eq(profileMedia.userId, userId));
 
     await tx.delete(profilePrompts).where(eq(profilePrompts.userId, userId));
+    await tx.delete(memberNotes).where(eq(memberNotes.userId, userId));
     await tx.delete(savedKundlis).where(eq(savedKundlis.userId, userId));
     await tx.delete(partnerPreferences).where(eq(partnerPreferences.userId, userId));
     await tx.delete(swipes).where(or(eq(swipes.actorId, userId), eq(swipes.targetId, userId)));

@@ -25,6 +25,7 @@ test("Database schema exports all core tables cleanly", () => {
     schema.webhookEvents,
     schema.invoiceCounters,
     schema.consultationBookings,
+    schema.memberNotes,
   ];
   for (const tbl of expected) {
     assert.ok(getTableName(tbl).length > 0);

@@ -82,6 +82,12 @@ export async function POST(req: Request) {
             lockedUntil: sql`CASE WHEN ${users.failedLoginAttempts} + 1 >= ${MAX_FAILED_ATTEMPTS} THEN now() + (${LOCK_MINUTES} * interval '1 minute') ELSE ${users.lockedUntil} END`,
           })
           .where(eq(users.id, u.id));
+      } else {
+        // Burn a matching no-op indexed write so remote-DB latency cannot reveal account existence.
+        await db
+          .update(users)
+          .set({ failedLoginAttempts: 0 })
+          .where(eq(users.id, "00000000-0000-0000-0000-000000000000"));
       }
       return NextResponse.json({ ok: false, error: "Incorrect mobile/email or password." }, { status: 401 });
     }

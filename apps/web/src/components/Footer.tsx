@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { PhoneCall, Check, SlidersHorizontal, X, Lock } from "lucide-react";
 import { BRAND_INFO } from "@justshadi/shared";
 import { BrandLogoMark } from "@/components/Navbar";
@@ -9,6 +10,8 @@ import { useToast } from "@/components/ToastProvider";
 import { VedicMandalaMedallion } from "@/components/BespokeSvgElements";
 
 export function Footer() {
+  const pathname = usePathname();
+  const isStudioRoute = Boolean(pathname?.startsWith("/studio"));
   const { toast } = useToast();
   const [nlEmail, setNlEmail] = useState("");
   const [nlState, setNlState] = useState<"idle" | "sending" | "done" | "error">("idle");
@@ -131,6 +134,8 @@ export function Footer() {
     cookieDialogRef.current?.close();
     toast.info(val === "all" ? "Analytics & essential cookies enabled." : "Saved: essential security cookies only.");
   }
+
+  if (isStudioRoute) return null;
 
   return (
     <>

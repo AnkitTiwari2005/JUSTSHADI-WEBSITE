@@ -68,7 +68,7 @@ export function ProfileCard({
               photoVisibility={profile.photoVisibility}
               className="object-cover object-top transition-transform duration-500 hover:scale-[1.03]"
             />
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-22 bg-gradient-to-t from-maroon-deep/92 via-maroon-deep/45 to-transparent" />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-maroon-deep/92 via-maroon-deep/45 to-transparent" />
 
             <button
               type="button"

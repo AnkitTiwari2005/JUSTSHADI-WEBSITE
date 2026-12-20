@@ -94,6 +94,7 @@ export function PanditSlotBooking({
   const [notes, setNotes] = useState("");
   const [consent, setConsent] = useState(false);
   const [taken, setTaken] = useState<Record<string, string[]>>({});
+  const [tokenInr, setTokenInr] = useState(251);
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -114,8 +115,9 @@ export function PanditSlotBooking({
     let cancelled = false;
     fetch("/api/consultations/book")
       .then((r) => (r.ok ? r.json() : null))
-      .then((j: { taken?: Record<string, string[]> } | null) => {
+      .then((j: { taken?: Record<string, string[]>; priorityTokenInr?: number } | null) => {
         if (!cancelled && j?.taken) setTaken(j.taken);
+        if (!cancelled && typeof j?.priorityTokenInr === "number" && j.priorityTokenInr >= 51) setTokenInr(j.priorityTokenInr);
       })
       .catch(() => {});
     return () => {
@@ -237,11 +239,11 @@ export function PanditSlotBooking({
             channel,
             topic: topicLabel,
             mode: "PRIORITY_PAID",
-            paidAmountInr: 251,
+            paidAmountInr: json.amountInr ?? tokenInr,
             message:
               lang === "hi"
-                ? "₹251 टोकन (सैंडबॉक्स) सहित प्राथमिकता स्लॉट पक्का हो गया है।"
-                : "Priority slot confirmed with ₹251 sandbox token.",
+                ? `₹${json.amountInr ?? tokenInr} टोकन (सैंडबॉक्स) सहित प्राथमिकता स्लॉट पक्का हो गया है।`
+                : `Priority slot confirmed with ₹${json.amountInr ?? tokenInr} sandbox token.`,
           };
           setReceipt(confirmed);
           toast.success(confirmed.message);
@@ -261,7 +263,7 @@ export function PanditSlotBooking({
 
         const rzp = new window.Razorpay({
           key: json.razorpayKeyId,
-          amount: json.amountPaise ?? 25100,
+          amount: json.amountPaise ?? tokenInr * 100,
           currency: "INR",
           name: "JustShadi · Pt. Santosh Shastri Desk",
           description: `Priority Slot ${selectedDate} ${selectedTime} IST`,
@@ -308,11 +310,11 @@ export function PanditSlotBooking({
               channel,
               topic: topicLabel,
               mode: "PRIORITY_PAID",
-              paidAmountInr: 251,
+              paidAmountInr: json.amountInr ?? tokenInr,
               message:
                 lang === "hi"
-                  ? "₹251 टोकन सहित आपका प्राथमिकता स्लॉट सुनिश्चित हो गया है।"
-                  : "Priority slot confirmed with ₹251 token payment.",
+                  ? `₹${json.amountInr ?? tokenInr} टोकन सहित आपका प्राथमिकता स्लॉट सुनिश्चित हो गया है।`
+                  : `Priority slot confirmed with ₹${json.amountInr ?? tokenInr} token payment.`,
             };
             setReceipt(confirmed);
             toast.success(confirmed.message);
@@ -736,8 +738,8 @@ export function PanditSlotBooking({
               <NakshatraAstrolabeEmblem size={15} />
               <span>
                 {lang === "hi"
-                  ? "प्राथमिकता स्लॉट टोकन (वैकल्पिक · ₹251 Razorpay)"
-                  : "Priority Reserved Token (Optional · ₹251 Razorpay)"}
+                  ? `प्राथमिकता स्लॉट टोकन (वैकल्पिक · ₹${tokenInr} Razorpay)`
+                  : `Priority Reserved Token (Optional · ₹${tokenInr} Razorpay)`}
               </span>
               <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-cream border border-gold/40 text-gold-dark">
                 {lang === "hi" ? "डिफ़ॉल्ट निःशुल्क ₹0 है" : "Default is Free Callback ₹0"}
@@ -789,7 +791,7 @@ export function PanditSlotBooking({
                 <span>{lang === "hi" ? "बुक हो रहा है..." : "Reserving Slot..."}</span>
               </>
             ) : wantsPriorityToken ? (
-              <span>{lang === "hi" ? "प्राथमिकता स्लॉट बुक करें · ₹251 →" : "Reserve Priority Slot · ₹251 →"}</span>
+              <span>{lang === "hi" ? `प्राथमिकता स्लॉट बुक करें · ₹${tokenInr} →` : `Reserve Priority Slot · ₹${tokenInr} →`}</span>
             ) : (
               <span>{lang === "hi" ? "15-मिनट निःशुल्क स्लॉट बुक करें →" : "Reserve 15-Min Free Slot →"}</span>
             )}
