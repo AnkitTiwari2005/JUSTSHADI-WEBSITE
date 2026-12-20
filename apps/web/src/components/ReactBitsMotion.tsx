@@ -114,11 +114,13 @@ export function ArchitecturalHairline({ className = "" }: { className?: string }
 export function SpotlightCard({
   children,
   className = "",
+  contentClassName = "h-full",
   spotlightColor = "rgba(200, 150, 62, 0.16)",
   delay = 0,
 }: {
   children: React.ReactNode;
   className?: string;
+  contentClassName?: string;
   spotlightColor?: string;
   delay?: number;
 }) {
@@ -154,13 +156,13 @@ export function SpotlightCard({
           background: `radial-gradient(360px circle at ${coords.x}px ${coords.y}px, ${spotlightColor}, transparent 68%)`,
         }}
       />
-      <div className="relative z-10 h-full">{children}</div>
+      <div className={`relative z-10 ${contentClassName}`}>{children}</div>
     </motion.div>
   );
 }
 
 /**
- * React Bits TiltedCard 3D perspective spring lift on fine pointers (safe on touch).
+ * React Bits TiltedCard spring lift on fine pointers (2D compositor transform avoids 3D fractional-zoom GPU tile seams).
  */
 export function TiltedCard({
   children,
@@ -173,19 +175,14 @@ export function TiltedCard({
 }) {
   const x = useMotionValue(0);
   const y = useMotionValue(0);
-  const rotateX = useSpring(useTransform(y, [-0.5, 0.5], [maxTilt, -maxTilt]), { stiffness: 260, damping: 24 });
-  const rotateY = useSpring(useTransform(x, [-0.5, 0.5], [-maxTilt, maxTilt]), { stiffness: 260, damping: 24 });
+  const offsetX = useSpring(useTransform(x, [-0.5, 0.5], [-maxTilt, maxTilt]), { stiffness: 260, damping: 24 });
+  const offsetY = useSpring(useTransform(y, [-0.5, 0.5], [-maxTilt * 0.75, maxTilt * 0.75]), { stiffness: 260, damping: 24 });
 
   return (
     <motion.div
       style={{
-        rotateX,
-        rotateY,
-        transformPerspective: 1000,
-        backfaceVisibility: "hidden",
-        isolation: "isolate",
-        outline: "1px solid transparent",
-        willChange: "transform",
+        x: offsetX,
+        y: offsetY,
       }}
       onPointerMove={(e) => {
         if (e.pointerType !== "mouse") return;
@@ -236,7 +233,7 @@ export function MagnetWrapper({
         pullX.set(0);
         pullY.set(0);
       }}
-      className={`inline-block ${className}`}
+      className={/\b(block|flex|inline-flex|grid)\b/.test(className) ? className : `inline-block ${className}`}
     >
       {children}
     </motion.div>

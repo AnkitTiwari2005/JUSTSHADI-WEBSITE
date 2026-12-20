@@ -5,7 +5,7 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import { MEMBERSHIP_PLANS, BRAND_INFO } from "@justshadi/shared";
 import { Star, ShieldCheck, Check, Minus } from "lucide-react";
-import { SpotlightCard, TiltedCard, MagnetWrapper } from "@/components/ReactBitsMotion";
+import { SpotlightCard } from "@/components/ReactBitsMotion";
 
 const COMPARISON_ROWS = [
   { feature: "Browse Verified Directory & Filters", free: true, silver: true, gold: true, platinum: true },
@@ -103,58 +103,59 @@ export function MembershipClient({
           {MEMBERSHIP_PLANS.map((plan) => {
             const price = annual ? plan.annualInr : plan.monthlyInr;
             const isGold = plan.code === "GOLD";
+            const isFree = plan.monthlyInr === 0;
             return (
-              <TiltedCard key={plan.code} maxTilt={3.5} className="h-full">
-                <SpotlightCard
-                  spotlightColor={isGold ? "rgba(244,210,122,0.16)" : "rgba(107,18,37,0.08)"}
-                  className={`h-full rounded-3xl p-6 border flex flex-col justify-between gap-6 shadow-card ${
-                    isGold ? "bg-maroon-deep text-ivory border-gold shadow-lift" : "bg-cream text-ink border-maroon/12"
+              <SpotlightCard
+                key={plan.code}
+                spotlightColor={isGold ? "rgba(244,210,122,0.16)" : "rgba(107,18,37,0.08)"}
+                contentClassName="h-full flex flex-col justify-between gap-6"
+                className={`h-full rounded-3xl p-6 border shadow-card ${
+                  isGold ? "bg-maroon-deep text-ivory border-gold shadow-lift" : "bg-cream text-ink border-maroon/12 hover:border-gold/55"
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`text-xs font-bold uppercase tracking-wider ${isGold ? "text-gold-soft" : "text-gold-dark"}`}>
+                      {plan.name}
+                    </span>
+                    {isGold && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-gold text-maroon-deep text-[10px] font-extrabold">
+                        MOST POPULAR
+                      </span>
+                    )}
+                  </div>
+                  <div className={`font-serif text-4xl font-bold mt-2 tabular-nums ${isGold ? "text-white" : "text-maroon-deep"}`}>
+                    ₹{price.toLocaleString("en-IN")}
+                    <span className="text-xs font-sans font-normal opacity-75">/{annual ? "year billed" : "month"}</span>
+                  </div>
+                  {price > 0 && (
+                    <div className={`text-[11px] mt-1 ${isGold ? "text-gold-soft/85" : "text-ink-muted"}`}>
+                      Inclusive of 18% GST · Tax invoice included
+                    </div>
+                  )}
+                  <ul className={`mt-5 space-y-2.5 text-xs ${isGold ? "text-ivory/90" : "text-ink-muted"}`}>
+                    {plan.features.map((f) => (
+                      <li key={f} className="flex items-start gap-2">
+                        <Star className="w-3.5 h-3.5 text-gold shrink-0 mt-0.5" />
+                        <span>{f}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <Link
+                  href={price === 0 ? "/register" : `/app/upgrade?plan=${plan.code.toLowerCase()}&cycle=${annual ? "annual" : "monthly"}`}
+                  className={`active:scale-[0.98] min-h-[44px] w-full py-2.5 rounded-xl text-center text-xs font-bold flex items-center justify-center transition-colors ${
+                    isGold
+                      ? "btn-shimmer bg-gold text-maroon-deep hover:bg-gold-soft"
+                      : isFree
+                        ? "border border-maroon/25 bg-white text-maroon-deep hover:border-gold hover:bg-ivory"
+                        : "btn-shimmer bg-maroon-deep text-ivory hover:bg-maroon"
                   }`}
                 >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className={`text-xs font-bold uppercase tracking-wider ${isGold ? "text-gold-soft" : "text-gold-dark"}`}>
-                        {plan.name}
-                      </span>
-                      {isGold && (
-                        <span className="px-2.5 py-0.5 rounded-full bg-gold text-maroon-deep text-[10px] font-extrabold">
-                          MOST POPULAR
-                        </span>
-                      )}
-                    </div>
-                    <div className={`font-serif text-4xl font-bold mt-2 tabular-nums ${isGold ? "text-white" : "text-maroon-deep"}`}>
-                      ₹{price.toLocaleString("en-IN")}
-                      <span className="text-xs font-sans font-normal opacity-75">/{annual ? "year billed" : "month"}</span>
-                    </div>
-                    {price > 0 && (
-                      <div className={`text-[11px] mt-1 ${isGold ? "text-gold-soft/85" : "text-ink-muted"}`}>
-                        Inclusive of 18% GST · Tax invoice included
-                      </div>
-                    )}
-                    <ul className={`mt-5 space-y-2.5 text-xs ${isGold ? "text-ivory/90" : "text-ink-muted"}`}>
-                      {plan.features.map((f) => (
-                        <li key={f} className="flex items-start gap-2">
-                          <Star className="w-3.5 h-3.5 text-gold shrink-0 mt-0.5" />
-                          <span>{f}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <MagnetWrapper strength={0.14} className="w-full block">
-                    <Link
-                      href={price === 0 ? "/register" : `/app/upgrade?plan=${plan.code.toLowerCase()}&cycle=${annual ? "annual" : "monthly"}`}
-                      className={`btn-shimmer min-h-[44px] w-full py-2.5 rounded-xl text-center text-xs font-bold flex items-center justify-center transition-colors ${
-                        isGold
-                          ? "bg-gold text-maroon-deep hover:bg-gold-soft"
-                          : "bg-maroon-deep text-ivory hover:bg-maroon"
-                      }`}
-                    >
-                      {price === 0 ? "Register Free" : `Select ${plan.name}`}
-                    </Link>
-                  </MagnetWrapper>
-                </SpotlightCard>
-              </TiltedCard>
+                  {price === 0 ? "Register Free" : `Select ${plan.name}`}
+                </Link>
+              </SpotlightCard>
             );
           })}
         </div>
