@@ -1,4 +1,5 @@
 import { and, count, eq, gte, or, sql } from "drizzle-orm";
+import { istMonthStart } from "./time";
 import { interests } from "@justshadi/db";
 import type { getDb } from "./db";
 
@@ -20,7 +21,7 @@ export async function createInterestAtomic(
   p: { senderId: string; receiverId: string; actingDelegateId: string | null; message: string | null; monthlyLimit: number | null }
 ): Promise<InterestSendOutcome> {
   const now = new Date();
-  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const monthStart = istMonthStart(now);
   try {
     return await db.transaction(async (tx): Promise<InterestSendOutcome> => {
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`interest-send:${p.senderId}`}))`);

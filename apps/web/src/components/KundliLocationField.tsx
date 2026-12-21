@@ -130,6 +130,7 @@ export function KundliLocationField({
                 <button
                   type="button"
                   role="option"
+                  aria-selected={false}
                   onMouseDown={(e) => {
                     e.preventDefault();
                     pickCity(city);

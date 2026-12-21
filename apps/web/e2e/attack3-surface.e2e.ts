@@ -258,7 +258,8 @@ describe("ATK-3 route fuzz", () => {
               const q = method === "GET" ? `?q=${encodeURIComponent(String(i === 7 ? "x" : JSON.stringify(pl)).slice(0, 500))}&page=-1&limit=999999999999&sort=%00&g=` + encodeURIComponent("' or 1=1--") : "";
               const opts = typeof pl === "string" ? { raw: pl, headers: { "content-type": "application/json" } } : { body: pl as object };
               const r = await call(method, url + q, { token: who?.token, ...(method === "GET" ? {} : opts) }).catch(() => ({ status: -1, text: "FETCH-ERROR" }) as never);
-              if (r.status >= 500 || r.status === -1 || (!/^\s*<!DOCTYPE html/i.test(r.text) && leaks.test(r.text))) bad.push(`${method} ${url} payload#${i} -> ${r.status} ${r.text.slice(0, 160).replace(/\s+/g, " ")}`);
+              const declaredUnconfigured = r.status === 503 && /OTP delivery .* is not configured/.test(r.text); // honest, uniform, intentional
+              if ((r.status >= 500 && !declaredUnconfigured) || r.status === -1 || (!/^\s*<!DOCTYPE html/i.test(r.text) && leaks.test(r.text))) bad.push(`${method} ${url} payload#${i} -> ${r.status} ${r.text.slice(0, 160).replace(/\s+/g, " ")}`);
             }
           }
         }

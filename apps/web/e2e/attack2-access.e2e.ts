@@ -226,7 +226,7 @@ describe("ATK-2 staff surface", () => {
 describe("ATK-2 v8 directory cache", () => {
   const listIds = async (token: string) => {
     const out = new Set<string>();
-    for (let page = 1; page <= 20; page++) {
+    for (let page = 1; page <= 600; page++) {
       const r = await call("GET", `/api/profiles?g=all&page=${page}`, { token });
       assert.equal(r.status, 200, r.text);
       for (const p of (r.json?.profiles ?? []) as { userId: string }[]) out.add(p.userId);
@@ -269,7 +269,7 @@ describe("ATK-2 v8 directory cache", () => {
 describe("ATK-2b v9 shared-cache privacy", () => {
   const pageIds = async (token: string | undefined) => {
     const out: any[] = [];
-    for (let page = 1; page <= 20; page++) {
+    for (let page = 1; page <= 600; page++) {
       const r = await call("GET", `/api/profiles?g=all&page=${page}`, { token });
       assert.equal(r.status, 200, r.text);
       out.push(...(r.json?.profiles ?? []));

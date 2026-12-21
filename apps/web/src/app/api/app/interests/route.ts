@@ -98,8 +98,11 @@ async function handlePOST(req: Request) {
   }
 
   const body = await readJsonBody<{ targetId?: string; message?: string }>(req, 8 * 1024);
-  if (!body?.targetId || !UUID_RE.test(body.targetId) || body.targetId === ctx.effectiveUserId) {
+  if (!body || typeof body.targetId !== "string" || !UUID_RE.test(body.targetId) || body.targetId === ctx.effectiveUserId) {
     return NextResponse.json({ ok: false, error: "Invalid recipient." }, { status: 422 });
+  }
+  if (body.message !== undefined && body.message !== null && typeof body.message !== "string") {
+    return NextResponse.json({ ok: false, error: "Message must be text." }, { status: 422 });
   }
 
   const db = getDb();

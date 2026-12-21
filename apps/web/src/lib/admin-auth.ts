@@ -6,7 +6,7 @@ import {
   createSession,
   deliverOtp,
   formatSessionDisplayName,
-  isLiveProductionHost,
+  STAFF_SESSION_TTL_MS,
   isStaffRole,
   setSessionCookie,
   wantsBodyToken,
@@ -32,7 +32,9 @@ export function getAdminOtpChannelStatus(): AdminOtpChannelStatus {
   const msg91Configured =
     (process.env.OTP_PROVIDER ?? "console") === "msg91" &&
     Boolean(process.env.MSG91_AUTH_KEY && process.env.MSG91_TEMPLATE_ID);
-  const consoleAllowed = process.env.NODE_ENV !== "production" || !isLiveProductionHost();
+  // Codes are only ever printed to the server log outside production. (It used to depend on the site hostname, so a staging or
+  // custom domain running NODE_ENV=production leaked admin codes into the logs instead of failing as "unconfigured".)
+  const consoleAllowed = process.env.NODE_ENV !== "production";
   const remoteConfigured = resendConfigured || msg91Configured;
 
   const deliveryMode: AdminOtpChannelStatus["deliveryMode"] =
@@ -163,7 +165,7 @@ export async function finalizeAdminSession(
   user: typeof users.$inferSelect,
   auditAction: "LOGIN_ADMIN_PASSWORD" | "LOGIN_ADMIN_OTP"
 ) {
-  const session = await createSession(user.id, req.headers.get("user-agent") ?? "studio-admin");
+  const session = await createSession(user.id, req.headers.get("user-agent") ?? "studio-admin", { ttlMs: STAFF_SESSION_TTL_MS });
   await setSessionCookie(session.rawToken, session.expiresAt);
   await writeAuditLog(user.id, auditAction, "users", user.id, { role: user.role, memberCode: user.memberCode });
 

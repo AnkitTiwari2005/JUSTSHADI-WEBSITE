@@ -116,6 +116,22 @@ export function SwipeDeck({
   async function undoLast() {
     if (history.length === 0) return;
     const last = history[history.length - 1];
+    // For signed-in members the server decides: it also withdraws the interest, shortlist entry and notification, and
+    // refuses once the other person has responded. Only step back on screen when it agrees.
+    if (!isStaff && signedIn) {
+      try {
+        const r = await fetch("/api/app/swipe/undo", { method: "POST" });
+        const j = (await r.json().catch(() => ({}))) as { error?: string };
+        if (!r.ok) {
+          toast.error(j.error ?? "Could not undo that swipe.");
+          return;
+        }
+        toast.info("Last swipe undone.");
+      } catch {
+        toast.error("Could not undo that swipe. Check your connection.");
+        return;
+      }
+    }
     if (last?.action === "RIGHT_LIKE" && !isStaff) {
       removeProfile(last.profile.userId);
     }
@@ -123,13 +139,6 @@ export function SwipeDeck({
     setIndex((i) => Math.max(0, i - 1));
     x.set(0);
     setShowBreakdown(false);
-    if (isStaff) return;
-    try {
-      const r = await fetch("/api/app/swipe/undo", { method: "POST" });
-      if (signedIn && r.ok) {
-        toast.info("Last swipe undone.");
-      }
-    } catch {}
   }
 
   const keyActionsRef = useRef({ act, undoLast });

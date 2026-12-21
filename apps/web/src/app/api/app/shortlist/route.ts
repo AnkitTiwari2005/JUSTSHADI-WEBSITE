@@ -30,6 +30,14 @@ async function handlePOST(req: Request) {
   }
 
   const db = getDb();
+  // Removing is always allowed, even when the profile has since been paused, suspended or blocked: otherwise a stale entry
+  // could never be taken off the list. Only ADDING needs the eligibility checks below.
+  const removed = await db
+    .delete(shortlists)
+    .where(and(eq(shortlists.userId, ctx.effectiveUserId), eq(shortlists.targetId, body.targetId)))
+    .returning({ id: shortlists.id });
+  if (removed.length > 0) return NextResponse.json({ ok: true, shortlisted: false });
+
   const [targetProf] = await db
     .select({ userId: profiles.userId })
     .from(profiles)
@@ -49,14 +57,7 @@ async function handlePOST(req: Request) {
     .limit(1);
   if (blocked) return NextResponse.json({ ok: false, error: "Target profile not found." }, { status: 404 });
 
-  // Atomic toggle: delete-if-present, otherwise insert-if-absent. (The old select-then-write could double-insert or
-  // report the wrong state when two taps raced.)
-  const removed = await db
-    .delete(shortlists)
-    .where(and(eq(shortlists.userId, ctx.effectiveUserId), eq(shortlists.targetId, body.targetId)))
-    .returning({ id: shortlists.id });
-  if (removed.length > 0) return NextResponse.json({ ok: true, shortlisted: false });
-
+  // (Atomic toggle: delete-if-present above, insert-if-absent below, so two racing taps cannot double-insert.)
   await db.insert(shortlists).values({ userId: ctx.effectiveUserId, targetId: body.targetId }).onConflictDoNothing();
   return NextResponse.json({ ok: true, shortlisted: true });
 }

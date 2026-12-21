@@ -31,7 +31,8 @@ export function MembershipClient({
   faqs?: { q: string; a: string }[];
 }) {
   const [annual, setAnnual] = useState(false);
-  const [pricingMode, setPricingMode] = useState<"FREE_PROMO" | "PAID_ACTIVE">("FREE_PROMO");
+  // null = not known yet (or the status call failed): show neutral wording instead of guessing "free promo".
+  const [pricingMode, setPricingMode] = useState<"FREE_PROMO" | "PAID_ACTIVE" | null>(null);
 
   useEffect(() => {
     fetch("/api/billing/status", { cache: "no-store" })
@@ -51,7 +52,9 @@ export function MembershipClient({
           <p className="editorial-prose text-sm sm:text-base text-ink-muted leading-relaxed mx-auto">
             {pricingMode === "FREE_PROMO"
               ? "Promotional Free Mode Active: Core outreach, Interests & Safe Chat are currently unlocked free for verified members. Paid checkout activates only when switched on from Launch Mode."
-              : "Secure checkout via Razorpay (UPI, Cards & Net Banking) with automatic GST invoices—or activate in person at our Rohini office desk."}
+              : pricingMode === "PAID_ACTIVE"
+              ? "Secure checkout via Razorpay (UPI, Cards & Net Banking) with automatic GST invoices—or activate in person at our Rohini office desk."
+              : "Compare the plans below. Paid plans use secure checkout via Razorpay with automatic GST invoices, or you can activate in person at our Rohini office desk."}
           </p>
 
           <div

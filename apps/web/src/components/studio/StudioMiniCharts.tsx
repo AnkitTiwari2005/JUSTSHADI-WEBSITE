@@ -14,7 +14,11 @@ export function StudioMiniCharts({ series }: { series: SeriesPoint[] }) {
   const gradMembersId = `js-m-grad-${uid}`;
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
-  const safeSeries = series.length ? series : [{ d: new Date().toISOString().slice(0, 10), members: 0, leads: 0, bookings: 0 }];
+  // Memoised so the derived values below are not recomputed on every render when the series is empty.
+  const safeSeries = useMemo<SeriesPoint[]>(
+    () => (series.length ? series : [{ d: new Date().toISOString().slice(0, 10), members: 0, leads: 0, bookings: 0 }]),
+    [series]
+  );
   const maxVal = useMemo(() => {
     let m = 4;
     for (const p of safeSeries) {

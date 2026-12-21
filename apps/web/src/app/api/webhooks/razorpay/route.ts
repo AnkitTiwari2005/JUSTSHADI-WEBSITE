@@ -11,6 +11,7 @@ interface PaymentEntity {
   id?: string;
   order_id?: string;
   amount?: number;
+  amount_refunded?: number;
   currency?: string;
   status?: string;
 }
@@ -19,7 +20,7 @@ interface RazorpayEvent {
   payload?: {
     payment?: { entity?: PaymentEntity };
     order?: { entity?: { id?: string } };
-    refund?: { entity?: { payment_id?: string } };
+    refund?: { entity?: { payment_id?: string; amount?: number } };
   };
 }
 
@@ -84,17 +85,34 @@ async function handlePOST(req: Request) {
       const refundedPaymentId = event.payload.refund.entity.payment_id;
       const [order] = await db.select().from(razorpayOrders).where(eq(razorpayOrders.razorpayPaymentId, refundedPaymentId)).limit(1);
       if (order && eventType === "refund.processed") {
-        await db.transaction(async (tx) => {
-          await tx.update(razorpayOrders).set({ status: "REFUNDED" }).where(eq(razorpayOrders.id, order.id));
-          if (order.kind === "MEMBERSHIP" && order.userId) {
-            // Revoke the entitlement that this payment bought.
-            await tx
-              .update(subscriptions)
-              .set({ status: "EXPIRED" })
-              .where(and(eq(subscriptions.userId, order.userId), eq(subscriptions.paymentReference, refundedPaymentId)));
-          }
+        // Razorpay reports the refunded amount in paise. A partial / goodwill refund must NOT cancel the membership; only a
+        // refund that covers the whole payment does. (A missing amount is treated as full: the safe, old behaviour.)
+        const refundedPaise = Number(event.payload.refund.entity.amount);
+        const totalRefundedPaise = Number(event.payload.payment?.entity?.amount_refunded); // cumulative, when Razorpay includes it
+        const isFullRefund =
+          !Number.isFinite(refundedPaise) ||
+          refundedPaise <= 0 ||
+          refundedPaise >= order.amountPaise ||
+          (Number.isFinite(totalRefundedPaise) && totalRefundedPaise >= order.amountPaise);
+        if (isFullRefund) {
+          await db.transaction(async (tx) => {
+            await tx.update(razorpayOrders).set({ status: "REFUNDED" }).where(eq(razorpayOrders.id, order.id));
+            if (order.kind === "MEMBERSHIP" && order.userId) {
+              // Revoke the entitlement that this payment bought.
+              await tx
+                .update(subscriptions)
+                .set({ status: "EXPIRED" })
+                .where(and(eq(subscriptions.userId, order.userId), eq(subscriptions.paymentReference, refundedPaymentId)));
+            }
+          });
+        }
+        await writeAuditLog(order.userId, isFullRefund ? "RAZORPAY_REFUND_PROCESSED" : "RAZORPAY_PARTIAL_REFUND_PROCESSED", "razorpay_orders", order.id, {
+          paymentId: refundedPaymentId,
+          refundedPaise: Number.isFinite(refundedPaise) ? refundedPaise : null,
+          orderPaise: order.amountPaise,
+          // Finance: a GST credit note is still due for the refunded value (credit notes are issued manually from the Razorpay report).
+          creditNoteRequired: true,
         });
-        await writeAuditLog(order.userId, "RAZORPAY_REFUND_PROCESSED", "razorpay_orders", order.id, { paymentId: refundedPaymentId });
       }
     }
 

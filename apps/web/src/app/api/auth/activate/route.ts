@@ -4,7 +4,7 @@ import { dpdpConsents, hashPasswordAsync, profiles, sha256Hex, users } from "@ju
 import { passwordStrengthIssue } from "@justshadi/shared";
 import { getDb, hasDatabase } from "@/lib/db";
 import { invalidateDirectoryCache } from "@/lib/profile-service";
-import { checkRateLimit, createSession, getClientIp, readJsonBody, setSessionCookie, wantsBodyToken, writeAuditLog } from "@/lib/auth";
+import { checkRateLimit, createSession, getClientIp, isStaffRole, readJsonBody, setSessionCookie, STAFF_SESSION_TTL_MS, wantsBodyToken, writeAuditLog } from "@/lib/auth";
 import { safeRoute } from "@/lib/api-safe";
 
 const NO_STORE = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } as const;
@@ -102,7 +102,7 @@ async function handlePOST(req: Request) {
             notInArray(users.accountStatus, ["SUSPENDED", "DELETION_PENDING"])
           )
         )
-        .returning({ id: users.id });
+        .returning({ id: users.id, role: users.role });
       if (!row) return null;
       await tx.insert(dpdpConsents).values([
         { userId: row.id, consentType: "TERMS_PRIVACY", policyVersion: "2026-12-DPDP", ipHash: sha256Hex(ip) },
@@ -116,7 +116,7 @@ async function handlePOST(req: Request) {
     }
 
     invalidateDirectoryCache();
-    const session = await createSession(activated.id, req.headers.get("user-agent") ?? "web");
+    const session = await createSession(activated.id, req.headers.get("user-agent") ?? "web", isStaffRole(activated.role) ? { ttlMs: STAFF_SESSION_TTL_MS } : {});
     await setSessionCookie(session.rawToken, session.expiresAt);
     await writeAuditLog(activated.id, "OFFICE_ACCOUNT_ACTIVATED", "users", activated.id);
 

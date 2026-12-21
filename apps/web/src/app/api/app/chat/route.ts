@@ -8,12 +8,50 @@ import { safeRoute } from "@/lib/api-safe";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+async function filterReadableThreads<T extends { userAId: string; userBId: string }>(
+  db: ReturnType<typeof getDb>,
+  me: string,
+  all: T[]
+): Promise<T[]> {
+  if (all.length === 0) return all;
+  const peerOf = (t: T) => (t.userAId === me ? t.userBId : t.userAId);
+  const peerIds = [...new Set(all.map(peerOf))];
+  const [peerUsers, blocks, accepted] = await Promise.all([
+    db.select({ id: users.id, status: users.accountStatus }).from(users).where(inArray(users.id, peerIds)),
+    db
+      .select({ blockerId: userBlocks.blockerId, blockedId: userBlocks.blockedId })
+      .from(userBlocks)
+      .where(or(and(eq(userBlocks.blockerId, me), inArray(userBlocks.blockedId, peerIds)), and(eq(userBlocks.blockedId, me), inArray(userBlocks.blockerId, peerIds)))),
+    db
+      .select({ senderId: interests.senderId, receiverId: interests.receiverId })
+      .from(interests)
+      .where(
+        and(
+          eq(interests.status, "ACCEPTED"),
+          or(and(eq(interests.senderId, me), inArray(interests.receiverId, peerIds)), and(eq(interests.receiverId, me), inArray(interests.senderId, peerIds)))
+        )
+      ),
+  ]);
+  const active = new Set(peerUsers.filter((u) => u.status === "ACTIVE").map((u) => u.id));
+  const blockedPeers = new Set(blocks.map((b) => (b.blockerId === me ? b.blockedId : b.blockerId)));
+  const matchedPeers = new Set(accepted.map((i) => (i.senderId === me ? i.receiverId : i.senderId)));
+  return all.filter((t) => {
+    const peer = peerOf(t);
+    return active.has(peer) && !blockedPeers.has(peer) && matchedPeers.has(peer);
+  });
+}
+
 async function handleGET(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, threads: [], messages: [] });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   const staffBlocked = forbidStaff(ctx);
   if (staffBlocked) return staffBlocked;
+
+  // Reading a conversation needs the same delegate permission as writing in it.
+  if (ctx.actingAsDelegate && !ctx.actingAsDelegate.permissions.canChat) {
+    return NextResponse.json({ ok: false, error: "Delegate permission cannot access chat." }, { status: 403 });
+  }
 
   const { searchParams } = new URL(req.url);
   const activeThreadId = searchParams.get("threadId");
@@ -40,11 +78,15 @@ async function handleGET(req: Request) {
     }
   }
 
-  const threads = await db
+  const allThreads = await db
     .select()
     .from(chatThreads)
     .where(or(eq(chatThreads.userAId, ctx.effectiveUserId), eq(chatThreads.userBId, ctx.effectiveUserId)))
     .orderBy(desc(chatThreads.lastMessageAt));
+
+  // Same rules as sending: a thread is only visible while the interest is still mutually accepted, the other member is
+  // active, and neither side has blocked the other. (Reads used to skip all three, so a blocked person could keep reading.)
+  const threads = await filterReadableThreads(db, ctx.effectiveUserId, allThreads);
 
   const peerIds = threads.map((t) => (t.userAId === ctx.effectiveUserId ? t.userBId : t.userAId));
   const peerRows = peerIds.length ? await db.select().from(profiles).where(inArray(profiles.userId, peerIds)) : [];

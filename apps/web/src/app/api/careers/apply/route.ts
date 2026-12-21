@@ -24,7 +24,7 @@ async function handlePOST(req: Request) {
   if (!body || body.website) {
     return NextResponse.json({ ok: false, error: "Invalid submission." }, { status: 400 });
   }
-  if (!body.jobId || !UUID_RE.test(body.jobId) || !body.applicantName || body.applicantName.trim().length < 2) {
+  if (typeof body.jobId !== "string" || !UUID_RE.test(body.jobId) || typeof body.applicantName !== "string" || body.applicantName.trim().length < 2) {
     return NextResponse.json({ ok: false, error: "Select an open role and enter your full name." }, { status: 422 });
   }
   const parsedMobile = IndianMobileSchema.safeParse(body.mobile ?? "");

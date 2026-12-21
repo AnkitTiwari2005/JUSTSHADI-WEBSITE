@@ -231,7 +231,7 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [items, isStaff, persist, signedIn, toast]
+    [items, persist, signedIn, toast]
   );
 
   const removeProfile = useCallback(

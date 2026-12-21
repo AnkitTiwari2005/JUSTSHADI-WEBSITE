@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq } from "drizzle-orm";
-import { swipes } from "@justshadi/db";
+import { and, desc, eq, gte, isNull } from "drizzle-orm";
+import { interests, notifications, shortlists, swipes } from "@justshadi/db";
 import { checkRateLimit, getSessionContext } from "@/lib/auth";
 import { forbidStaff, requirePhoneVerified } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
@@ -25,19 +25,54 @@ async function handlePOST(req: Request) {
   }
 
   const db = getDb();
-  const [lastSwipe] = await db
-    .select()
-    .from(swipes)
-    .where(and(eq(swipes.actorId, ctx.effectiveUserId), eq(swipes.isUndone, false)))
-    .orderBy(desc(swipes.createdAt))
-    .limit(1);
+  const UNDO_WINDOW_MS = 30 * 60 * 1000;
+  const outcome = await db.transaction(async (tx) => {
+    const [lastSwipe] = await tx
+      .select()
+      .from(swipes)
+      .where(and(eq(swipes.actorId, ctx.effectiveUserId), eq(swipes.isUndone, false), gte(swipes.createdAt, new Date(Date.now() - UNDO_WINDOW_MS))))
+      .orderBy(desc(swipes.createdAt))
+      .limit(1)
+      .for("update");
+    if (!lastSwipe) return { kind: "none" as const };
 
-  if (!lastSwipe) {
+    if (lastSwipe.action === "RIGHT_LIKE") {
+      // A like also shortlisted the profile and may have sent a real interest + notification. Undo must reverse all of it,
+      // but only while the other person has not reacted yet.
+      const [interest] = await tx
+        .select()
+        .from(interests)
+        .where(and(eq(interests.senderId, ctx.effectiveUserId), eq(interests.receiverId, lastSwipe.targetId)))
+        .limit(1);
+      const sentBySwipe = interest && interest.createdAt.getTime() >= lastSwipe.createdAt.getTime() - 10_000;
+      if (interest && sentBySwipe) {
+        if (interest.status !== "PENDING") return { kind: "responded" as const };
+        await tx.delete(interests).where(eq(interests.id, interest.id));
+        await tx
+          .delete(notifications)
+          .where(
+            and(
+              eq(notifications.userId, lastSwipe.targetId),
+              eq(notifications.kind, "INTEREST_RECEIVED"),
+              isNull(notifications.readAt),
+              gte(notifications.createdAt, new Date(lastSwipe.createdAt.getTime() - 10_000))
+            )
+          );
+      }
+      await tx.delete(shortlists).where(and(eq(shortlists.userId, ctx.effectiveUserId), eq(shortlists.targetId, lastSwipe.targetId)));
+    }
+
+    await tx.update(swipes).set({ isUndone: true }).where(eq(swipes.id, lastSwipe.id));
+    return { kind: "ok" as const, targetId: lastSwipe.targetId };
+  });
+
+  if (outcome.kind === "none") {
     return NextResponse.json({ ok: false, error: "Nothing left to undo." }, { status: 404 });
   }
-
-  await db.update(swipes).set({ isUndone: true }).where(eq(swipes.id, lastSwipe.id));
-  return NextResponse.json({ ok: true, targetId: lastSwipe.targetId });
+  if (outcome.kind === "responded") {
+    return NextResponse.json({ ok: false, error: "They have already responded to this interest, so it can no longer be undone." }, { status: 409 });
+  }
+  return NextResponse.json({ ok: true, targetId: outcome.targetId });
 }
 
 export const POST = safeRoute(handlePOST);

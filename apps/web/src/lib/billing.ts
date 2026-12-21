@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, ne, sql } from "drizzle-orm";
 import { consultationBookings, crmLeads, gstInvoices, invoiceCounters, notifications, razorpayOrders, subscriptions } from "@justshadi/db";
 import type { getDb } from "./db";
 import { computeGstBreakdown, formatInvoiceNumber, indianFiscalYear } from "./gst-invoice";
@@ -77,7 +77,17 @@ export async function fulfillMembershipOrder(
       .where(eq(razorpayOrders.id, order.id));
 
     const durationDays = order.billingCycle === "ANNUAL" ? 365 : 30;
-    const endsAt = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000);
+    // Renewing or upgrading early must not forfeit days the member already paid for: the new period starts when the current
+    // one would have ended (the new plan itself applies immediately).
+    const nowMs = Date.now();
+    const currentEnds = await tx
+      .select({ endsAt: subscriptions.endsAt })
+      .from(subscriptions)
+      // FREE rows are open-ended placeholders (far-future end date): only paid time can be carried over.
+      .where(and(eq(subscriptions.userId, order.userId), eq(subscriptions.status, "ACTIVE"), ne(subscriptions.planCode, "FREE"), gt(subscriptions.endsAt, new Date(nowMs))));
+    const carryFrom = currentEnds.reduce((max, r) => (r.endsAt && r.endsAt.getTime() > max ? r.endsAt.getTime() : max), nowMs);
+    const cappedStart = Math.min(carryFrom, nowMs + 2 * 365 * 24 * 60 * 60 * 1000);
+    const endsAt = new Date(cappedStart + durationDays * 24 * 60 * 60 * 1000);
 
     await tx.update(subscriptions).set({ status: "EXPIRED" }).where(and(eq(subscriptions.userId, order.userId), eq(subscriptions.status, "ACTIVE")));
     const [sub] = await tx

@@ -19,7 +19,7 @@ async function handleGET() {
       url: `${BRAND_INFO.siteUrl}/openapi.json`,
       is_user_authenticated: false,
     },
-    logo_url: `${BRAND_INFO.siteUrl}/apple-icon`,
+    logo_url: `${BRAND_INFO.siteUrl}/icon-512.png`,
     contact_email: BRAND_INFO.supportEmail,
     legal_info_url: `${BRAND_INFO.siteUrl}/legal`,
   };

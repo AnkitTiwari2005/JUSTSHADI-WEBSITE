@@ -38,12 +38,15 @@ Schema is managed with `drizzle-kit push` for development. For an existing produ
 * Every API route is wrapped in `safeRoute` (`apps/web/src/lib/api-safe.ts`): an unexpected failure always returns JSON
   `{ ok:false, error, code }` (never an empty 500) and is logged server-side. `route-policy.test.ts` fails the build if a
   new route is not wrapped, or if a studio route writes audit rows with the error-swallowing helper.
-* Admin OTP needs `RESEND_API_KEY` and/or `MSG91_*` configured in production (the console OTP is dev-only).
+* Admin OTP needs `RESEND_API_KEY` and/or `MSG91_*` configured in production. Codes are printed to the server log only when `NODE_ENV` is not `production`, whatever the hostname; otherwise the screen says OTP is not configured.
+* Staff sessions last 12 hours (members: 30 days).
 
 ## Security regression suites
 
 * `npm test` — unit and integration tests (no server needed).
 * `npm run e2e -w apps/web` — end-to-end product flows against a running server.
+* `npm run attack:6 -w apps/web` — regression tests for the external review findings (chat read access, swipe undo, partial refunds,
+  early renewal, IST month/day boundaries, staff session length, wrong-typed JSON, audit export).
 * `npm run attack:5 -w apps/web` — the admin portal battery (role matrix of every studio endpoint, admin sign-in, member/staff
   management rules, moderation, safety, billing, CMS, leads, import, audit).
 * `npm run attack -w apps/web` — adversarial suites (account takeover, OTP abuse, IDOR, races, payments/webhooks,

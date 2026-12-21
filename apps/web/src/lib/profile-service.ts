@@ -32,7 +32,7 @@ import {
 import { COMMUNITY_CANONICAL_MAP, CONCIERGE_SERVICES, computeAgeFromDob } from "@justshadi/shared";
 import { getDb, hasDatabase } from "./db";
 import { discoverableOnly } from "./guards";
-import { utcMonthStart } from "./time";
+import { istMonthStart } from "./time";
 import {
   DEMO_SEEKER,
   DEMO_SEEKER_PREFS,
@@ -1549,7 +1549,7 @@ export async function getMemberQuotaSummary(userId: string, planCode: string): P
   }
   const db = getDb();
   const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const monthStart = utcMonthStart();
+  const monthStart = istMonthStart();
 
   const [[settings], [plan], [prof], [viewsRow], [intRow]] = await Promise.all([
     db.select().from(platformSettings).where(eq(platformSettings.id, 1)).limit(1),

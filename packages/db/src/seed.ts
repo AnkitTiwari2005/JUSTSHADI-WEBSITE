@@ -335,7 +335,7 @@ export async function runSeed() {
       familyValues: "moderate",
       blueShieldVerified: true,
       isElite: false,
-      photo: "/images/profile-rohan.webp",
+      photo: "/images/no-portrait.svg",
       prompts: [
         { slot: 1, q: "Sunday mornings at home look like", a: "Fresh adrak chai with parents, brisk park walk, and reading." },
         { slot: 2, q: "What matters most in a partner", a: "Kindness toward both families and transparent communication." },
@@ -369,7 +369,7 @@ export async function runSeed() {
       familyValues: "moderate",
       blueShieldVerified: true,
       isElite: false,
-      photo: "/images/profile-anika.webp",
+      photo: "/images/no-portrait.svg",
       prompts: [
         { slot: 1, q: "Sunday mornings at home look like", a: "Chai with parents, temple visit, and planning mountain trips." },
         { slot: 2, q: "What matters most in a partner", a: "Warmth toward family, emotional steadiness, and kindness." },
@@ -403,7 +403,7 @@ export async function runSeed() {
       familyValues: "moderate",
       blueShieldVerified: true,
       isElite: true,
-      photo: "/images/profile-rashi.webp",
+      photo: "/images/no-portrait.svg",
       prompts: [
         { slot: 1, q: "Life outside work", a: "Badminton weekends, classical music, and hosting family dinners." },
       ],
@@ -436,7 +436,7 @@ export async function runSeed() {
       familyValues: "traditional",
       blueShieldVerified: true,
       isElite: false,
-      photo: "/images/profile-samriddhi.webp",
+      photo: "/images/no-portrait.svg",
       prompts: [
         { slot: 1, q: "Our family values", a: "Simple living, vegetarian kitchen, and strong roots in Jain traditions." },
       ],
@@ -469,7 +469,7 @@ export async function runSeed() {
       familyValues: "moderate",
       blueShieldVerified: true,
       isElite: true,
-      photo: "/images/profile-vikram.webp",
+      photo: "/images/no-portrait.svg",
       prompts: [
         { slot: 1, q: "Two things that matter most", a: "Honesty in communication and warmth between both families." },
       ],
@@ -502,7 +502,7 @@ export async function runSeed() {
       familyValues: "moderate",
       blueShieldVerified: true,
       isElite: false,
-      photo: "/images/profile-niharika.webp",
+      photo: "/images/no-portrait.svg",
       prompts: [
         { slot: 1, q: "Ideal weekend", a: "Early morning tennis followed by coffee with family." },
       ],
@@ -535,7 +535,7 @@ export async function runSeed() {
       familyValues: "traditional",
       blueShieldVerified: true,
       isElite: true,
-      photo: "/images/profile-pranav.webp",
+      photo: "/images/no-portrait.svg",
       prompts: [
         { slot: 1, q: "Our home vibe", a: "Warm joint family in North Delhi blending business traditions with travel." },
       ],
@@ -568,7 +568,7 @@ export async function runSeed() {
       familyValues: "moderate",
       blueShieldVerified: true,
       isElite: true,
-      photo: "/images/profile-devika.webp",
+      photo: "/images/no-portrait.svg",
       prompts: [
         { slot: 1, q: "Our family traditions", a: "Warmth, Ganeshotsav together, and quiet Sunday lunches at home." },
       ],
@@ -601,7 +601,7 @@ export async function runSeed() {
       familyValues: "moderate",
       blueShieldVerified: true,
       isElite: true,
-      photo: "/images/profile-siddharth.webp",
+      photo: "/images/no-portrait.svg",
       prompts: [
         { slot: 1, q: "What keeps me grounded", a: "Evening tea conversations with grandparents and public service work." },
       ],
@@ -634,7 +634,7 @@ export async function runSeed() {
       familyValues: "moderate",
       blueShieldVerified: true,
       isElite: false,
-      photo: "/images/profile-kavya.webp",
+      photo: "/images/no-portrait.svg",
       prompts: [
         { slot: 1, q: "Two non-negotiables", a: "Mutual intellectual curiosity and gentleness toward elders." },
       ],
@@ -667,7 +667,7 @@ export async function runSeed() {
       familyValues: "traditional",
       blueShieldVerified: true,
       isElite: true,
-      photo: "/images/profile-harpreet.webp",
+      photo: "/images/no-portrait.svg",
       prompts: [
         { slot: 1, q: "Life outside medicine", a: "Weekend cycling across Sukhna Lake and evening seva with family." },
       ],
@@ -701,7 +701,7 @@ export async function runSeed() {
       familyValues: "moderate",
       blueShieldVerified: true,
       isElite: true,
-      photo: "/images/profile-aarav.webp",
+      photo: "/images/no-portrait.svg",
       prompts: [
         { slot: 1, q: "Bridging India & UK", a: "Vegetarian home kitchen, Navratri visits home, and long-term roots in India." },
       ],

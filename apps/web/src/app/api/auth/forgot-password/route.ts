@@ -7,6 +7,7 @@ import {
   checkRateLimit,
   deliverOtp,
   getClientIp,
+  hashIpForAudit,
   isStaffRole,
   issueOtp,
   normalizeIndianMobile,
@@ -52,7 +53,7 @@ async function handlePOST(req: Request) {
       if (!user) return NextResponse.json({ ok: true, message: UNIFORM_REQUEST_MESSAGE });
       if (isStaffRole(user.role)) {
         // Staff must not be resettable via SMS alone (SIM-swap / SS7 risk). They go through an administrator.
-        await writeAuditLog(user.id, "STAFF_SMS_RESET_BLOCKED", "users", user.id, { ipHash: ip });
+        await writeAuditLog(user.id, "STAFF_SMS_RESET_BLOCKED", "users", user.id, { ipHash: hashIpForAudit(ip) });
         return NextResponse.json({ ok: true, message: UNIFORM_REQUEST_MESSAGE });
       }
       const issued = await issueOtp(mobile, "reset", ip);

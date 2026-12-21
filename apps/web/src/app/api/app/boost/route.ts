@@ -5,7 +5,7 @@ import { checkRateLimit, getSessionContext } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { forbidDelegate, forbidStaff, requirePhoneVerified } from "@/lib/guards";
 import { getMemberQuotaSummary } from "@/lib/profile-service";
-import { utcMonthStart } from "@/lib/time";
+import { istMonthStart } from "@/lib/time";
 import { safeRoute } from "@/lib/api-safe";
 
 async function handlePOST(req: Request) {
@@ -42,7 +42,7 @@ async function handlePOST(req: Request) {
           and(
             eq(auditLogs.targetId, userId),
             eq(auditLogs.action, "PROFILE_BOOST_ACTIVATED"),
-            gte(auditLogs.createdAt, utcMonthStart())
+            gte(auditLogs.createdAt, istMonthStart())
           )
         );
       if (Number(usedRow?.value ?? 0) >= quotas.monthlyBoosts) return { ok: false as const };

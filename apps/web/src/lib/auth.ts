@@ -19,6 +19,9 @@ import { getDb, hasDatabase } from "./db";
 
 export const SESSION_COOKIE_NAME = "js_session";
 export const ACTING_AS_COOKIE_NAME = "js_acting_as";
+const ACTING_AS_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Staff sessions are short: a stolen or forgotten admin session must not stay valid for a month. */
+export const STAFF_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 
 /**
  * In-process sliding-window-counter rate limiter.
@@ -174,6 +177,11 @@ export function normalizeIndianMobile(raw: string): string {
   return normalizeMobileShared(raw);
 }
 
+/** Keyed, truncated hash of an IP for audit rows (raw IPs must not end up in exportable logs). */
+export function hashIpForAudit(ip: string): string {
+  return sha256Hex(`auditip:${ip}`, getOtpSecret() ?? getSessionSecret()).slice(0, 32);
+}
+
 export function isLiveProductionHost(): boolean {
   const host = siteHostname();
   return host === "justshadi.in" || host.endsWith(".justshadi.in");
@@ -203,11 +211,12 @@ export function hashSessionToken(token: string): string {
   return sha256Hex(token, getSessionSecret());
 }
 
-export async function createSession(userId: string, deviceLabel: string = "web") {
+export async function createSession(userId: string, deviceLabel: string = "web", opts: { ttlMs?: number } = {}) {
   const db = getDb();
   const rawToken = generateRandomHex(32);
   const tokenHash = hashSessionToken(rawToken);
-  const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+  const ttlMs = opts.ttlMs && opts.ttlMs > 0 ? opts.ttlMs : 30 * 24 * 60 * 60 * 1000;
+  const expiresAt = new Date(Date.now() + ttlMs);
 
   await db.insert(sessions).values({
     userId,
@@ -482,7 +491,10 @@ export async function getSessionContext(req?: Request): Promise<SessionContext |
   if (!rawToken) {
     rawToken = jar.get(SESSION_COOKIE_NAME)?.value;
   }
-  const actingAsCandidate = actingAsHeader ?? jar.get(ACTING_AS_COOKIE_NAME)?.value ?? null;
+  // A malformed value (stale cookie, tampered header) must be ignored, not passed to a UUID column where Postgres would
+  // throw and break every request of this session.
+  const actingAsRaw = actingAsHeader ?? jar.get(ACTING_AS_COOKIE_NAME)?.value ?? null;
+  const actingAsCandidate = actingAsRaw && ACTING_AS_UUID_RE.test(actingAsRaw.trim()) ? actingAsRaw.trim().toLowerCase() : null;
 
   if (!rawToken) return null;
 
