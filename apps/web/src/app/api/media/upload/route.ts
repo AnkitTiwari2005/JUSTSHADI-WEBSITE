@@ -5,6 +5,7 @@ import { forbidDelegate, requirePhoneVerified } from "@/lib/guards";
 import {
   MAX_MEDIA_FILE_BYTES,
   MAX_MEDIA_REQUEST_BYTES,
+  readCappedFormData,
   storeMemberMedia,
   type AllowedMediaType,
   type AllowedMediaVisibility,
@@ -45,7 +46,10 @@ async function handlePOST(req: Request) {
     let rawBuf: Buffer;
 
     if (contentType.includes("multipart/form-data")) {
-      const form = await req.formData();
+      const parsed = await readCappedFormData(req);
+      if (parsed === "too_large") return NextResponse.json({ ok: false, error: "File is too large (max 3.5 MB)." }, { status: 413 });
+      if (!parsed) return NextResponse.json({ ok: false, error: "Upload could not be read. Please try again." }, { status: 400 });
+      const form = parsed;
       const file = form.get("file");
       const rawType = String(form.get("mediaType") ?? "PHOTO");
       if (rawType === "VIDEO_60S" || rawType === "GOVT_ID") mediaType = rawType;

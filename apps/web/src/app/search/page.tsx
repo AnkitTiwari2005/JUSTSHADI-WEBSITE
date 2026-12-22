@@ -19,6 +19,7 @@ export const metadata = {
   title: "Search Verified Matrimony Profiles",
   description:
     "Multi-facet filter verified Indian brides & grooms by Age, Height, Community, Gotra (Own & Maternal exclusion), Education, Annual Income, NCR/City & 6-Matrix Fit.",
+  alternates: { canonical: "/search" },
 };
 
 type SearchParamsPromise = Promise<Record<string, string | string[] | undefined>>;

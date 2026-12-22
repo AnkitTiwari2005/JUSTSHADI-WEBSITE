@@ -87,12 +87,48 @@ function parseStoredHash(stored: string): ParsedHash | null {
   return null;
 }
 
-function scryptAsync(password: string, salt: string, N: number, r: number, p: number): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    crypto.scrypt(password, salt, SCRYPT_KEYLEN, { N, r, p, maxmem: SCRYPT_MAXMEM }, (err, key) =>
-      err ? reject(err) : resolve(key)
-    );
-  });
+/**
+ * scrypt is deliberately expensive, and it runs on libuv's small thread pool. Without a cap, a flood of logins (even for
+ * numbers that do not exist: they still run a full hash to keep timing uniform) queues up unboundedly and pins the CPU.
+ * Run at most SCRYPT_MAX_CONCURRENT at once, let a bounded number wait, and refuse the rest immediately.
+ */
+export class PasswordHashBusyError extends Error {
+  constructor() {
+    super("Password hashing is saturated; try again shortly.");
+    this.name = "PasswordHashBusyError";
+  }
+}
+const SCRYPT_MAX_CONCURRENT = Math.max(1, Number(process.env.SCRYPT_MAX_CONCURRENT) || 4);
+const SCRYPT_MAX_QUEUE = Math.max(1, Number(process.env.SCRYPT_MAX_QUEUE) || 256);
+let scryptRunning = 0;
+const scryptWaiters: Array<() => void> = [];
+
+async function acquireScryptSlot(): Promise<void> {
+  if (scryptRunning < SCRYPT_MAX_CONCURRENT) {
+    scryptRunning++;
+    return;
+  }
+  if (scryptWaiters.length >= SCRYPT_MAX_QUEUE) throw new PasswordHashBusyError();
+  await new Promise<void>((resolve) => scryptWaiters.push(resolve)); // the slot is handed over by releaseScryptSlot
+}
+
+function releaseScryptSlot(): void {
+  const next = scryptWaiters.shift();
+  if (next) next(); // hand the slot straight to the next waiter (scryptRunning stays the same)
+  else scryptRunning--;
+}
+
+async function scryptAsync(password: string, salt: string, N: number, r: number, p: number): Promise<Buffer> {
+  await acquireScryptSlot();
+  try {
+    return await new Promise<Buffer>((resolve, reject) => {
+      crypto.scrypt(password, salt, SCRYPT_KEYLEN, { N, r, p, maxmem: SCRYPT_MAXMEM }, (err, key) =>
+        err ? reject(err) : resolve(key)
+      );
+    });
+  } finally {
+    releaseScryptSlot();
+  }
 }
 
 /** Async hash — preferred in request handlers because it does not block the event loop. */

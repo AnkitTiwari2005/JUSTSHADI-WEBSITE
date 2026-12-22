@@ -158,7 +158,8 @@ async function handlePOST(req: Request) {
     kind: "INTEREST_RECEIVED",
     title: `${ctx.profile?.firstName ?? "A verified member"} sent an interest request`,
     body: body.message?.trim().slice(0, 140) || "Review profile and respond inside Interests Hub.",
-    href: "/app/interests",
+    // The interest id in the link lets "undo" remove exactly this notification and nobody else's.
+    href: created?.id ? `/app/interests?i=${created.id}` : "/app/interests",
   });
 
   await writeAuditLog(ctx.user.id, "INTEREST_SENT", "interests", created?.id ?? null);

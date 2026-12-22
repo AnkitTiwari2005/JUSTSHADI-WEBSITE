@@ -123,6 +123,18 @@ async function handlePATCH(req: Request) {
   }
 
   const db = getDb();
+  if (body.status === "APPROVED") {
+    // Never grant private-photo access to an account that has since been suspended, paused for deletion or removed.
+    const [req0] = await db
+      .select({ requesterStatus: users.accountStatus })
+      .from(photoAccessRequests)
+      .innerJoin(users, eq(users.id, photoAccessRequests.requesterId))
+      .where(and(eq(photoAccessRequests.id, body.requestId), eq(photoAccessRequests.ownerId, ctx.effectiveUserId)))
+      .limit(1);
+    if (req0 && req0.requesterStatus !== "ACTIVE") {
+      return NextResponse.json({ ok: false, error: "This member is no longer active, so access cannot be granted." }, { status: 409 });
+    }
+  }
   const updated = await db
     .update(photoAccessRequests)
     .set({ status: body.status })

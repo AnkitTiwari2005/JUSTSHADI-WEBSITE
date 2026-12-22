@@ -26,7 +26,7 @@ import {
 } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { isUuid } from "@/lib/guards";
-import { MAX_MEDIA_FILE_BYTES, MAX_MEDIA_REQUEST_BYTES, storeMemberMedia, type AllowedMediaVisibility } from "@/lib/media-storage";
+import { MAX_MEDIA_FILE_BYTES, MAX_MEDIA_REQUEST_BYTES, readCappedFormData, storeMemberMedia, type AllowedMediaVisibility } from "@/lib/media-storage";
 import { invalidateDirectoryCache } from "@/lib/profile-service";
 import { safeRoute } from "@/lib/api-safe";
 
@@ -308,7 +308,10 @@ async function handlePOST(req: Request, context: { params: Promise<{ id: string 
     if (Number.isFinite(declaredLen) && declaredLen > MAX_MEDIA_REQUEST_BYTES) {
       return NextResponse.json({ ok: false, error: "Maximum file size is 3.5 MB." }, { status: 413 });
     }
-    const form = await req.formData();
+    const parsed = await readCappedFormData(req);
+    if (parsed === "too_large") return NextResponse.json({ ok: false, error: "Maximum file size is 3.5 MB." }, { status: 413 });
+    if (!parsed) return NextResponse.json({ ok: false, error: "Upload could not be read. Please try again." }, { status: 400 });
+    const form = parsed;
     const file = form.get("file");
     if (!(file instanceof File)) return NextResponse.json({ ok: false, error: "Portrait file is required." }, { status: 400 });
     if (file.size > MAX_MEDIA_FILE_BYTES) {

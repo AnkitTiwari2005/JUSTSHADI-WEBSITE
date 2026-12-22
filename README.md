@@ -40,11 +40,18 @@ Schema is managed with `drizzle-kit push` for development. For an existing produ
   new route is not wrapped, or if a studio route writes audit rows with the error-swallowing helper.
 * Admin OTP needs `RESEND_API_KEY` and/or `MSG91_*` configured in production. Codes are printed to the server log only when `NODE_ENV` is not `production`, whatever the hostname; otherwise the screen says OTP is not configured.
 * Staff sessions last 12 hours (members: 30 days).
+* Memberships: buying the same plan again adds days to the end of the current period. Buying a higher plan starts it now and
+  converts the unused value of the old plan into extra days of the new one. Buying a lower plan while a higher one is active is
+  refused at checkout (and, if a payment slips through, extends the higher plan by the equivalent value instead of replacing it).
+* `db:create-admin` stops if the phone and the email belong to two different accounts, so it can never promote the wrong person.
 
 ## Security regression suites
 
 * `npm test` — unit and integration tests (no server needed).
 * `npm run e2e -w apps/web` — end-to-end product flows against a running server.
+* `npm run lint -w apps/web` — ESLint (Next core-web-vitals + TypeScript). Currently 0 errors; the remaining warnings are `<img>` and unused-variable notes.
+* `npm run attack:7 -w apps/web` — pre-launch audit regressions (plan stacking and upgrades, swipe-undo side effects, cumulative refunds,
+  oversized uploads, photo-access approval, real 404s and canonical URLs). Needs the production-mode server.
 * `npm run attack:6 -w apps/web` — regression tests for the external review findings (chat read access, swipe undo, partial refunds,
   early renewal, IST month/day boundaries, staff session length, wrong-typed JSON, audit export).
 * `npm run attack:5 -w apps/web` — the admin portal battery (role matrix of every studio endpoint, admin sign-in, member/staff

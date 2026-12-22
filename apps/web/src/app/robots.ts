@@ -58,7 +58,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: "*",
-        allow: ["/", "/app/swipe", "/llms.txt", "/llms-full.txt", "/openapi.json"],
+        allow: ["/", "/llms.txt", "/llms-full.txt", "/openapi.json"],
         disallow: PRIVATE_DISALLOW,
       },
       ...aiCrawlers.map((userAgent) => ({

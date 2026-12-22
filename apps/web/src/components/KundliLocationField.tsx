@@ -30,6 +30,7 @@ export function KundliLocationField({
   const listId = useId();
   const [query, setQuery] = useState(value.place);
   const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [showGhati, setShowGhati] = useState(false);
 
@@ -106,11 +107,29 @@ export function KundliLocationField({
           aria-expanded={open}
           aria-controls={listId}
           aria-autocomplete="list"
+          aria-activedescendant={open && activeIndex >= 0 && matches[activeIndex] ? `${listId}-opt-${matches[activeIndex]!.id}` : undefined}
           value={query}
+          onKeyDown={(e) => {
+            if (!open || matches.length === 0) return;
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              setActiveIndex((i) => (i + 1) % matches.length);
+            } else if (e.key === "ArrowUp") {
+              e.preventDefault();
+              setActiveIndex((i) => (i <= 0 ? matches.length - 1 : i - 1));
+            } else if (e.key === "Enter" && activeIndex >= 0 && matches[activeIndex]) {
+              e.preventDefault();
+              pickCity(matches[activeIndex]!);
+            } else if (e.key === "Escape") {
+              setOpen(false);
+              setActiveIndex(-1);
+            }
+          }}
           onFocus={() => setOpen(true)}
           onBlur={() => setTimeout(() => setOpen(false), 180)}
           onChange={(e) => {
             setQuery(e.target.value);
+            setActiveIndex(-1);
             setOpen(true);
             onChange({ ...value, place: e.target.value });
           }}
@@ -125,17 +144,19 @@ export function KundliLocationField({
             role="listbox"
             className="absolute z-40 mt-1 max-h-60 w-full overflow-auto rounded-xl border border-gold/25 bg-cream py-1 shadow-xl"
           >
-            {matches.map((city) => (
-              <li key={city.id}>
+            {matches.map((city, index) => (
+              <li key={city.id} role="presentation">
                 <button
                   type="button"
                   role="option"
-                  aria-selected={false}
+                  id={`${listId}-opt-${city.id}`}
+                  tabIndex={-1}
+                  aria-selected={index === activeIndex}
                   onMouseDown={(e) => {
                     e.preventDefault();
                     pickCity(city);
                   }}
-                  className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs text-maroon hover:bg-ivory transition-colors"
+                  className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs text-maroon hover:bg-ivory transition-colors ${index === activeIndex ? "bg-ivory" : ""}`}
                 >
                   <span>
                     <strong className="font-semibold">{city.name}</strong>{" "}

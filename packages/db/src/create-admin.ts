@@ -59,7 +59,7 @@ export async function createAdmin(env: NodeJS.ProcessEnv = process.env): Promise
 
   const phoneForms = [phone, `+91${phone}`, `91${phone}`];
   const db = createDb();
-  const [existing] = await db
+  const matches = await db
     .select({ id: users.id, role: users.role, memberCode: users.memberCode })
     .from(users)
     // Older imports may hold the number as +91XXXXXXXXXX: a member stored that way must still block the new staff account.
@@ -67,8 +67,13 @@ export async function createAdmin(env: NodeJS.ProcessEnv = process.env): Promise
       email
         ? or(inArray(users.phoneE164, phoneForms), eq(users.email, email))
         : inArray(users.phoneE164, phoneForms)
-    )
-    .limit(1);
+    );
+  // The phone and the email must point at ONE account. If they match two different people, stop: resetting "the first one
+  // found" could silently take over the wrong account.
+  if (new Set(matches.map((m) => m.id)).size > 1) {
+    throw new Error(`The phone number and the email belong to different accounts (${matches.map((m) => m.memberCode).join(", ")}). Fix the details and try again.`);
+  }
+  const existing = matches[0];
 
   if (existing) {
     if (existing.role !== "SUPER_ADMIN" && existing.role !== "RM" && existing.role !== "MODERATOR") {

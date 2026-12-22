@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq, gte, isNull } from "drizzle-orm";
+import { and, desc, eq, gte } from "drizzle-orm";
 import { interests, notifications, shortlists, swipes } from "@justshadi/db";
 import { checkRateLimit, getSessionContext } from "@/lib/auth";
 import { forbidStaff, requirePhoneVerified } from "@/lib/guards";
@@ -48,18 +48,15 @@ async function handlePOST(req: Request) {
       if (interest && sentBySwipe) {
         if (interest.status !== "PENDING") return { kind: "responded" as const };
         await tx.delete(interests).where(eq(interests.id, interest.id));
+        // Delete exactly the notification created for THIS interest (its id is in the link), never another member's.
         await tx
           .delete(notifications)
-          .where(
-            and(
-              eq(notifications.userId, lastSwipe.targetId),
-              eq(notifications.kind, "INTEREST_RECEIVED"),
-              isNull(notifications.readAt),
-              gte(notifications.createdAt, new Date(lastSwipe.createdAt.getTime() - 10_000))
-            )
-          );
+          .where(and(eq(notifications.userId, lastSwipe.targetId), eq(notifications.kind, "INTEREST_RECEIVED"), eq(notifications.href, `/app/interests?i=${interest.id}`)));
       }
-      await tx.delete(shortlists).where(and(eq(shortlists.userId, ctx.effectiveUserId), eq(shortlists.targetId, lastSwipe.targetId)));
+      // Only remove the shortlist entry if THIS swipe created it; a profile the member shortlisted by hand earlier stays.
+      await tx
+        .delete(shortlists)
+        .where(and(eq(shortlists.userId, ctx.effectiveUserId), eq(shortlists.targetId, lastSwipe.targetId), gte(shortlists.createdAt, new Date(lastSwipe.createdAt.getTime() - 10_000))));
     }
 
     await tx.update(swipes).set({ isUndone: true }).where(eq(swipes.id, lastSwipe.id));

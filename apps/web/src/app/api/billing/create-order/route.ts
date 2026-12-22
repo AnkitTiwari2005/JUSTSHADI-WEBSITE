@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
-import { generateRandomHex, membershipPlans, platformSettings, razorpayOrders } from "@justshadi/db";
+import { and, eq, gt, ne } from "drizzle-orm";
+import { generateRandomHex, membershipPlans, platformSettings, razorpayOrders, subscriptions } from "@justshadi/db";
 import { checkRateLimit, getClientIp, getSessionContext, readJsonBody } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { forbidStaff } from "@/lib/guards";
 import { normalizeAndValidateGstin } from "@/lib/gst-invoice";
 import { safeRoute } from "@/lib/api-safe";
+import { highestActive, planRank, type PlanPrice } from "@/lib/membership-period";
 
 async function handlePOST(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
@@ -51,6 +52,22 @@ async function handlePOST(req: Request) {
   const [plan] = await db.select().from(membershipPlans).where(eq(membershipPlans.code, planCode)).limit(1);
   if (!plan || plan.monthlyInr === 0) {
     return NextResponse.json({ ok: false, error: "Select Silver, Gold, or Platinum paid tier." }, { status: 422 });
+  }
+
+  // Never sell a lower plan to someone whose higher plan is still running: it would otherwise replace (or, before this
+  // check, silently cancel) the paid-for higher plan. Renewing the same plan or upgrading is always allowed.
+  const planRows = await db.select({ code: membershipPlans.code, monthlyInr: membershipPlans.monthlyInr, annualInr: membershipPlans.annualInr }).from(membershipPlans);
+  const planMap = new Map<string, PlanPrice>(planRows.map((p) => [p.code, p]));
+  const activePaid = await db
+    .select({ planCode: subscriptions.planCode, billingCycle: subscriptions.billingCycle, endsAt: subscriptions.endsAt })
+    .from(subscriptions)
+    .where(and(eq(subscriptions.userId, ctx.effectiveUserId), eq(subscriptions.status, "ACTIVE"), ne(subscriptions.planCode, "FREE"), gt(subscriptions.endsAt, new Date())));
+  const top = highestActive(activePaid, planMap);
+  if (top && planRank(planMap.get(top.planCode)) > planRank(plan)) {
+    return NextResponse.json(
+      { ok: false, error: `You already have the ${top.planCode} plan active until ${top.endsAt.toISOString().slice(0, 10)}. You can renew it or upgrade, but not switch to a lower plan until it ends.` },
+      { status: 409 }
+    );
   }
 
   const priceInr = cycle === "ANNUAL" ? plan.annualInr : plan.monthlyInr;

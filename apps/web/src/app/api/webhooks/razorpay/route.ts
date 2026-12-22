@@ -1,8 +1,8 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
-import { razorpayOrders, subscriptions, timingSafeHexEqual, webhookEvents } from "@justshadi/db";
-import { writeAuditLog } from "@/lib/auth";
+import { and, desc, eq, gt, lt, ne } from "drizzle-orm";
+import { auditLogs, razorpayOrders, subscriptions, timingSafeHexEqual, webhookEvents } from "@justshadi/db";
+import { writeAuditLog, writeAuditLogStrict } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { fulfillMembershipOrder, settleConsultationToken } from "@/lib/billing";
 import { safeRoute } from "@/lib/api-safe";
@@ -89,29 +89,77 @@ async function handlePOST(req: Request) {
         // refund that covers the whole payment does. (A missing amount is treated as full: the safe, old behaviour.)
         const refundedPaise = Number(event.payload.refund.entity.amount);
         const totalRefundedPaise = Number(event.payload.payment?.entity?.amount_refunded); // cumulative, when Razorpay includes it
+        // Razorpay does not always send the cumulative figure, so also add up the partial refunds we recorded earlier for this
+        // order (each webhook event is processed once, so nothing is counted twice).
+        const priorPartials = await db
+          .select({ metadata: auditLogs.metadata })
+          .from(auditLogs)
+          .where(and(eq(auditLogs.action, "RAZORPAY_PARTIAL_REFUND_PROCESSED"), eq(auditLogs.targetId, order.id)));
+        const priorPaise = priorPartials.reduce((sum, r) => sum + (Number((r.metadata as { refundedPaise?: number } | null)?.refundedPaise) || 0), 0);
         const isFullRefund =
           !Number.isFinite(refundedPaise) ||
           refundedPaise <= 0 ||
           refundedPaise >= order.amountPaise ||
+          priorPaise + refundedPaise >= order.amountPaise ||
           (Number.isFinite(totalRefundedPaise) && totalRefundedPaise >= order.amountPaise);
+        let supersededNeedsReview = false;
+        let restoredEarlierPlan = false;
         if (isFullRefund) {
           await db.transaction(async (tx) => {
             await tx.update(razorpayOrders).set({ status: "REFUNDED" }).where(eq(razorpayOrders.id, order.id));
             if (order.kind === "MEMBERSHIP" && order.userId) {
-              // Revoke the entitlement that this payment bought.
-              await tx
-                .update(subscriptions)
-                .set({ status: "EXPIRED" })
-                .where(and(eq(subscriptions.userId, order.userId), eq(subscriptions.paymentReference, refundedPaymentId)));
+              const [bought] = await tx
+                .select()
+                .from(subscriptions)
+                .where(and(eq(subscriptions.userId, order.userId), eq(subscriptions.paymentReference, refundedPaymentId)))
+                .limit(1);
+              if (bought?.status === "ACTIVE") {
+                await tx.update(subscriptions).set({ status: "EXPIRED" }).where(eq(subscriptions.id, bought.id));
+                // This purchase may have absorbed the days of an earlier plan (renewal / upgrade). Give those back: bring back
+                // the most recent earlier paid period that still has time left, exactly as it was, unless that payment was
+                // itself refunded.
+                const refundedOrders = await tx
+                  .select({ ref: razorpayOrders.razorpayPaymentId })
+                  .from(razorpayOrders)
+                  .where(and(eq(razorpayOrders.userId, order.userId), eq(razorpayOrders.status, "REFUNDED")));
+                const refundedRefs = refundedOrders.map((r) => r.ref).filter((r): r is string => Boolean(r));
+                const candidates = await tx
+                  .select({ id: subscriptions.id, paymentReference: subscriptions.paymentReference })
+                  .from(subscriptions)
+                  .where(
+                    and(
+                      eq(subscriptions.userId, order.userId),
+                      eq(subscriptions.status, "EXPIRED"),
+                      ne(subscriptions.id, bought.id),
+                      ne(subscriptions.planCode, "FREE"),
+                      gt(subscriptions.endsAt, new Date()),
+                      lt(subscriptions.startsAt, bought.startsAt)
+                    )
+                  )
+                  .orderBy(desc(subscriptions.endsAt))
+                  .limit(10);
+                const restore = candidates.find((c) => !c.paymentReference || !refundedRefs.includes(c.paymentReference));
+                if (restore) {
+                  await tx.update(subscriptions).set({ status: "ACTIVE" }).where(eq(subscriptions.id, restore.id));
+                  restoredEarlierPlan = true;
+                }
+              } else if (bought) {
+                // The refunded payment's period was already merged into a later purchase: it cannot be unpicked automatically.
+                supersededNeedsReview = true;
+              }
             }
           });
         }
-        await writeAuditLog(order.userId, isFullRefund ? "RAZORPAY_REFUND_PROCESSED" : "RAZORPAY_PARTIAL_REFUND_PROCESSED", "razorpay_orders", order.id, {
+        // Strict: the running total of partial refunds is read back from these rows, so a lost row must fail the webhook (Razorpay retries).
+        await writeAuditLogStrict(order.userId, isFullRefund ? "RAZORPAY_REFUND_PROCESSED" : "RAZORPAY_PARTIAL_REFUND_PROCESSED", "razorpay_orders", order.id, {
           paymentId: refundedPaymentId,
           refundedPaise: Number.isFinite(refundedPaise) ? refundedPaise : null,
           orderPaise: order.amountPaise,
+          restoredEarlierPlan,
           // Finance: a GST credit note is still due for the refunded value (credit notes are issued manually from the Razorpay report).
           creditNoteRequired: true,
+          // Refunding an OLD payment whose days were already merged into a newer purchase cannot be unpicked automatically.
+          needsManualReview: supersededNeedsReview,
         });
       }
     }

@@ -127,7 +127,7 @@ async function handlePOST(req: Request) {
           kind: "INTEREST_RECEIVED",
           title: `${ctx.profile?.firstName ?? "A verified match"} sent you an interest`,
           body: safeNote?.slice(0, 140) || "Open Interests Hub to view profile and respond.",
-          href: "/app/interests",
+          href: outcome.row?.id ? `/app/interests?i=${outcome.row.id}` : "/app/interests",
         });
         interestSent = true;
       }

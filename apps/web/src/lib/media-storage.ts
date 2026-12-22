@@ -195,3 +195,31 @@ export async function storeMemberMedia(
     visibility: resolvedVisibility,
   };
 }
+
+/**
+ * Reads a multipart body with a hard byte cap, whatever the client declares. The old check trusted Content-Length, which a
+ * chunked request simply omits. Returns "too_large" past the cap, null when the body is not valid multipart.
+ */
+export async function readCappedFormData(req: Request, maxBytes: number = MAX_MEDIA_REQUEST_BYTES): Promise<FormData | "too_large" | null> {
+  const declared = Number(req.headers.get("content-length") ?? "");
+  if (Number.isFinite(declared) && declared > maxBytes) return "too_large";
+  if (!req.body) return null;
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      return "too_large";
+    }
+    chunks.push(value);
+  }
+  try {
+    return await new Response(Buffer.concat(chunks), { headers: { "content-type": req.headers.get("content-type") ?? "" } }).formData();
+  } catch {
+    return null;
+  }
+}

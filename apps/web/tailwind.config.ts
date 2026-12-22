@@ -24,6 +24,18 @@ const config: Config = {
           muted: "#59464B",
           deep: "#2D0812",
         },
+        // Used by the legal pages and the Studio panels; they were referenced in the markup but never defined, so those
+        // classes silently produced no CSS.
+        parchment: "#F5EEDF",
+        line: "rgba(92, 17, 36, 0.12)",
+        muted: "#59464B",
+      },
+      // Extra opacity steps the design already uses (e.g. border-maroon/12). Tailwind's built-in scale has no 8, 12 or 92, so
+      // those classes used to generate nothing.
+      opacity: {
+        "8": "0.08",
+        "12": "0.12",
+        "92": "0.92",
       },
       fontFamily: {
         serif: ["var(--font-serif-display)", "Georgia", "serif"],

@@ -1,11 +1,11 @@
 import React from "react";
-import { after } from "next/server";
-import { and, count, eq, gte, or } from "drizzle-orm";
-import { interests, notifications, photoAccessRequests, profileViews } from "@justshadi/db";
+import { and, eq, or } from "drizzle-orm";
+import { interests, photoAccessRequests } from "@justshadi/db";
 import { getSessionContext, isStaffRole } from "@/lib/auth";
 import { isUuid } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 import { getMemberQuotaSummary, getSingleProfileById } from "@/lib/profile-service";
+import { reserveProfileView } from "@/lib/profile-views";
 import { ProfileDetailClient } from "@/components/ProfileDetailClient";
 
 export const dynamic = "force-dynamic";
@@ -58,33 +58,31 @@ export default async function FullProfilePage({ params }: { params: Promise<{ id
     );
   }
 
-  // Record view telemetry after streaming response so SSR latency stays fast
+  // Check the quota and record the view in ONE atomic step (a burst of parallel requests used to slip past the limit).
   if (target && dbReady && ctx && !isStaffViewer && ctx.effectiveUserId !== id && isRealMemberId) {
-    const viewerFirstName = ctx.profile?.firstName ?? "A verified member";
-    const viewerUid = ctx.effectiveUserId;
-    after(async () => {
-      try {
-        const db = getDb();
-        const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
-        const [recentView] = await db
-          .select({ value: count() })
-          .from(profileViews)
-          .where(and(eq(profileViews.viewerId, viewerUid), eq(profileViews.viewedId, id), gte(profileViews.viewedAt, hourAgo)));
-
-        if (Number(recentView?.value ?? 0) === 0) {
-          await db.insert(profileViews).values({ viewerId: viewerUid, viewedId: id });
-          await db.insert(notifications).values({
-            userId: id,
-            kind: "PROFILE_VIEW",
-            title: `${viewerFirstName} viewed your profile`,
-            body: "Open Who Viewed You or Matches to inspect compatibility.",
-            href: `/app/profile/${viewerUid}`,
-          });
-        }
-      } catch (err) {
-        console.error("[profile-view] telemetry failed:", err);
-      }
-    });
+    let allowed = true;
+    try {
+      ({ allowed } = await reserveProfileView({
+        viewerId: ctx.effectiveUserId,
+        viewedId: id,
+        viewerFirstName: ctx.profile?.firstName ?? "A verified member",
+        dailyLimit: quotas?.dailyViewLimit ?? null,
+      }));
+    } catch (err) {
+      console.error("[profile-view] reserve failed:", err); // never block a profile page because telemetry failed
+    }
+    if (!allowed) {
+      return (
+        <ProfileDetailClient
+          targetId={id}
+          initialProfile={null}
+          initialSignedIn={true}
+          initialQuotaBanner={`Daily profile view quota (${quotas?.dailyViewLimit}) reached on ${quotas?.planName}. Upgrade to unlock more full profile inspections.`}
+          initialInterestState={null}
+          initialPhotoReqState={null}
+        />
+      );
+    }
   }
 
   return (

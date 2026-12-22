@@ -46,6 +46,9 @@ export type ApiFailure = { status: number; error: string; code: string };
 
 /** Maps a thrown value to a safe client-facing failure. Exported for unit tests. */
 export function describeApiFailure(err: unknown): ApiFailure {
+  if (err instanceof Error && err.name === "PasswordHashBusyError") {
+    return { status: 503, error: "The server is busy right now. Please try again in a few seconds.", code: "BUSY" };
+  }
   const code = codeOf(err);
   if (err instanceof SyntaxError) {
     return { status: 400, error: "The request body is not valid JSON.", code: "BAD_REQUEST" };
@@ -82,10 +85,10 @@ export function safeRoute<A extends unknown[]>(
         /* ignore */
       }
       // Log the real cause for operators; never echo it to the client.
-      console.error(`[api] ${route} failed (${failure.code}):`, err instanceof Error ? err.message : err);
+      if (failure.code !== "BUSY") console.error(`[api] ${route} failed (${failure.code}):`, err instanceof Error ? err.message : err);
       return NextResponse.json(
         { ok: false, error: failure.error, code: failure.code },
-        { status: failure.status, headers: { "Cache-Control": "private, no-store" } }
+        { status: failure.status, headers: { "Cache-Control": "private, no-store", ...(failure.status === 503 ? { "Retry-After": "5" } : {}) } }
       );
     }
   };

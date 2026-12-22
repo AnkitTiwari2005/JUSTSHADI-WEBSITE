@@ -63,9 +63,7 @@ export const metadata: Metadata = {
   authors: [{ name: BRAND_INFO.legalEntity, url: BRAND_INFO.siteUrl }],
   creator: BRAND_INFO.brandName,
   publisher: BRAND_INFO.legalEntity,
-  alternates: {
-    canonical: "/",
-  },
+  // No site-wide canonical here: it used to make every page that does not set its own declare the HOMEPAGE as canonical.
   openGraph: {
     type: "website",
     locale: "en_IN",

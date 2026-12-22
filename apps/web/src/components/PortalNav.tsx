@@ -93,15 +93,17 @@ export function PortalNav({
         </div>
       )}
 
-      <nav aria-label="Member portal sections" className="flex flex-wrap items-center justify-between gap-2 bg-cream border border-gold/35 rounded-2xl p-2 shadow-sm">
-        <div className="flex flex-wrap items-center gap-1.5">
+      {/* One swipeable row on phones (it used to wrap into six rows and push the swipe card below the fold); wraps on tablets and up. */}
+      <nav aria-label="Member portal sections" className="flex items-center gap-2 md:flex-wrap md:justify-between bg-cream border border-gold/35 rounded-2xl p-2 shadow-sm">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto md:flex-wrap md:overflow-visible [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {TABS.map(({ href, label, icon: Icon }) => {
             const active = pathname === href;
             return (
               <Link
                 key={href}
                 href={href}
-                className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors ${
+                aria-current={active ? "page" : undefined}
+                className={`min-h-[38px] shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors ${
                   active ? "bg-maroon-deep text-ivory shadow-sm" : "text-ink-muted hover:text-maroon-deep hover:bg-ivory"
                 }`}
               >
@@ -115,9 +117,10 @@ export function PortalNav({
         <button
           type="button"
           onClick={logout}
-          className="min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-semibold text-rose-800 hover:bg-rose-50 inline-flex items-center gap-1.5"
+          aria-label="Sign out"
+          className="min-h-[38px] shrink-0 px-3 md:px-3.5 py-1.5 rounded-xl text-xs font-semibold text-rose-800 hover:bg-rose-50 inline-flex items-center gap-1.5"
         >
-          <LogOut className="w-3.5 h-3.5" /> Sign Out
+          <LogOut className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Sign Out</span>
         </button>
       </nav>
     </div>

@@ -1,6 +1,7 @@
 import { and, eq, gt, inArray, ne, sql } from "drizzle-orm";
-import { consultationBookings, crmLeads, gstInvoices, invoiceCounters, notifications, razorpayOrders, subscriptions } from "@justshadi/db";
+import { consultationBookings, crmLeads, gstInvoices, invoiceCounters, membershipPlans, notifications, razorpayOrders, subscriptions } from "@justshadi/db";
 import type { getDb } from "./db";
+import { computeMembershipPeriod, DAY_MS, type PlanPrice } from "./membership-period";
 import { computeGstBreakdown, formatInvoiceNumber, indianFiscalYear } from "./gst-invoice";
 
 export type Db = ReturnType<typeof getDb>;
@@ -77,24 +78,29 @@ export async function fulfillMembershipOrder(
       .where(eq(razorpayOrders.id, order.id));
 
     const durationDays = order.billingCycle === "ANNUAL" ? 365 : 30;
-    // Renewing or upgrading early must not forfeit days the member already paid for: the new period starts when the current
-    // one would have ended (the new plan itself applies immediately).
     const nowMs = Date.now();
-    const currentEnds = await tx
-      .select({ endsAt: subscriptions.endsAt })
-      .from(subscriptions)
-      // FREE rows are open-ended placeholders (far-future end date): only paid time can be carried over.
-      .where(and(eq(subscriptions.userId, order.userId), eq(subscriptions.status, "ACTIVE"), ne(subscriptions.planCode, "FREE"), gt(subscriptions.endsAt, new Date(nowMs))));
-    const carryFrom = currentEnds.reduce((max, r) => (r.endsAt && r.endsAt.getTime() > max ? r.endsAt.getTime() : max), nowMs);
-    const cappedStart = Math.min(carryFrom, nowMs + 2 * 365 * 24 * 60 * 60 * 1000);
-    const endsAt = new Date(cappedStart + durationDays * 24 * 60 * 60 * 1000);
+    const planRows = await tx.select({ code: membershipPlans.code, monthlyInr: membershipPlans.monthlyInr, annualInr: membershipPlans.annualInr }).from(membershipPlans);
+    const planMap = new Map<string, PlanPrice>(planRows.map((p) => [p.code, p]));
+    const activePaid = (
+      await tx
+        .select({ planCode: subscriptions.planCode, billingCycle: subscriptions.billingCycle, endsAt: subscriptions.endsAt })
+        .from(subscriptions)
+        .where(and(eq(subscriptions.userId, order.userId), eq(subscriptions.status, "ACTIVE"), ne(subscriptions.planCode, "FREE"), gt(subscriptions.endsAt, new Date(nowMs))))
+    ).map((r) => ({ planCode: r.planCode, billingCycle: r.billingCycle, endsAt: r.endsAt }));
+    const orderedPlan = planMap.get(order.planCode);
+    // Same-plan renewals stack, upgrades convert unused value into bonus days, a lower plan never replaces a higher one
+    // (see lib/membership-period.ts). An unknown plan cannot happen (foreign key), but fall back to "starts now".
+    const period = orderedPlan
+      ? computeMembershipPeriod({ nowMs, ordered: orderedPlan, orderedCycle: order.billingCycle, durationDays, plans: planMap, active: activePaid })
+      : { planCode: order.planCode, endsAt: new Date(nowMs + durationDays * DAY_MS), mode: "new" as const, bonusDays: 0 };
+    const endsAt = period.endsAt;
 
     await tx.update(subscriptions).set({ status: "EXPIRED" }).where(and(eq(subscriptions.userId, order.userId), eq(subscriptions.status, "ACTIVE")));
     const [sub] = await tx
       .insert(subscriptions)
       .values({
         userId: order.userId,
-        planCode: order.planCode,
+        planCode: period.planCode,
         billingCycle: order.billingCycle,
         status: "ACTIVE",
         paymentReference: order.razorpayPaymentId ?? args.paymentId,
@@ -120,14 +126,19 @@ export async function fulfillMembershipOrder(
     await tx.insert(notifications).values({
       userId: order.userId,
       kind: "SUBSCRIPTION_ACTIVE",
-      title: `${order.planCode} Membership Activated`,
-      body: `Invoice ${invoiceNumber} issued (${order.billingCycle}).`,
+      title: `${period.planCode} Membership Activated`,
+      body:
+        period.mode === "upgrade" && period.bonusDays > 0
+          ? `Invoice ${invoiceNumber} issued (${order.billingCycle}). The unused value of your earlier plan was added as ${period.bonusDays} bonus days.`
+          : period.mode === "kept_higher"
+            ? `Invoice ${invoiceNumber} issued (${order.billingCycle}). You already had a higher plan, so it was extended instead.`
+            : `Invoice ${invoiceNumber} issued (${order.billingCycle}).`,
       href: `/api/billing/invoice/${inv?.id ?? ""}`,
     });
 
     return {
       status: "fulfilled" as const,
-      planCode: order.planCode,
+      planCode: period.planCode,
       invoiceId: inv?.id ?? null,
       invoiceNumber,
       endsAt,

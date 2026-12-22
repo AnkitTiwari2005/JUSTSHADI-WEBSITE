@@ -11,6 +11,7 @@ import { VedicMandalaMedallion } from "@/components/BespokeSvgElements";
 
 export function Footer() {
   const pathname = usePathname();
+  const inMemberPortal = pathname === "/app" || Boolean(pathname?.startsWith("/app/"));
   const isStudioRoute = Boolean(pathname?.startsWith("/studio") || pathname?.startsWith("/admin"));
   const { toast } = useToast();
   const [nlEmail, setNlEmail] = useState("");
@@ -278,7 +279,7 @@ export function Footer() {
         onClick={() => callbackDialogRef.current?.showModal()}
         className={`spring-lift active:scale-95 no-print fixed right-4 z-30 min-h-[44px] inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-maroon-deep text-ivory text-xs font-semibold border border-gold/60 ring-1 ring-inset ring-white/10 shadow-lift hover:bg-maroon hover:border-gold ${
           showCookieBanner ? "bottom-[152px] sm:bottom-[120px] md:bottom-[70px]" : "bottom-16 md:bottom-4"
-        }`}
+        } ${inMemberPortal ? "max-md:hidden" : ""}`}
       >
         <PhoneCall className="w-3.5 h-3.5 text-gold-soft shrink-0" />
         <span className="h-3.5 w-px bg-gold/35 shrink-0" aria-hidden="true" />
