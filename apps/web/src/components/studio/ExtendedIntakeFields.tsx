@@ -19,6 +19,7 @@ interface ExtendedIntakeFieldsProps {
   autoFilledKeys?: string[];
   checkKeys?: string[];
   splitMode?: boolean;
+  onFieldTouched?: (key: string) => void;
 }
 
 export function ExtendedIntakeFields({
@@ -33,6 +34,7 @@ export function ExtendedIntakeFields({
   autoFilledKeys = [],
   checkKeys = [],
   splitMode = false,
+  onFieldTouched,
 }: ExtendedIntakeFieldsProps) {
   const autoSet = new Set(autoFilledKeys);
   const checkSet = new Set(checkKeys);
@@ -52,6 +54,7 @@ export function ExtendedIntakeFields({
 
   function patch(key: keyof ExtendedIntakeFormState, val: string | boolean) {
     onChange((prev) => ({ ...prev, [key]: val }));
+    onFieldTouched?.(key);
   }
 
   function badge(field: string) {
@@ -74,20 +77,20 @@ export function ExtendedIntakeFields({
 
   function fieldClass(field: string) {
     const base =
-      "mt-1 w-full min-h-[38px] px-3 py-1.5 rounded-xl border text-xs text-ink focus:outline-none focus:border-maroon transition-colors";
+      "mt-1 w-full min-h-[40px] px-3 py-2 rounded-xl border text-[13px] text-ink focus:outline-none focus:border-maroon transition-colors";
     if (checkSet.has(field)) return `${base} border-amber-400 bg-amber-50/45`;
     if (autoSet.has(field)) return `${base} border-gold/55 bg-[#FDF8EC]`;
     return `${base} border-maroon/20 bg-ivory focus:bg-cream`;
   }
 
-  const twoColGrid = splitMode ? "grid grid-cols-1 sm:grid-cols-2 gap-3" : "grid grid-cols-2 sm:grid-cols-4 gap-2.5";
+  const twoColGrid = splitMode ? "grid grid-cols-1 sm:grid-cols-2 gap-3.5" : "grid grid-cols-2 sm:grid-cols-4 gap-3";
 
   return (
     <div className="rounded-2xl border border-maroon/15 bg-ivory/40">
       <button
         type="button"
         onClick={onToggle}
-        className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-bold text-maroon-deep hover:bg-ivory/75 rounded-2xl transition-colors"
+        className="w-full px-4 py-3 flex items-center justify-between text-xs font-bold text-maroon-deep hover:bg-ivory/75 rounded-2xl transition-colors"
       >
         <span>
           {showPhotoSection
@@ -106,14 +109,14 @@ export function ExtendedIntakeFields({
       </button>
 
       {open && (
-        <div className="p-3.5 pt-3 border-t border-maroon/10 space-y-4">
+        <div className="p-4 pt-3 border-t border-maroon/10 space-y-5">
           {/* Cultural & Marital */}
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7A5612]">
               Cultural &amp; Gotra Exclusion
             </div>
             <div className={twoColGrid}>
-              <label className="block text-[11px] font-semibold text-maroon-deep">
+              <label className="block text-xs font-semibold text-maroon-deep">
                 <span className="inline-flex items-center">
                   Marital Status {badge("maritalStatus")}
                 </span>
@@ -130,7 +133,7 @@ export function ExtendedIntakeFields({
                 </select>
               </label>
 
-              <label className="block text-[11px] font-semibold text-maroon-deep">
+              <label className="block text-xs font-semibold text-maroon-deep">
                 <span className="inline-flex items-center">
                   Maternal (Mama) Gotra {badge("maternalGotra")}
                 </span>
@@ -142,21 +145,21 @@ export function ExtendedIntakeFields({
                 />
               </label>
 
-              <label className="block text-[11px] font-semibold text-maroon-deep">
+              <label className="block text-xs font-semibold text-maroon-deep">
                 <span className="inline-flex items-center">
                   Religion {badge("religion")}
                 </span>
                 <input
                   value={value.religion}
                   onChange={(e) => patch("religion", e.target.value)}
-                  placeholder="hindu"
+                  placeholder="Hindu / Jain / Sikh"
                   className={fieldClass("religion")}
                 />
               </label>
 
-              <label className="block text-[11px] font-semibold text-maroon-deep">
+              <label className="block text-xs font-semibold text-maroon-deep">
                 <span className="inline-flex items-center">
-                  Sub-Caste {badge("subCaste")}
+                  Sub-Caste / Sect {badge("subCaste")}
                 </span>
                 <input
                   value={value.subCaste}
@@ -169,12 +172,12 @@ export function ExtendedIntakeFields({
           </div>
 
           {/* Career & Education Tiers */}
-          <div className="space-y-2 pt-2 border-t border-maroon/8">
+          <div className="space-y-2.5 pt-3 border-t border-maroon/10">
             <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7A5612]">
               Education Tiers, Firm &amp; Income
             </div>
             <div className={twoColGrid}>
-              <label className="block text-[11px] font-semibold text-maroon-deep">
+              <label className="block text-xs font-semibold text-maroon-deep">
                 <span className="inline-flex items-center">
                   Education Tier {badge("educationTier")}
                 </span>
@@ -194,7 +197,7 @@ export function ExtendedIntakeFields({
                 </select>
               </label>
 
-              <label className="block text-[11px] font-semibold text-maroon-deep">
+              <label className="block text-xs font-semibold text-maroon-deep">
                 <span className="inline-flex items-center">
                   Profession Sector {badge("professionSector")}
                 </span>
@@ -218,7 +221,7 @@ export function ExtendedIntakeFields({
                 </select>
               </label>
 
-              <label className="block text-[11px] font-semibold text-maroon-deep">
+              <label className="block text-xs font-semibold text-maroon-deep">
                 <span className="inline-flex items-center">
                   Employer / Firm {badge("employerName")}
                 </span>
@@ -230,7 +233,7 @@ export function ExtendedIntakeFields({
                 />
               </label>
 
-              <label className="block text-[11px] font-semibold text-maroon-deep">
+              <label className="block text-xs font-semibold text-maroon-deep">
                 <span className="inline-flex items-center">
                   Annual Income {badge("incomeBracketPersonal")}
                 </span>
@@ -245,12 +248,12 @@ export function ExtendedIntakeFields({
           </div>
 
           {/* Kundli & Origin */}
-          <div className="space-y-2 pt-2 border-t border-maroon/8">
+          <div className="space-y-2.5 pt-3 border-t border-maroon/10">
             <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7A5612]">
               Janam Kundli &amp; Hometown
             </div>
             <div className={twoColGrid}>
-              <label className="block text-[11px] font-semibold text-maroon-deep">
+              <label className="block text-xs font-semibold text-maroon-deep">
                 <span className="inline-flex items-center">
                   Birth Time (24h HH:MM) {badge("birthTime")}
                 </span>
@@ -263,13 +266,14 @@ export function ExtendedIntakeFields({
                       birthTime: val,
                       birthTimeUnknown: !val.trim(),
                     }));
+                    onFieldTouched?.("birthTime");
                   }}
                   placeholder="e.g. 10:22"
                   className={`${fieldClass("birthTime")} tabular-nums`}
                 />
               </label>
 
-              <label className="block text-[11px] font-semibold text-maroon-deep">
+              <label className="block text-xs font-semibold text-maroon-deep">
                 <span className="inline-flex items-center">
                   Birth Place {badge("birthPlace")}
                 </span>
@@ -281,7 +285,7 @@ export function ExtendedIntakeFields({
                 />
               </label>
 
-              <label className="block text-[11px] font-semibold text-maroon-deep">
+              <label className="block text-xs font-semibold text-maroon-deep">
                 <span className="inline-flex items-center">
                   Manglik Status {badge("manglikStatus")}
                 </span>
@@ -297,7 +301,7 @@ export function ExtendedIntakeFields({
                 </select>
               </label>
 
-              <label className="block text-[11px] font-semibold text-maroon-deep">
+              <label className="block text-xs font-semibold text-maroon-deep">
                 <span className="inline-flex items-center">
                   Native Place / Origin {badge("nativeCity")}
                 </span>
@@ -309,7 +313,7 @@ export function ExtendedIntakeFields({
                 />
               </label>
 
-              <label className="block text-[11px] font-semibold text-maroon-deep">
+              <label className="block text-xs font-semibold text-maroon-deep">
                 <span className="inline-flex items-center">
                   Rashi / Nakshatra {badge("rashi")}
                 </span>
@@ -318,13 +322,14 @@ export function ExtendedIntakeFields({
                   onChange={(e) => {
                     const [r, n] = e.target.value.split("/").map((s) => s.trim());
                     onChange((prev) => ({ ...prev, rashi: r ?? "", nakshatra: n ?? "" }));
+                    onFieldTouched?.("rashi");
                   }}
                   placeholder="e.g. Mesha / Ashwini"
                   className={fieldClass("rashi")}
                 />
               </label>
 
-              <label className="block text-[11px] font-semibold text-maroon-deep">
+              <label className="block text-xs font-semibold text-maroon-deep">
                 <span className="inline-flex items-center">
                   Complexion / Blood {badge("complexion")}
                 </span>
@@ -336,19 +341,19 @@ export function ExtendedIntakeFields({
                 />
               </label>
 
-              <label className="block text-[11px] font-semibold text-maroon-deep">
+              <label className="block text-xs font-semibold text-maroon-deep">
                 <span className="inline-flex items-center">
                   State / NRI Country {badge("stateSlug")}
                 </span>
                 <input
                   value={value.nriResidencyStatus || value.stateSlug}
                   onChange={(e) => patch("stateSlug", e.target.value)}
-                  placeholder="e.g. delhi / haryana"
+                  placeholder="e.g. Delhi / Haryana"
                   className={fieldClass("stateSlug")}
                 />
               </label>
 
-              <label className="flex items-center gap-2 min-h-[38px] pt-4 text-xs font-semibold text-maroon-deep cursor-pointer">
+              <label className="flex items-center gap-2.5 min-h-[40px] pt-5 text-xs font-semibold text-maroon-deep cursor-pointer">
                 <input
                   type="checkbox"
                   checked={value.ownHouse}
@@ -361,12 +366,12 @@ export function ExtendedIntakeFields({
           </div>
 
           {/* Family & Bio */}
-          <div className="space-y-2 pt-2 border-t border-maroon/8">
+          <div className="space-y-2.5 pt-3 border-t border-maroon/10">
             <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7A5612]">
               Family Details &amp; Summary
             </div>
             <div className={twoColGrid}>
-              <label className="block text-[11px] font-semibold text-maroon-deep">
+              <label className="block text-xs font-semibold text-maroon-deep">
                 <span className="inline-flex items-center">
                   Father&apos;s Name &amp; Occupation {badge("fatherOccupation")}
                 </span>
@@ -378,7 +383,7 @@ export function ExtendedIntakeFields({
                 />
               </label>
 
-              <label className="block text-[11px] font-semibold text-maroon-deep">
+              <label className="block text-xs font-semibold text-maroon-deep">
                 <span className="inline-flex items-center">
                   Mother&apos;s Name &amp; Occupation {badge("motherOccupation")}
                 </span>
@@ -390,7 +395,7 @@ export function ExtendedIntakeFields({
                 />
               </label>
 
-              <label className="block text-[11px] font-semibold text-maroon-deep sm:col-span-2">
+              <label className="block text-xs font-semibold text-maroon-deep sm:col-span-2">
                 <span className="inline-flex items-center">
                   Siblings Summary {badge("siblingsSummary")}
                 </span>
@@ -403,12 +408,12 @@ export function ExtendedIntakeFields({
               </label>
             </div>
 
-            <label className="block text-[11px] font-semibold text-maroon-deep">
+            <label className="block text-xs font-semibold text-maroon-deep">
               <span className="inline-flex items-center">
                 About / Family Notes &amp; Address {badge("bioShort")}
               </span>
               <textarea
-                rows={2}
+                rows={3}
                 value={value.bioShort}
                 onChange={(e) => patch("bioShort", e.target.value)}
                 placeholder="Summary of family background, expectations, or address..."

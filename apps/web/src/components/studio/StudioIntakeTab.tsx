@@ -7,12 +7,10 @@ import {
   AlertTriangle,
   Check,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Copy,
-  Download,
+  ExternalLink,
   FilePlus2,
-  FileSpreadsheet,
+  ListChecks,
   Loader2,
   Upload,
   X,
@@ -43,11 +41,14 @@ import {
 } from "./biodataWorkspaceTypes";
 import { INITIAL_EXTENDED_FORM, type ExtendedIntakeFormState } from "./ExtendedIntakeFields";
 import { PhotoLightboxModal } from "./PhotoLightboxModal";
-import type { IntakeDraftPrefill } from "./studioTypes";
+import type { IntakeDraftPrefill, StudioLeadsResponse } from "./studioTypes";
+
+type StudioLeadItem = StudioLeadsResponse["leads"][number];
 
 const MAX_OPEN_TABS = 25;
 const MAX_PHOTOS_PER_TAB = 12;
-const ACCEPTED_EXTENSIONS = ".pdf,.docx,.doc,.rtf,.odt,.txt,.csv,.html,.htm,image/*";
+const ACCEPTED_EXTENSIONS = ".pdf,.docx,.doc,.rtf,.odt,.txt,.html,.htm,image/*";
+const DRAFT_STORAGE_KEY = "js_studio_biodata_tabs_v2";
 
 function createEmptyTab(overrides: Partial<BiodataWorkspaceTab> = {}): BiodataWorkspaceTab {
   return {
@@ -93,7 +94,30 @@ function isTabPristine(tab: BiodataWorkspaceTab): boolean {
   );
 }
 
-export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | null }) {
+interface PersistedTabSnapshot {
+  id: string;
+  title: string;
+  filename: string;
+  format: string;
+  rawText: string;
+  autoFilledKeys: string[];
+  checkKeys: string[];
+  coreForm: CoreIntakeFormState;
+  extendedForm: ExtendedIntakeFormState;
+  staffNotes: string;
+  checked: boolean;
+  createdLink: CreatedWorkspaceLink | null;
+}
+
+export function StudioIntakeTab({
+  prefill,
+  onOpenMember,
+  onProfileCreated,
+}: {
+  prefill?: IntakeDraftPrefill | null;
+  onOpenMember?: (userId: string) => void;
+  onProfileCreated?: () => void;
+}) {
   const { toast } = useToast();
 
   const [tabs, setTabs] = useState<BiodataWorkspaceTab[]>(() => [createEmptyTab({ id: "tab-initial" })]);
@@ -105,19 +129,87 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
   const [cropSignal, setCropSignal] = useState(0);
 
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-  const [csvOpen, setCsvOpen] = useState(false);
-  const [csvText, setCsvText] = useState(
-    "first_name,last_name,gender,dob,mobile,community_slug,own_gotra,city_slug,height_cm,education,occupation,diet\n"
-  );
-  const [csvSubmitting, setCsvSubmitting] = useState(false);
-
   const [createdLinks, setCreatedLinks] = useState<CreatedWorkspaceLink[]>([]);
-  const [skippedRows, setSkippedRows] = useState<string[]>([]);
+
+  // Pending CRM Leads Queue (adapted cleanly from justshadi.in's "Add from queue")
+  const [pendingLeads, setPendingLeads] = useState<StudioLeadItem[]>([]);
+  const [queueOpen, setQueueOpen] = useState(false);
+  const [queueLoading, setQueueLoading] = useState(false);
+  const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>([]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const queueDialogRef = useRef<HTMLDialogElement>(null);
   const dragDepthRef = useRef(0);
+  const hindiWarnedAtRef = useRef(0);
   const tabsRef = useRef(tabs);
   tabsRef.current = tabs;
+
+  // Restore any unsaved text/form drafts from sessionStorage on initial mount cleanly
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(DRAFT_STORAGE_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as { activeTabId?: string; tabs?: PersistedTabSnapshot[] };
+      if (!Array.isArray(saved.tabs) || saved.tabs.length === 0) return;
+      const restored = saved.tabs.slice(0, MAX_OPEN_TABS).map((s) =>
+        createEmptyTab({
+          id: s.id,
+          title: s.title,
+          filename: s.filename,
+          format: s.format || "Manual",
+          rawText: s.rawText ?? "",
+          autoFilledKeys: s.autoFilledKeys ?? [],
+          checkKeys: s.checkKeys ?? [],
+          coreForm: { ...INITIAL_CORE_FORM, ...s.coreForm },
+          extendedForm: { ...INITIAL_EXTENDED_FORM, ...s.extendedForm },
+          staffNotes: s.staffNotes ?? "",
+          checked: Boolean(s.checked),
+          createdLink: s.createdLink ?? null,
+        })
+      );
+      setTabs(restored);
+      setActiveTabId(
+        saved.activeTabId && restored.some((t) => t.id === saved.activeTabId)
+          ? saved.activeTabId
+          : restored[0]!.id
+      );
+    } catch {
+      // ignore storage quota / parse error
+    }
+  }, []);
+
+  // Debounced autosave of non-binary workspace tab state to sessionStorage
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      try {
+        const cleanTabs: PersistedTabSnapshot[] = tabs
+          .filter((t) => !isTabPristine(t))
+          .slice(0, MAX_OPEN_TABS)
+          .map((t) => ({
+            id: t.id,
+            title: t.title,
+            filename: t.filename,
+            format: t.format,
+            rawText: t.rawText.slice(0, 18_000),
+            autoFilledKeys: t.autoFilledKeys,
+            checkKeys: t.checkKeys,
+            coreForm: t.coreForm,
+            extendedForm: t.extendedForm,
+            staffNotes: t.staffNotes,
+            checked: t.checked,
+            createdLink: t.createdLink,
+          }));
+        if (cleanTabs.length === 0) {
+          sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+        } else {
+          sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify({ activeTabId, tabs: cleanTabs }));
+        }
+      } catch {
+        // ignore quota limits
+      }
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [tabs, activeTabId]);
 
   const activeTab = useMemo(
     () => tabs.find((t) => t.id === activeTabId) ?? tabs[0] ?? null,
@@ -135,6 +227,25 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
       }
     };
   }, []);
+
+  const loadPendingLeads = useCallback(async () => {
+    setQueueLoading(true);
+    try {
+      const res = await fetch("/api/studio/leads", { cache: "no-store" });
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; leads?: StudioLeadItem[] };
+      if (res.ok && j.ok && Array.isArray(j.leads)) {
+        setPendingLeads(j.leads.filter((l) => l.status !== "CONVERTED" && l.status !== "CLOSED"));
+      }
+    } catch {
+      // ignore offline transient fetch
+    } finally {
+      setQueueLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadPendingLeads();
+  }, [loadPendingLeads]);
 
   // Lead -> Intake prefill cleanly opens/replaces pristine tab
   useEffect(() => {
@@ -280,7 +391,6 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
         if (!res.ok || !j.createdLinks?.length) {
           const msg = j.skipped?.[0] ?? j.error ?? "Failed to create profile.";
           patchTab(tabId, (t) => ({ ...t, saving: false, error: msg }));
-          if (j.skipped?.length) setSkippedRows((prev) => [...j.skipped!, ...prev]);
           toast.error(`${current.title}: ${msg}`);
           return null;
         }
@@ -315,9 +425,11 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
           saving: false,
           checked: true,
           createdLink: fullCreated,
+          duplicates: [],
           error: null,
         }));
         setCreatedLinks((prev) => [fullCreated, ...prev]);
+        onProfileCreated?.();
         toast.success(
           `Created ${created.firstName} (${created.memberCode})${
             uploadedPhotos > 0 ? ` + ${uploadedPhotos} photo(s)` : ""
@@ -330,7 +442,7 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
         return null;
       }
     },
-    [patchTab, toast]
+    [onProfileCreated, patchTab, toast]
   );
 
   const extractIntoTab = useCallback(
@@ -405,17 +517,11 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
       const incoming = Array.from(fileList);
       if (incoming.length === 0) return;
 
-      const csvFiles = incoming.filter((f) => f.name.toLowerCase().endsWith(".csv"));
       const docOrImgFiles = incoming.filter((f) => !f.name.toLowerCase().endsWith(".csv"));
-
-      if (csvFiles.length > 0) {
-        const text = await csvFiles[0]!.text();
-        setCsvText(text);
-        setCsvOpen(true);
-        toast.info(`Loaded ${csvFiles[0]!.name} into CSV Bulk Importer below.`);
+      if (docOrImgFiles.length === 0) {
+        toast.info("Drop PDF, Word (.docx/.doc), RTF, or image biodata files to open tabs.");
+        return;
       }
-
-      if (docOrImgFiles.length === 0) return;
 
       const currentTabs = tabsRef.current;
       const replacePristine = currentTabs.length === 1 && isTabPristine(currentTabs[0]!);
@@ -461,7 +567,7 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
   // Keyboard shortcuts (`Alt+ArrowLeft/Right` switch tabs, `Ctrl+Enter` toggle checked, `Ctrl+S` create profile)
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (lightboxIndex !== null) return;
+      if (lightboxIndex !== null || queueOpen) return;
       if (!activeTab) return;
 
       if (e.altKey && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
@@ -484,7 +590,7 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeTab, lightboxIndex, patchTab, createProfileForTab]);
+  }, [activeTab, lightboxIndex, queueOpen, patchTab, createProfileForTab]);
 
   async function handleAddPhotosToActiveTab(files: FileList | File[]) {
     if (!activeTab) return;
@@ -568,7 +674,7 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
       extendedForm: mapped.extendedForm,
       staffNotes: mapped.staffNotes,
     }));
-    toast.success(`Parsed ${parsed.confidence.parsedFieldCount} fields from text.`);
+    toast.success(`Parsed ${parsed.confidence.parsedFieldCount} fields cleanly.`);
   }
 
   function closeTabById(tabId: string) {
@@ -608,49 +714,73 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
     toast.info(`Batch complete: created ${okCount} of ${readyTabs.length} checked profile(s).`);
   }
 
-  const handleCsvImport = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setCsvSubmitting(true);
-    try {
-      const res = await fetch("/api/studio/import", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode: "csv", csvText }),
-      });
-      const j = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        importedCount?: number;
-        createdLinks?: CreatedWorkspaceLink[];
-        skipped?: string[];
-        error?: string;
-      };
-      if (!res.ok) {
-        if (j.skipped?.length) setSkippedRows(j.skipped);
-        toast.error(j.error ?? "CSV import failed.");
-        return;
-      }
-      setCreatedLinks((prev) => [...(j.createdLinks ?? []), ...prev]);
-      setSkippedRows(j.skipped ?? []);
-      toast.success(`Imported ${j.importedCount ?? 0} profiles (${j.skipped?.length ?? 0} skipped).`);
-    } catch {
-      toast.error("Network error running CSV import.");
-    } finally {
-      setCsvSubmitting(false);
+  function openQueueModal() {
+    setSelectedLeadIds([]);
+    setQueueOpen(true);
+    void loadPendingLeads();
+    if (queueDialogRef.current && !queueDialogRef.current.open) {
+      queueDialogRef.current.showModal();
     }
-  };
+  }
 
-  const downloadCsvSample = () => {
-    const sample =
-      "first_name,last_name,gender,dob,mobile,community_slug,own_gotra,maternal_gotra,marital_status,city_slug,height_cm,education,occupation,income,diet\n" +
-      "Ananya,Singhal,bride,1998-08-19,9811200011,agarwal,Singhal,Bansal,never_married,rohini,163,MBA IIM,Finance Manager,22 LPA,pure_veg\n";
-    const blob = new Blob([sample], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "justshadi-biodata-template.csv";
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  function closeQueueModal() {
+    setQueueOpen(false);
+    if (queueDialogRef.current?.open) queueDialogRef.current.close();
+  }
+
+  function importSelectedQueueLeads() {
+    const picked = pendingLeads.filter((l) => selectedLeadIds.includes(l.id));
+    if (picked.length === 0) return;
+
+    const currentTabs = tabsRef.current;
+    const replacePristine = currentTabs.length === 1 && isTabPristine(currentTabs[0]!);
+    const room = replacePristine ? MAX_OPEN_TABS : MAX_OPEN_TABS - currentTabs.length;
+    if (room <= 0) {
+      toast.error(`Maximum ${MAX_OPEN_TABS} open tabs allowed — close finished tabs first.`);
+      closeQueueModal();
+      return;
+    }
+
+    const newTabs = picked.slice(0, room).map((l) => {
+      const parts = l.name.trim().split(/\s+/);
+      const firstName = parts[0] ?? "";
+      const lastName = parts.slice(1).join(" ");
+      const citySlug = (l.city || "new-delhi").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      const rawText = [
+        `Name: ${l.name}`,
+        `Mobile: ${l.mobile}`,
+        l.city ? `City: ${l.city}` : "",
+        l.topic ? `Looking for / Topic: ${l.topic}` : "",
+        l.message ? `Message: ${l.message}` : "",
+        l.staffNotes ? `Staff notes: ${l.staffNotes}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n");
+
+      return createEmptyTab({
+        title: l.name || "Enquiry Lead",
+        format: "Leads Queue",
+        rawText,
+        coreForm: {
+          ...INITIAL_CORE_FORM,
+          firstName,
+          lastName,
+          mobile: l.mobile,
+          citySlug,
+        },
+        staffNotes: [l.topic, l.message, l.staffNotes].filter(Boolean).join(" — "),
+        autoFilledKeys: ["firstName", ...(lastName ? ["lastName"] : []), "mobile", "citySlug"],
+        checkKeys: ["gender", "dob"],
+      });
+    });
+
+    setTabs((prev) => (replacePristine ? newTabs : [...prev, ...newTabs]));
+    setActiveTabId(newTabs[0]!.id);
+    setTabFilter("all");
+    setMobilePane("form");
+    closeQueueModal();
+    toast.success(`Added ${newTabs.length} enquiry lead(s) into workspace tabs.`);
+  }
 
   const summaryCounts = useMemo(() => {
     let toCheck = 0;
@@ -709,7 +839,7 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
         }}
         className="relative space-y-3"
       >
-        {/* Full-Workspace Drag Overlay (only appears while dragging files — saves 90px idle space) */}
+        {/* Full-Workspace Drag Overlay */}
         {draggingZone && (
           <div className="fixed inset-0 z-40 bg-maroon-deep/45 backdrop-blur-sm flex items-center justify-center p-6 pointer-events-none">
             <div className="bg-cream border-2 border-dashed border-gold rounded-3xl px-8 py-10 text-center shadow-lift max-w-md space-y-2">
@@ -718,13 +848,124 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
                 Drop Biodata Files Anywhere
               </div>
               <p className="text-xs text-[#59464B]">
-                Supports PDF, Word (.docx/.doc/.odt), RTF, HTML, WhatsApp text, CSV, or photos (up to {MAX_OPEN_TABS} open tabs).
+                Supports PDF, Word (.docx/.doc/.odt), RTF, HTML, WhatsApp text, or photos (up to {MAX_OPEN_TABS} open tabs).
               </p>
             </div>
           </div>
         )}
 
-        {/* Unified Compact Cockpit Header + Multi-Tab Strip */}
+        {/* Pending Leads Queue Picker Modal (Adapted from justshadi.in "Add from queue") */}
+        <dialog
+          ref={queueDialogRef}
+          aria-label="Open biodata leads from queue"
+          onClose={() => setQueueOpen(false)}
+          onClick={(e) => {
+            if (e.target === queueDialogRef.current) closeQueueModal();
+          }}
+          className="m-auto p-0 rounded-2xl w-[94vw] max-w-xl bg-cream border border-maroon/20 shadow-lift backdrop:bg-maroon-deep/55"
+        >
+          <div className="px-4 py-3 border-b border-maroon/12 flex items-center justify-between gap-2 bg-ivory/80">
+            <div>
+              <h3 className="font-serif text-base font-bold text-maroon-deep">Open Pending Enquiries in Tabs</h3>
+              <p className="text-[11px] text-[#59464B]">
+                Select families from the Leads CRM queue to pre-fill biodata tabs immediately.
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label="Close leads queue"
+              onClick={closeQueueModal}
+              className="min-h-[34px] min-w-[34px] rounded-full hover:bg-parchment flex items-center justify-center text-maroon-deep"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="p-4 space-y-3 max-h-[60vh] overflow-y-auto">
+            {queueLoading ? (
+              <div className="py-10 text-center">
+                <Loader2 className="w-5 h-5 animate-spin text-maroon mx-auto" aria-hidden="true" />
+              </div>
+            ) : pendingLeads.length === 0 ? (
+              <div className="py-8 text-center text-xs text-[#59464B]">
+                All leads are converted or closed right now. Upload PDF/Word files or use Walk-in Entry.
+              </div>
+            ) : (
+              <>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-[#59464B]">{pendingLeads.length} pending enquiry(ies)</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const room = MAX_OPEN_TABS - (tabs.length === 1 && isTabPristine(tabs[0]!) ? 0 : tabs.length);
+                      setSelectedLeadIds(pendingLeads.slice(0, Math.max(1, room)).map((l) => l.id));
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-parchment hover:bg-ivory text-maroon-deep font-semibold border border-maroon/15"
+                  >
+                    Tick all pending
+                  </button>
+                </div>
+
+                <div className="divide-y divide-maroon/10 border border-maroon/15 rounded-xl bg-ivory overflow-hidden">
+                  {pendingLeads.map((lead) => {
+                    const checked = selectedLeadIds.includes(lead.id);
+                    return (
+                      <label
+                        key={lead.id}
+                        className={`flex items-start gap-3 px-3.5 py-2.5 cursor-pointer text-xs hover:bg-cream transition-colors ${
+                          checked ? "bg-[#FDF8EC]" : ""
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) =>
+                            setSelectedLeadIds((prev) =>
+                              e.target.checked ? [...prev, lead.id] : prev.filter((id) => id !== lead.id)
+                            )
+                          }
+                          className="mt-0.5 w-4 h-4 accent-maroon shrink-0"
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="flex flex-wrap items-center gap-2 font-bold text-maroon-deep">
+                            <span>{lead.name}</span>
+                            <span className="font-mono text-[11px] font-semibold text-[#59464B]">{lead.mobile}</span>
+                            <span className="px-1.5 py-0.5 rounded bg-parchment text-[10px] font-bold">
+                              {lead.status}
+                            </span>
+                          </span>
+                          <span className="block text-[11px] text-[#59464B] truncate mt-0.5">
+                            {[lead.city, lead.topic, lead.message].filter(Boolean).join(" · ") || "Walk-in / Callback"}
+                          </span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
+
+          <div className="px-4 py-3 border-t border-maroon/12 bg-ivory/80 flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={closeQueueModal}
+              className="min-h-[36px] px-3.5 rounded-xl border border-maroon/20 bg-cream text-xs font-semibold text-maroon-deep"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={selectedLeadIds.length === 0}
+              onClick={importSelectedQueueLeads}
+              className="min-h-[36px] px-4 rounded-xl bg-maroon-deep text-ivory hover:bg-maroon text-xs font-bold disabled:opacity-45"
+            >
+              Open Ticked ({selectedLeadIds.length})
+            </button>
+          </div>
+        </dialog>
+
+        {/* Clean Unified Command & Tab Header (zero CSV clutter!) */}
         <section className="bg-cream border border-maroon/15 rounded-2xl p-3 sm:px-4 sm:py-3 shadow-sm space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0">
@@ -750,6 +991,20 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
+                onClick={openQueueModal}
+                className="min-h-[34px] px-3 rounded-xl border border-maroon/20 bg-ivory hover:bg-parchment text-xs font-semibold text-maroon-deep inline-flex items-center gap-1.5 transition-colors"
+              >
+                <ListChecks className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>From Queue</span>
+                {pendingLeads.length > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-gold-soft/75 text-maroon-deep text-[10px] font-bold tabular-nums">
+                    {pendingLeads.length}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
                 onClick={() => {
                   if (tabs.length >= MAX_OPEN_TABS) {
                     toast.error(`Maximum ${MAX_OPEN_TABS} open tabs allowed.`);
@@ -766,18 +1021,8 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
                 <FilePlus2 className="w-3.5 h-3.5" aria-hidden="true" /> Walk-in Entry
               </button>
 
-              <button
-                type="button"
-                onClick={() => setCsvOpen((v) => !v)}
-                className="min-h-[34px] px-3 rounded-xl border border-maroon/20 bg-ivory hover:bg-parchment text-xs font-semibold text-maroon-deep inline-flex items-center gap-1.5 transition-colors"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5" aria-hidden="true" />
-                CSV Bulk
-                {csvOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-              </button>
-
               <label
-                title="Drop biodata files anywhere on screen or click to browse PDF, Word, RTF, HTML, CSV, or photos"
+                title="Drop biodata files anywhere on screen or click to browse PDF, Word, RTF, HTML, or photos"
                 className="cursor-pointer min-h-[34px] px-3 rounded-xl border border-maroon/25 bg-cream hover:bg-ivory text-xs font-semibold text-maroon-deep inline-flex items-center gap-1.5 transition-colors"
               >
                 <Upload className="w-3.5 h-3.5" aria-hidden="true" /> Add biodata files
@@ -921,7 +1166,6 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
             </div>
           </div>
 
-          {/* Optional batch filter & mobile actions when multiple tabs are open */}
           {(tabs.length > 3 || summaryCounts.created > 0) && (
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-maroon/10 text-[11px]">
               <div className="flex items-center gap-1.5">
@@ -971,22 +1215,26 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
           )}
         </section>
 
-        {/* Possible Duplicate Warning Banner */}
+        {/* Actionable Duplicate Warning Banner (click to compare inside Member Inspector Drawer!) */}
         {activeTab && activeTab.duplicates.length > 0 && !activeTab.createdLink && (
-          <div className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950">
-            <div className="flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
-              <div>
-                <strong>Possible duplicate:</strong>{" "}
-                {activeTab.duplicates
-                  .map(
-                    (d) =>
-                      `${d.firstName} ${d.lastName} (${d.memberCode}${d.citySlug ? ` · ${d.citySlug}` : ""}${
-                        d.blueShieldVerified ? " · Verified" : ""
-                      })`
-                  )
-                  .join(" · ")}
-              </div>
+          <div className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950">
+            <div className="flex flex-wrap items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
+              <span className="font-bold">Possible duplicate:</span>
+              {activeTab.duplicates.map((d) => (
+                <button
+                  key={d.userId}
+                  type="button"
+                  onClick={() => onOpenMember?.(d.userId)}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white hover:bg-amber-100 border border-amber-300 font-semibold text-amber-950 transition-colors"
+                >
+                  <span>
+                    {d.firstName} {d.lastName} ({d.memberCode}
+                    {d.citySlug ? ` · ${d.citySlug}` : ""})
+                  </span>
+                  {onOpenMember && <ExternalLink className="w-3 h-3 text-amber-800" aria-hidden="true" />}
+                </button>
+              ))}
             </div>
             <button
               type="button"
@@ -998,7 +1246,7 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
           </div>
         )}
 
-        {/* Mobile/Tablet View Switcher (< 1024px) eliminating infinite scroll fatigue */}
+        {/* Mobile/Tablet View Switcher (< 1024px) */}
         {activeTab && (
           <div
             role="tablist"
@@ -1041,14 +1289,14 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
           </div>
         )}
 
-        {/* Locked Desktop/Laptop Split Cockpit (`lg:` 1024px+ fits cleanly inside 1280x720 without outer scroll!) */}
+        {/* Golden 5 : 7 Split Workspace — Sticky Left Document + Generous Comfortable Natural-Height Right Form! */}
         {activeTab && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch lg:h-[calc(100vh-228px)] lg:min-h-[450px]">
-            {/* Left: Independent Document Viewer */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            {/* Left (5 cols): Sticky Viewport-Height Document Viewer */}
             <div
               className={`${
                 mobilePane === "document" ? "block" : "hidden"
-              } lg:block lg:col-span-6 lg:h-full lg:min-h-0`}
+              } lg:block lg:col-span-5 lg:sticky lg:top-[64px] lg:h-[calc(100vh-88px)] lg:min-h-[500px]`}
             >
               <BiodataDocumentPane
                 tab={activeTab}
@@ -1063,17 +1311,19 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
                   }));
                   toast.success("Cropped portrait added as Main photo.");
                 }}
+                onBrowseFiles={() => fileInputRef.current?.click()}
+                onOpenQueueModal={openQueueModal}
                 onErrorToast={(msg) => toast.error(msg)}
               />
             </div>
 
-            {/* Right: Compact Photos Filmstrip + Independent Form + Sticky Verification Dock */}
+            {/* Right (7 cols): Full Spacious Photos Strip + Natural Flowing Form + Sticky Bottom Dock */}
             <div
               className={`${
-                mobilePane === "photos" || mobilePane === "form" ? "flex" : "hidden"
-              } lg:flex lg:col-span-6 flex-col gap-3 lg:h-full lg:min-h-0`}
+                mobilePane === "photos" || mobilePane === "form" ? "block" : "hidden"
+              } lg:block lg:col-span-7 space-y-4`}
             >
-              <div className={`${mobilePane === "photos" ? "block" : "hidden"} lg:block shrink-0`}>
+              <div className={`${mobilePane === "photos" ? "block" : "hidden"} lg:block`}>
                 <BiodataPhotosCard
                   photos={activeTab.photos}
                   maxPhotos={MAX_PHOTOS_PER_TAB}
@@ -1089,11 +1339,7 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
                 />
               </div>
 
-              <div
-                className={`${
-                  mobilePane === "form" ? "flex" : "hidden"
-                } lg:flex flex-col lg:flex-1 lg:min-h-0`}
-              >
+              <div className={`${mobilePane === "form" ? "block" : "hidden"} lg:block`}>
                 <BiodataTabFormPane
                   tab={activeTab}
                   onPatchCore={(key: keyof CoreIntakeFormState, val) =>
@@ -1111,52 +1357,38 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
                           : updater,
                     }))
                   }
+                  onMarkFieldVerified={(fieldKey) =>
+                    patchTab(activeTab.id, (t) => {
+                      if (!t.autoFilledKeys.includes(fieldKey) && !t.checkKeys.includes(fieldKey)) return t;
+                      return {
+                        ...t,
+                        autoFilledKeys: t.autoFilledKeys.filter((k) => k !== fieldKey),
+                        checkKeys: t.checkKeys.filter((k) => k !== fieldKey),
+                      };
+                    })
+                  }
                   onChangeStaffNotes={(staffNotes) => patchTab(activeTab.id, (t) => ({ ...t, staffNotes }))}
                   onToggleChecked={() => patchTab(activeTab.id, (t) => ({ ...t, checked: !t.checked }))}
                   onSubmitSingle={() => void createProfileForTab(activeTab.id)}
                   onDiscardTab={() => closeTabById(activeTab.id)}
                   onAddPhotoFiles={(fl) => void handleAddPhotosToActiveTab(fl)}
                   onRemovePhoto={handleRemovePhoto}
-                  onCopyActivationUrl={(url) => {
-                    void navigator.clipboard.writeText(url).catch(() => {});
-                    toast.info("Activation link copied.");
+                  onOpenMember={onOpenMember}
+                  onCopyText={(text, label) => {
+                    void navigator.clipboard.writeText(text).catch(() => {});
+                    toast.info(`Copied ${label}.`);
+                  }}
+                  onHindiKeyboardWarning={() => {
+                    const now = Date.now();
+                    if (now - hindiWarnedAtRef.current > 8000) {
+                      hindiWarnedAtRef.current = now;
+                      toast.warning("Hindi keyboard active — press Windows + Space (or Alt + Shift) for English.");
+                    }
                   }}
                 />
               </div>
             </div>
           </div>
-        )}
-
-        {/* Optional CSV Bulk Importer Accordion */}
-        {csvOpen && (
-          <form onSubmit={handleCsvImport} className="bg-cream border border-maroon/15 rounded-2xl p-5 space-y-3 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-serif text-lg font-bold text-maroon-deep">
-                CSV Bulk Biodata Import (Up to 250 Rows)
-              </h3>
-              <button
-                type="button"
-                onClick={downloadCsvSample}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-maroon/20 bg-ivory font-semibold text-maroon-deep"
-              >
-                <Download className="w-3.5 h-3.5" aria-hidden="true" /> CSV Template
-              </button>
-            </div>
-            <textarea
-              rows={8}
-              value={csvText}
-              onChange={(e) => setCsvText(e.target.value)}
-              aria-label="CSV biodata rows"
-              className="w-full p-3 rounded-xl border border-maroon/20 bg-ivory font-mono text-xs"
-            />
-            <button
-              type="submit"
-              disabled={csvSubmitting}
-              className="w-full min-h-[44px] rounded-full bg-maroon-deep text-ivory font-semibold text-xs hover:bg-maroon-deep/90 disabled:opacity-60"
-            >
-              {csvSubmitting ? "Importing..." : "Validate & Bulk Import CSV"}
-            </button>
-          </form>
         )}
 
         {/* Created Activation Links Summary */}
@@ -1197,15 +1429,6 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
               ))}
             </div>
           </section>
-        )}
-
-        {skippedRows.length > 0 && (
-          <div className="bg-amber-50 border border-amber-300 rounded-2xl p-4 text-xs text-amber-950 space-y-1">
-            <div className="font-bold">Skipped Rows ({skippedRows.length})</div>
-            {skippedRows.map((s, i) => (
-              <div key={i}>• {s}</div>
-            ))}
-          </div>
         )}
 
         {/* Enlarged Photo Lightbox Modal */}

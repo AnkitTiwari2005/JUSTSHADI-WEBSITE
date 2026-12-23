@@ -68,6 +68,9 @@ export function StudioWorkspace({ onSignedOut }: { onSignedOut?: () => void }) {
 
   const handleLogout = async () => {
     try {
+      try {
+        sessionStorage.removeItem("js_studio_biodata_tabs_v2");
+      } catch {}
       await fetch("/api/auth/logout", { method: "POST" });
       if (typeof window !== "undefined") {
         window.dispatchEvent(new Event("justshadi:auth-changed"));
@@ -141,7 +144,13 @@ export function StudioWorkspace({ onSignedOut }: { onSignedOut?: () => void }) {
         <StudioMembersTab staffRole={staffRole} initialQuery={memberSearchSeed} />
       )}
 
-      {effectiveTab === "intake" && <StudioIntakeTab prefill={intakeDraft} />}
+      {effectiveTab === "intake" && (
+        <StudioIntakeTab
+          prefill={intakeDraft}
+          onOpenMember={(userId) => setGlobalInspectId(userId)}
+          onProfileCreated={() => void loadOverview()}
+        />
+      )}
 
       {effectiveTab === "moderation" && (
         <StudioModerationSafetyTab
