@@ -1,79 +1,27 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { CheckCircle2, Copy, Download, FileText, Upload } from "lucide-react";
+import { CheckCircle2, Copy, Download } from "lucide-react";
 import { useToast } from "@/components/ToastProvider";
+import { preparePortraitFileCandidate } from "@/lib/biodata-extract/index";
+import type { ExtractedImageCandidate } from "@/lib/biodata-extract/types";
+import {
+  BiodataExtractorPanel,
+  type BiodataExtractorDraftPayload,
+} from "./BiodataExtractorPanel";
+import {
+  ExtendedIntakeFields,
+  INITIAL_EXTENDED_FORM,
+  type ExtendedIntakeFormState,
+} from "./ExtendedIntakeFields";
 import type { IntakeDraftPrefill } from "./studioTypes";
 
 interface CreatedLink {
+  userId?: string;
   firstName: string;
   mobile: string;
   memberCode: string;
   activationUrl: string;
-}
-
-interface ParsedCandidate {
-  firstName: string;
-  lastName: string;
-  gender: "bride" | "groom";
-  dob: string;
-  mobile: string;
-  communitySlug: string;
-  ownGotra: string;
-  citySlug: string;
-  educationDetail: string;
-  occupationTitle: string;
-}
-
-function parseBiodataBlock(raw: string): ParsedCandidate {
-  const clean = raw.replace(/\r/g, "\n");
-  const pick = (patterns: RegExp[]): string => {
-    for (const p of patterns) {
-      const m = clean.match(p);
-      if (m?.[1]) return m[1].trim();
-    }
-    return "";
-  };
-
-  const fullName = pick([/(?:full\s*name|name|candidate)\s*[:\-–]\s*([^\n,;]+)/i]);
-  const parts = fullName.replace(/^(mr\.|ms\.|mrs\.|shri|dr\.)\s+/i, "").trim().split(/\s+/);
-  const firstName = parts[0] || "";
-  const lastName = parts.slice(1).join(" ") || "Family";
-
-  const mobRaw = pick([/(?:mobile|phone|contact|whatsapp)\s*[:\-–]?\s*([+\d\-\s]{10,16})/i]) ||
-    (clean.match(/\b([6-9][0-9]{9})\b/)?.[1] ?? "");
-  const mobile = mobRaw.replace(/\D/g, "").slice(-10);
-
-  let dob = "";
-  const isoMatch = clean.match(/\b(19[5-9]\d|200[0-8])[-/.](0?[1-9]|1[0-2])[-/.](0?[1-9]|[12]\d|3[01])\b/);
-  const dmyMatch = clean.match(/\b(0?[1-9]|[12]\d|3[01])[-/.](0?[1-9]|1[0-2])[-/.](19[5-9]\d|200[0-8])\b/);
-  if (isoMatch) {
-    dob = `${isoMatch[1]}-${isoMatch[2]!.padStart(2, "0")}-${isoMatch[3]!.padStart(2, "0")}`;
-  } else if (dmyMatch) {
-    dob = `${dmyMatch[3]}-${dmyMatch[2]!.padStart(2, "0")}-${dmyMatch[1]!.padStart(2, "0")}`;
-  }
-
-  const gRaw = pick([/(?:gender|sex)\s*[:\-–]\s*([^\n,;]+)/i]).toLowerCase();
-  const gender: "bride" | "groom" =
-    /\b(male|groom|boy|son)\b/i.test(gRaw) || /\bboy biodata\b/i.test(clean) ? "groom" : "bride";
-
-  const communitySlug = pick([/(?:community|caste|religion)\s*[:\-–]\s*([^\n,;]+)/i]).toLowerCase().split(/\s+/)[0] || "agarwal";
-  const ownGotra = pick([/(?:gotra|gotr)\s*[:\-–]\s*([^\n,;]+)/i]);
-  const cityRaw = pick([/(?:city|location|residence|address)\s*[:\-–]\s*([^\n,;]+)/i]).toLowerCase();
-  const citySlug = cityRaw ? cityRaw.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") : "new-delhi";
-  const educationDetail = pick([/(?:education|qualification|degree)\s*[:\-–]\s*([^\n]+)/i]).slice(0, 120);
-  const occupationTitle = pick([/(?:occupation|profession|work|job|company)\s*[:\-–]\s*([^\n]+)/i]).slice(0, 120);
-
-  return { firstName, lastName, gender, dob, mobile, communitySlug, ownGotra, citySlug, educationDetail, occupationTitle };
-}
-
-function extractReadableTextFromPdfBytes(buf: ArrayBuffer): string {
-  const raw = new TextDecoder("latin1").decode(buf);
-  const chunks: string[] = [];
-  const tjMatches = raw.matchAll(/\(([^()\\]{2,180})\)\s*Tj/g);
-  for (const m of tjMatches) chunks.push(m[1] ?? "");
-  if (chunks.length > 3) return chunks.join("\n");
-  return raw.replace(/[^\x20-\x7E\n]/g, " ").replace(/[ \t]{2,}/g, " ");
 }
 
 export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | null }) {
@@ -93,11 +41,13 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
     occupationTitle: "",
     diet: "pure_veg",
   });
+  const [extendedForm, setExtendedForm] = useState<ExtendedIntakeFormState>(INITIAL_EXTENDED_FORM);
+  const [extendedOpen, setExtendedOpen] = useState(false);
+  const [queuedPhotos, setQueuedPhotos] = useState<ExtractedImageCandidate[]>([]);
+
   const [csvText, setCsvText] = useState(
     "first_name,last_name,gender,dob,mobile,community_slug,own_gotra,city_slug,height_cm,education,occupation,diet\n"
   );
-  const [smartRawText, setSmartRawText] = useState("");
-  const [parsedDraft, setParsedDraft] = useState<ParsedCandidate | null>(null);
   const [duplicateNote, setDuplicateNote] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [createdLinks, setCreatedLinks] = useState<CreatedLink[]>([]);
@@ -123,13 +73,105 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
     try {
       const res = await fetch(`/api/studio/members?q=${encodeURIComponent(digits)}&limit=5`, { cache: "no-store" });
       if (!res.ok) return;
-      const j = (await res.json().catch(() => ({}))) as { members?: { firstName: string; lastName: string; memberCode: string }[] };
+      const j = (await res.json().catch(() => ({}))) as {
+        members?: { firstName: string; lastName: string; memberCode: string }[];
+      };
       const hit = j.members?.[0];
       if (hit) setDuplicateNote(`Duplicate Warning: ${hit.firstName} ${hit.lastName} (${hit.memberCode}) already uses this mobile.`);
       else setDuplicateNote("Mobile clear — no existing account found.");
     } catch {
       // ignore check error
     }
+  };
+
+  const handleExtractorPrefill = ({ parsed, selectedMobile, images, rawText, format }: BiodataExtractorDraftPayload) => {
+    if (format === "CSV" && rawText.includes(",")) {
+      setCsvText(rawText);
+      toast.info("Loaded CSV file into bulk importer.");
+      return;
+    }
+
+    const mobileToUse = selectedMobile || parsed.mobile;
+    setSingleForm((prev) => ({
+      ...prev,
+      firstName: parsed.firstName || prev.firstName,
+      lastName: parsed.lastName || prev.lastName,
+      gender: parsed.gender,
+      dob: parsed.dob || prev.dob,
+      mobile: mobileToUse || prev.mobile,
+      communitySlug: parsed.communitySlug || prev.communitySlug,
+      ownGotra: parsed.ownGotra || prev.ownGotra,
+      citySlug: parsed.citySlug || prev.citySlug,
+      heightCm: parsed.heightCm || prev.heightCm,
+      weightKg: parsed.weightKg || prev.weightKg,
+      educationDetail: parsed.education || prev.educationDetail,
+      occupationTitle: parsed.occupation || prev.occupationTitle,
+      diet: parsed.diet || prev.diet,
+    }));
+
+    setExtendedForm({
+      subCaste: parsed.subCaste,
+      religion: parsed.religion || "hindu",
+      maritalStatus: parsed.maritalStatus || "never_married",
+      maternalGotra: parsed.maternalGotra,
+      grandmotherGotra: parsed.grandmotherGotra,
+      complexion: parsed.complexion,
+      bloodGroup: parsed.bloodGroup,
+      motherTongue: parsed.motherTongue || "hindi",
+      stateSlug: parsed.stateSlug,
+      nativeCity: parsed.nativeCity,
+      countryCode: parsed.countryCode || "IN",
+      nriResidencyStatus: parsed.nriResidencyStatus,
+      ownHouse: Boolean(parsed.ownHouse),
+      educationTier: parsed.educationTier,
+      college: parsed.college,
+      professionSector: parsed.professionSector,
+      employerName: parsed.employerName,
+      incomeBracketPersonal: parsed.incomeBracketPersonal,
+      birthTime: parsed.birthTime,
+      birthTimeUnknown: parsed.birthTimeUnknown,
+      birthPlace: parsed.birthPlace,
+      rashi: parsed.rashi,
+      nakshatra: parsed.nakshatra,
+      manglikStatus: parsed.manglikStatus || "dont_know",
+      familyType: parsed.familyType,
+      fatherOccupation: parsed.fatherOccupation,
+      motherOccupation: parsed.motherOccupation,
+      siblingsSummary: parsed.siblingsSummary,
+      hobbiesText: parsed.hobbies.join(", "),
+      bioShort: parsed.bioShort,
+    });
+
+    setQueuedPhotos(images);
+    if (
+      images.length > 0 ||
+      parsed.maternalGotra ||
+      parsed.maritalStatus !== "never_married" ||
+      parsed.fatherOccupation ||
+      parsed.birthTime ||
+      parsed.incomeBracketPersonal
+    ) {
+      setExtendedOpen(true);
+    }
+    if (mobileToUse) void checkMobileDuplicate(mobileToUse);
+    toast.success(`Loaded ${parsed.confidence.parsedFieldCount} fields${images.length ? ` + ${images.length} photo(s)` : ""} into Single Entry form.`);
+  };
+
+  const handleAddQueuedPhotos = async (files: FileList) => {
+    const added: ExtractedImageCandidate[] = [];
+    for (const file of Array.from(files).slice(0, 6)) {
+      try {
+        const cand = await preparePortraitFileCandidate(file, {
+          sourceLabel: file.name,
+          autoSelected: true,
+          score: 90,
+        });
+        added.push(cand);
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : `Skipped ${file.name}`);
+      }
+    }
+    if (added.length > 0) setQueuedPhotos((prev) => [...prev, ...added].slice(0, 8));
   };
 
   const handleSingleCreate = async (e: React.FormEvent) => {
@@ -145,6 +187,40 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
             ...singleForm,
             heightCm: singleForm.heightCm ? Number(singleForm.heightCm) : undefined,
             weightKg: singleForm.weightKg ? Number(singleForm.weightKg) : undefined,
+            subCaste: extendedForm.subCaste || undefined,
+            religion: extendedForm.religion || undefined,
+            maritalStatus: extendedForm.maritalStatus || undefined,
+            maternalGotra: extendedForm.maternalGotra || undefined,
+            grandmotherGotra: extendedForm.grandmotherGotra || undefined,
+            complexion: extendedForm.complexion || undefined,
+            bloodGroup: extendedForm.bloodGroup || undefined,
+            motherTongue: extendedForm.motherTongue || undefined,
+            stateSlug: extendedForm.stateSlug || undefined,
+            nativeCity: extendedForm.nativeCity || undefined,
+            countryCode: extendedForm.countryCode || undefined,
+            nriResidencyStatus: extendedForm.nriResidencyStatus || undefined,
+            ownHouse: extendedForm.ownHouse,
+            educationTier: extendedForm.educationTier || undefined,
+            college: extendedForm.college || undefined,
+            professionSector: extendedForm.professionSector || undefined,
+            employerName: extendedForm.employerName || undefined,
+            incomeBracketPersonal: extendedForm.incomeBracketPersonal || undefined,
+            birthTime: extendedForm.birthTime || undefined,
+            birthTimeUnknown: extendedForm.birthTimeUnknown,
+            birthPlace: extendedForm.birthPlace || undefined,
+            rashi: extendedForm.rashi || undefined,
+            nakshatra: extendedForm.nakshatra || undefined,
+            manglikStatus: extendedForm.manglikStatus || undefined,
+            familyType: extendedForm.familyType || undefined,
+            fatherOccupation: extendedForm.fatherOccupation || undefined,
+            motherOccupation: extendedForm.motherOccupation || undefined,
+            siblingsSummary: extendedForm.siblingsSummary || undefined,
+            hobbies: extendedForm.hobbiesText
+              .split(/[,/]+/)
+              .map((s) => s.trim())
+              .filter((s) => s.length >= 2)
+              .slice(0, 8),
+            bioShort: extendedForm.bioShort || undefined,
           },
         }),
       });
@@ -160,10 +236,51 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
         toast.error(j.error ?? "Failed to create office biodata.");
         return;
       }
+
       if (j.createdLinks?.length) {
+        const created = j.createdLinks[0]!;
+        let uploadedPhotos = 0;
+        let photoErrors = 0;
+
+        if (created.userId && queuedPhotos.length > 0) {
+          for (let i = 0; i < queuedPhotos.length; i++) {
+            const p = queuedPhotos[i]!;
+            const fd = new FormData();
+            fd.append("file", p.file);
+            fd.append("visibility", "ALL_SIGNED_IN");
+            fd.append("setPrimary", i === 0 ? "true" : "false");
+            const photoRes = await fetch(`/api/studio/members/${created.userId}`, {
+              method: "POST",
+              body: fd,
+            }).catch(() => null);
+            if (photoRes?.ok) uploadedPhotos++;
+            else photoErrors++;
+          }
+        }
+
         setCreatedLinks((prev) => [...j.createdLinks!, ...prev]);
-        toast.success(`Created ${j.importedCount} Rohini biodata account with 48h activation link.`);
-        setSingleForm((prev) => ({ ...prev, firstName: "", lastName: "", mobile: "", ownGotra: "", educationDetail: "", occupationTitle: "" }));
+        toast.success(
+          `Created ${j.importedCount} Rohini biodata account${
+            uploadedPhotos > 0 ? ` + uploaded ${uploadedPhotos} photo(s)` : ""
+          } with 48h activation link.`
+        );
+        if (photoErrors > 0) {
+          toast.error(`${photoErrors} photo(s) failed to upload — you can attach them via Member Inspector.`);
+        }
+
+        setSingleForm((prev) => ({
+          ...prev,
+          firstName: "",
+          lastName: "",
+          mobile: "",
+          ownGotra: "",
+          heightCm: "",
+          weightKg: "",
+          educationDetail: "",
+          occupationTitle: "",
+        }));
+        setExtendedForm(INITIAL_EXTENDED_FORM);
+        setQueuedPhotos([]);
         setDuplicateNote(null);
       } else if (j.skipped?.length) {
         setSkippedRows(j.skipped);
@@ -207,55 +324,10 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
     }
   };
 
-  const onSmartFileUpload = async (file: File) => {
-    const ext = file.name.toLowerCase();
-    if (ext.endsWith(".csv")) {
-      const text = await file.text();
-      setCsvText(text);
-      toast.info("Loaded CSV file into bulk importer below.");
-      return;
-    }
-    if (ext.endsWith(".txt")) {
-      const text = await file.text();
-      setSmartRawText(text);
-      setParsedDraft(parseBiodataBlock(text));
-      toast.info("Parsed TXT biodata fields — verify DOB and mobile before saving.");
-      return;
-    }
-    if (ext.endsWith(".pdf")) {
-      const buf = await file.arrayBuffer();
-      const extracted = extractReadableTextFromPdfBytes(buf);
-      setSmartRawText(extracted);
-      setParsedDraft(parseBiodataBlock(extracted));
-      toast.info("Extracted text from PDF — verify all fields carefully before importing.");
-      return;
-    }
-    toast.error("Upload a .txt, .pdf, or .csv biodata file.");
-  };
-
-  const applyParsedToForm = () => {
-    if (!parsedDraft) return;
-    setSingleForm((prev) => ({
-      ...prev,
-      firstName: parsedDraft.firstName || prev.firstName,
-      lastName: parsedDraft.lastName || prev.lastName,
-      gender: parsedDraft.gender,
-      dob: parsedDraft.dob || prev.dob,
-      mobile: parsedDraft.mobile || prev.mobile,
-      communitySlug: parsedDraft.communitySlug || prev.communitySlug,
-      ownGotra: parsedDraft.ownGotra || prev.ownGotra,
-      citySlug: parsedDraft.citySlug || prev.citySlug,
-      educationDetail: parsedDraft.educationDetail || prev.educationDetail,
-      occupationTitle: parsedDraft.occupationTitle || prev.occupationTitle,
-    }));
-    if (parsedDraft.mobile) void checkMobileDuplicate(parsedDraft.mobile);
-    toast.success("Copied extracted biodata into Single Entry form.");
-  };
-
   const downloadCsvSample = () => {
     const sample =
-      "first_name,last_name,gender,dob,mobile,community_slug,own_gotra,city_slug,height_cm,education,occupation,diet\n" +
-      "Ananya,Singhal,bride,1998-08-19,9811200011,agarwal,Singhal,rohini,163,MBA IIM,Finance Manager,pure_veg\n";
+      "first_name,last_name,gender,dob,mobile,community_slug,own_gotra,maternal_gotra,marital_status,city_slug,height_cm,education,occupation,income,diet\n" +
+      "Ananya,Singhal,bride,1998-08-19,9811200011,agarwal,Singhal,Bansal,never_married,rohini,163,MBA IIM,Finance Manager,22 LPA,pure_veg\n";
     const blob = new Blob([sample], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -267,76 +339,7 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
 
   return (
     <div className="space-y-6">
-      {/* Smart WhatsApp / TXT / PDF Extractor */}
-      <section className="bg-cream border border-maroon/15 rounded-2xl p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#7A5612]">Browser Intake Assistant</p>
-            <h2 className="font-serif text-lg sm:text-xl font-bold text-maroon-deep">
-              Smart Biodata Extractor (.TXT / .PDF / WhatsApp Text)
-            </h2>
-          </div>
-          <label className="inline-flex items-center gap-2 min-h-[40px] px-4 rounded-full bg-maroon-deep text-ivory text-xs font-semibold cursor-pointer">
-            <Upload className="w-3.5 h-3.5" /> Upload Biodata File
-            <input
-              type="file"
-              accept=".txt,.pdf,.csv"
-              className="sr-only"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) void onSmartFileUpload(f);
-              }}
-            />
-          </label>
-        </div>
-
-        <div className="grid lg:grid-cols-2 gap-4 text-xs">
-          <div className="space-y-2">
-            <textarea aria-label={"Paste WhatsApp biodata text here...\nName: Aarav Goyal\nDOB: 14-05-1996\nMobile: 9811223344\nGotra: Goyal\nCity: Rohini\nEducation: B.Tech DTU"}
-              rows={5}
-              value={smartRawText}
-              onChange={(e) => setSmartRawText(e.target.value)}
-              placeholder={"Paste WhatsApp biodata text here...\nName: Aarav Goyal\nDOB: 14-05-1996\nMobile: 9811223344\nGotra: Goyal\nCity: Rohini\nEducation: B.Tech DTU"}
-              className="w-full p-3 rounded-xl border border-maroon/20 bg-ivory text-base sm:text-xs font-mono"
-            />
-            <button
-              type="button"
-              onClick={() => setParsedDraft(parseBiodataBlock(smartRawText))}
-              className="min-h-[38px] px-4 rounded-full bg-ivory border border-maroon/25 text-maroon-deep font-semibold hover:bg-parchment"
-            >
-              <FileText className="w-3.5 h-3.5 inline mr-1" /> Extract Fields from Text
-            </button>
-          </div>
-
-          <div className="rounded-xl bg-ivory border border-maroon/12 p-4 space-y-2">
-            <div className="font-bold text-maroon-deep">Preview Parsed Biodata</div>
-            {parsedDraft ? (
-              <>
-                <div className="grid grid-cols-2 gap-2 text-[#4E3B41]">
-                  <div>Name: <strong>{parsedDraft.firstName} {parsedDraft.lastName}</strong></div>
-                  <div>Gender: <strong>{parsedDraft.gender}</strong></div>
-                  <div>DOB: <strong>{parsedDraft.dob || "Verify"}</strong></div>
-                  <div>Mobile: <strong>{parsedDraft.mobile || "Verify"}</strong></div>
-                  <div>Gotra: <strong>{parsedDraft.ownGotra || "—"}</strong></div>
-                  <div>City: <strong>{parsedDraft.citySlug}</strong></div>
-                  <div className="col-span-2 truncate">Education: <strong>{parsedDraft.educationDetail || "—"}</strong></div>
-                </div>
-                <button
-                  type="button"
-                  onClick={applyParsedToForm}
-                  className="mt-2 min-h-[38px] px-4 rounded-full bg-maroon-deep text-ivory font-semibold"
-                >
-                  Send to Single Biodata Form &rarr;
-                </button>
-              </>
-            ) : (
-              <p className="text-[#5A444B]">
-                Paste text or upload a `.txt` / text `.pdf` biodata to extract candidate details cleanly before saving.
-              </p>
-            )}
-          </div>
-        </div>
-      </section>
+      <BiodataExtractorPanel onSendToForm={handleExtractorPrefill} />
 
       <div className="grid lg:grid-cols-2 gap-6">
         {/* Single Office Biodata Form */}
@@ -436,6 +439,33 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
               />
             </label>
             <label className="space-y-1">
+              <span className="font-semibold text-maroon-deep">Height (cm)</span>
+              <input
+                type="number"
+                min={120}
+                max={225}
+                placeholder="e.g. 165"
+                value={singleForm.heightCm}
+                onChange={(e) => setSingleForm({ ...singleForm, heightCm: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-ivory text-base sm:text-sm tabular-nums"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-semibold text-maroon-deep">Diet</span>
+              <select
+                aria-label="Diet"
+                value={singleForm.diet}
+                onChange={(e) => setSingleForm({ ...singleForm, diet: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-ivory text-base sm:text-sm"
+              >
+                <option value="pure_veg">Pure Veg</option>
+                <option value="jain">Jain</option>
+                <option value="no_onion_garlic">No Onion / Garlic</option>
+                <option value="eggetarian">Eggetarian</option>
+                <option value="non_veg">Non-Veg</option>
+              </select>
+            </label>
+            <label className="space-y-1">
               <span className="font-semibold text-maroon-deep">Education</span>
               <input
                 placeholder="e.g. CA / B.Tech DTU"
@@ -454,6 +484,16 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
               />
             </label>
           </div>
+
+          <ExtendedIntakeFields
+            open={extendedOpen}
+            onToggle={() => setExtendedOpen((v) => !v)}
+            value={extendedForm}
+            onChange={setExtendedForm}
+            queuedPhotos={queuedPhotos}
+            onRemovePhoto={(id) => setQueuedPhotos((prev) => prev.filter((p) => p.id !== id))}
+            onAddPhotoFiles={(files) => void handleAddQueuedPhotos(files)}
+          />
 
           <button
             type="submit"
@@ -477,7 +517,7 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
             </button>
           </div>
           <textarea
-            rows={9}
+            rows={11}
             value={csvText}
             onChange={(e) => setCsvText(e.target.value)}
             aria-label="CSV biodata rows"

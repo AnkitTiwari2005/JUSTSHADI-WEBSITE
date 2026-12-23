@@ -1,0 +1,253 @@
+import { compressPhotoForUpload } from "@/lib/client-photo";
+import { extractFromDocx, extractFromLegacyDoc, extractFromOdt } from "./office.ts";
+import { recognizeCanvasesWithOcr } from "./ocr.ts";
+import { extractFromPdfBytes, inspectCanvasQuality } from "./pdf.ts";
+import { extractTextFromHtml, extractTextFromRtf } from "./text-formats.ts";
+import type {
+  BiodataExtractionResult,
+  ExtractedImageCandidate,
+  ExtractionProgress,
+  OcrLanguageMode,
+} from "./types.ts";
+
+export type {
+  BiodataExtractionResult,
+  ExtractedImageCandidate,
+  ExtractionProgress,
+  OcrLanguageMode,
+} from "./types.ts";
+export { extractFromDocx, extractFromLegacyDoc, extractFromOdt } from "./office.ts";
+export { extractFromPdfBytes, reconstructPdfTextItems } from "./pdf.ts";
+export { extractTextFromDocXml, extractTextFromHtml, extractTextFromOdtXml, extractTextFromRtf } from "./text-formats.ts";
+
+const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+
+async function readDataUrlDimensions(dataUrl: string): Promise<{ width: number; height: number }> {
+  return await new Promise((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve({ width: el.naturalWidth, height: el.naturalHeight });
+    el.onerror = () => reject(new Error("Image decode failed"));
+    el.src = dataUrl;
+  });
+}
+
+/**
+ * Compresses any uploaded photo/image into an ExtractedImageCandidate ready for portrait preview and upload.
+ */
+export async function preparePortraitFileCandidate(
+  file: File,
+  opts: {
+    maxSide?: number;
+    targetBytes?: number;
+    sourceLabel?: string;
+    autoSelected?: boolean;
+    score?: number;
+  } = {}
+): Promise<ExtractedImageCandidate & { dims: { width: number; height: number } }> {
+  const prepared = await compressPhotoForUpload(file, {
+    maxSide: opts.maxSide ?? 900,
+    targetBytes: opts.targetBytes ?? 420 * 1024,
+  });
+  const dims = await readDataUrlDimensions(prepared.dataUrl);
+  return {
+    id: `photo-${Math.random().toString(36).slice(2, 8)}`,
+    file: prepared.file,
+    dataUrl: prepared.dataUrl,
+    width: dims.width,
+    height: dims.height,
+    sizeBytes: prepared.file.size,
+    sourceLabel: opts.sourceLabel ?? file.name,
+    autoSelected: opts.autoSelected ?? true,
+    score: opts.score ?? 85,
+    dims,
+  };
+}
+
+async function compressRawBytesToCandidate(
+  bytes: Uint8Array,
+  filename: string,
+  mimeType: string,
+  sourceLabel: string
+): Promise<ExtractedImageCandidate | null> {
+  if (typeof document === "undefined" || bytes.byteLength < 1024) return null;
+  try {
+    const rawFile = new File([Uint8Array.from(bytes)], filename, { type: mimeType });
+    const cand = await preparePortraitFileCandidate(rawFile, { sourceLabel });
+    if (cand.width < 150 || cand.height < 150) return null;
+    const aspect = Math.max(cand.width / cand.height, cand.height / cand.width);
+    if (aspect > 3.2) return null;
+
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Image decode failed"));
+      el.src = cand.dataUrl;
+    });
+    const canvas = document.createElement("canvas");
+    canvas.width = cand.width;
+    canvas.height = cand.height;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.drawImage(img, 0, 0);
+      const q = inspectCanvasQuality(canvas);
+      if (!q.isMeaningful) return null;
+    }
+
+    return {
+      ...cand,
+      autoSelected: cand.width >= 200 && cand.height >= 200,
+      score: Math.min(100, Math.round(Math.min(cand.width, cand.height) / 8)) + 20,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Extracts structured text and compressed portrait candidates in-browser from `.pdf`, `.docx`,
+ * `.odt`, `.doc`, `.rtf`, `.html`, `.txt`, `.csv`, or image biodata scans without exceeding Vercel limits.
+ */
+export async function extractBiodataFromFile(
+  file: File,
+  options: {
+    ocrLanguage?: OcrLanguageMode;
+    onProgress?: (p: ExtractionProgress) => void;
+  } = {}
+): Promise<BiodataExtractionResult> {
+  if (file.size > MAX_UPLOAD_BYTES) {
+    throw new Error(`File "${file.name}" exceeds the 25 MB browser intake limit.`);
+  }
+
+  const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+  const mime = (file.type || "").toLowerCase();
+
+  options.onProgress?.({ phase: "reading", message: `Reading ${file.name}...`, percent: 5 });
+
+  if (ext === "pdf" || mime === "application/pdf") {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const pdfRes = await extractFromPdfBytes(bytes, options);
+    options.onProgress?.({ phase: "done", message: "PDF extraction complete", percent: 100 });
+    return {
+      ...pdfRes,
+      format: pdfRes.usedOcr ? "PDF (OCR)" : "PDF",
+    };
+  }
+
+  if (ext === "docx" || mime.includes("wordprocessingml")) {
+    options.onProgress?.({ phase: "parsing_office", message: "Reading .docx paragraphs, tables & photos...", percent: 40 });
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const docxRes = await extractFromDocx(bytes, compressRawBytesToCandidate);
+    options.onProgress?.({ phase: "done", message: ".docx extraction complete", percent: 100 });
+    return {
+      text: docxRes.text,
+      images: docxRes.images,
+      format: "Word (.docx)",
+      usedOcr: false,
+    };
+  }
+
+  if (ext === "odt" || mime.includes("opendocument.text")) {
+    options.onProgress?.({ phase: "parsing_office", message: "Reading .odt document...", percent: 40 });
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const odtRes = await extractFromOdt(bytes, compressRawBytesToCandidate);
+    options.onProgress?.({ phase: "done", message: ".odt extraction complete", percent: 100 });
+    return {
+      text: odtRes.text,
+      images: odtRes.images,
+      format: "OpenDocument (.odt)",
+      usedOcr: false,
+    };
+  }
+
+  if (ext === "doc" || mime === "application/msword") {
+    options.onProgress?.({ phase: "parsing_office", message: "Reading legacy .doc OLE2 container...", percent: 40 });
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const docRes = extractFromLegacyDoc(bytes);
+    options.onProgress?.({ phase: "done", message: ".doc extraction complete", percent: 100 });
+    return {
+      text: docRes.text,
+      images: [],
+      format: "Legacy Word (.doc)",
+      usedOcr: false,
+      confidenceNote: docRes.confidenceNote,
+    };
+  }
+
+  if (ext === "rtf" || mime.includes("rtf")) {
+    const raw = await file.text();
+    options.onProgress?.({ phase: "done", message: "RTF extraction complete", percent: 100 });
+    return {
+      text: extractTextFromRtf(raw),
+      images: [],
+      format: "Rich Text (.rtf)",
+      usedOcr: false,
+    };
+  }
+
+  if (ext === "html" || ext === "htm" || mime === "text/html") {
+    const raw = await file.text();
+    options.onProgress?.({ phase: "done", message: "HTML extraction complete", percent: 100 });
+    return {
+      text: extractTextFromHtml(raw),
+      images: [],
+      format: "HTML",
+      usedOcr: false,
+    };
+  }
+
+  if (
+    mime.startsWith("image/") ||
+    ["jpg", "jpeg", "png", "webp", "bmp", "heic", "heif"].includes(ext)
+  ) {
+    options.onProgress?.({ phase: "running_ocr", message: "Preparing image for local OCR...", percent: 20 });
+    const prepared = await compressPhotoForUpload(file, { maxSide: 1400, targetBytes: 900 * 1024 });
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Could not decode biodata image."));
+      el.src = prepared.dataUrl;
+    });
+    const canvas = document.createElement("canvas");
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas unavailable in this browser.");
+    ctx.drawImage(img, 0, 0);
+
+    const text = await recognizeCanvasesWithOcr([canvas], {
+      language: options.ocrLanguage,
+      onProgress: options.onProgress,
+    });
+    options.onProgress?.({ phase: "done", message: "Image OCR complete", percent: 100 });
+
+    return {
+      text,
+      images: [
+        {
+          id: `img-scan-${Math.random().toString(36).slice(2, 8)}`,
+          file: prepared.file,
+          dataUrl: prepared.dataUrl,
+          width: img.naturalWidth,
+          height: img.naturalHeight,
+          sizeBytes: prepared.file.size,
+          sourceLabel: "Uploaded image (check only if portrait)",
+          autoSelected: false,
+          score: 10,
+        },
+      ],
+      format: "Image (OCR)",
+      usedOcr: true,
+      confidenceNote: "Text read via local browser OCR — verify fields before saving.",
+    };
+  }
+
+  // Fallback for .txt, .csv, or plain-text files
+  const plainText = await file.text();
+  options.onProgress?.({ phase: "done", message: "Text loaded", percent: 100 });
+  return {
+    text: plainText,
+    images: [],
+    format: ext === "csv" ? "CSV" : "Text",
+    usedOcr: false,
+  };
+}

@@ -1,0 +1,414 @@
+import { recognizeCanvasesWithOcr } from "./ocr.ts";
+import type { ExtractedImageCandidate, ExtractionProgress, OcrLanguageMode } from "./types.ts";
+
+export interface PdfTextLikeItem {
+  str?: string;
+  transform?: number[];
+  width?: number;
+  height?: number;
+}
+
+const OPS_PAINT_IMAGE_MASK_XOBJECT = 83;
+const OPS_PAINT_IMAGE_XOBJECT = 85;
+const OPS_PAINT_INLINE_IMAGE_XOBJECT = 86;
+
+const MIN_PORTRAIT_DIM = 150;
+const MAX_ASPECT_RATIO = 3.2;
+
+/**
+ * Reconstructs natural reading order and column tab stops from PDF.js positioned text items,
+ * preserving left-column / right-column gaps (`\t`) so label-value tables stay aligned.
+ */
+export function reconstructPdfTextItems(items: PdfTextLikeItem[]): string {
+  interface BoxItem {
+    text: string;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+  }
+
+  const boxes: BoxItem[] = [];
+  for (const it of items) {
+    const raw = it.str ?? "";
+    if (!raw.trim()) continue;
+    const tr = Array.isArray(it.transform) ? it.transform : [1, 0, 0, 10, 0, 0];
+    const x = Number(tr[4] ?? 0);
+    const y = Number(tr[5] ?? 0);
+    const h = Math.max(8, Math.abs(Number(tr[3] ?? 0)) || Number(it.height ?? 0) || 10);
+    const w = Math.max(1, Number(it.width ?? 0) || raw.length * h * 0.48);
+    boxes.push({ text: raw, x, y, w, h });
+  }
+
+  if (boxes.length === 0) return "";
+
+  const sortedHeights = boxes.map((b) => b.h).sort((a, b) => a - b);
+  const medianH = sortedHeights[Math.floor(sortedHeights.length / 2)] ?? 10;
+  const rowTol = Math.max(3, medianH * 0.45);
+
+  // Sort top-to-bottom (PDF origin is bottom-left, so descending Y), then left-to-right
+  boxes.sort((a, b) => b.y - a.y || a.x - b.x);
+
+  const rows: BoxItem[][] = [];
+  let currentRow: BoxItem[] = [];
+  let currentRowY = boxes[0]!.y;
+
+  for (const box of boxes) {
+    if (Math.abs(box.y - currentRowY) <= rowTol) {
+      currentRow.push(box);
+    } else {
+      rows.push(currentRow);
+      currentRow = [box];
+      currentRowY = box.y;
+    }
+  }
+  if (currentRow.length > 0) rows.push(currentRow);
+
+  const lines: string[] = [];
+  for (const row of rows) {
+    row.sort((a, b) => a.x - b.x);
+    let line = "";
+    let prevEndX = row[0]!.x;
+    let prevAvgChar = medianH * 0.48;
+
+    for (let i = 0; i < row.length; i++) {
+      const box = row[i]!;
+      const cleaned = box.text.replace(/\u00A0/g, " ");
+      if (i > 0) {
+        const gap = box.x - prevEndX;
+        if (gap > Math.max(14, prevAvgChar * 2.5)) {
+          line += "\t";
+        } else if (gap > prevAvgChar * 0.22 && !line.endsWith(" ") && !cleaned.startsWith(" ")) {
+          line += " ";
+        }
+      }
+      line += cleaned;
+      prevEndX = Math.max(prevEndX, box.x + box.w);
+      prevAvgChar = cleaned.trim().length > 0 ? Math.max(3, box.w / cleaned.length) : medianH * 0.48;
+    }
+    const trimmed = line.replace(/\t+/g, "\t").trim();
+    if (trimmed) lines.push(trimmed);
+  }
+
+  return lines.join("\n");
+}
+
+interface RawPdfImageObj {
+  width?: number;
+  height?: number;
+  kind?: number;
+  data?: Uint8Array | Uint8ClampedArray;
+  bitmap?: ImageBitmap;
+}
+
+function drawPdfImageToCanvas(obj: RawPdfImageObj): HTMLCanvasElement | null {
+  const w = obj.width ?? obj.bitmap?.width ?? 0;
+  const h = obj.height ?? obj.bitmap?.height ?? 0;
+  if (w < MIN_PORTRAIT_DIM || h < MIN_PORTRAIT_DIM) return null;
+
+  const aspect = Math.max(w / h, h / w);
+  if (aspect > MAX_ASPECT_RATIO) return null;
+
+  // Scale down to <= 900px max dimension early to save canvas memory on 10MP scans
+  const maxSide = 900;
+  const scale = Math.min(1, maxSide / Math.max(w, h));
+  const outW = Math.max(1, Math.round(w * scale));
+  const outH = Math.max(1, Math.round(h * scale));
+
+  const srcCanvas = document.createElement("canvas");
+  srcCanvas.width = w;
+  srcCanvas.height = h;
+  const srcCtx = srcCanvas.getContext("2d");
+  if (!srcCtx) return null;
+
+  if (obj.bitmap) {
+    srcCtx.drawImage(obj.bitmap, 0, 0, w, h);
+  } else if (obj.data) {
+    // Skip 1-bpp stencil/barcode masks (kind === 1)
+    if (obj.kind === 1) return null;
+    const rgba = new Uint8ClampedArray(w * h * 4);
+    if (obj.kind === 3 && obj.data.length >= w * h * 4) {
+      rgba.set(obj.data.subarray(0, w * h * 4));
+    } else if (obj.data.length >= w * h * 3) {
+      for (let p = 0, s = 0, d = 0; p < w * h; p++, s += 3, d += 4) {
+        rgba[d] = obj.data[s]!;
+        rgba[d + 1] = obj.data[s + 1]!;
+        rgba[d + 2] = obj.data[s + 2]!;
+        rgba[d + 3] = 255;
+      }
+    } else {
+      return null;
+    }
+    srcCtx.putImageData(new ImageData(rgba, w, h), 0, 0);
+  } else {
+    return null;
+  }
+
+  if (scale === 1) return srcCanvas;
+  const outCanvas = document.createElement("canvas");
+  outCanvas.width = outW;
+  outCanvas.height = outH;
+  const outCtx = outCanvas.getContext("2d");
+  if (!outCtx) return srcCanvas;
+  outCtx.fillStyle = "#ffffff";
+  outCtx.fillRect(0, 0, outW, outH);
+  outCtx.drawImage(srcCanvas, 0, 0, outW, outH);
+  return outCanvas;
+}
+
+/**
+ * Evaluates visual variance, blank/white-mask ratio, and perceptual 8x8 hash to filter out
+ * template white pages and deduplicate repeated website watermarks/logos.
+ */
+export function inspectCanvasQuality(canvas: HTMLCanvasElement): {
+  isMeaningful: boolean;
+  fingerprint: string;
+  variance: number;
+} {
+  const thumb = document.createElement("canvas");
+  thumb.width = 16;
+  thumb.height = 16;
+  const ctx = thumb.getContext("2d");
+  if (!ctx) return { isMeaningful: true, fingerprint: `${canvas.width}x${canvas.height}`, variance: 500 };
+
+  ctx.drawImage(canvas, 0, 0, 16, 16);
+  const { data } = ctx.getImageData(0, 0, 16, 16);
+
+  let sum = 0;
+  let sumSq = 0;
+  let nearWhite = 0;
+  const lums: number[] = [];
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i]!;
+    const g = data[i + 1]!;
+    const b = data[i + 2]!;
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    lums.push(lum);
+    sum += lum;
+    sumSq += lum * lum;
+    if (r > 242 && g > 242 && b > 242) nearWhite++;
+  }
+
+  const n = lums.length || 1;
+  const mean = sum / n;
+  const variance = Math.max(0, sumSq / n - mean * mean);
+  const whiteRatio = nearWhite / n;
+  const isMeaningful = variance >= 150 && whiteRatio < 0.9;
+
+  // Compact 8x8 quantized grayscale signature for duplicate logo detection
+  const bins: number[] = [];
+  for (let y = 0; y < 8; y++) {
+    for (let x = 0; x < 8; x++) {
+      const idx = y * 2 * 16 + x * 2;
+      bins.push(Math.round((lums[idx] ?? 0) / 16));
+    }
+  }
+  return { isMeaningful, fingerprint: bins.join(","), variance };
+}
+
+async function encodeCanvasToJpegCandidate(
+  canvas: HTMLCanvasElement,
+  idx: number,
+  pageNum: number,
+  sourceLabel: string,
+  origWidth: number,
+  origHeight: number,
+  variance: number
+): Promise<ExtractedImageCandidate | null> {
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+  if (!blob) return null;
+  const dataUrl = await new Promise<string>((resolve) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(String(reader.result ?? ""));
+    reader.readAsDataURL(blob);
+  });
+
+  const isPortraitRatio = origHeight >= origWidth * 0.8 && origHeight <= origWidth * 2.2;
+  const score =
+    Math.min(100, Math.round(Math.min(origWidth, origHeight) / 8)) +
+    (isPortraitRatio ? 30 : 0) +
+    (variance > 600 ? 15 : 0);
+
+  return {
+    id: `pdf-p${pageNum}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
+    file: new File([blob], `biodata-photo-${pageNum}-${idx}.jpg`, { type: "image/jpeg" }),
+    dataUrl,
+    width: canvas.width,
+    height: canvas.height,
+    sizeBytes: blob.size,
+    sourceLabel,
+    autoSelected: origWidth >= 200 && origHeight >= 200,
+    score,
+  };
+}
+
+/**
+ * Extracts coordinate-aligned text + clean deduplicated portrait images from any PDF in-browser,
+ * falling back cleanly to self-hosted Tesseract OCR if text layer is empty or scanned.
+ */
+export async function extractFromPdfBytes(
+  bytes: Uint8Array,
+  options: {
+    ocrLanguage?: OcrLanguageMode;
+    onProgress?: (p: ExtractionProgress) => void;
+  } = {}
+): Promise<{
+  text: string;
+  images: ExtractedImageCandidate[];
+  pageCount: number;
+  usedOcr: boolean;
+  confidenceNote?: string;
+}> {
+  options.onProgress?.({ phase: "parsing_pdf", message: "Loading PDF text & layout engine...", percent: 8 });
+
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  if (typeof window !== "undefined") {
+    const origin = window.location.origin;
+    pdfjs.GlobalWorkerOptions.workerSrc = `${origin}/workers/pdf.worker.min.mjs`;
+  }
+
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const doc = await pdfjs.getDocument({
+    data: bytes,
+    verbosity: 0,
+    ...(origin
+      ? {
+          cMapUrl: `${origin}/workers/pdfjs-cmaps/`,
+          cMapPacked: true,
+        }
+      : {}),
+  }).promise;
+
+  const maxPages = Math.min(doc.numPages, 20);
+  const pageTexts: string[] = [];
+  const rawImages: Array<{
+    obj: RawPdfImageObj;
+    pageNum: number;
+    idx: number;
+  }> = [];
+
+  for (let p = 1; p <= maxPages; p++) {
+    options.onProgress?.({
+      phase: "parsing_pdf",
+      message: `Reading PDF page ${p} of ${maxPages}...`,
+      percent: Math.round(12 + (p / maxPages) * 45),
+    });
+
+    const page = await doc.getPage(p);
+    const tc = await page.getTextContent();
+    const reconstructed = reconstructPdfTextItems(tc.items as PdfTextLikeItem[]);
+    if (reconstructed) pageTexts.push(reconstructed);
+
+    if (p <= 10) {
+      const opList = await page.getOperatorList();
+      const seenNames = new Set<string>();
+      for (let i = 0; i < opList.fnArray.length; i++) {
+        const fn = opList.fnArray[i];
+        if (fn === OPS_PAINT_IMAGE_XOBJECT) {
+          const name = String(opList.argsArray[i]?.[0] ?? "");
+          if (name && !seenNames.has(name)) {
+            seenNames.add(name);
+            const resolved = await new Promise<RawPdfImageObj | null>((resolve) => {
+              const timer = setTimeout(() => resolve(null), 2000);
+              try {
+                page.objs.get(name, (val: unknown) => {
+                  clearTimeout(timer);
+                  resolve((val as RawPdfImageObj) ?? null);
+                });
+              } catch {
+                clearTimeout(timer);
+                resolve(null);
+              }
+            });
+            if (resolved) rawImages.push({ obj: resolved, pageNum: p, idx: rawImages.length + 1 });
+          }
+        } else if (fn === OPS_PAINT_INLINE_IMAGE_XOBJECT) {
+          const inlineObj = opList.argsArray[i]?.[0] as RawPdfImageObj | undefined;
+          if (inlineObj) rawImages.push({ obj: inlineObj, pageNum: p, idx: rawImages.length + 1 });
+        } else if (fn === OPS_PAINT_IMAGE_MASK_XOBJECT) {
+          // Stencil masks ignored deliberately
+        }
+      }
+    }
+  }
+
+  let combinedText = pageTexts.join("\n").trim();
+  let usedOcr = false;
+  let confidenceNote: string | undefined;
+
+  const alnumCount = (combinedText.match(/[A-Za-z0-9\u0900-\u097F]/g) ?? []).length;
+  if (alnumCount < 50 && typeof document !== "undefined") {
+    const ocrPageLimit = Math.min(doc.numPages, 4);
+    const canvases: HTMLCanvasElement[] = [];
+    for (let p = 1; p <= ocrPageLimit; p++) {
+      options.onProgress?.({
+        phase: "running_ocr",
+        message: `Scanned PDF detected — rendering page ${p} of ${ocrPageLimit} for OCR...`,
+        percent: Math.round(58 + (p / ocrPageLimit) * 10),
+      });
+      const page = await doc.getPage(p);
+      const viewport = page.getViewport({ scale: 2.0 });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(viewport.width));
+      canvas.height = Math.max(1, Math.round(viewport.height));
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        await page.render({ canvas, canvasContext: ctx, viewport }).promise;
+        canvases.push(canvas);
+      }
+    }
+    const ocrText = await recognizeCanvasesWithOcr(canvases, {
+      language: options.ocrLanguage,
+      onProgress: options.onProgress,
+    });
+    if (ocrText) {
+      combinedText = ocrText;
+      usedOcr = true;
+      confidenceNote = "Extracted via in-browser OCR on scanned PDF pages — review spelling before saving.";
+    }
+  }
+
+  options.onProgress?.({
+    phase: "extracting_images",
+    message: "Filtering & compressing portrait photos...",
+    percent: 88,
+  });
+
+  const candidates: ExtractedImageCandidate[] = [];
+  const fingerprints = new Set<string>();
+  if (typeof document !== "undefined") {
+    for (const item of rawImages) {
+      const canvas = drawPdfImageToCanvas(item.obj);
+      if (!canvas) continue;
+      const quality = inspectCanvasQuality(canvas);
+      if (!quality.isMeaningful) continue;
+      if (fingerprints.has(quality.fingerprint)) continue;
+      fingerprints.add(quality.fingerprint);
+
+      const cand = await encodeCanvasToJpegCandidate(
+        canvas,
+        item.idx,
+        item.pageNum,
+        `PDF Page ${item.pageNum} (${item.obj.width ?? canvas.width}×${item.obj.height ?? canvas.height})`,
+        item.obj.width ?? canvas.width,
+        item.obj.height ?? canvas.height,
+        quality.variance
+      );
+      if (cand) candidates.push(cand);
+    }
+  }
+
+  candidates.sort((a, b) => b.score - a.score);
+  const topCandidates = candidates.slice(0, 8).map((c, idx) => ({
+    ...c,
+    autoSelected: !usedOcr && idx < 4 && c.autoSelected,
+  }));
+
+  return {
+    text: combinedText,
+    images: topCandidates,
+    pageCount: doc.numPages,
+    usedOcr,
+    confidenceNote,
+  };
+}

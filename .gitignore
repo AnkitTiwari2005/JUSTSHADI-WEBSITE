@@ -20,4 +20,8 @@ Thumbs.db
 # Keep mobile app local only; this repository hosts the website & shared packages
 apps/mobile/
 
+# Generated client worker/OCR assets copied from node_modules during predev/prebuild
+apps/web/public/workers/
+apps/web/public/ocr/
+
 .vercel

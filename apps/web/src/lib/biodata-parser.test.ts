@@ -1,0 +1,266 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { parseBiodataText, parseBirthTimeAndPlace, parseDobFlexible, parseHeightToCm } from "./biodata-parser.ts";
+
+test("Manisha Bansal style: :- delimiters, no Name/Gender labels, 5,4 height, comma multi-phones, duplicate Family Occupation lines", () => {
+  const sample = `
+    BIO-DATA
+    Manisha Bansal
+    Date of Birth :- 15/06/1995
+    Martial Status :- Divorce
+    Height :- 5,4
+    Complexion :- Fair
+    Education :- BA (D.U)
+    Occupation :- School Teacher
+
+    FAMILY DETAILS
+    Father Name :- Late Shri Guljari Lal Bansal
+    Occupation :- Business Man
+    Mother Name :- Smt. Madhu Bansal
+    Occupation :- Housewife
+    Elder Brother :- Ashish Bansal (Married)
+    Occupation :- Property Dealer
+    Native Place :- Ballabhgarh
+    Permanent Address :- D-746, Chawla Colony,
+    Ballabhgarh, Faridabad, Haryana
+    Contact No :- 8562862823,
+    7062444745
+  `;
+  const r = parseBiodataText(sample, { filenameHint: "Manisha Bansal Ballabhgarh.pdf" });
+  assert.equal(r.firstName, "Manisha");
+  assert.equal(r.lastName, "Bansal");
+  assert.equal(r.gender, "bride");
+  assert.equal(r.dob, "1995-06-15");
+  assert.equal(r.maritalStatus, "divorced");
+  assert.equal(r.heightCm, "163");
+  assert.equal(r.complexion, "Fair");
+  assert.equal(r.education, "BA (D.U)");
+  assert.equal(r.occupation, "School Teacher");
+  assert.equal(r.professionSector, "teachers");
+  assert.equal(r.fatherOccupation, "Business Man (Late Shri Guljari Lal Bansal)");
+  assert.equal(r.motherOccupation, "Housewife (Smt. Madhu Bansal)");
+  assert.match(r.siblingsSummary, /Ashish Bansal.*Property Dealer/);
+  assert.equal(r.citySlug, "faridabad");
+  assert.equal(r.stateSlug, "haryana");
+  assert.equal(r.nativeCity, "Ballabhgarh");
+  assert.equal(r.mobile, "8562862823");
+  assert.deepEqual(
+    r.additionalMobiles.map((m) => m.mobile),
+    ["8562862823", "7062444745"]
+  );
+  assert.equal(r.communitySlug, "agarwal");
+});
+
+test("Arpit Jain style: space-aligned table without colons, ordinal month DOB, 5.8 Feet, single-space composite Birth, multi-line education & profession, parenthetical mobile", () => {
+  const sample = `
+    PERSONAL INFORMATION
+    Name    Arpit Jain
+    Date of Birth   28th February 1993
+    Time and Place of Birth 10:22 AM, Delhi
+    Height    5.8 Feet
+    Complexion   Very Fair
+    Manglik    Non-Manglik
+
+    Educational Qualification
+    LL.M. (Intellectual Property Law), NLU Delhi
+    LL.B., Faculty of Law, University of Delhi
+    B.Com (H), Ramjas College
+
+    Profession
+    Advocate Practising at Delhi High Court
+
+    FAMILY DETAILS
+    Father Name   Mr. Mahesh Jain
+    Father Occupation   Jewellery Business
+    Mother Name   Mrs. Sunita Jain
+    Mother Occupation   Homemaker
+    Residential Address   Tri Nagar, Delhi - 110035
+    Contact Number   Mr. Mahesh Jain (9811128028)
+  `;
+  const r = parseBiodataText(sample, { filenameHint: "Arpit Jain Tri Nagar.pdf" });
+  assert.equal(r.firstName, "Arpit");
+  assert.equal(r.lastName, "Jain");
+  assert.equal(r.gender, "groom");
+  assert.equal(r.dob, "1993-02-28");
+  assert.equal(r.birthTime, "10:22");
+  assert.equal(r.birthTimeUnknown, false);
+  assert.equal(r.birthPlace, "Delhi");
+  assert.equal(r.birthLat, 28.6139);
+  assert.equal(r.heightCm, "173");
+  assert.equal(r.manglikStatus, "non_manglik");
+  assert.equal(r.educationTier, "masters");
+  assert.match(r.education, /LL\.M\./);
+  assert.match(r.education, /B\.Com/);
+  assert.equal(r.professionSector, "lawyers");
+  assert.match(r.occupation, /Advocate Practising/);
+  assert.equal(r.citySlug, "north-delhi");
+  assert.equal(r.stateSlug, "delhi");
+  assert.equal(r.religion, "jain");
+  assert.equal(r.communitySlug, "jain");
+  assert.equal(r.mobile, "9811128028");
+  assert.equal(r.additionalMobiles[0]?.label, "Mr. Mahesh Jain");
+});
+
+test("Ankush Gupta style: _ and - delimiters, Gorta/Cast typos, 14 -june-1998, 5'6 168 cm, Weight_80, father mobile", () => {
+  const sample = `
+    BIODATA
+    Name - Ankush Gupta
+    Date of birth- 14 -june-1998
+    Height_5'6 168 cm
+    Weight_80
+    Gorta _Kashyap
+    Cast - Agrahari
+    Education_
+    B.Tech (ECE)
+    PG-DVLSI CDAC Mohali
+    MCA
+    Profession_ Senior VLSI Engineer at Intel
+    Village address_
+    Sector 50, Chandigarh
+    Mobile father number _(9530661063)
+  `;
+  const r = parseBiodataText(sample, { filenameHint: "Ankush Gupta Chandigarh.docx" });
+  assert.equal(r.firstName, "Ankush");
+  assert.equal(r.lastName, "Gupta");
+  assert.equal(r.gender, "groom");
+  assert.equal(r.dob, "1998-06-14");
+  assert.equal(r.heightCm, "168");
+  assert.equal(r.weightKg, "80");
+  assert.equal(r.ownGotra, "Kashyap");
+  assert.equal(r.communitySlug, "baniya");
+  assert.equal(r.subCaste, "Agrahari");
+  assert.equal(r.educationTier, "masters");
+  assert.match(r.education, /CDAC Mohali/);
+  assert.equal(r.professionSector, "it-software");
+  assert.equal(r.citySlug, "chandigarh");
+  assert.equal(r.mobile, "9530661063");
+});
+
+test("Shubham Garg Jeevansathi style: header summary, Gothra typo, Bania-Agarwal, 25-35 LPA, +91 spaced mobile", () => {
+  const sample = `
+    Shubham Garg
+    28 yrs, 5' 7", Hindu, Bania-Agarwal
+    Time of Birth : 4:50 AM
+    Place of Birth : Rohtak, Haryana
+    Gothra : Garg
+    Caste : Bania-Agarwal
+    Income : 25-35 LPA
+    Work : Senior Software Engineer
+    Organization : Adobe Systems
+    Diet : Vegetarian
+    Page 2 Contact Details
+    Mobile : +91 9896347797
+  `;
+  const r = parseBiodataText(sample, { referenceDate: new Date("2026-12-23T00:00:00Z") });
+  assert.equal(r.firstName, "Shubham");
+  assert.equal(r.lastName, "Garg");
+  assert.equal(r.gender, "groom");
+  assert.equal(r.dob, "1998-01-01");
+  assert.equal(r.confidence.dobEstimated, true);
+  assert.equal(r.heightCm, "170");
+  assert.equal(r.birthTime, "04:50");
+  assert.equal(r.birthPlace, "Rohtak, Haryana");
+  assert.equal(r.ownGotra, "Garg");
+  assert.equal(r.communitySlug, "agarwal");
+  assert.equal(r.incomeBracketPersonal, "25-35 LPA");
+  assert.equal(r.employerName, "Adobe Systems");
+  assert.equal(r.diet, "pure_veg");
+  assert.equal(r.mobile, "9896347797");
+});
+
+test("WhatsApp summary, pipe pairs, and Hindi Devanagari biodata", () => {
+  const waText = `
+    [12/11/26, 9:42 AM] Pt. Santosh Ji: *Name* : Dr. Ananya Mittal
+    👉 DOB : May 14, 1996 | Height : 5 ft 5 in
+    🔹 Caste : Agarwal | Gotra : Mittal | Maternal Gotra : Singhal
+    ✅ Education : MD Medicine (AIIMS New Delhi)
+    💼 Occupation : Senior Resident Doctor
+    🔸 Food Preference : Jain
+    📞 Contact : +91 9811223344
+  `;
+  const r1 = parseBiodataText(waText);
+  assert.equal(r1.firstName, "Dr. Ananya");
+  assert.equal(r1.lastName, "Mittal");
+  assert.equal(r1.gender, "bride");
+  assert.equal(r1.dob, "1996-05-14");
+  assert.equal(r1.heightCm, "165");
+  assert.equal(r1.ownGotra, "Mittal");
+  assert.equal(r1.maternalGotra, "Singhal");
+  assert.equal(r1.educationTier, "md_ms");
+  assert.equal(r1.professionSector, "doctors");
+  assert.equal(r1.diet, "jain");
+  assert.equal(r1.mobile, "9811223344");
+
+  const hindi = `
+    व्यक्तिगत विवरण
+    नाम : कुमारी प्रिया गर्ग
+    जन्म तिथि : 10/11/1997
+    जन्म समय : 07:35 AM
+    जन्म स्थान : जयपुर
+    ऊँचाई : 5'4"
+    गोत्र : गर्ग
+    मामा गोत्र : गोयल
+    मांगलिक : आंशिक
+    शिक्षा : MBA
+    व्यवसाय : Product Manager
+    खानपान : शाकाहारी
+    मोबाइल : 9911002233
+  `;
+  const r2 = parseBiodataText(hindi);
+  assert.equal(r2.firstName, "प्रिया");
+  assert.equal(r2.lastName, "गर्ग");
+  assert.equal(r2.gender, "bride");
+  assert.equal(r2.dob, "1997-11-10");
+  assert.equal(r2.birthTime, "07:35");
+  assert.equal(r2.birthPlace, "जयपुर");
+  assert.equal(r2.manglikStatus, "anshik_manglik");
+  assert.equal(r2.diet, "pure_veg");
+  assert.equal(r2.mobile, "9911002233");
+});
+
+test("JustShadi BiodataMaker WhatsApp summary and NRI USA formats", () => {
+  const jsSummary = `
+    ॥ श्री गणेशाय नमः ॥
+    *Marriage Biodata · Kavita Singhal*
+    • *Birth:* 1997-04-12 · 08:40 AM · New Delhi
+    • *Height / Manglik:* 5'5" · Non-Manglik
+    • *Community & Gotra:* Agarwal · Singhal / Bansal
+    • *Rashi / Nakshatra:* Vrishabha / Rohini
+    • *Education:* MBA (FMS Delhi)
+    • *Profession:* Brand Manager · ₹22 LPA
+    • *Father:* Shri Ashok Singhal (Business)
+    • *Contact:* 9818001122
+    • *Residence:* Edison, New Jersey, USA
+  `;
+  const r = parseBiodataText(jsSummary);
+  assert.equal(r.firstName, "Kavita");
+  assert.equal(r.lastName, "Singhal");
+  assert.equal(r.gender, "bride");
+  assert.equal(r.dob, "1997-04-12");
+  assert.equal(r.birthTime, "08:40");
+  assert.equal(r.birthPlace, "New Delhi");
+  assert.equal(r.heightCm, "165");
+  assert.equal(r.manglikStatus, "non_manglik");
+  assert.equal(r.communitySlug, "agarwal");
+  assert.equal(r.ownGotra, "Singhal");
+  assert.equal(r.maternalGotra, "Bansal");
+  assert.equal(r.rashi, "Vrishabha");
+  assert.equal(r.nakshatra, "Rohini");
+  assert.equal(r.countryCode, "US");
+  assert.equal(r.nriResidencyStatus, "NRI (USA)");
+  assert.equal(r.mobile, "9818001122");
+});
+
+test("Low-level unit helpers for DOB, Height, and BirthTime/City coords", () => {
+  assert.equal(parseDobFlexible("28th Feb 1993"), "1993-02-28");
+  assert.equal(parseDobFlexible("14 -june-1998"), "1998-06-14");
+  assert.equal(parseDobFlexible("1995/08/09"), "1995-08-09");
+  assert.equal(parseHeightToCm("5,4"), 163);
+  assert.equal(parseHeightToCm("5.8 Feet"), 173);
+  assert.equal(parseHeightToCm("5'6 168 cm"), 168);
+  assert.equal(parseHeightToCm("1.75 m"), 175);
+  const b = parseBirthTimeAndPlace("4:50 PM, Gurugram");
+  assert.equal(b.birthTime, "16:50");
+  assert.equal(b.birthPlace, "Gurugram");
+  assert.ok(b.birthLat && b.birthLat > 28 && b.birthTz === 5.5);
+});

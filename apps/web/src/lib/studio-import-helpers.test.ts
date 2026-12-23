@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  buildProfileExtensionFields,
+  extractCsvExtensions,
+  sanitizeBirthTime,
+  sanitizeHobbies,
+} from "./studio-import-helpers.ts";
+
+test("buildProfileExtensionFields sanitizes enums, birth time/coords, and richness completion score", () => {
+  const res = buildProfileExtensionFields({
+    maritalStatus: "DIVORCED",
+    manglikStatus: "NON_MANGLIK",
+    diet: "JAIN",
+    educationTier: "MASTERS",
+    professionSector: "Lawyers",
+    birthTime: "10:22",
+    birthPlace: "Delhi",
+    ownHouse: true,
+    fatherOccupation: "Book Business",
+    motherOccupation: "Homemaker",
+    incomeBracketPersonal: "25-35 LPA",
+    maternalGotra: "Bansal",
+    hobbies: ["Reading", "Music", "Travel"],
+  });
+
+  assert.equal(res.maritalStatus, "divorced");
+  assert.equal(res.manglikStatus, "non_manglik");
+  assert.equal(res.diet, "jain");
+  assert.equal(res.educationTier, "masters");
+  assert.equal(res.professionSector, "lawyers");
+  assert.equal(res.birthTime, "10:22");
+  assert.equal(res.birthTimeUnknown, false);
+  assert.equal(res.birthLat, 28.6139);
+  assert.equal(res.birthTz, 5.5);
+  assert.equal(res.ownHouse, true);
+  assert.deepEqual(res.hobbies, ["Reading", "Music", "Travel"]);
+  assert.ok(res.profileCompletionPct >= 70);
+  assert.equal(res.onboardingStage, 4);
+});
+
+test("buildProfileExtensionFields safely rejects invalid enums and invalid birth times", () => {
+  const res = buildProfileExtensionFields({
+    maritalStatus: "INVALID_STATUS",
+    diet: "pizza_only",
+    birthTime: "29:99",
+    charan: 9,
+    countryCode: "INVALID",
+  });
+  assert.equal(res.maritalStatus, "never_married");
+  assert.equal(res.diet, null);
+  assert.equal(res.birthTime, null);
+  assert.equal(res.birthTimeUnknown, true);
+  assert.equal(res.charan, null);
+  assert.equal(res.countryCode, "IN");
+});
+
+test("sanitizeBirthTime, sanitizeHobbies, and extractCsvExtensions normalize inputs cleanly", () => {
+  assert.equal(sanitizeBirthTime("4:50"), "04:50");
+  assert.equal(sanitizeBirthTime("bad"), undefined);
+  assert.deepEqual(sanitizeHobbies("Music, Cooking / Reading"), ["Music", "Cooking", "Reading"]);
+
+  const cols: Record<string, string> = {
+    maternal_gotra: "Singhal",
+    marital_status: "divorced",
+    income: "18-24 LPA",
+    birth_time: "09:15",
+    birth_place: "Jaipur",
+    own_house: "yes",
+  };
+  const csvExt = extractCsvExtensions((...keys) => {
+    for (const k of keys) if (cols[k]) return cols[k]!;
+    return "";
+  });
+  assert.equal(csvExt.maternalGotra, "Singhal");
+  assert.equal(csvExt.maritalStatus, "divorced");
+  assert.equal(csvExt.incomeBracketPersonal, "18-24 LPA");
+  assert.equal(csvExt.ownHouse, true);
+});

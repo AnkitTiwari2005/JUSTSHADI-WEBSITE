@@ -15,6 +15,13 @@ import { getSessionContext, isBillingOrRmRole, normalizeIndianMobile, readJsonBo
 import { getDb, hasDatabase } from "@/lib/db";
 import { invalidateDirectoryCache } from "@/lib/profile-service";
 import { safeRoute } from "@/lib/api-safe";
+import {
+  DIET_VALUES,
+  buildProfileExtensionFields,
+  capStr,
+  extractCsvExtensions,
+  sanitizeHobbies,
+} from "@/lib/studio-import-helpers";
 
 interface ImportRow {
   firstName: string;
@@ -23,13 +30,45 @@ interface ImportRow {
   dob: string;
   mobile: string;
   communitySlug: string;
+  subCaste?: string;
+  religion?: string;
+  maritalStatus?: string;
   ownGotra?: string;
+  maternalGotra?: string;
+  grandmotherGotra?: string;
   citySlug: string;
+  stateSlug?: string;
+  metroCluster?: string;
+  countryCode?: string;
+  nriResidencyStatus?: string;
+  nativeCity?: string;
+  ownHouse?: boolean;
   heightCm?: number;
   weightKg?: number;
+  complexion?: string;
+  bloodGroup?: string;
+  motherTongue?: string;
+  educationTier?: string;
   educationDetail?: string;
+  college?: string;
+  professionSector?: string;
   occupationTitle?: string;
+  employerName?: string;
+  incomeBracketPersonal?: string;
   diet?: string;
+  birthTime?: string;
+  birthTimeUnknown?: boolean;
+  birthPlace?: string;
+  rashi?: string;
+  nakshatra?: string;
+  charan?: number;
+  manglikStatus?: string;
+  familyType?: string;
+  fatherOccupation?: string;
+  motherOccupation?: string;
+  siblingsSummary?: string;
+  hobbies?: string[];
+  bioShort?: string;
 }
 
 function parseCsvLine(line: string): string[] {
@@ -56,7 +95,6 @@ function parseCsvLine(line: string): string[] {
   return result;
 }
 
-const DIET_VALUES = new Set(["pure_veg", "no_onion_garlic", "jain", "eggetarian", "non_veg"]);
 const MAX_CSV_ROWS = 250;
 
 function parseCsvRows(csvText: string): { rows: ImportRow[]; dropped: string[]; truncated: boolean } {
@@ -72,31 +110,40 @@ function parseCsvRows(csvText: string): { rows: ImportRow[]; dropped: string[]; 
   const dropped: string[] = [];
   for (let i = 1; i < Math.min(lines.length, MAX_CSV_ROWS + 1); i++) {
     const cols = parseCsvLine(lines[i]!);
-    const firstName = cols[idx("first_name")] || cols[idx("firstname")] || "";
-    const lastName = cols[idx("last_name")] || cols[idx("lastname")] || "Member";
-    const mobile = cols[idx("mobile")] || "";
+    const getCol = (...names: string[]) => {
+      for (const n of names) {
+        const j = idx(n);
+        if (j >= 0 && cols[j]) return cols[j]!;
+      }
+      return "";
+    };
+    const firstName = getCol("first_name", "firstname");
+    const lastName = getCol("last_name", "lastname") || "Member";
+    const mobile = getCol("mobile");
     if (!firstName || !mobile) {
       dropped.push(`Row ${i + 1} (${firstName || "no name"}): first_name and mobile are both required`);
       continue;
     }
-    const rawGender = (cols[idx("gender")] || "bride").toLowerCase();
-    const h = Number(cols[idx("height_cm")] || 0);
-    const w = Number(cols[idx("weight_kg")] || 0);
+    const rawGender = (getCol("gender") || "bride").toLowerCase();
+    const h = Number(getCol("height_cm") || 0);
+    const w = Number(getCol("weight_kg") || 0);
+    const ext = extractCsvExtensions(getCol);
     out.push({
       firstName,
       lastName,
       gender: rawGender === "groom" ? "groom" : "bride",
       // No more silent default DOB (it fabricated an age for members with a missing/garbled date): the row is rejected below.
-      dob: cols[idx("dob")] || "",
+      dob: getCol("dob"),
       mobile,
-      communitySlug: cols[idx("community_slug")] || cols[idx("community")] || "agarwal",
-      ownGotra: cols[idx("own_gotra")] || cols[idx("gotra")] || undefined,
-      citySlug: cols[idx("city_slug")] || cols[idx("city")] || "new-delhi",
+      communitySlug: getCol("community_slug", "community") || "agarwal",
+      ownGotra: getCol("own_gotra", "gotra") || undefined,
+      citySlug: getCol("city_slug", "city") || "new-delhi",
       heightCm: Number.isFinite(h) && h >= 120 && h <= 225 ? Math.round(h) : undefined,
       weightKg: Number.isFinite(w) && w >= 35 && w <= 160 ? Math.round(w) : undefined,
-      educationDetail: cols[idx("education")] || undefined,
-      occupationTitle: cols[idx("occupation")] || undefined,
-      diet: cols[idx("diet")] || "pure_veg",
+      educationDetail: getCol("education") || undefined,
+      occupationTitle: getCol("occupation") || undefined,
+      diet: getCol("diet") || "pure_veg",
+      ...ext,
     });
   }
   return { rows: out, dropped, truncated: lines.length - 1 > MAX_CSV_ROWS };
@@ -114,6 +161,7 @@ async function handlePOST(req: Request) {
   if (!body) return NextResponse.json({ ok: false, error: "Invalid request payload." }, { status: 400 });
   const str = (v: unknown, max = 120) => (typeof v === "string" ? v.trim().slice(0, max) : "");
   const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+  const bool = (v: unknown) => (typeof v === "boolean" ? v : undefined);
   // The single-row path used to trust the raw JSON object (a missing/non-string field threw a 500 mid-import).
   const coerceRow = (r: Partial<Record<keyof ImportRow, unknown>>): ImportRow => ({
     firstName: str(r.firstName, 60),
@@ -122,13 +170,45 @@ async function handlePOST(req: Request) {
     dob: str(r.dob, 10),
     mobile: str(r.mobile, 20),
     communitySlug: str(r.communitySlug, 60) || "agarwal",
+    subCaste: capStr(r.subCaste, 60),
+    religion: str(r.religion, 32) || undefined,
+    maritalStatus: str(r.maritalStatus, 32) || undefined,
     ownGotra: str(r.ownGotra, 60) || undefined,
+    maternalGotra: capStr(r.maternalGotra, 60),
+    grandmotherGotra: capStr(r.grandmotherGotra, 60),
     citySlug: str(r.citySlug, 60) || "new-delhi",
+    stateSlug: str(r.stateSlug, 60) || undefined,
+    metroCluster: str(r.metroCluster, 40) || undefined,
+    countryCode: str(r.countryCode, 4) || undefined,
+    nriResidencyStatus: capStr(r.nriResidencyStatus, 60),
+    nativeCity: capStr(r.nativeCity, 80),
+    ownHouse: bool(r.ownHouse),
     heightCm: num(r.heightCm) && num(r.heightCm)! >= 120 && num(r.heightCm)! <= 225 ? Math.round(num(r.heightCm)!) : undefined,
     weightKg: num(r.weightKg) && num(r.weightKg)! >= 35 && num(r.weightKg)! <= 160 ? Math.round(num(r.weightKg)!) : undefined,
-    educationDetail: str(r.educationDetail) || undefined,
-    occupationTitle: str(r.occupationTitle) || undefined,
+    complexion: capStr(r.complexion, 40),
+    bloodGroup: capStr(r.bloodGroup, 8),
+    motherTongue: str(r.motherTongue, 32) || undefined,
+    educationTier: str(r.educationTier, 32) || undefined,
+    educationDetail: capStr(r.educationDetail, 240),
+    college: capStr(r.college, 120),
+    professionSector: str(r.professionSector, 48) || undefined,
+    occupationTitle: capStr(r.occupationTitle, 240),
+    employerName: capStr(r.employerName, 120),
+    incomeBracketPersonal: capStr(r.incomeBracketPersonal, 60),
     diet: str(r.diet, 32) || "pure_veg",
+    birthTime: str(r.birthTime, 12) || undefined,
+    birthTimeUnknown: bool(r.birthTimeUnknown),
+    birthPlace: capStr(r.birthPlace, 120),
+    rashi: capStr(r.rashi, 40),
+    nakshatra: capStr(r.nakshatra, 40),
+    charan: num(r.charan),
+    manglikStatus: str(r.manglikStatus, 32) || undefined,
+    familyType: str(r.familyType, 32) || undefined,
+    fatherOccupation: capStr(r.fatherOccupation, 160),
+    motherOccupation: capStr(r.motherOccupation, 160),
+    siblingsSummary: capStr(r.siblingsSummary, 240),
+    hobbies: sanitizeHobbies(r.hobbies),
+    bioShort: capStr(r.bioShort, 480),
   });
   const parsed =
     body.mode === "csv"
@@ -155,7 +235,13 @@ async function handlePOST(req: Request) {
     // Activation links carry a one-time secret: never build them against a guessed host.
     return NextResponse.json({ ok: false, error: "NEXT_PUBLIC_SITE_URL is not configured; cannot create activation links." }, { status: 503 });
   }
-  const createdLinks: { firstName: string; mobile: string; memberCode: string; activationUrl: string }[] = [];
+  const createdLinks: {
+    userId: string;
+    firstName: string;
+    mobile: string;
+    memberCode: string;
+    activationUrl: string;
+  }[] = [];
   const skipped: string[] = [...preSkipped];
 
   for (const r of rows) {
@@ -184,6 +270,7 @@ async function handlePOST(req: Request) {
     const tokenHash = sha256Hex(rawActivationToken);
     const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
     const memberCode = `JS-OFF-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+    let createdUserId = "";
 
     try {
     await db.transaction(async (tx) => {
@@ -201,10 +288,17 @@ async function handlePOST(req: Request) {
         .returning();
 
       if (!u) throw new Error("user insert returned no row");
+      createdUserId = u.id;
 
       const rawComm = r.communitySlug.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-");
       const comm = COMMUNITY_CANONICAL_MAP[rawComm] ?? (rawComm || "agarwal");
       const citySlug = r.citySlug.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "new-delhi";
+      const ext = buildProfileExtensionFields({
+        ...r,
+        communitySlug: comm,
+        citySlug,
+        religion: r.religion ?? (comm === "jain" ? "jain" : comm === "sikh" ? "sikh" : "hindu"),
+      });
 
       await tx.insert(profiles).values({
         userId: u.id,
@@ -213,21 +307,56 @@ async function handlePOST(req: Request) {
         firstName: r.firstName.trim().slice(0, 60),
         lastName: (r.lastName || "Family").trim().slice(0, 60),
         dob: r.dob,
-        religion: comm === "jain" ? "jain" : comm === "sikh" ? "sikh" : "hindu",
+        religion: ext.religion,
         communitySlug: comm,
+        subCaste: ext.subCaste,
+        maritalStatus: ext.maritalStatus,
         ownGotra: r.ownGotra?.trim().slice(0, 60) ?? null,
+        maternalGotra: ext.maternalGotra,
+        grandmotherGotra: ext.grandmotherGotra,
         citySlug,
-        metroCluster: ["delhi", "new-delhi", "rohini", "gurugram", "noida", "faridabad"].includes(citySlug)
-          ? "delhi-ncr"
-          : null,
+        stateSlug: ext.stateSlug,
+        metroCluster:
+          ext.metroCluster ??
+          (["delhi", "new-delhi", "rohini", "north-delhi", "gurugram", "noida", "faridabad"].includes(citySlug)
+            ? "delhi-ncr"
+            : null),
+        countryCode: ext.countryCode,
+        nriResidencyStatus: ext.nriResidencyStatus,
+        nativeCity: ext.nativeCity,
+        ownHouse: ext.ownHouse,
         heightCm: r.heightCm ?? null,
         weightKg: r.weightKg ?? null,
-        educationDetail: r.educationDetail?.trim().slice(0, 120) ?? null,
-        occupationTitle: r.occupationTitle?.trim().slice(0, 120) ?? "Verified Family Profile",
-        diet: r.diet?.trim().slice(0, 32) ?? "pure_veg",
+        complexion: ext.complexion,
+        bloodGroup: ext.bloodGroup,
+        motherTongue: ext.motherTongue,
+        educationTier: ext.educationTier,
+        educationDetail: r.educationDetail?.trim().slice(0, 240) ?? null,
+        college: ext.college,
+        professionSector: ext.professionSector,
+        occupationTitle: r.occupationTitle?.trim().slice(0, 240) ?? "Verified Family Profile",
+        employerName: ext.employerName,
+        incomeBracketPersonal: ext.incomeBracketPersonal,
+        diet: ext.diet ?? "pure_veg",
+        birthTime: ext.birthTime,
+        birthTimeUnknown: ext.birthTimeUnknown,
+        birthPlace: ext.birthPlace,
+        birthLat: ext.birthLat,
+        birthLng: ext.birthLng,
+        birthTz: ext.birthTz,
+        rashi: ext.rashi,
+        nakshatra: ext.nakshatra,
+        charan: ext.charan,
+        manglikStatus: ext.manglikStatus,
+        familyType: ext.familyType,
+        fatherOccupation: ext.fatherOccupation,
+        motherOccupation: ext.motherOccupation,
+        siblingsSummary: ext.siblingsSummary,
+        hobbies: ext.hobbies,
+        bioShort: ext.bioShort,
         officeBiodataVerified: true,
-        onboardingStage: 2,
-        profileCompletionPct: 55,
+        onboardingStage: ext.onboardingStage,
+        profileCompletionPct: ext.profileCompletionPct,
         hideEmployerPublicly: true,
       });
 
@@ -236,7 +365,10 @@ async function handlePOST(req: Request) {
         preferredGender: r.gender === "groom" ? "bride" : "groom",
         ageMin: 21,
         ageMax: 35,
+        acceptedReligions: [ext.religion],
         acceptedCommunities: [comm],
+        acceptedMaritalStatuses:
+          ext.maritalStatus === "never_married" ? ["never_married"] : ["never_married", ext.maritalStatus],
         excludeSameGotra: true,
       });
 
@@ -258,6 +390,7 @@ async function handlePOST(req: Request) {
     }
 
     createdLinks.push({
+      userId: createdUserId,
       firstName: r.firstName,
       mobile,
       memberCode,
