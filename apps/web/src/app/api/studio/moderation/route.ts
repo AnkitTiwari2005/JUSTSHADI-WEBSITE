@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { and, count, desc, eq, lt, ne, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, ilike, inArray, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import { notifications, profileMedia, profiles, users } from "@justshadi/db";
 import { COMMUNITY_CANONICAL_MAP } from "@justshadi/shared";
 import { getSessionContext, isBillingOrRmRole, isStaffRole, readJsonBody, writeAuditLogStrict } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
-import { pageWindow } from "@/lib/studio-server";
+import { likePattern, pageWindow } from "@/lib/studio-server";
 import { invalidateDirectoryCache } from "@/lib/profile-service";
 import { safeRoute } from "@/lib/api-safe";
 
@@ -16,6 +16,36 @@ async function handleGET(req: Request) {
   if (!ctx || !isStaffRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
 
   const db = getDb();
+  const canSeeIds = isBillingOrRmRole(ctx.user.role);
+  const sp = new URL(req.url).searchParams;
+  const statusParam = (sp.get("status") ?? "").toUpperCase();
+  const typeParam = (sp.get("type") ?? "").toUpperCase();
+  const shieldFilter = (sp.get("shield") ?? "pending").toLowerCase();
+  const shieldQuery = (sp.get("q") ?? "").trim().slice(0, 60);
+
+  const profConds: SQL[] = [inArray(users.role, ["MEMBER", "PARENT_DELEGATE"])];
+  if (shieldFilter === "pending") {
+    profConds.push(eq(profiles.blueShieldVerified, false));
+  } else if (shieldFilter === "verified") {
+    profConds.push(eq(profiles.blueShieldVerified, true));
+  } else if (shieldFilter === "id_uploaded") {
+    profConds.push(
+      sql`EXISTS (SELECT 1 FROM ${profileMedia} pm WHERE pm.user_id = ${profiles.userId} AND pm.media_type = 'GOVT_ID')`
+    );
+  }
+  if (shieldQuery) {
+    const pattern = likePattern(shieldQuery);
+    profConds.push(
+      or(
+        ilike(users.memberCode, pattern),
+        ilike(profiles.firstName, pattern),
+        ilike(profiles.lastName, pattern),
+        ilike(profiles.citySlug, pattern),
+        ilike(profiles.ownGotra, pattern)
+      )!
+    );
+  }
+
   const profRows = await db
     .select({
       userId: profiles.userId,
@@ -29,18 +59,32 @@ async function handleGET(req: Request) {
       educationDetail: profiles.educationDetail,
       occupationTitle: profiles.occupationTitle,
       blueShieldVerified: profiles.blueShieldVerified,
+      officeBiodataVerified: profiles.officeBiodataVerified,
       accountStatus: users.accountStatus,
     })
     .from(profiles)
     .innerJoin(users, eq(profiles.userId, users.id))
-    .orderBy(desc(profiles.createdAt))
-    .limit(50);
+    .where(and(...profConds))
+    .orderBy(
+      sql`EXISTS (SELECT 1 FROM ${profileMedia} pm WHERE pm.user_id = ${profiles.userId} AND pm.media_type = 'GOVT_ID' AND pm.approval_status = 'PENDING') DESC`,
+      profiles.blueShieldVerified,
+      desc(profiles.createdAt)
+    )
+    .limit(80);
 
-  // Identity documents are reviewed by RMs / Super Admins only, so moderators never even see them listed.
-  const canSeeIds = isBillingOrRmRole(ctx.user.role);
-  const sp = new URL(req.url).searchParams;
-  const statusParam = (sp.get("status") ?? "").toUpperCase();
-  const typeParam = (sp.get("type") ?? "").toUpperCase();
+  const govtIdMap = new Map<string, string>();
+  if (canSeeIds && profRows.length > 0) {
+    const idRows = await db
+      .select({ userId: profileMedia.userId, approvalStatus: profileMedia.approvalStatus })
+      .from(profileMedia)
+      .where(and(inArray(profileMedia.userId, profRows.map((p) => p.userId)), eq(profileMedia.mediaType, "GOVT_ID")));
+    for (const r of idRows) {
+      if (!govtIdMap.has(r.userId) || r.approvalStatus === "PENDING") {
+        govtIdMap.set(r.userId, r.approvalStatus);
+      }
+    }
+  }
+
   const { page, pageSize, offset } = pageWindow(sp, 60, 100);
   const visible = canSeeIds ? undefined : ne(profileMedia.mediaType, "GOVT_ID");
   const conds = [
@@ -83,7 +127,10 @@ async function handleGET(req: Request) {
 
   return NextResponse.json({
     ok: true,
-    profiles: profRows,
+    profiles: profRows.map((p) => ({
+      ...p,
+      govtIdStatus: govtIdMap.get(p.userId) ?? null,
+    })),
     mediaQueue: mediaRows.map((m) => ({
       ...m,
       previewUrl: `/api/media/${m.id}`,
@@ -219,7 +266,7 @@ async function handlePOST(req: Request) {
       .where(eq(profiles.userId, body.userId))
       .limit(1);
     if (!editTarget) return NextResponse.json({ ok: false, error: "Profile not found." }, { status: 404 });
-    if (editTarget.role !== "MEMBER") {
+    if (editTarget.role !== "MEMBER" && editTarget.role !== "PARENT_DELEGATE") {
       return NextResponse.json({ ok: false, error: "Only member profiles can be edited here." }, { status: 403 });
     }
     await db

@@ -42,53 +42,58 @@ export const viewport: Viewport = {
   themeColor: "#2D0812",
 };
 
-export const metadata: Metadata = {
-  metadataBase: new URL(BRAND_INFO.siteUrl),
-  title: {
-    default: "JustShadi | Trusted Family-First Hindu Matrimony & Kundli",
-    template: "%s | JustShadi",
-  },
-  description:
-    "India's family-first luxury matrimony house with Blue-Shield ID verified profiles, bilingual 36-Guna Kundli matching, Gotra exclusion & Family Mode. Est. 2005.",
-  keywords: [
-    "Hindu matrimony",
-    "verified Indian matrimony",
-    "36 Guna Kundli matching",
-    "family matrimony Delhi NCR",
-    "JustShadi",
-    "Gotra exclusion matrimony",
-    "Family Mode matchmaking",
-    "Bhagyodya Matrimonial",
-  ],
-  authors: [{ name: BRAND_INFO.legalEntity, url: BRAND_INFO.siteUrl }],
-  creator: BRAND_INFO.brandName,
-  publisher: BRAND_INFO.legalEntity,
-  // No site-wide canonical here: it used to make every page that does not set its own declare the HOMEPAGE as canonical.
-  openGraph: {
-    type: "website",
-    locale: "en_IN",
-    url: BRAND_INFO.siteUrl,
-    siteName: BRAND_INFO.brandName,
-    title: "JustShadi | Trusted Family-First Hindu Matrimony & Kundli",
-    description:
-      "Blue-Shield ID verified matrimony profiles, bilingual 36-Guna Kundli Milan, Gotra exclusion & Family Mode. Operated by Bhagyodya Matrimonial & Astrology Centre (Est. 2005).",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "JustShadi | Trusted Family-First Hindu Matrimony & Kundli",
-    description:
-      "Verified Hindu matrimony with bilingual 36-Guna Kundli matching, Gotra protection, watermarked photos & Family Mode.",
-  },
-  // Indexing is the default, so it is not stated here: a site-wide "index, follow" also landed on 404 pages next to their
-  // own "noindex". Only the preview-size hints for Google remain.
-  robots: {
-    googleBot: {
-      "max-image-preview": "large",
-      "max-snippet": -1,
-      "max-video-preview": -1,
+export async function generateMetadata(): Promise<Metadata> {
+  const site = await getSiteRuntimeData();
+  const titleDefault =
+    site.siteSeoTitle?.trim() || "JustShadi | Trusted Family-First Hindu Matrimony & Kundli";
+  const description =
+    site.siteSeoDescription?.trim() ||
+    "India's family-first luxury matrimony house with Blue-Shield ID verified profiles, bilingual 36-Guna Kundli matching, Gotra exclusion & Family Mode. Est. 2005.";
+  const gsc = site.deskConfig?.gscVerification?.trim();
+
+  return {
+    metadataBase: new URL(BRAND_INFO.siteUrl),
+    title: {
+      default: titleDefault,
+      template: "%s | JustShadi",
     },
-  },
-};
+    description,
+    keywords: [
+      "Hindu matrimony",
+      "verified Indian matrimony",
+      "36 Guna Kundli matching",
+      "family matrimony Delhi NCR",
+      "JustShadi",
+      "Gotra exclusion matrimony",
+      "Family Mode matchmaking",
+      "Bhagyodya Matrimonial",
+    ],
+    authors: [{ name: BRAND_INFO.legalEntity, url: BRAND_INFO.siteUrl }],
+    creator: BRAND_INFO.brandName,
+    publisher: BRAND_INFO.legalEntity,
+    openGraph: {
+      type: "website",
+      locale: "en_IN",
+      url: BRAND_INFO.siteUrl,
+      siteName: BRAND_INFO.brandName,
+      title: titleDefault,
+      description,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: titleDefault,
+      description,
+    },
+    robots: {
+      googleBot: {
+        "max-image-preview": "large",
+        "max-snippet": -1,
+        "max-video-preview": -1,
+      },
+    },
+    ...(gsc ? { verification: { google: gsc } } : {}),
+  };
+}
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const site = await getSiteRuntimeData();
@@ -105,7 +110,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         logo: `${BRAND_INFO.siteUrl}/images/justshadi-logo-full.webp`,
         foundingDate: "2005",
         email: BRAND_INFO.supportEmail,
-        telephone: "+91-11-41424098",
+        telephone: site.deskConfig?.supportPhone?.trim() || "+91-11-41424098",
         address: {
           "@type": "PostalAddress",
           streetAddress: "Office A7/14, Sector 15, Rohini",
@@ -118,7 +123,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {
             "@type": "ContactPoint",
             contactType: "customer support",
-            telephone: "+91-11-41424098",
+            telephone: site.deskConfig?.supportPhone?.trim() || "+91-11-41424098",
             email: BRAND_INFO.supportEmail,
             areaServed: "IN",
             availableLanguage: ["English", "Hindi"],
@@ -169,7 +174,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
                   {children}
                 </main>
-                <Footer />
+                <Footer deskConfig={site.deskConfig} />
                 <BrandSignatureEffects />
               </ShortlistProvider>
             </ToastProvider>

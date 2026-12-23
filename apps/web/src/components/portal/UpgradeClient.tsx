@@ -54,6 +54,7 @@ function UpgradeInner() {
   const [gstin, setGstin] = useState("");
   const [billingState, setBillingState] = useState("");
   const [pricingMode, setPricingMode] = useState<"FREE_PROMO" | "PAID_ACTIVE">("FREE_PROMO");
+  const [livePlans, setLivePlans] = useState(MEMBERSHIP_PLANS);
   const [invoices, setInvoices] = useState<InvoiceRow[]>([]);
   const [activeSub, setActiveSub] = useState<{ planCode: string; endsAt: string } | null>(null);
   const [sandboxOrder, setSandboxOrder] = useState<{ orderId: string; amountInr: number; planName: string } | null>(null);
@@ -72,10 +73,27 @@ function UpgradeInner() {
       if (!res.ok) return;
       const j = (await res.json()) as {
         pricingMode: "FREE_PROMO" | "PAID_ACTIVE";
+        plans?: { code: string; name?: string; monthlyInr: number; annualInr: number; features?: string[] }[];
         activeSubscription: { planCode: string; endsAt: string } | null;
         invoices: InvoiceRow[];
       };
       setPricingMode(j.pricingMode);
+      if (Array.isArray(j.plans) && j.plans.length > 0) {
+        const byCode = new Map(j.plans.map((p) => [p.code, p]));
+        setLivePlans(
+          MEMBERSHIP_PLANS.map((base) => {
+            const dbPlan = byCode.get(base.code);
+            if (!dbPlan) return base;
+            return {
+              ...base,
+              name: dbPlan.name || base.name,
+              monthlyInr: Number.isFinite(dbPlan.monthlyInr) ? dbPlan.monthlyInr : base.monthlyInr,
+              annualInr: Number.isFinite(dbPlan.annualInr) ? dbPlan.annualInr : base.annualInr,
+              features: Array.isArray(dbPlan.features) && dbPlan.features.length > 0 ? dbPlan.features : base.features,
+            };
+          })
+        );
+      }
       setActiveSub(j.activeSubscription);
       setInvoices(j.invoices ?? []);
     } catch {
@@ -206,8 +224,8 @@ function UpgradeInner() {
     );
   }
 
-  const paidPlans = MEMBERSHIP_PLANS.filter((p) => p.monthlyInr > 0);
-  const currentPlanObj = paidPlans.find((p) => p.code === selectedPlan) ?? paidPlans[1]!;
+  const paidPlans = livePlans.filter((p) => p.monthlyInr > 0);
+  const currentPlanObj = paidPlans.find((p) => p.code === selectedPlan) ?? paidPlans[1] ?? paidPlans[0]!;
   const priceInr = cycle === "annual" ? currentPlanObj.annualInr : currentPlanObj.monthlyInr;
 
   return (

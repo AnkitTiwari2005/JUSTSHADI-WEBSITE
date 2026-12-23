@@ -11,11 +11,12 @@ import { type StaffRole, type StudioMemberRow } from "./studioTypes";
 interface StudioMembersTabProps {
   staffRole: StaffRole;
   initialQuery?: string;
+  searchNonce?: number;
 }
 
 const UNIQUE_COMMUNITIES = Array.from(new Set(Object.values(COMMUNITY_CANONICAL_MAP))).sort();
 
-export function StudioMembersTab({ staffRole, initialQuery = "" }: StudioMembersTabProps) {
+export function StudioMembersTab({ staffRole, initialQuery = "", searchNonce = 0 }: StudioMembersTabProps) {
   const { toast } = useToast();
   const [q, setQ] = useState(initialQuery);
   const [debouncedQ, setDebouncedQ] = useState(initialQuery);
@@ -33,8 +34,12 @@ export function StudioMembersTab({ staffRole, initialQuery = "" }: StudioMembers
   const [inspectId, setInspectId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (initialQuery) setQ(initialQuery);
-  }, [initialQuery]);
+    if (initialQuery) {
+      setQ(initialQuery);
+      setDebouncedQ(initialQuery);
+      setPage(1);
+    }
+  }, [initialQuery, searchNonce]);
 
   useEffect(() => {
     const t = setTimeout(() => {

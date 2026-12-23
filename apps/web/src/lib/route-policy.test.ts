@@ -77,6 +77,7 @@ export const ROUTE_POLICY: Record<string, Policy> = {
   "/api/studio/cms": { access: "staff", note: "GET staff; POST billing+; destructive/publishing admin only" },
   "/api/studio/leads": { access: "billing" },
   "/api/studio/import": { access: "billing" },
+  "/api/studio/intake-queue": { access: "billing", note: "RM & Super Admin biodata queue; 2nd-check toggle & delete admin only" },
   "/api/studio/members": { access: "staff", note: "paginated directory for all staff; edits RM+" },
   "/api/studio/members/[id]": { access: "staff", note: "GOVT_ID & activation gated to RM+; hierarchy enforced" },
   "/api/studio/consultations": { access: "billing", note: "Pandit bookings & saved charts desk for billing/RM+" },

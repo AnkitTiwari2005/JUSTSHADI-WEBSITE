@@ -5,6 +5,7 @@ import { MotionConfig, motion } from "motion/react";
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowLeft,
   Check,
   CheckCircle2,
   Copy,
@@ -28,8 +29,10 @@ import {
   formatTabSummaryMeta,
   mapParsedBiodataToForms,
 } from "@/lib/biodata-tab-mapper";
+import { computeAgeFromDob } from "@justshadi/shared";
 import { BiodataDocumentPane } from "./BiodataDocumentPane";
 import { BiodataPhotosCard } from "./BiodataPhotosCard";
+import { BiodataQueueView, type HydratedQueueItem } from "./BiodataQueueView";
 import { BiodataTabFormPane } from "./BiodataTabFormPane";
 import {
   getTabMissingReasons,
@@ -41,7 +44,7 @@ import {
 } from "./biodataWorkspaceTypes";
 import { INITIAL_EXTENDED_FORM, type ExtendedIntakeFormState } from "./ExtendedIntakeFields";
 import { PhotoLightboxModal } from "./PhotoLightboxModal";
-import type { IntakeDraftPrefill, StudioLeadsResponse } from "./studioTypes";
+import type { IntakeDraftPrefill, StaffRole, StudioLeadsResponse } from "./studioTypes";
 
 type StudioLeadItem = StudioLeadsResponse["leads"][number];
 
@@ -96,6 +99,11 @@ function isTabPristine(tab: BiodataWorkspaceTab): boolean {
 
 interface PersistedTabSnapshot {
   id: string;
+  leadId?: string;
+  queueItemId?: string;
+  queueNumber?: number;
+  queueStatus?: BiodataWorkspaceTab["queueStatus"];
+  firstCheckedById?: string | null;
   title: string;
   filename: string;
   format: string;
@@ -109,16 +117,50 @@ interface PersistedTabSnapshot {
   createdLink: CreatedWorkspaceLink | null;
 }
 
+function buildQueueDraftPayload(tab: BiodataWorkspaceTab) {
+  return {
+    coreForm: tab.coreForm,
+    extendedForm: tab.extendedForm,
+    staffNotes: tab.staffNotes,
+    autoFilledKeys: tab.autoFilledKeys,
+    checkKeys: tab.checkKeys,
+    additionalMobiles: tab.additionalMobiles,
+    ...(tab.leadId ? { leadId: tab.leadId } : {}),
+  };
+}
+
+function fileFromDataUrl(dataUrl: string, filename: string, mimeFallback: string): File {
+  const [header, b64] = dataUrl.split(",");
+  const mimeMatch = header?.match(/^data:([^;]+);base64$/i);
+  const mime = mimeMatch?.[1] || mimeFallback;
+  const bin = atob(b64 ?? "");
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new File([bytes], filename, { type: mime });
+}
+
 export function StudioIntakeTab({
   prefill,
+  staffRole = "RM",
+  staffUserId,
   onOpenMember,
   onProfileCreated,
 }: {
   prefill?: IntakeDraftPrefill | null;
+  staffRole?: StaffRole;
+  staffUserId?: string;
   onOpenMember?: (userId: string) => void;
   onProfileCreated?: () => void;
 }) {
   const { toast } = useToast();
+
+  const [subView, setSubView] = useState<"workspace" | "queue">("workspace");
+  const [queuePendingCount, setQueuePendingCount] = useState(0);
+  const [secondCheckEnabled, setSecondCheckEnabled] = useState(false);
+  const [queueRefreshSignal, setQueueRefreshSignal] = useState(0);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [rejectReasonInput, setRejectReasonInput] = useState("");
+  const [rejectingTabId, setRejectingTabId] = useState<string | null>(null);
 
   const [tabs, setTabs] = useState<BiodataWorkspaceTab[]>(() => [createEmptyTab({ id: "tab-initial" })]);
   const [activeTabId, setActiveTabId] = useState<string>("tab-initial");
@@ -154,6 +196,11 @@ export function StudioIntakeTab({
       const restored = saved.tabs.slice(0, MAX_OPEN_TABS).map((s) =>
         createEmptyTab({
           id: s.id,
+          leadId: s.leadId,
+          queueItemId: s.queueItemId,
+          queueNumber: s.queueNumber,
+          queueStatus: s.queueStatus,
+          firstCheckedById: s.firstCheckedById,
           title: s.title,
           filename: s.filename,
           format: s.format || "Manual",
@@ -187,6 +234,11 @@ export function StudioIntakeTab({
           .slice(0, MAX_OPEN_TABS)
           .map((t) => ({
             id: t.id,
+            leadId: t.leadId,
+            queueItemId: t.queueItemId,
+            queueNumber: t.queueNumber,
+            queueStatus: t.queueStatus,
+            firstCheckedById: t.firstCheckedById,
             title: t.title,
             filename: t.filename,
             format: t.format,
@@ -243,9 +295,27 @@ export function StudioIntakeTab({
     }
   }, []);
 
+  const loadQueueSummary = useCallback(async () => {
+    try {
+      const res = await fetch("/api/studio/intake-queue?status=TO_CHECK", { cache: "no-store" });
+      const j = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        secondCheckEnabled?: boolean;
+        kpis?: { toCheck?: number; secondCheck?: number };
+      };
+      if (res.ok && j.ok) {
+        setSecondCheckEnabled(Boolean(j.secondCheckEnabled));
+        setQueuePendingCount((j.kpis?.toCheck ?? 0) + (j.kpis?.secondCheck ?? 0));
+      }
+    } catch {
+      // ignore offline transient fetch
+    }
+  }, []);
+
   useEffect(() => {
     void loadPendingLeads();
-  }, [loadPendingLeads]);
+    void loadQueueSummary();
+  }, [loadPendingLeads, loadQueueSummary, queueRefreshSignal]);
 
   // Lead -> Intake prefill cleanly opens/replaces pristine tab
   useEffect(() => {
@@ -254,7 +324,9 @@ export function StudioIntakeTab({
       ? prefill.citySlug.toLowerCase().replace(/[^a-z0-9]+/g, "-")
       : "new-delhi";
     const freshTab = createEmptyTab({
+      leadId: prefill.leadId,
       title: [prefill.firstName, prefill.lastName].filter(Boolean).join(" ") || "Lead Biodata",
+      format: "Lead CRM",
       coreForm: {
         ...INITIAL_CORE_FORM,
         firstName: prefill.firstName ?? "",
@@ -264,6 +336,7 @@ export function StudioIntakeTab({
       },
       staffNotes: prefill.notes ?? "",
     });
+    setSubView("workspace");
     setTabs((prev) => {
       if (prev.length === 1 && isTabPristine(prev[0]!)) {
         return [freshTab];
@@ -325,6 +398,15 @@ export function StudioIntakeTab({
       const current = tabsRef.current.find((t) => t.id === tabId);
       if (!current || current.createdLink) return null;
 
+      if (
+        secondCheckEnabled &&
+        staffRole !== "SUPER_ADMIN" &&
+        current.queueStatus !== "SECOND_CHECK"
+      ) {
+        toast.info("Second check before approval is enabled — use 'Submit for 2nd Check' first.");
+        return null;
+      }
+
       const missing = getTabMissingReasons(current);
       if (missing.length > 0) {
         toast.error(`${current.title}: ${missing[0]}`);
@@ -377,6 +459,8 @@ export function StudioIntakeTab({
                 .filter((s) => s.length >= 2)
                 .slice(0, 8),
               bioShort: current.extendedForm.bioShort || undefined,
+              staffNotes: current.staffNotes || undefined,
+              leadId: current.leadId || undefined,
             },
           }),
         });
@@ -401,7 +485,6 @@ export function StudioIntakeTab({
           const uploadSingle = async (p: ExtractedImageCandidate, isPrimary: boolean) => {
             const fd = new FormData();
             fd.append("file", p.file);
-            fd.append("visibility", "ALL_SIGNED_IN");
             fd.append("setPrimary", isPrimary ? "true" : "false");
             const up = await fetch(`/api/studio/members/${created.userId}`, {
               method: "POST",
@@ -419,11 +502,29 @@ export function StudioIntakeTab({
           }
         }
 
+        if (current.queueItemId) {
+          await fetch("/api/studio/intake-queue", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "mark_approved",
+              itemId: current.queueItemId,
+              approvedUserId: created.userId,
+            }),
+          }).catch(() => null);
+          setQueueRefreshSignal((n) => n + 1);
+        }
+
+        if (current.leadId) {
+          void loadPendingLeads();
+        }
+
         const fullCreated: CreatedWorkspaceLink = { ...created, uploadedPhotos };
         patchTab(tabId, (t) => ({
           ...t,
           saving: false,
           checked: true,
+          queueStatus: "APPROVED",
           createdLink: fullCreated,
           duplicates: [],
           error: null,
@@ -442,11 +543,16 @@ export function StudioIntakeTab({
         return null;
       }
     },
-    [onProfileCreated, patchTab, toast]
+    [loadPendingLeads, onProfileCreated, patchTab, secondCheckEnabled, staffRole, toast]
   );
 
   const extractIntoTab = useCallback(
-    async (tabId: string, file: File, ocrLanguage: OcrLanguageMode, opts: { quiet?: boolean } = {}) => {
+    async (
+      tabId: string,
+      file: File,
+      ocrLanguage: OcrLanguageMode,
+      opts: { quiet?: boolean; forceOcr?: boolean } = {}
+    ) => {
       const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
       const isPdf = ext === "pdf" || file.type === "application/pdf";
       const isImg =
@@ -469,6 +575,7 @@ export function StudioIntakeTab({
       try {
         const res = await extractBiodataFromFile(file, {
           ocrLanguage,
+          forceOcr: opts.forceOcr,
           onProgress: (p) => patchTab(tabId, (t) => ({ ...t, loadingMessage: p.message })),
         });
         const parsed = parseBiodataText(res.text, { filenameHint: file.name });
@@ -652,8 +759,8 @@ export function StudioIntakeTab({
 
   function handleReReadActiveTab(overrideRawText?: string) {
     if (!activeTab) return;
-    if (!overrideRawText && activeTab.sourceFile && activeTab.usedOcr) {
-      void extractIntoTab(activeTab.id, activeTab.sourceFile, activeTab.ocrLanguage);
+    if (!overrideRawText && activeTab.sourceFile && (activeTab.usedOcr || activeTab.ocrLanguage !== "eng")) {
+      void extractIntoTab(activeTab.id, activeTab.sourceFile, activeTab.ocrLanguage, { forceOcr: true });
       return;
     }
     const textSource = overrideRawText ?? activeTab.rawText;
@@ -714,6 +821,332 @@ export function StudioIntakeTab({
     toast.info(`Batch complete: created ${okCount} of ${readyTabs.length} checked profile(s).`);
   }
 
+  async function saveActiveTabToQueue() {
+    if (!activeTab) return;
+    setSavingDraft(true);
+    try {
+      const name = [activeTab.coreForm.firstName, activeTab.coreForm.lastName].filter(Boolean).join(" ") || activeTab.title;
+      const age = computeAgeFromDob(activeTab.coreForm.dob);
+      const photoBlobs = activeTab.photos.slice(0, 6).map((p) => ({
+        mimeType: p.file.type || "image/jpeg",
+        dataBase64: p.dataUrl,
+      }));
+      const draftPayload = buildQueueDraftPayload(activeTab);
+
+      if (activeTab.queueItemId) {
+        const res = await fetch("/api/studio/intake-queue", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "save_draft",
+            itemId: activeTab.queueItemId,
+            candidateName: name,
+            gender: activeTab.coreForm.gender,
+            age,
+            cityLabel: activeTab.coreForm.citySlug,
+            mobile: activeTab.coreForm.mobile,
+            rawText: activeTab.rawText,
+            draftPayload,
+            photos: photoBlobs,
+          }),
+        });
+        if (!res.ok) {
+          const j = (await res.json().catch(() => ({}))) as { error?: string };
+          toast.error(j.error ?? "Failed updating queue draft.");
+          return;
+        }
+        toast.success(`Saved Queue #${activeTab.queueNumber} draft.`);
+      } else {
+        const res = await fetch("/api/studio/intake-queue", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "enqueue",
+            items: [
+              {
+                filename: activeTab.filename,
+                sourceFormat: activeTab.format,
+                candidateName: name,
+                gender: activeTab.coreForm.gender,
+                age,
+                cityLabel: activeTab.coreForm.citySlug,
+                mobile: activeTab.coreForm.mobile,
+                rawText: activeTab.rawText,
+                draftPayload,
+                photos: photoBlobs,
+              },
+            ],
+          }),
+        });
+        const j = (await res.json().catch(() => ({}))) as {
+          created?: { id: string; queueNumber: number }[];
+          error?: string;
+        };
+        if (!res.ok || !j.created?.length) {
+          toast.error(j.error ?? "Failed saving tab to Queue.");
+          return;
+        }
+        const saved = j.created[0]!;
+        patchTab(activeTab.id, (t) => ({
+          ...t,
+          queueItemId: saved.id,
+          queueNumber: saved.queueNumber,
+          queueStatus: "IN_PROGRESS",
+        }));
+        toast.success(`Saved to Shared Queue as #${saved.queueNumber}.`);
+      }
+      setQueueRefreshSignal((n) => n + 1);
+    } finally {
+      setSavingDraft(false);
+    }
+  }
+
+  async function submitActiveTabForSecondCheck() {
+    if (!activeTab) return;
+    const missing = getTabMissingReasons(activeTab);
+    if (missing.length > 0) {
+      toast.error(`${activeTab.title}: ${missing[0]}`);
+      return;
+    }
+    setSavingDraft(true);
+    try {
+      let itemId = activeTab.queueItemId;
+      const name = [activeTab.coreForm.firstName, activeTab.coreForm.lastName].filter(Boolean).join(" ") || activeTab.title;
+      const age = computeAgeFromDob(activeTab.coreForm.dob);
+      const draftPayload = buildQueueDraftPayload(activeTab);
+
+      if (!itemId) {
+        const photoBlobs = activeTab.photos.slice(0, 6).map((p) => ({
+          mimeType: p.file.type || "image/jpeg",
+          dataBase64: p.dataUrl,
+        }));
+        const enqRes = await fetch("/api/studio/intake-queue", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "enqueue",
+            items: [
+              {
+                filename: activeTab.filename,
+                sourceFormat: activeTab.format,
+                candidateName: name,
+                gender: activeTab.coreForm.gender,
+                age,
+                cityLabel: activeTab.coreForm.citySlug,
+                mobile: activeTab.coreForm.mobile,
+                rawText: activeTab.rawText,
+                draftPayload,
+                photos: photoBlobs,
+              },
+            ],
+          }),
+        });
+        const enqJson = (await enqRes.json().catch(() => ({}))) as { created?: { id: string; queueNumber: number }[] };
+        itemId = enqJson.created?.[0]?.id;
+      }
+      if (!itemId) {
+        toast.error("Unable to create queue record for 2nd check.");
+        return;
+      }
+      const res = await fetch("/api/studio/intake-queue", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "submit_second_check",
+          itemId,
+          candidateName: name,
+          gender: activeTab.coreForm.gender,
+          age,
+          cityLabel: activeTab.coreForm.citySlug,
+          mobile: activeTab.coreForm.mobile,
+          draftPayload,
+        }),
+      });
+      if (!res.ok) {
+        toast.error("Could not send to 2nd check.");
+        return;
+      }
+      toast.success("Submitted for 2nd review in Shared Queue.");
+      setQueueRefreshSignal((n) => n + 1);
+      closeTabById(activeTab.id);
+    } finally {
+      setSavingDraft(false);
+    }
+  }
+
+  async function confirmRejectActiveTab() {
+    if (!rejectingTabId) return;
+    const target = tabsRef.current.find((t) => t.id === rejectingTabId);
+    if (!target) {
+      setRejectingTabId(null);
+      return;
+    }
+    const reason = rejectReasonInput.trim() || "Incomplete or unclear biodata";
+    if (target.queueItemId) {
+      await fetch("/api/studio/intake-queue", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reject_item", itemId: target.queueItemId, reason }),
+      }).catch(() => null);
+    } else {
+      const name = [target.coreForm.firstName, target.coreForm.lastName].filter(Boolean).join(" ") || target.title;
+      const enq = await fetch("/api/studio/intake-queue", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "enqueue",
+          items: [
+            {
+              filename: target.filename,
+              sourceFormat: target.format,
+              candidateName: name,
+              gender: target.coreForm.gender,
+              age: computeAgeFromDob(target.coreForm.dob),
+              cityLabel: target.coreForm.citySlug,
+              mobile: target.coreForm.mobile,
+              rawText: target.rawText,
+              draftPayload: buildQueueDraftPayload(target),
+            },
+          ],
+        }),
+      }).then((r) => r.json().catch(() => null)) as { created?: { id: string }[] } | null;
+      const newId = enq?.created?.[0]?.id;
+      if (newId) {
+        await fetch("/api/studio/intake-queue", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "reject_item", itemId: newId, reason }),
+        }).catch(() => null);
+      }
+    }
+    toast.info(`Marked "${target.title}" as Rejected.`);
+    setRejectingTabId(null);
+    setRejectReasonInput("");
+    setQueueRefreshSignal((n) => n + 1);
+    closeTabById(target.id);
+  }
+
+  async function enqueueFilesFromQueueView(fileList: FileList | File[]) {
+    const incoming = Array.from(fileList).filter((f) => !f.name.toLowerCase().endsWith(".csv"));
+    if (incoming.length === 0) {
+      toast.info("Drop PDF, Word, RTF, or image biodata files.");
+      return;
+    }
+    const batch = incoming.slice(0, 25);
+    let queuedCount = 0;
+    const chunk: Record<string, unknown>[] = [];
+
+    const flushChunk = async () => {
+      if (chunk.length === 0) return;
+      const res = await fetch("/api/studio/intake-queue", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "enqueue", items: chunk.splice(0, chunk.length) }),
+      });
+      if (res.ok) {
+        const j = (await res.json().catch(() => ({}))) as { created?: unknown[] };
+        queuedCount += j.created?.length ?? 0;
+      }
+    };
+
+    for (const file of batch) {
+      try {
+        const extracted = await extractBiodataFromFile(file, { ocrLanguage: "eng" });
+        const parsed = parseBiodataText(extracted.text, { filenameHint: file.name });
+        const mapped = mapParsedBiodataToForms(parsed);
+        const name =
+          [mapped.coreForm.firstName, mapped.coreForm.lastName].filter(Boolean).join(" ") ||
+          file.name.replace(/\.[^.]+$/, "");
+        chunk.push({
+          filename: file.name,
+          sourceFormat: extracted.format,
+          candidateName: name,
+          gender: mapped.coreForm.gender,
+          age: computeAgeFromDob(mapped.coreForm.dob),
+          cityLabel: mapped.coreForm.citySlug,
+          mobile: mapped.coreForm.mobile,
+          rawText: extracted.text,
+          draftPayload: {
+            coreForm: mapped.coreForm,
+            extendedForm: mapped.extendedForm,
+            staffNotes: mapped.staffNotes,
+            autoFilledKeys: mapped.autoFilledKeys,
+            checkKeys: mapped.checkKeys,
+            additionalMobiles: parsed.additionalMobiles,
+          },
+          photos: extracted.images.slice(0, 6).map((p) => ({
+            mimeType: p.file.type || "image/jpeg",
+            dataBase64: p.dataUrl,
+          })),
+        });
+        if (chunk.length >= 4) await flushChunk();
+      } catch {
+        toast.error(`Skipped ${file.name}`);
+      }
+    }
+    await flushChunk();
+    toast.success(`Added ${queuedCount} biodata item(s) to the Rohini Queue.`);
+    setQueueRefreshSignal((n) => n + 1);
+  }
+
+  async function hydrateQueueItemsIntoWorkspace(items: HydratedQueueItem[]) {
+    if (items.length === 0) return;
+    const hydratedTabs = items.map((item) => {
+      const dp = item.draftPayload ?? {};
+      const coreForm: CoreIntakeFormState = { ...INITIAL_CORE_FORM, ...(dp.coreForm as Partial<CoreIntakeFormState>) };
+      const extendedForm: ExtendedIntakeFormState = {
+        ...INITIAL_EXTENDED_FORM,
+        ...(dp.extendedForm as Partial<ExtendedIntakeFormState>),
+      };
+      const photos: ExtractedImageCandidate[] = item.photos.map((ph, idx) => {
+        const f = fileFromDataUrl(ph.dataUrl, `${item.filename || "portrait"}-${idx + 1}.jpg`, ph.mimeType);
+        return {
+          id: ph.key,
+          file: f,
+          dataUrl: ph.dataUrl,
+          width: 600,
+          height: 800,
+          sizeBytes: f.size,
+          sourceLabel: `Queue #${item.queueNumber}`,
+          autoSelected: true,
+          score: 90,
+        };
+      });
+      return createEmptyTab({
+        queueItemId: item.id,
+        queueNumber: item.queueNumber,
+        queueStatus: item.status,
+        firstCheckedById: item.firstCheckedById,
+        leadId: dp.leadId,
+        title: item.candidateName || item.filename || `Queue #${item.queueNumber}`,
+        filename: item.filename,
+        format: item.sourceFormat || "Queue",
+        rawText: item.rawText,
+        coreForm,
+        extendedForm,
+        staffNotes: dp.staffNotes ?? "",
+        autoFilledKeys: dp.autoFilledKeys ?? [],
+        checkKeys: dp.checkKeys ?? [],
+        additionalMobiles: dp.additionalMobiles ?? [],
+        photos,
+      });
+    });
+
+    setTabs((prev) => {
+      const existingByQid = new Map(prev.filter((t) => t.queueItemId).map((t) => [t.queueItemId!, t]));
+      const replacePristine = prev.length === 1 && isTabPristine(prev[0]!);
+      const base = replacePristine ? [] : [...prev];
+      for (const ht of hydratedTabs) {
+        if (ht.queueItemId && existingByQid.has(ht.queueItemId)) continue;
+        if (base.length < MAX_OPEN_TABS) base.push(ht);
+      }
+      return base.length > 0 ? base : hydratedTabs;
+    });
+    setActiveTabId(hydratedTabs[0]!.id);
+    setSubView("workspace");
+    toast.success(`Opened ${hydratedTabs.length} queue item(s) in Workspace tabs.`);
+  }
+
   function openQueueModal() {
     setSelectedLeadIds([]);
     setQueueOpen(true);
@@ -758,6 +1191,7 @@ export function StudioIntakeTab({
         .join("\n");
 
       return createEmptyTab({
+        leadId: l.id,
         title: l.name || "Enquiry Lead",
         format: "Leads Queue",
         rawText,
@@ -965,7 +1399,23 @@ export function StudioIntakeTab({
           </div>
         </dialog>
 
-        {/* Clean Unified Command & Tab Header (zero CSV clutter!) */}
+        {/* Clean Top Sub-View Mode Strip + Unified Command Header */}
+        {subView === "queue" ? (
+          <BiodataQueueView
+            staffRole={staffRole}
+            refreshSignal={queueRefreshSignal}
+            onOpenWorkspace={() => setSubView("workspace")}
+            onEnqueueFiles={enqueueFilesFromQueueView}
+            onHydrateItemsIntoWorkspace={hydrateQueueItemsIntoWorkspace}
+            onOpenMember={onOpenMember}
+            onSecondCheckChanged={(enabled) => setSecondCheckEnabled(enabled)}
+            onQueueMetaChanged={(pending, sc) => {
+              setQueuePendingCount(pending);
+              setSecondCheckEnabled(sc);
+            }}
+          />
+        ) : (
+        <>
         <section className="bg-cream border border-maroon/15 rounded-2xl p-3 sm:px-4 sm:py-3 shadow-sm space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0">
@@ -991,11 +1441,25 @@ export function StudioIntakeTab({
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
+                onClick={() => setSubView("queue")}
+                className="min-h-[34px] px-3 rounded-xl border border-maroon/25 bg-ivory hover:bg-parchment text-xs font-semibold text-maroon-deep inline-flex items-center gap-1.5 transition-colors"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Queue</span>
+                {queuePendingCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-maroon-deep text-ivory text-[10px] font-bold tabular-nums">
+                    {queuePendingCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
                 onClick={openQueueModal}
                 className="min-h-[34px] px-3 rounded-xl border border-maroon/20 bg-ivory hover:bg-parchment text-xs font-semibold text-maroon-deep inline-flex items-center gap-1.5 transition-colors"
               >
                 <ListChecks className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>From Queue</span>
+                <span>From Leads</span>
                 {pendingLeads.length > 0 && (
                   <span className="px-1.5 py-0.5 rounded-full bg-gold-soft/75 text-maroon-deep text-[10px] font-bold tabular-nums">
                     {pendingLeads.length}
@@ -1342,6 +1806,10 @@ export function StudioIntakeTab({
               <div className={`${mobilePane === "form" ? "block" : "hidden"} lg:block`}>
                 <BiodataTabFormPane
                   tab={activeTab}
+                  staffRole={staffRole}
+                  staffUserId={staffUserId}
+                  secondCheckEnabled={secondCheckEnabled}
+                  savingDraft={savingDraft}
                   onPatchCore={(key: keyof CoreIntakeFormState, val) =>
                     patchTab(activeTab.id, (t) => ({
                       ...t,
@@ -1370,6 +1838,12 @@ export function StudioIntakeTab({
                   onChangeStaffNotes={(staffNotes) => patchTab(activeTab.id, (t) => ({ ...t, staffNotes }))}
                   onToggleChecked={() => patchTab(activeTab.id, (t) => ({ ...t, checked: !t.checked }))}
                   onSubmitSingle={() => void createProfileForTab(activeTab.id)}
+                  onSubmitSecondCheck={() => void submitActiveTabForSecondCheck()}
+                  onSaveDraftToQueue={() => void saveActiveTabToQueue()}
+                  onRejectTab={() => {
+                    setRejectReasonInput("");
+                    setRejectingTabId(activeTab.id);
+                  }}
                   onDiscardTab={() => closeTabById(activeTab.id)}
                   onAddPhotoFiles={(fl) => void handleAddPhotosToActiveTab(fl)}
                   onRemovePhoto={handleRemovePhoto}
@@ -1442,6 +1916,67 @@ export function StudioIntakeTab({
             onRotateRight={(id) => void handleRotatePhoto(id)}
             onRemove={handleRemovePhoto}
           />
+        )}
+
+        {rejectingTabId && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Reject biodata reason"
+            className="fixed inset-0 z-50 bg-maroon-deep/75 flex items-center justify-center p-4"
+            onClick={() => setRejectingTabId(null)}
+          >
+            <div
+              className="w-full max-w-md bg-cream border border-maroon/20 rounded-2xl p-5 space-y-3 shadow-2xl text-xs"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3 className="font-serif text-lg font-bold text-maroon-deep">Reject Biodata</h3>
+              <p className="text-[#59464B]">Logs rejection reason into the Shared Queue history and closes this tab.</p>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  "Incomplete biodata details / missing DOB",
+                  "Duplicate profile already on JustShadi",
+                  "Unusable or unreadable scanned file",
+                  "Phone number invalid or unreachable",
+                ].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setRejectReasonInput(preset)}
+                    className="px-2.5 py-1 rounded-full bg-ivory border border-maroon/15 text-[11px] font-medium text-maroon-deep"
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+              <textarea
+                aria-label="Reason for rejecting biodata"
+                rows={2}
+                value={rejectReasonInput}
+                onChange={(e) => setRejectReasonInput(e.target.value)}
+                placeholder="Reason for rejecting this biodata..."
+                className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-ivory text-base sm:text-xs"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRejectingTabId(null)}
+                  className="min-h-[38px] px-4 rounded-full border border-maroon/20 bg-ivory font-semibold text-maroon-deep"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void confirmRejectActiveTab()}
+                  className="min-h-[38px] px-4 rounded-full bg-red-800 text-white font-semibold"
+                >
+                  Confirm Reject
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+        </>
         )}
       </div>
     </MotionConfig>

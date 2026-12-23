@@ -250,6 +250,7 @@ export async function extractFromPdfBytes(
   bytes: Uint8Array,
   options: {
     ocrLanguage?: OcrLanguageMode;
+    forceOcr?: boolean;
     onProgress?: (p: ExtractionProgress) => void;
   } = {}
 ): Promise<{
@@ -337,7 +338,7 @@ export async function extractFromPdfBytes(
   let confidenceNote: string | undefined;
 
   const alnumCount = (combinedText.match(/[A-Za-z0-9\u0900-\u097F]/g) ?? []).length;
-  if (alnumCount < 50 && typeof document !== "undefined") {
+  if ((options.forceOcr || alnumCount < 50) && typeof document !== "undefined") {
     const ocrPageLimit = Math.min(doc.numPages, 4);
     const canvases: HTMLCanvasElement[] = [];
     for (let p = 1; p <= ocrPageLimit; p++) {

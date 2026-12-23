@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq, gt, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
 import {
   auditLogs,
   generateRandomHex,
+  mediaBlobs,
   memberNotes,
   partnerPreferences,
   notifications,
@@ -14,7 +15,8 @@ import {
   subscriptions,
   users,
 } from "@justshadi/db";
-import { COMMUNITY_CANONICAL_MAP } from "@justshadi/shared";
+import { COMMUNITY_CANONICAL_MAP, LEGAL_MIN_AGE, computeAgeFromDob } from "@justshadi/shared";
+import { isValidIsoDate } from "@justshadi/shared/utils";
 import {
   canActOnRole,
   isSuperAdmin,
@@ -139,6 +141,11 @@ async function handlePATCH(req: Request, context: { params: Promise<{ id: string
     return NextResponse.json({ ok: false, error: "Only member accounts can be edited here." }, { status: 403 });
   }
 
+  const [existingProfile] = await db.select().from(profiles).where(eq(profiles.userId, id)).limit(1);
+  if (!existingProfile) {
+    return NextResponse.json({ ok: false, error: "Member profile not found." }, { status: 404 });
+  }
+
   const invalid: string[] = [];
   const strOpt = (key: string, max = 120) =>
     typeof body[key] === "string" ? String(body[key]).trim().slice(0, max) : undefined;
@@ -167,6 +174,11 @@ async function handlePATCH(req: Request, context: { params: Promise<{ id: string
   const updates: Record<string, unknown> = { updatedAt: new Date() };
   const firstName = strOpt("firstName", 60);
   const lastName = strOpt("lastName", 60);
+  const genderOpt = enumOpt("gender", new Set(["bride", "groom"]));
+  const dobOpt = strOpt("dob", 10);
+  const birthTimeOpt = strOpt("birthTime", 12);
+  const birthPlaceOpt = strOpt("birthPlace", 120);
+  const birthTimeUnknownOpt = typeof body.birthTimeUnknown === "boolean" ? body.birthTimeUnknown : undefined;
   const subCaste = strOpt("subCaste", 60);
   const ownGotra = strOpt("ownGotra", 60);
   const maternalGotra = strOpt("maternalGotra", 60);
@@ -190,6 +202,25 @@ async function handlePATCH(req: Request, context: { params: Promise<{ id: string
 
   if (firstName) updates.firstName = firstName;
   if (lastName) updates.lastName = lastName;
+  const effectiveGender = genderOpt ?? (existingProfile.gender === "groom" ? "groom" : "bride");
+  const effectiveDob = dobOpt !== undefined && dobOpt !== "" ? dobOpt : existingProfile.dob;
+  if (dobOpt !== undefined && dobOpt !== "") {
+    if (!isValidIsoDate(dobOpt)) {
+      invalid.push("dob must be a valid YYYY-MM-DD date");
+    }
+  }
+  if (genderOpt !== undefined || (dobOpt !== undefined && dobOpt !== "")) {
+    const minAge = effectiveGender === "groom" ? LEGAL_MIN_AGE.GROOM : LEGAL_MIN_AGE.BRIDE;
+    const computedAge = computeAgeFromDob(effectiveDob);
+    if (computedAge === null || computedAge < minAge) {
+      invalid.push(`dob/gender must meet legal minimum age of ${minAge}`);
+    }
+  }
+  if (genderOpt) updates.gender = genderOpt;
+  if (dobOpt !== undefined && dobOpt !== "") updates.dob = dobOpt;
+  if (birthTimeOpt !== undefined) updates.birthTime = birthTimeOpt || null;
+  if (birthTimeUnknownOpt !== undefined) updates.birthTimeUnknown = birthTimeUnknownOpt;
+  if (birthPlaceOpt !== undefined) updates.birthPlace = birthPlaceOpt || null;
   if (cleanComm) updates.communitySlug = cleanComm;
   if (cleanCity) updates.citySlug = cleanCity;
   if (subCaste !== undefined) updates.subCaste = subCaste || null;
@@ -340,6 +371,7 @@ async function handlePOST(req: Request, context: { params: Promise<{ id: string 
       | "reissue_activation"
       | "add_note"
       | "set_primary_photo"
+      | "remove_member_photo"
       | "set_photo_visibility"
       | "upload_member_photo"
       | "force_logout"
@@ -407,6 +439,40 @@ async function handlePOST(req: Request, context: { params: Promise<{ id: string 
     invalidateDirectoryCache();
     await writeAuditLogStrict(ctx.user.id, "STUDIO_PRIMARY_PHOTO_SET", "profile_media", m.id, { targetUserId: id });
     return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "remove_member_photo" && body.mediaId && isUuid(body.mediaId)) {
+    if (!isBillingOrRmRole(ctx.user.role)) {
+      return NextResponse.json({ ok: false, error: "Only RM or Super Admin may remove member photos." }, { status: 403 });
+    }
+    const [m] = await db
+      .select()
+      .from(profileMedia)
+      .where(and(eq(profileMedia.id, body.mediaId), eq(profileMedia.userId, id), eq(profileMedia.mediaType, "PHOTO")))
+      .limit(1);
+    if (!m) return NextResponse.json({ ok: false, error: "Photo not found for this member." }, { status: 404 });
+
+    await db.transaction(async (tx) => {
+      await tx.delete(profileMedia).where(eq(profileMedia.id, m.id));
+      const blobKeys = [m.storageKeyOriginal, m.storageKeyWatermarked].filter((k): k is string => Boolean(k));
+      if (blobKeys.length > 0) {
+        await tx.delete(mediaBlobs).where(inArray(mediaBlobs.mediaKey, blobKeys));
+      }
+      if (m.isPrimary) {
+        const [replacement] = await tx
+          .select({ id: profileMedia.id })
+          .from(profileMedia)
+          .where(and(eq(profileMedia.userId, id), eq(profileMedia.mediaType, "PHOTO"), ne(profileMedia.id, m.id)))
+          .orderBy(sql`(${profileMedia.approvalStatus} = 'APPROVED') DESC`, desc(profileMedia.createdAt))
+          .limit(1);
+        if (replacement) {
+          await tx.update(profileMedia).set({ isPrimary: true }).where(eq(profileMedia.id, replacement.id));
+        }
+      }
+    });
+    invalidateDirectoryCache();
+    await writeAuditLogStrict(ctx.user.id, "STUDIO_MEMBER_PHOTO_REMOVED", "profile_media", m.id, { targetUserId: id });
+    return NextResponse.json({ ok: true }, { headers: NO_STORE });
   }
 
   if (body.action === "set_photo_visibility" && body.mediaId && isUuid(body.mediaId)) {

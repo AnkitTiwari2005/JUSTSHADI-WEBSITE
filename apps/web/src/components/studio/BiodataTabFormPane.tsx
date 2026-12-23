@@ -4,13 +4,16 @@ import React, { useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowDownRight,
+  BookmarkPlus,
   Check,
   CheckCircle2,
   Copy,
   ExternalLink,
   KeyRound,
   MessageCircle,
+  Send,
   Trash2,
+  XCircle,
 } from "lucide-react";
 import type { ExtractedImageCandidate } from "@/lib/biodata-extract/types";
 import {
@@ -19,15 +22,23 @@ import {
   type CoreIntakeFormState,
 } from "./biodataWorkspaceTypes";
 import { ExtendedIntakeFields, type ExtendedIntakeFormState } from "./ExtendedIntakeFields";
+import type { StaffRole } from "./studioTypes";
 
 interface BiodataTabFormPaneProps {
   tab: BiodataWorkspaceTab;
+  staffRole?: StaffRole;
+  staffUserId?: string;
+  secondCheckEnabled?: boolean;
+  savingDraft?: boolean;
   onPatchCore: <K extends keyof CoreIntakeFormState>(key: K, val: CoreIntakeFormState[K]) => void;
   onSetExtended: React.Dispatch<React.SetStateAction<ExtendedIntakeFormState>>;
   onMarkFieldVerified: (key: string) => void;
   onChangeStaffNotes: (notes: string) => void;
   onToggleChecked: () => void;
   onSubmitSingle: () => void;
+  onSubmitSecondCheck?: () => void;
+  onSaveDraftToQueue?: () => void;
+  onRejectTab?: () => void;
   onDiscardTab: () => void;
   onAddPhotoFiles: (files: FileList) => void;
   onRemovePhoto: (id: string) => void;
@@ -65,12 +76,19 @@ function cleanPastedLine(txt: string): string {
 
 export function BiodataTabFormPane({
   tab,
+  staffRole = "RM",
+  staffUserId,
+  secondCheckEnabled = false,
+  savingDraft = false,
   onPatchCore,
   onSetExtended,
   onMarkFieldVerified,
   onChangeStaffNotes,
   onToggleChecked,
   onSubmitSingle,
+  onSubmitSecondCheck,
+  onSaveDraftToQueue,
+  onRejectTab,
   onDiscardTab,
   onAddPhotoFiles,
   onRemovePhoto,
@@ -239,6 +257,16 @@ export function BiodataTabFormPane({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              {tab.queueNumber && (
+                <span className="px-2 py-0.5 rounded-full bg-cream border border-maroon/20 text-[11px] font-mono font-bold text-maroon-deep">
+                  Queue #{tab.queueNumber}
+                </span>
+              )}
+              {tab.leadId && (
+                <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-900">
+                  Linked Lead
+                </span>
+              )}
               {checkableCount > 0 ? (
                 <button
                   type="button"
@@ -654,26 +682,80 @@ export function BiodataTabFormPane({
           </label>
 
           <div className="flex flex-wrap items-center gap-2">
+            {onSaveDraftToQueue && !tab.createdLink && (
+              <button
+                type="button"
+                disabled={savingDraft || tab.saving}
+                onClick={onSaveDraftToQueue}
+                className="min-h-[40px] px-3 rounded-xl border border-maroon/20 bg-cream hover:bg-parchment/70 text-xs font-semibold text-maroon-deep transition-colors inline-flex items-center gap-1.5 disabled:opacity-55"
+              >
+                <BookmarkPlus className="w-3.5 h-3.5" aria-hidden="true" />
+                {savingDraft ? "Saving..." : tab.queueNumber ? "Save Queue Draft" : "Save to Queue"}
+              </button>
+            )}
+
+            {onRejectTab && !tab.createdLink && (
+              <button
+                type="button"
+                onClick={onRejectTab}
+                className="min-h-[40px] px-3 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-xs font-semibold text-red-900 transition-colors inline-flex items-center gap-1.5"
+              >
+                <XCircle className="w-3.5 h-3.5" aria-hidden="true" /> Reject
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onDiscardTab}
               className="min-h-[40px] px-3.5 rounded-xl border border-maroon/20 bg-cream hover:bg-red-50 hover:text-red-900 hover:border-red-300 text-xs font-semibold text-maroon transition-colors inline-flex items-center gap-1.5"
             >
-              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" /> Discard
+              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" /> Close Tab
             </button>
 
-            <button
-              type="submit"
-              disabled={tab.saving || Boolean(tab.createdLink)}
-              className="min-h-[40px] px-4 rounded-xl bg-maroon-deep text-ivory hover:bg-maroon text-xs font-bold transition-colors inline-flex items-center gap-1.5 disabled:opacity-55"
-            >
-              <Check className="w-4 h-4" aria-hidden="true" />
-              {tab.saving
-                ? "Creating..."
-                : tab.createdLink
-                  ? "Profile Created"
-                  : "Create Office Biodata & Link"}
-            </button>
+            {secondCheckEnabled &&
+              !tab.createdLink &&
+              staffRole !== "SUPER_ADMIN" &&
+              tab.queueStatus !== "SECOND_CHECK" &&
+              onSubmitSecondCheck ? (
+              <button
+                type="button"
+                disabled={tab.saving || savingDraft}
+                onClick={onSubmitSecondCheck}
+                className="min-h-[40px] px-4 rounded-xl bg-maroon-deep text-ivory hover:bg-maroon text-xs font-bold transition-colors inline-flex items-center gap-1.5 disabled:opacity-55"
+              >
+                <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                Submit for 2nd Check
+              </button>
+            ) : secondCheckEnabled &&
+              !tab.createdLink &&
+              staffRole !== "SUPER_ADMIN" &&
+              tab.queueStatus === "SECOND_CHECK" &&
+              Boolean(staffUserId) &&
+              tab.firstCheckedById === staffUserId ? (
+              <button
+                type="button"
+                disabled
+                title="Another staff operator or Super Admin must complete the 2nd check"
+                className="min-h-[40px] px-4 rounded-xl bg-parchment border border-maroon/20 text-[#59464B] text-xs font-bold inline-flex items-center gap-1.5 opacity-75 cursor-not-allowed"
+              >
+                Awaiting 2nd Reviewer
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={tab.saving || Boolean(tab.createdLink)}
+                className="min-h-[40px] px-4 rounded-xl bg-maroon-deep text-ivory hover:bg-maroon text-xs font-bold transition-colors inline-flex items-center gap-1.5 disabled:opacity-55"
+              >
+                <Check className="w-4 h-4" aria-hidden="true" />
+                {tab.saving
+                  ? "Creating..."
+                  : tab.createdLink
+                    ? "Profile Created"
+                    : tab.queueStatus === "SECOND_CHECK"
+                      ? "Final Approve & Create"
+                      : "Create Office Biodata & Link"}
+              </button>
+            )}
           </div>
         </div>
       </div>

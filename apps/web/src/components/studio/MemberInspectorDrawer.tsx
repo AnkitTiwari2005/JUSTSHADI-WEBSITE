@@ -1,7 +1,23 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Copy, ImagePlus, KeyRound, PauseCircle, PlayCircle, ShieldCheck, ShieldOff, X } from "lucide-react";
+import { Check, Copy, ImagePlus, KeyRound, PauseCircle, PlayCircle, ShieldCheck, ShieldOff, Trash2, X } from "lucide-react";
+import { COMMUNITY_CANONICAL_MAP } from "@justshadi/shared";
+
+const INSPECTOR_CITIES: readonly [string, string][] = [
+  ["new-delhi", "New Delhi"],
+  ["rohini", "Rohini, Delhi"],
+  ["pitampura", "Pitampura, Delhi"],
+  ["north-delhi", "North Delhi"],
+  ["south-delhi", "South Delhi"],
+  ["gurgaon", "Gurgaon"],
+  ["noida", "Noida"],
+  ["faridabad", "Faridabad"],
+  ["chandigarh", "Chandigarh"],
+  ["jaipur", "Jaipur"],
+  ["mumbai", "Mumbai"],
+  ["bengaluru", "Bengaluru"],
+];
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/ToastProvider";
 import {
@@ -36,11 +52,16 @@ export function MemberInspectorDrawer({
   const [noteCategory, setNoteCategory] = useState("GENERAL");
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [confirmStatus, setConfirmStatus] = useState<"ACTIVE" | "PAUSED" | "SUSPENDED" | null>(null);
+  const [confirmDeleteMediaId, setConfirmDeleteMediaId] = useState<string | null>(null);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     firstName: "",
     lastName: "",
+    gender: "bride",
+    dob: "",
+    birthTime: "",
+    birthPlace: "",
     communitySlug: "",
     subCaste: "",
     citySlug: "",
@@ -86,6 +107,10 @@ export function MemberInspectorDrawer({
         setForm({
           firstName: p.firstName ?? "",
           lastName: p.lastName ?? "",
+          gender: p.gender ?? "bride",
+          dob: p.dob ?? "",
+          birthTime: p.birthTime ?? "",
+          birthPlace: p.birthPlace ?? "",
           communitySlug: p.communitySlug ?? "",
           subCaste: p.subCaste ?? "",
           citySlug: p.citySlug ?? "",
@@ -259,7 +284,6 @@ export function MemberInspectorDrawer({
     try {
       const fd = new FormData();
       fd.append("file", file);
-      fd.append("visibility", "ALL_SIGNED_IN");
       fd.append("setPrimary", "true");
       const res = await fetch(`/api/studio/members/${memberId}`, { method: "POST", body: fd });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
@@ -307,6 +331,24 @@ export function MemberInspectorDrawer({
     } else {
       const j = (await res.json().catch(() => ({}))) as { error?: string };
       toast.error(j.error ?? "Visibility update blocked.");
+    }
+  };
+
+  const removePhoto = async () => {
+    if (!memberId || !confirmDeleteMediaId) return;
+    const res = await fetch(`/api/studio/members/${memberId}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "remove_member_photo", mediaId: confirmDeleteMediaId }),
+    });
+    if (res.ok) {
+      toast.success("Member photo removed.");
+      setConfirmDeleteMediaId(null);
+      await loadMember(memberId);
+      onMemberChanged();
+    } else {
+      const j = (await res.json().catch(() => ({}))) as { error?: string };
+      toast.error(j.error ?? "Photo removal blocked.");
     }
   };
 
@@ -416,12 +458,56 @@ export function MemberInspectorDrawer({
                       />
                     </label>
                     <label className="space-y-1">
-                      <span className="font-semibold text-maroon-deep">Community Slug</span>
+                      <span className="font-semibold text-maroon-deep">Gender</span>
+                      <select
+                        value={form.gender}
+                        onChange={(e) => setForm({ ...form, gender: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm"
+                      >
+                        <option value="bride">Bride (18+)</option>
+                        <option value="groom">Groom (21+)</option>
+                      </select>
+                    </label>
+                    <label className="space-y-1">
+                      <span className="font-semibold text-maroon-deep">Date of Birth</span>
                       <input
+                        type="date"
+                        value={form.dob}
+                        onChange={(e) => setForm({ ...form, dob: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm tabular-nums"
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="font-semibold text-maroon-deep">Birth Time</span>
+                      <input
+                        value={form.birthTime}
+                        onChange={(e) => setForm({ ...form, birthTime: e.target.value })}
+                        placeholder="e.g. 08:45 AM"
+                        className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm"
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="font-semibold text-maroon-deep">Birth Place</span>
+                      <input
+                        value={form.birthPlace}
+                        onChange={(e) => setForm({ ...form, birthPlace: e.target.value })}
+                        placeholder="e.g. New Delhi"
+                        className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm"
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="font-semibold text-maroon-deep">Community / Caste</span>
+                      <input
+                        list="studio-inspector-communities"
                         value={form.communitySlug}
                         onChange={(e) => setForm({ ...form, communitySlug: e.target.value })}
                         className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm"
                       />
+                      <datalist id="studio-inspector-communities">
+                        {Array.from(new Set(Object.values(COMMUNITY_CANONICAL_MAP))).sort().map((c) => (
+                          <option key={c} value={c} />
+                        ))}
+                      </datalist>
                     </label>
                     <label className="space-y-1">
                       <span className="font-semibold text-maroon-deep">Sub-Caste</span>
@@ -432,12 +518,20 @@ export function MemberInspectorDrawer({
                       />
                     </label>
                     <label className="space-y-1">
-                      <span className="font-semibold text-maroon-deep">City Slug</span>
+                      <span className="font-semibold text-maroon-deep">City</span>
                       <input
+                        list="studio-inspector-cities"
                         value={form.citySlug}
                         onChange={(e) => setForm({ ...form, citySlug: e.target.value })}
                         className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm"
                       />
+                      <datalist id="studio-inspector-cities">
+                        {INSPECTOR_CITIES.map(([slug, label]) => (
+                          <option key={slug} value={slug}>
+                            {label}
+                          </option>
+                        ))}
+                      </datalist>
                     </label>
                     <label className="space-y-1">
                       <span className="font-semibold text-maroon-deep">Own Gotra</span>
@@ -622,6 +716,7 @@ export function MemberInspectorDrawer({
                           className="sr-only"
                           onChange={(e) => {
                             const f = e.target.files?.[0];
+                            e.target.value = "";
                             if (f) void uploadPortrait(f);
                           }}
                         />
@@ -673,21 +768,31 @@ export function MemberInspectorDrawer({
                                 </button>
                               )}
                               {canManageSensitive && (
-                                <select
-                                  aria-label="Photo visibility"
-                                  value={m.visibility}
-                                  onChange={(e) =>
-                                    void setPhotoVisibility(
-                                      m.id,
-                                      e.target.value as "ALL_SIGNED_IN" | "ACCEPTED_ONLY" | "ON_REQUEST"
-                                    )
-                                  }
-                                  className="px-2 py-1.5 rounded-lg border border-maroon/20 bg-ivory text-[11px] font-semibold"
-                                >
-                                  <option value="ALL_SIGNED_IN">All Signed In</option>
-                                  <option value="ACCEPTED_ONLY">Accepted Only</option>
-                                  <option value="ON_REQUEST">On Request</option>
-                                </select>
+                                <>
+                                  <select
+                                    aria-label="Photo visibility"
+                                    value={m.visibility}
+                                    onChange={(e) =>
+                                      void setPhotoVisibility(
+                                        m.id,
+                                        e.target.value as "ALL_SIGNED_IN" | "ACCEPTED_ONLY" | "ON_REQUEST"
+                                      )
+                                    }
+                                    className="px-2 py-1.5 rounded-lg border border-maroon/20 bg-ivory text-[11px] font-semibold"
+                                  >
+                                    <option value="ALL_SIGNED_IN">All Signed In</option>
+                                    <option value="ACCEPTED_ONLY">Accepted Only</option>
+                                    <option value="ON_REQUEST">On Request</option>
+                                  </select>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteMediaId(m.id)}
+                                    aria-label="Remove portrait"
+                                    className="px-2 py-1.5 rounded-lg border border-red-200 bg-red-50 text-red-900 font-semibold text-[11px] inline-flex items-center gap-1"
+                                  >
+                                    <Trash2 className="w-3 h-3" /> Remove
+                                  </button>
+                                </>
                               )}
                             </div>
                           )}
@@ -907,6 +1012,16 @@ export function MemberInspectorDrawer({
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteMediaId)}
+        title="Remove Member Portrait?"
+        description="This permanently deletes this portrait from encrypted storage. If it was Primary, another portrait will be promoted automatically."
+        confirmLabel="Remove Photo"
+        tone="danger"
+        onCancel={() => setConfirmDeleteMediaId(null)}
+        onConfirm={() => void removePhoto()}
+      />
 
       <ConfirmDialog
         open={Boolean(confirmStatus)}

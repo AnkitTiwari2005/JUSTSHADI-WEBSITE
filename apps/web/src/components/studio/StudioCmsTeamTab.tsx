@@ -21,12 +21,14 @@ export function StudioCmsTeamTab({
   onSettingsUpdated: () => void;
 }) {
   const { toast } = useToast();
-  const [subTab, setSubTab] = useState<"stories" | "blogs" | "faqs_jobs" | "seo" | "site_analytics" | "team">("stories");
+  const [subTab, setSubTab] = useState<"stories" | "blogs" | "faqs_jobs" | "services" | "seo" | "site_analytics" | "team">("stories");
   const [loading, setLoading] = useState(true);
   const [cms, setCms] = useState<StudioCmsResponse | null>(null);
   const [team, setTeam] = useState<StudioTeamMember[]>([]);
   const [dirQuery, setDirQuery] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<{ entity: string; id: string; label: string } | null>(null);
+  const [serviceDrafts, setServiceDrafts] = useState<Record<string, { priceLabel: string; priceInr: string; tagline: string }>>({});
+  const [resetLinkCard, setResetLinkCard] = useState<{ label: string; url: string } | null>(null);
 
   const [storyForm, setStoryForm] = useState({
     coupleNames: "",
@@ -82,6 +84,15 @@ export function StudioCmsTeamTab({
       const j = (await res.json().catch(() => ({}))) as StudioCmsResponse;
       if (res.ok && j.ok) {
         setCms(j);
+        const nextSvc: Record<string, { priceLabel: string; priceInr: string; tagline: string }> = {};
+        for (const s of j.services ?? []) {
+          nextSvc[s.slug] = {
+            priceLabel: s.priceLabel,
+            priceInr: s.priceInr === null ? "" : String(s.priceInr),
+            tagline: s.tagline,
+          };
+        }
+        setServiceDrafts(nextSvc);
         setSiteForm({
           siteSeoTitle: j.settings?.siteSeoTitle ?? "",
           siteSeoDescription: j.settings?.siteSeoDescription ?? "",
@@ -133,6 +144,9 @@ export function StudioCmsTeamTab({
     if (res.ok) {
       toast.success("Story updated.");
       await loadAll();
+    } else {
+      const j = (await res.json().catch(() => ({}))) as { error?: string };
+      toast.error(j.error ?? "Failed to update story.");
     }
   };
 
@@ -178,6 +192,24 @@ export function StudioCmsTeamTab({
       toast.success("FAQ added.");
       setFaqForm({ question: "", answer: "", sortOrder: "20" });
       await loadAll();
+    } else {
+      const j = (await res.json().catch(() => ({}))) as { error?: string };
+      toast.error(j.error ?? "Unable to save FAQ.");
+    }
+  };
+
+  const toggleFaqPublished = async (id: string, isPublished: boolean) => {
+    const res = await fetch("/api/studio/cms", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ entity: "faq", id, payload: { isPublished } }),
+    });
+    if (res.ok) {
+      toast.success(isPublished ? "FAQ published." : "FAQ hidden.");
+      await loadAll();
+    } else {
+      const j = (await res.json().catch(() => ({}))) as { error?: string };
+      toast.error(j.error ?? "Unable to update FAQ.");
     }
   };
 
@@ -192,7 +224,52 @@ export function StudioCmsTeamTab({
       toast.success("Job opening published.");
       setJobForm({ title: "", locationType: "Rohini Sector 15 · Full-time", description: "" });
       await loadAll();
+    } else {
+      const j = (await res.json().catch(() => ({}))) as { error?: string };
+      toast.error(j.error ?? "Unable to publish role.");
     }
+  };
+
+  const toggleJobActive = async (id: string, isActive: boolean) => {
+    const res = await fetch("/api/studio/cms", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ entity: "job", id, payload: { isActive } }),
+    });
+    if (res.ok) {
+      toast.success(isActive ? "Role re-opened." : "Role closed.");
+      await loadAll();
+    } else {
+      const j = (await res.json().catch(() => ({}))) as { error?: string };
+      toast.error(j.error ?? "Unable to update job role.");
+    }
+  };
+
+  const saveService = async (slug: string) => {
+    const d = serviceDrafts[slug];
+    if (!d) return;
+    const rawPrice = d.priceInr.trim() ? Number(d.priceInr) : null;
+    const res = await fetch("/api/studio/cms", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        entity: "service",
+        payload: {
+          slug,
+          priceLabel: d.priceLabel,
+          priceInr: rawPrice !== null && Number.isFinite(rawPrice) ? rawPrice : null,
+          tagline: d.tagline,
+        },
+      }),
+    });
+    const j = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) {
+      toast.error(j.error ?? "Unable to update service.");
+      return;
+    }
+    toast.success("Concierge service updated cleanly.");
+    await loadAll();
+    onSettingsUpdated();
   };
 
   const saveSeoDirectory = async (e: React.FormEvent) => {
@@ -269,19 +346,30 @@ export function StudioCmsTeamTab({
 
   const updateStaff = async (
     staffUserId: string,
-    payload: { assignedRole?: "RM" | "MODERATOR"; accountStatus?: "ACTIVE" | "SUSPENDED"; revokeSessions?: boolean }
+    payload: {
+      assignedRole?: "RM" | "MODERATOR";
+      accountStatus?: "ACTIVE" | "SUSPENDED";
+      revokeSessions?: boolean;
+      reissueActivation?: boolean;
+    },
+    staffLabel?: string
   ) => {
     const res = await fetch("/api/studio/team", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ staffUserId, ...payload }),
     });
-    const j = (await res.json().catch(() => ({}))) as { error?: string };
+    const j = (await res.json().catch(() => ({}))) as { activationUrl?: string; error?: string };
     if (!res.ok) {
       toast.error(j.error ?? "Team update failed.");
       return;
     }
-    toast.success("Staff RBAC & sessions updated.");
+    if (j.activationUrl) {
+      setResetLinkCard({ label: staffLabel ?? "Staff Account", url: j.activationUrl });
+      toast.success("Fresh 48-hour password reset / activation link issued.");
+    } else {
+      toast.success("Staff RBAC & sessions updated.");
+    }
     await loadAll();
   };
 
@@ -309,6 +397,7 @@ export function StudioCmsTeamTab({
           ["stories", `Success Stories (${cms?.stories.length ?? 0})`],
           ["blogs", `Blog Articles (${cms?.posts.length ?? 0})`],
           ["faqs_jobs", `FAQs (${cms?.faqs.length ?? 0}) & Careers (${cms?.jobs.length ?? 0})`],
+          ...(isSuperAdmin ? [["services", `Services (${cms?.services.length ?? 0})`]] : []),
           ...(isSuperAdmin ? [["seo", `SEO Directories (${cms?.directories.length ?? 0})`]] : []),
           ...(isSuperAdmin ? [["site_analytics", "Site Contact & Analytics"]] : []),
           ...(isSuperAdmin ? [["team", `Staff Team & RBAC (${team.length})`]] : []),
@@ -523,8 +612,16 @@ export function StudioCmsTeamTab({
                   className="w-full px-2.5 py-1.5 rounded-lg border border-maroon/15 bg-ivory"
                 />
               </div>
+              <label className="inline-flex items-center gap-2 font-semibold text-maroon-deep">
+                <input
+                  type="checkbox"
+                  checked={blogForm.isPublished}
+                  onChange={(e) => setBlogForm({ ...blogForm, isPublished: e.target.checked })}
+                />
+                Published live on /blog (uncheck to save as Draft)
+              </label>
               <button type="submit" className="w-full min-h-[42px] rounded-full bg-maroon-deep text-ivory font-semibold">
-                {blogForm.editingId ? "Update Article" : "Publish Article"}
+                {blogForm.editingId ? "Update Article" : blogForm.isPublished ? "Publish Article" : "Save Draft"}
               </button>
             </form>
           )}
@@ -614,15 +711,26 @@ export function StudioCmsTeamTab({
                 <div key={f.id} className="bg-cream border border-maroon/15 rounded-xl p-3.5 space-y-1">
                   <div className="flex justify-between gap-2 font-bold text-maroon-deep">
                     <span>{f.question}</span>
-                    {isSuperAdmin && (
-                      <button
-                        type="button"
-                        onClick={() => setDeleteTarget({ entity: "faq", id: f.id, label: f.question })}
-                        className="text-red-700 hover:underline shrink-0"
-                      >
-                        Delete
-                      </button>
-                    )}
+                    <span className="flex items-center gap-2 shrink-0">
+                      {canEditContent && (
+                        <button
+                          type="button"
+                          onClick={() => void toggleFaqPublished(f.id, !f.isPublished)}
+                          className="text-maroon-deep hover:underline"
+                        >
+                          {f.isPublished ? "Hide" : "Publish"}
+                        </button>
+                      )}
+                      {isSuperAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget({ entity: "faq", id: f.id, label: f.question })}
+                          className="text-red-700 hover:underline"
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </span>
                   </div>
                   <p className="text-[#4E3B41]">{f.answer}</p>
                 </div>
@@ -663,22 +771,87 @@ export function StudioCmsTeamTab({
               {(cms?.jobs ?? []).map((j) => (
                 <div key={j.id} className="bg-cream border border-maroon/15 rounded-xl p-3.5 space-y-1">
                   <div className="flex justify-between gap-2 font-bold text-maroon-deep">
-                    <span>{j.title}</span>
-                    {isSuperAdmin && (
-                      <button
-                        type="button"
-                        onClick={() => setDeleteTarget({ entity: "job", id: j.id, label: j.title })}
-                        className="text-red-700 hover:underline shrink-0"
-                      >
-                        Delete
-                      </button>
-                    )}
+                    <span>
+                      {j.title} {!j.isActive && <span className="text-red-700">(Closed)</span>}
+                    </span>
+                    <span className="flex items-center gap-2 shrink-0">
+                      {canEditContent && (
+                        <button
+                          type="button"
+                          onClick={() => void toggleJobActive(j.id, !j.isActive)}
+                          className="text-maroon-deep hover:underline"
+                        >
+                          {j.isActive ? "Close" : "Re-open"}
+                        </button>
+                      )}
+                      {isSuperAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget({ entity: "job", id: j.id, label: j.title })}
+                          className="text-red-700 hover:underline"
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </span>
                   </div>
                   <div className="text-[#7A5612]">{j.locationType}</div>
                 </div>
               ))}
             </div>
           </div>
+        </div>
+      )}
+
+      {subTab === "services" && isSuperAdmin && (
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+          {(cms?.services ?? []).map((svc) => {
+            const d = serviceDrafts[svc.slug];
+            if (!d) return null;
+            return (
+              <div key={svc.slug} className="bg-cream border border-maroon/15 rounded-2xl p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <strong className="font-serif text-base text-maroon-deep">{svc.name}</strong>
+                  <span className="font-mono text-[10px] text-[#5A444B]">/services/{svc.slug}</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="space-y-1">
+                    <span className="font-semibold text-[#4E3B41]">Display Label</span>
+                    <input
+                      value={d.priceLabel}
+                      onChange={(e) => setServiceDrafts({ ...serviceDrafts, [svc.slug]: { ...d, priceLabel: e.target.value } })}
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-maroon/20 bg-ivory"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-semibold text-[#4E3B41]">Amount (₹)</span>
+                    <input
+                      type="number"
+                      value={d.priceInr}
+                      onChange={(e) => setServiceDrafts({ ...serviceDrafts, [svc.slug]: { ...d, priceInr: e.target.value } })}
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-maroon/20 bg-ivory tabular-nums"
+                    />
+                  </label>
+                </div>
+                <label className="space-y-1 block">
+                  <span className="font-semibold text-[#4E3B41]">Tagline</span>
+                  <textarea
+                    rows={2}
+                    value={d.tagline}
+                    onChange={(e) => setServiceDrafts({ ...serviceDrafts, [svc.slug]: { ...d, tagline: e.target.value } })}
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-maroon/20 bg-ivory"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => void saveService(svc.slug)}
+                  className="w-full min-h-[36px] rounded-full bg-maroon-deep text-ivory font-semibold"
+                >
+                  Save &amp; Revalidate Service
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -894,6 +1067,33 @@ export function StudioCmsTeamTab({
             <h3 className="font-serif text-lg font-bold text-maroon-deep flex items-center gap-1.5">
               <Users className="w-4 h-4 text-[#9A6E1C]" /> Active Rohini Team Roster
             </h3>
+            {resetLinkCard && (
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-300 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-emerald-950">
+                    48h Reset / Activation Link for {resetLinkCard.label}:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setResetLinkCard(null)}
+                    className="text-emerald-900 underline text-[11px]"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+                <div className="font-mono text-[11px] break-all select-all text-emerald-900">{resetLinkCard.url}</div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(resetLinkCard.url).catch(() => {});
+                    toast.info("Reset link copied.");
+                  }}
+                  className="inline-flex items-center gap-1 px-3 py-1 rounded bg-emerald-800 text-white font-semibold"
+                >
+                  <Copy className="w-3 h-3" /> Copy Link
+                </button>
+              </div>
+            )}
             <div className="space-y-2.5">
               {team.map((m) => (
                 <div key={m.id} className="p-3.5 rounded-xl bg-ivory border border-maroon/12 flex flex-wrap items-center justify-between gap-3">
@@ -925,6 +1125,19 @@ export function StudioCmsTeamTab({
                         className="px-2.5 py-1.5 rounded-full border border-maroon/20 bg-cream font-semibold"
                       >
                         Switch to {m.staffRole === "RM" ? "MODERATOR" : "RM"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void updateStaff(
+                            m.id,
+                            { reissueActivation: true },
+                            m.email ?? m.memberCode
+                          )
+                        }
+                        className="px-2.5 py-1.5 rounded-full border border-maroon/20 bg-cream font-semibold"
+                      >
+                        Reset Password Link
                       </button>
                       <button
                         type="button"

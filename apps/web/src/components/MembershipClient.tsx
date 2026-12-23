@@ -31,17 +31,97 @@ export function MembershipClient({
   faqs?: { q: string; a: string }[];
 }) {
   const [annual, setAnnual] = useState(false);
+  const [livePlans, setLivePlans] = useState(MEMBERSHIP_PLANS);
   // null = not known yet (or the status call failed): show neutral wording instead of guessing "free promo".
   const [pricingMode, setPricingMode] = useState<"FREE_PROMO" | "PAID_ACTIVE" | null>(null);
 
   useEffect(() => {
     fetch("/api/billing/status", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((j: { pricingMode?: "FREE_PROMO" | "PAID_ACTIVE" } | null) => {
-        if (j?.pricingMode) setPricingMode(j.pricingMode);
-      })
+      .then(
+        (
+          j: {
+            pricingMode?: "FREE_PROMO" | "PAID_ACTIVE";
+            plans?: {
+              code: string;
+              name?: string;
+              monthlyInr: number;
+              annualInr: number;
+              dailyViewLimit?: number | null;
+              monthlyInterestLimit?: number | null;
+              monthlyBoosts?: number;
+              features?: string[];
+            }[];
+          } | null
+        ) => {
+          if (j?.pricingMode) setPricingMode(j.pricingMode);
+          if (Array.isArray(j?.plans) && j.plans.length > 0) {
+            const byCode = new Map(j.plans.map((p) => [p.code, p]));
+            setLivePlans(
+              MEMBERSHIP_PLANS.map((base) => {
+                const dbPlan = byCode.get(base.code);
+                if (!dbPlan) return base;
+                return {
+                  ...base,
+                  name: dbPlan.name || base.name,
+                  monthlyInr: Number.isFinite(dbPlan.monthlyInr) ? dbPlan.monthlyInr : base.monthlyInr,
+                  annualInr: Number.isFinite(dbPlan.annualInr) ? dbPlan.annualInr : base.annualInr,
+                  dailyViewLimit:
+                    dbPlan.dailyViewLimit === undefined ? base.dailyViewLimit : dbPlan.dailyViewLimit,
+                  monthlyInterestLimit:
+                    dbPlan.monthlyInterestLimit === undefined
+                      ? base.monthlyInterestLimit
+                      : dbPlan.monthlyInterestLimit,
+                  monthlyBoosts:
+                    typeof dbPlan.monthlyBoosts === "number" ? dbPlan.monthlyBoosts : base.monthlyBoosts,
+                  features:
+                    Array.isArray(dbPlan.features) && dbPlan.features.length > 0 ? dbPlan.features : base.features,
+                };
+              })
+            );
+          }
+        }
+      )
       .catch(() => {});
   }, []);
+
+  const planByCode = new Map(livePlans.map((p) => [p.code, p]));
+  const fmtLimit = (val: number | null | undefined, suffix: string, fallback: string) =>
+    val === null ? "Unlimited" : typeof val === "number" ? `${val} ${suffix}` : fallback;
+  const dynamicComparisonRows = COMPARISON_ROWS.map((row) => {
+    if (row.feature === "Daily Profile View Allowance") {
+      return {
+        ...row,
+        free: fmtLimit(planByCode.get("FREE")?.dailyViewLimit, "/ day", "50 / day"),
+        silver: fmtLimit(planByCode.get("SILVER")?.dailyViewLimit, "/ day", "Unlimited"),
+        gold: fmtLimit(planByCode.get("GOLD")?.dailyViewLimit, "/ day", "Unlimited"),
+        platinum: fmtLimit(planByCode.get("PLATINUM")?.dailyViewLimit, "/ day", "Unlimited"),
+      };
+    }
+    if (row.feature === "Monthly Interest Requests") {
+      return {
+        ...row,
+        free: fmtLimit(planByCode.get("FREE")?.monthlyInterestLimit, "/ mo", "5 / mo"),
+        silver: fmtLimit(planByCode.get("SILVER")?.monthlyInterestLimit, "/ mo", "Unlimited"),
+        gold: fmtLimit(planByCode.get("GOLD")?.monthlyInterestLimit, "/ mo", "Unlimited"),
+        platinum: fmtLimit(planByCode.get("PLATINUM")?.monthlyInterestLimit, "/ mo", "Unlimited + Priority"),
+      };
+    }
+    if (row.feature === "Monthly Profile Spotlight Boost (7-Day)") {
+      const boosts = (code: "FREE" | "SILVER" | "GOLD" | "PLATINUM" | "ELITE") => {
+        const b = planByCode.get(code)?.monthlyBoosts ?? 0;
+        return b > 0 ? `${b} / mo` : false;
+      };
+      return {
+        ...row,
+        free: boosts("FREE"),
+        silver: boosts("SILVER"),
+        gold: boosts("GOLD"),
+        platinum: boosts("PLATINUM"),
+      };
+    }
+    return row;
+  });
 
   return (
     <div className="pt-12 sm:pt-16 pb-28 bg-ivory min-h-[82vh]">
@@ -103,7 +183,7 @@ export function MembershipClient({
 
         {/* 4 Plan Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {MEMBERSHIP_PLANS.map((plan) => {
+          {livePlans.map((plan) => {
             const price = annual ? plan.annualInr : plan.monthlyInr;
             const isGold = plan.code === "GOLD";
             const isFree = plan.monthlyInr === 0;
@@ -178,7 +258,7 @@ export function MembershipClient({
           </div>
 
           <div className="md:hidden space-y-3">
-            {COMPARISON_ROWS.map((row) => (
+            {dynamicComparisonRows.map((row) => (
               <div key={row.feature} className="p-4 rounded-2xl bg-ivory border border-maroon/10 space-y-2.5">
                 <div className="font-semibold text-xs text-maroon-deep">{row.feature}</div>
                 <div className="grid grid-cols-4 gap-1.5 text-center text-[11px]">
@@ -218,7 +298,7 @@ export function MembershipClient({
                 </tr>
               </thead>
               <tbody className="divide-y divide-maroon/10">
-                {COMPARISON_ROWS.map((row) => (
+                {dynamicComparisonRows.map((row) => (
                   <tr key={row.feature} className="hover:bg-ivory/60">
                     <th scope="row" className="py-3.5 pr-4 font-medium text-ink">{row.feature}</th>
                     {(["free", "silver", "gold", "platinum"] as const).map((tier) => (

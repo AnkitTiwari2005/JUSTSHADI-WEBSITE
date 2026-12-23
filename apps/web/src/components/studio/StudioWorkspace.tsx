@@ -29,6 +29,7 @@ export function StudioWorkspace({ onSignedOut }: { onSignedOut?: () => void }) {
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
   const [activeTab, setActiveTab] = useState<StudioTabId>("overview");
   const [memberSearchSeed, setMemberSearchSeed] = useState("");
+  const [memberSearchNonce, setMemberSearchNonce] = useState(0);
   const [intakeDraft, setIntakeDraft] = useState<IntakeDraftPrefill | null>(null);
   const [globalInspectId, setGlobalInspectId] = useState<string | null>(null);
   const onSignedOutRef = useRef(onSignedOut);
@@ -128,10 +129,14 @@ export function StudioWorkspace({ onSignedOut }: { onSignedOut?: () => void }) {
       pricingMode={overview.settings?.pricingMode}
       defaultPhotoVisibility={overview.settings?.defaultPhotoVisibility ?? "ALL_SIGNED_IN"}
       activeTab={effectiveTab}
-      onSelectTab={(tab) => setActiveTab(tab)}
+      onSelectTab={(tab) => {
+        if (tab !== "members") setMemberSearchSeed("");
+        setActiveTab(tab);
+      }}
       badges={badges}
       onQuickMemberSearch={(query) => {
         setMemberSearchSeed(query);
+        setMemberSearchNonce((n) => n + 1);
         setActiveTab("members");
       }}
       onLogout={() => void handleLogout()}
@@ -141,12 +146,14 @@ export function StudioWorkspace({ onSignedOut }: { onSignedOut?: () => void }) {
       )}
 
       {effectiveTab === "members" && (
-        <StudioMembersTab staffRole={staffRole} initialQuery={memberSearchSeed} />
+        <StudioMembersTab staffRole={staffRole} initialQuery={memberSearchSeed} searchNonce={memberSearchNonce} />
       )}
 
       {effectiveTab === "intake" && (
         <StudioIntakeTab
           prefill={intakeDraft}
+          staffRole={staffRole}
+          staffUserId={overview.staffUser.id}
           onOpenMember={(userId) => setGlobalInspectId(userId)}
           onProfileCreated={() => void loadOverview()}
         />
@@ -173,7 +180,7 @@ export function StudioWorkspace({ onSignedOut }: { onSignedOut?: () => void }) {
         <StudioLeadsTab
           staffRole={staffRole}
           onConvertLeadToIntake={(draft) => {
-            setIntakeDraft(draft);
+            setIntakeDraft({ ...draft, nonce: Date.now() });
             setActiveTab("intake");
           }}
           onLeadsChanged={() => void loadOverview()}

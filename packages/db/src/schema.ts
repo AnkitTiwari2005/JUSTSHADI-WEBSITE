@@ -10,6 +10,7 @@ import {
   date,
   jsonb,
   doublePrecision,
+  serial,
   uniqueIndex,
   index,
 } from "drizzle-orm/pg-core";
@@ -497,6 +498,7 @@ export interface DeskConfig {
   priorityTokenInr?: number;
   consultMinutes?: number;
   kundliGateEnabled?: boolean;
+  intakeSecondCheck?: boolean;
 }
 
 export const platformSettings = pgTable("platform_settings", {
@@ -814,5 +816,51 @@ export const consultationBookings = pgTable(
   (t) => [
     uniqueIndex("uq_consult_active_slot").on(t.slotDate, t.slotTime).where(sql`${t.status} <> 'CANCELLED'`),
     index("idx_consult_date").on(t.slotDate),
+  ]
+);
+
+export interface IntakeQueueDraftPayload {
+  coreForm?: Record<string, unknown>;
+  extendedForm?: Record<string, unknown>;
+  staffNotes?: string;
+  autoFilledKeys?: string[];
+  checkKeys?: string[];
+  additionalMobiles?: { label: string; mobile: string }[];
+  leadId?: string;
+}
+
+/** Persistent office biodata intake queue bridging batch uploads, cross-device tabs, maker-checker 2nd check & team metrics. */
+export const biodataIntakeItems = pgTable(
+  "biodata_intake_items",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    queueNumber: serial("queue_number").notNull(),
+    /** TO_CHECK | IN_PROGRESS | SECOND_CHECK | APPROVED | REJECTED */
+    status: varchar("status", { length: 20 }).default("TO_CHECK").notNull(),
+    sourceFormat: varchar("source_format", { length: 32 }).default("Manual").notNull(),
+    filename: varchar("filename", { length: 180 }).default("").notNull(),
+    candidateName: varchar("candidate_name", { length: 140 }).default("").notNull(),
+    gender: varchar("gender", { length: 12 }),
+    age: integer("age"),
+    cityLabel: varchar("city_label", { length: 80 }),
+    mobile: varchar("mobile", { length: 20 }),
+    rawText: text("raw_text").default("").notNull(),
+    draftPayload: jsonb("draft_payload").$type<IntakeQueueDraftPayload>().default({}).notNull(),
+    photoKeys: jsonb("photo_keys").$type<string[]>().default([]).notNull(),
+    photoCount: integer("photo_count").default(0).notNull(),
+    claimedById: uuid("claimed_by_id").references(() => users.id, { onDelete: "set null" }),
+    firstCheckedById: uuid("first_checked_by_id").references(() => users.id, { onDelete: "set null" }),
+    reviewedById: uuid("reviewed_by_id").references(() => users.id, { onDelete: "set null" }),
+    approvedUserId: uuid("approved_user_id").references(() => users.id, { onDelete: "set null" }),
+    rejectionReason: varchar("rejection_reason", { length: 300 }),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("idx_intake_queue_status_updated").on(t.status, t.updatedAt),
+    index("idx_intake_queue_claimed").on(t.claimedById, t.status),
+    index("idx_intake_queue_approved").on(t.reviewedById, t.approvedAt),
   ]
 );

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { revalidateTag } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { and, count, desc, eq, gt, ilike, inArray, ne, or } from "drizzle-orm";
 import {
   gstInvoices,
@@ -261,6 +261,9 @@ async function handlePOST(req: Request) {
       })
       .where(eq(membershipPlans.code, String(body.planCode).toUpperCase()));
     await writeAuditLogStrict(ctx.user.id, "PLAN_PRICE_UPDATED", "membership_plans", String(body.planCode).toUpperCase());
+    revalidateTag("site-runtime");
+    revalidatePath("/membership");
+    revalidatePath("/app/upgrade");
     return NextResponse.json({ ok: true });
   }
 

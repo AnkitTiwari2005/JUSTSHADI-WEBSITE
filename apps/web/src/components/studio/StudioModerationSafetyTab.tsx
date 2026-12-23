@@ -23,10 +23,16 @@ export function StudioModerationSafetyTab({
 }) {
   const { toast } = useToast();
   const [subTab, setSubTab] = useState<"media" | "profiles" | "safety">("media");
+  const [mediaStatusFilter, setMediaStatusFilter] = useState<"PENDING" | "APPROVED" | "REJECTED" | "ALL">("PENDING");
+  const [mediaTypeFilter, setMediaTypeFilter] = useState<"ALL" | "PHOTO" | "GOVT_ID" | "VIDEO_60S">("ALL");
+  const [shieldFilter, setShieldFilter] = useState<"pending" | "id_uploaded" | "verified" | "all">("pending");
+  const [shieldQuery, setShieldQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [modData, setModData] = useState<StudioModerationResponse | null>(null);
   const [safetyData, setSafetyData] = useState<StudioSafetyResponse | null>(null);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<{ id: string; label: string } | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
   const [confirmAction, setConfirmAction] = useState<{
     type: "suspend" | "purge";
     userId: string;
@@ -40,8 +46,14 @@ export function StudioModerationSafetyTab({
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
+      const sp = new URLSearchParams();
+      if (mediaStatusFilter !== "ALL") sp.set("status", mediaStatusFilter);
+      if (mediaTypeFilter !== "ALL") sp.set("type", mediaTypeFilter);
+      sp.set("shield", shieldFilter);
+      if (shieldQuery.trim()) sp.set("q", shieldQuery.trim());
+
       const [mRes, sRes] = await Promise.all([
-        fetch("/api/studio/moderation", { cache: "no-store" }),
+        fetch(`/api/studio/moderation?${sp.toString()}`, { cache: "no-store" }),
         fetch("/api/studio/safety", { cache: "no-store" }),
       ]);
       const [mJson, sJson] = await Promise.all([
@@ -55,24 +67,17 @@ export function StudioModerationSafetyTab({
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [mediaStatusFilter, mediaTypeFilter, shieldFilter, shieldQuery, toast]);
 
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
 
-  const handleMediaAction = async (mediaId: string, action: "approve_media" | "reject_media") => {
-    let reason: string | undefined;
-    if (action === "reject_media") {
-      // The member is shown this text, so ask for it (Cancel aborts, an empty answer uses the default message).
-      const answer = typeof window !== "undefined" ? window.prompt("Reason shown to the member (optional):", "") : "";
-      if (answer === null) return;
-      reason = answer.trim().slice(0, 300) || undefined;
-    }
+  const handleMediaAction = async (mediaId: string, action: "approve_media" | "reject_media", reason?: string) => {
     const res = await fetch("/api/studio/moderation", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action, mediaId, ...(reason ? { reason } : {}) }),
+      body: JSON.stringify({ action, mediaId, ...(reason?.trim() ? { reason: reason.trim().slice(0, 200) } : {}) }),
     });
     const j = (await res.json().catch(() => ({}))) as { error?: string };
     if (!res.ok) {
@@ -80,6 +85,8 @@ export function StudioModerationSafetyTab({
       return;
     }
     toast.success(action === "approve_media" ? "Media approved." : "Media rejected.");
+    setRejectTarget(null);
+    setRejectReason("");
     await loadAll();
     onQueueChanged();
   };
@@ -179,6 +186,54 @@ export function StudioModerationSafetyTab({
               Moderator view: Government ID documents are restricted to RM and Super Admin accounts. Only member photos appear below.
             </div>
           )}
+          <div className="bg-cream border border-maroon/15 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  ["PENDING", `Pending (${modData?.counts?.PENDING ?? 0})`],
+                  ["APPROVED", `Approved (${modData?.counts?.APPROVED ?? 0})`],
+                  ["REJECTED", `Rejected (${modData?.counts?.REJECTED ?? 0})`],
+                  ["ALL", "All Media"],
+                ] as const
+              ).map(([st, label]) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setMediaStatusFilter(st)}
+                  className={`min-h-[34px] px-3 rounded-full font-semibold border transition-colors ${
+                    mediaStatusFilter === st
+                      ? "bg-maroon-deep text-ivory border-maroon-deep"
+                      : "bg-ivory text-maroon-deep border-maroon/15 hover:bg-parchment/70"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  ["ALL", "All Types"],
+                  ["PHOTO", "Photos"],
+                  ...(canVerifyIdentity ? [["GOVT_ID", "Govt IDs"]] as const : []),
+                  ["VIDEO_60S", "Videos"],
+                ] as const
+              ).map(([tp, label]) => (
+                <button
+                  key={tp}
+                  type="button"
+                  onClick={() => setMediaTypeFilter(tp)}
+                  className={`min-h-[34px] px-3 rounded-full font-semibold border transition-colors ${
+                    mediaTypeFilter === tp
+                      ? "bg-gold/30 text-maroon-deep border-gold"
+                      : "bg-ivory text-[#5A444B] border-maroon/15 hover:bg-parchment/70"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {visibleMedia.map((m) => (
               <div key={m.id} className="bg-cream border border-maroon/15 rounded-2xl overflow-hidden flex flex-col">
@@ -230,20 +285,31 @@ export function StudioModerationSafetyTab({
                     </div>
                   </div>
                   <div className="flex gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => void handleMediaAction(m.id, "approve_media")}
-                      className="flex-1 min-h-[38px] rounded-full bg-emerald-800 text-white font-semibold inline-flex items-center justify-center gap-1"
-                    >
-                      <Check className="w-3.5 h-3.5" /> Approve
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleMediaAction(m.id, "reject_media")}
-                      className="flex-1 min-h-[38px] rounded-full bg-red-800 text-white font-semibold inline-flex items-center justify-center gap-1"
-                    >
-                      <X className="w-3.5 h-3.5" /> Reject
-                    </button>
+                    {m.approvalStatus !== "APPROVED" && (
+                      <button
+                        type="button"
+                        onClick={() => void handleMediaAction(m.id, "approve_media")}
+                        className="flex-1 min-h-[38px] rounded-full bg-emerald-800 text-white font-semibold inline-flex items-center justify-center gap-1"
+                      >
+                        <Check className="w-3.5 h-3.5" /> {m.approvalStatus === "REJECTED" ? "Re-approve" : "Approve"}
+                      </button>
+                    )}
+                    {m.approvalStatus !== "REJECTED" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRejectReason("");
+                          setRejectTarget({ id: m.id, label: `${m.firstName} ${m.lastName} (${m.mediaType})` });
+                        }}
+                        className={`flex-1 min-h-[38px] rounded-full font-semibold inline-flex items-center justify-center gap-1 ${
+                          m.approvalStatus === "APPROVED"
+                            ? "border border-red-300 bg-red-50 text-red-900"
+                            : "bg-red-800 text-white"
+                        }`}
+                      >
+                        <X className="w-3.5 h-3.5" /> {m.approvalStatus === "APPROVED" ? "Revoke / Reject" : "Reject"}
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -264,10 +330,43 @@ export function StudioModerationSafetyTab({
 
       {subTab === "profiles" && (
         <section className="bg-cream border border-maroon/15 rounded-2xl overflow-hidden">
-          <div className="px-5 py-3 border-b border-maroon/10 flex items-center justify-between">
+          <div className="px-5 py-3 border-b border-maroon/10 flex flex-wrap items-center justify-between gap-2">
             <h2 id="mod-profiles-title" className="font-serif text-lg font-bold text-maroon-deep">
-              Recent Profiles Verification Queue
+              Blue-Shield Verification Queue
             </h2>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <div className="flex flex-wrap gap-1">
+                {(
+                  [
+                    ["pending", "Pending Verification"],
+                    ...(canVerifyIdentity ? [["id_uploaded", "Has Govt ID"]] as const : []),
+                    ["verified", "Verified"],
+                    ["all", "All"],
+                  ] as const
+                ).map(([f, label]) => (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => setShieldFilter(f)}
+                    className={`min-h-[34px] px-3 rounded-full font-semibold border ${
+                      shieldFilter === f
+                        ? "bg-maroon-deep text-ivory border-maroon-deep"
+                        : "bg-ivory text-maroon-deep border-maroon/15"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="search"
+                aria-label="Filter verification queue"
+                value={shieldQuery}
+                onChange={(e) => setShieldQuery(e.target.value)}
+                placeholder="Name, JS code, city..."
+                className="min-h-[34px] px-3 rounded-xl border border-maroon/20 bg-ivory text-xs w-44"
+              />
+            </div>
           </div>
           <div role="region" tabIndex={0} aria-labelledby="mod-profiles-title" className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
@@ -301,13 +400,28 @@ export function StudioModerationSafetyTab({
                       <div className="text-[11px] text-[#5A444B]">{p.occupationTitle ?? p.educationDetail ?? "—"}</div>
                     </td>
                     <td className="py-3 px-3">
-                      {p.blueShieldVerified ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-900 font-bold">
-                          <ShieldCheck className="w-3 h-3" /> Verified
-                        </span>
-                      ) : (
-                        <span className="px-2.5 py-0.5 rounded-full bg-parchment text-[#5A444B] font-semibold">Pending</span>
-                      )}
+                      <div className="flex flex-wrap gap-1">
+                        {p.blueShieldVerified ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-900 font-bold">
+                            <ShieldCheck className="w-3 h-3" /> Verified
+                          </span>
+                        ) : (
+                          <span className="px-2.5 py-0.5 rounded-full bg-parchment text-[#5A444B] font-semibold">Pending</span>
+                        )}
+                        {p.govtIdStatus && (
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              p.govtIdStatus === "PENDING"
+                                ? "bg-amber-100 text-amber-950"
+                                : p.govtIdStatus === "APPROVED"
+                                  ? "bg-emerald-100 text-emerald-900"
+                                  : "bg-red-100 text-red-900"
+                            }`}
+                          >
+                            ID: {p.govtIdStatus}
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="py-3 px-4 text-right whitespace-nowrap space-x-2">
                       {!p.blueShieldVerified && canVerifyIdentity && (
@@ -388,7 +502,7 @@ export function StudioModerationSafetyTab({
                         Dismiss
                       </button>
                     )}
-                    {r.reportedStatus !== "SUSPENDED" && (
+                    {r.reportedStatus !== "SUSPENDED" && r.reportedStatus !== "DELETION_PENDING" && (
                       <button
                         type="button"
                         onClick={() =>
@@ -463,6 +577,77 @@ export function StudioModerationSafetyTab({
               <X className="w-4 h-4" />
             </button>
             <img src={lightboxUrl} alt="Moderation inspection" className="max-h-[80vh] w-auto rounded-xl object-contain" />
+          </div>
+        </div>
+      )}
+
+      {rejectTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Reject media reason"
+          className="fixed inset-0 z-50 bg-maroon-deep/75 flex items-center justify-center p-4"
+          onClick={() => setRejectTarget(null)}
+        >
+          <div
+            className="w-full max-w-md bg-cream border border-maroon/20 rounded-2xl p-5 space-y-3 shadow-2xl text-xs"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="font-serif text-lg font-bold text-maroon-deep">Reject Media Item</h3>
+                <p className="text-[#5A444B]">{rejectTarget.label}</p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close reject dialog"
+                onClick={() => setRejectTarget(null)}
+                className="min-h-[34px] min-w-[34px] rounded-full hover:bg-parchment flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                "Photo blurry or low resolution",
+                "Group photo — upload solo portrait",
+                "Face not clearly visible",
+                "Government ID unreadable or cropped",
+              ].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setRejectReason(preset)}
+                  className="px-2.5 py-1 rounded-full bg-ivory border border-maroon/15 hover:border-maroon/40 text-[11px] font-medium text-maroon-deep"
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+            <textarea
+              aria-label="Reason for rejecting media item"
+              rows={2}
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder="Optional note shown to member (blank uses standard guideline note)..."
+              className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-ivory text-base sm:text-xs"
+            />
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setRejectTarget(null)}
+                className="min-h-[38px] px-4 rounded-full border border-maroon/20 bg-ivory font-semibold text-maroon-deep"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleMediaAction(rejectTarget.id, "reject_media", rejectReason)}
+                className="min-h-[38px] px-4 rounded-full bg-red-800 text-white font-semibold"
+              >
+                Confirm Reject
+              </button>
+            </div>
           </div>
         </div>
       )}

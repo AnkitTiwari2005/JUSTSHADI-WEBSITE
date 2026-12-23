@@ -9,7 +9,20 @@ import { BrandLogoMark } from "@/components/Navbar";
 import { useToast } from "@/components/ToastProvider";
 import { VedicMandalaMedallion } from "@/components/BespokeSvgElements";
 
-export function Footer() {
+export function Footer({
+  deskConfig,
+}: {
+  deskConfig?: { supportPhone?: string; whatsappDisplay?: string; deskHours?: string };
+} = {}) {
+  const phoneDisplay = deskConfig?.supportPhone?.trim() || BRAND_INFO.phoneDisplay;
+  const phoneDigits = phoneDisplay.replace(/[^\d+]/g, "");
+  const phoneHref = phoneDigits ? `tel:${phoneDigits.startsWith("+") ? phoneDigits : `+91${phoneDigits.replace(/^0+/, "")}`}` : BRAND_INFO.phoneHref;
+  const whatsappDisplay = deskConfig?.whatsappDisplay?.trim() || BRAND_INFO.whatsappDisplay;
+  const waDigits = whatsappDisplay.replace(/\D/g, "");
+  const whatsappHref = waDigits.length >= 10
+    ? `https://wa.me/${waDigits.startsWith("91") && waDigits.length > 10 ? waDigits : `91${waDigits.slice(-10)}`}`
+    : BRAND_INFO.whatsappHref;
+  const hoursIst = deskConfig?.deskHours?.trim() || BRAND_INFO.hoursIst;
   const pathname = usePathname();
   const inMemberPortal = pathname === "/app" || Boolean(pathname?.startsWith("/app/"));
   // On phones the floating button sat on top of the portal's bottom bar, and on sign-up and sign-in screens over the
@@ -245,10 +258,10 @@ export function Footer() {
             <h2 className="font-semibold text-gold-soft uppercase tracking-wider text-xs">Rohini Desk &amp; Legal</h2>
             <p className="text-ivory/80 leading-relaxed">{BRAND_INFO.officeAddress}</p>
             <p className="text-ivory/90 font-medium">
-              <a href={BRAND_INFO.phoneHref} className="hover:text-gold-soft">{BRAND_INFO.phoneDisplay}</a> ·{" "}
-              <a href={BRAND_INFO.whatsappHref} className="hover:text-gold-soft">WhatsApp {BRAND_INFO.whatsappDisplay}</a>
+              <a href={phoneHref} className="hover:text-gold-soft">{phoneDisplay}</a> ·{" "}
+              <a href={whatsappHref} className="hover:text-gold-soft">WhatsApp {whatsappDisplay}</a>
             </p>
-            <p className="text-xs text-ivory/65">{BRAND_INFO.hoursIst}</p>
+            <p className="text-xs text-ivory/65">{hoursIst}</p>
             <p className="text-xs text-ivory/80">
               <a href={`mailto:${BRAND_INFO.supportEmail}`} className="hover:text-gold-soft">{BRAND_INFO.supportEmail}</a>
             </p>

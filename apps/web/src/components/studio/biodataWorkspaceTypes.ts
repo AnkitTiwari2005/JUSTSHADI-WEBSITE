@@ -104,6 +104,11 @@ export interface CreatedWorkspaceLink {
 
 export interface BiodataWorkspaceTab {
   id: string;
+  leadId?: string;
+  queueItemId?: string;
+  queueNumber?: number;
+  queueStatus?: "TO_CHECK" | "IN_PROGRESS" | "SECOND_CHECK" | "APPROVED" | "REJECTED";
+  firstCheckedById?: string | null;
   title: string;
   filename: string;
   format: string;

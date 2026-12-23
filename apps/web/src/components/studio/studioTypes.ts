@@ -30,6 +30,7 @@ export interface DeskConfigDTO {
   priorityTokenInr?: number;
   consultMinutes?: number;
   kundliGateEnabled?: boolean;
+  intakeSecondCheck?: boolean;
 }
 
 export interface PlatformSettingsDTO {
@@ -145,6 +146,9 @@ export interface StudioMemberDetailResponse {
     maritalStatus: string;
     rashi: string | null;
     nakshatra: string | null;
+    birthTime?: string | null;
+    birthTimeUnknown?: boolean;
+    birthPlace?: string | null;
     fatherOccupation: string | null;
     motherOccupation: string | null;
     siblingsSummary: string | null;
@@ -210,6 +214,8 @@ export interface StudioModerationResponse {
     educationDetail: string | null;
     occupationTitle: string | null;
     blueShieldVerified: boolean;
+    officeBiodataVerified?: boolean;
+    govtIdStatus?: string | null;
     accountStatus: string;
   }[];
   mediaQueue: {
@@ -450,6 +456,7 @@ export interface IntakeDraftPrefill {
   mobile?: string;
   citySlug?: string;
   notes?: string;
+  nonce?: number;
 }
 
 export const SITE_EDITORIAL_IMAGES = [

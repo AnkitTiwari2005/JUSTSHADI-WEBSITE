@@ -150,6 +150,7 @@ export async function extractBiodataFromFile(
   file: File,
   options: {
     ocrLanguage?: OcrLanguageMode;
+    forceOcr?: boolean;
     onProgress?: (p: ExtractionProgress) => void;
   } = {}
 ): Promise<BiodataExtractionResult> {

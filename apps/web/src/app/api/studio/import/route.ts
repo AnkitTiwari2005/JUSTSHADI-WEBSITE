@@ -1,8 +1,10 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import {
+  crmLeads,
   generateRandomHex,
+  memberNotes,
   partnerPreferences,
   profiles,
   sha256Hex,
@@ -13,6 +15,7 @@ import { COMMUNITY_CANONICAL_MAP, LEGAL_MIN_AGE, computeAgeFromDob } from "@just
 import { isValidIsoDate } from "@justshadi/shared/utils";
 import { getSessionContext, isBillingOrRmRole, normalizeIndianMobile, readJsonBody, writeAuditLogStrict } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
+import { isUuid } from "@/lib/guards";
 import { invalidateDirectoryCache } from "@/lib/profile-service";
 import { safeRoute } from "@/lib/api-safe";
 import {
@@ -69,6 +72,8 @@ interface ImportRow {
   siblingsSummary?: string;
   hobbies?: string[];
   bioShort?: string;
+  staffNotes?: string;
+  leadId?: string;
 }
 
 function parseCsvLine(line: string): string[] {
@@ -209,6 +214,8 @@ async function handlePOST(req: Request) {
     siblingsSummary: capStr(r.siblingsSummary, 240),
     hobbies: sanitizeHobbies(r.hobbies),
     bioShort: capStr(r.bioShort, 480),
+    staffNotes: capStr(r.staffNotes, 1500),
+    leadId: typeof r.leadId === "string" && isUuid(r.leadId) ? r.leadId : undefined,
   });
   const parsed =
     body.mode === "csv"
@@ -381,7 +388,24 @@ async function handlePOST(req: Request) {
         endsAt: new Date("2028-12-31T23:59:59Z"),
       });
 
+      if (r.staffNotes && r.staffNotes.length >= 2) {
+        await tx.insert(memberNotes).values({
+          userId: u.id,
+          authorUserId: ctx.user.id,
+          category: "GENERAL",
+          note: r.staffNotes,
+        });
+      }
 
+      if (r.leadId) {
+        await tx
+          .update(crmLeads)
+          .set({
+            status: "CONVERTED",
+            assignedRmId: sql`coalesce(${crmLeads.assignedRmId}, ${ctx.user.id})`,
+          })
+          .where(eq(crmLeads.id, r.leadId));
+      }
     });
     } catch (err) {
       console.error("[studio/import] row failed:", err);

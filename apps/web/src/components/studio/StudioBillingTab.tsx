@@ -51,6 +51,7 @@ export function StudioBillingTab({
     customerGstin: "",
     billingState: "",
   });
+  const [issuedReceipt, setIssuedReceipt] = useState<{ invoiceNumber: string; invoiceId: string; planCode: string } | null>(null);
 
   const [confirmMode, setConfirmMode] = useState<"FREE_PROMO" | "PAID_ACTIVE" | null>(null);
   const isSuperAdmin = staffRole === "SUPER_ADMIN";
@@ -169,6 +170,7 @@ export function StudioBillingTab({
 
   const handleManualActivate = async (e: React.FormEvent) => {
     e.preventDefault();
+    setIssuedReceipt(null);
     const res = await fetch("/api/studio/billing", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -183,13 +185,21 @@ export function StudioBillingTab({
         billingState: activateForm.billingState || undefined,
       }),
     });
-    const j = (await res.json().catch(() => ({}))) as { invoiceNumber?: string; error?: string };
+    const j = (await res.json().catch(() => ({}))) as { invoiceNumber?: string; invoiceId?: string; error?: string };
     if (!res.ok) {
       toast.error(j.error ?? "Manual activation failed.");
       return;
     }
     toast.success(`Activated ${activateForm.planCode} & issued GST Invoice ${j.invoiceNumber ?? ""}`);
+    if (j.invoiceId && j.invoiceNumber) {
+      setIssuedReceipt({
+        invoiceNumber: j.invoiceNumber,
+        invoiceId: j.invoiceId,
+        planCode: activateForm.planCode,
+      });
+    }
     await loadBilling();
+    onSettingsUpdated();
   };
 
   if (loading && !data) return <StudioTableSkeleton rows={6} />;
@@ -452,12 +462,20 @@ export function StudioBillingTab({
             <select
               aria-label="Select membership tier"
               value={activateForm.planCode}
-              onChange={(e) => setActivateForm({ ...activateForm, planCode: e.target.value })}
+              onChange={(e) => {
+                const code = e.target.value;
+                const matched = (data?.plans ?? []).find((p) => p.code === code);
+                setActivateForm({
+                  ...activateForm,
+                  planCode: code,
+                  ...(matched ? { amountInr: String(matched.monthlyInr) } : {}),
+                });
+              }}
               className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-ivory text-base sm:text-xs"
             >
               {(data?.plans ?? []).filter((p) => p.code !== "FREE").map((p) => (
                 <option key={p.code} value={p.code}>
-                  {p.code}
+                  {p.code} (₹{p.monthlyInr}/mo)
                 </option>
               ))}
             </select>
@@ -520,9 +538,21 @@ export function StudioBillingTab({
           </label>
         </div>
 
-        <button type="submit" className="min-h-[42px] px-6 rounded-full bg-maroon-deep text-ivory font-semibold">
-          Activate Plan & Issue Tax Receipt
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="submit" className="min-h-[42px] px-6 rounded-full bg-maroon-deep text-ivory font-semibold">
+            Activate Plan & Issue Tax Receipt
+          </button>
+          {issuedReceipt && (
+            <a
+              href={`/api/billing/invoice/${issuedReceipt.invoiceId}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 min-h-[42px] px-4 rounded-full bg-emerald-800 text-white font-semibold"
+            >
+              <Download className="w-3.5 h-3.5" /> Open {issuedReceipt.invoiceNumber} PDF
+            </a>
+          )}
+        </div>
       </form>
 
       {/* Invoices & Razorpay Orders Ledger */}

@@ -46,6 +46,7 @@ ALTER TABLE IF EXISTS public.webhook_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS public.invoice_counters ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS public.consultation_bookings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS public.member_notes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.biodata_intake_items ENABLE ROW LEVEL SECURITY;
 
 -- Remove any table/sequence/function privileges handed to Supabase's API roles (only runs where those roles exist).
 DO $$

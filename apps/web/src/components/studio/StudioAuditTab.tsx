@@ -115,6 +115,22 @@ export function StudioAuditTab() {
           <button type="submit" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-maroon-deep text-ivory text-xs font-semibold">
             <Search className="w-3.5 h-3.5" /> Search
           </button>
+          {(action || actor || from || to) && (
+            <button
+              type="button"
+              onClick={() => {
+                setAction("");
+                setActor("");
+                setFrom("");
+                setTo("");
+                if (page !== 1) setPage(1);
+                else setTimeout(() => void load(), 0);
+              }}
+              className="px-3 py-2 rounded-full border border-maroon/20 bg-ivory text-maroon-deep text-xs font-semibold"
+            >
+              Clear
+            </button>
+          )}
           <button
             type="button"
             onClick={() => void load()}
@@ -125,7 +141,7 @@ export function StudioAuditTab() {
           </button>
           <a
             href={`/api/studio/audit?${query({ format: "csv" })}`}
-            onClick={() => toast.info("Preparing the CSV export (up to 5,000 rows).")}
+            onClick={() => toast.info("Preparing the CSV export (up to 50,000 rows).")}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full border border-maroon/25 text-maroon-deep text-xs font-semibold"
           >
             <Download className="w-3.5 h-3.5" /> CSV
