@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { parseBiodataText } from "./biodata-parser.ts";
+import { formatTabSummaryMeta, mapParsedBiodataToForms } from "./biodata-tab-mapper.ts";
+
+test("mapParsedBiodataToForms marks explicit extracted fields AUTO and inferred/missing fields CHECK", () => {
+  const parsed = parseBiodataText(
+    `
+    Manisha Bansal
+    DOB :- 18-8-1997
+    Martial Status :- Divorce
+    Height :- 5,4
+    Education :- Mcom(BADM)
+    Father Name :- Shri Guljari Lal Bansal
+    Occupation :- Business Man
+    `,
+    { filenameHint: "Manisha Bansal Ballabhgarh.pdf" }
+  );
+
+  const mapped = mapParsedBiodataToForms(parsed);
+  assert.equal(mapped.coreForm.firstName, "Manisha");
+  assert.equal(mapped.coreForm.lastName, "Bansal");
+  assert.equal(mapped.coreForm.heightCm, "163");
+  assert.equal(mapped.extendedForm.maritalStatus, "divorced");
+  assert.ok(mapped.autoFilledKeys.includes("firstName"));
+  assert.ok(mapped.autoFilledKeys.includes("dob"));
+  assert.ok(mapped.checkKeys.includes("gender"), "inferred gender should carry CHECK badge");
+  assert.ok(mapped.checkKeys.includes("mobile"), "missing mobile should carry CHECK badge");
+});
+
+test("formatTabSummaryMeta builds concise status labels matching workspace pills", () => {
+  const base = mapParsedBiodataToForms(
+    parseBiodataText("Name: Arpit Jain\nGender: Male\nDOB: 28-02-1993\nMobile: 9811128028")
+  );
+  const metaToCheck = formatTabSummaryMeta({
+    coreForm: base.coreForm,
+    loading: false,
+    createdLink: null,
+    checked: false,
+    missingCount: 0,
+  });
+  assert.equal(metaToCheck.statusText, "To check");
+  assert.match(metaToCheck.ageGenderTag, /M$/);
+
+  const metaNeeds = formatTabSummaryMeta({
+    coreForm: { ...base.coreForm, mobile: "" },
+    loading: false,
+    createdLink: null,
+    checked: false,
+    missingCount: 1,
+  });
+  assert.equal(metaNeeds.statusText, "Needs details");
+
+  const metaCreated = formatTabSummaryMeta({
+    coreForm: base.coreForm,
+    loading: false,
+    createdLink: { memberCode: "JS-OFF-1" },
+    checked: true,
+    missingCount: 0,
+  });
+  assert.equal(metaCreated.statusText, "Profile created");
+});

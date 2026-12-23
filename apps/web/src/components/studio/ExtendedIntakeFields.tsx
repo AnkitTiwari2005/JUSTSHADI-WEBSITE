@@ -3,72 +3,9 @@
 import React from "react";
 import { ChevronDown, ChevronUp, ImagePlus, X } from "lucide-react";
 import type { ExtractedImageCandidate } from "@/lib/biodata-extract/types";
+import { INITIAL_EXTENDED_FORM, type ExtendedIntakeFormState } from "./biodataWorkspaceTypes";
 
-export interface ExtendedIntakeFormState {
-  subCaste: string;
-  religion: string;
-  maritalStatus: string;
-  maternalGotra: string;
-  grandmotherGotra: string;
-  complexion: string;
-  bloodGroup: string;
-  motherTongue: string;
-  stateSlug: string;
-  nativeCity: string;
-  countryCode: string;
-  nriResidencyStatus: string;
-  ownHouse: boolean;
-  educationTier: string;
-  college: string;
-  professionSector: string;
-  employerName: string;
-  incomeBracketPersonal: string;
-  birthTime: string;
-  birthTimeUnknown: boolean;
-  birthPlace: string;
-  rashi: string;
-  nakshatra: string;
-  manglikStatus: string;
-  familyType: string;
-  fatherOccupation: string;
-  motherOccupation: string;
-  siblingsSummary: string;
-  hobbiesText: string;
-  bioShort: string;
-}
-
-export const INITIAL_EXTENDED_FORM: ExtendedIntakeFormState = {
-  subCaste: "",
-  religion: "hindu",
-  maritalStatus: "never_married",
-  maternalGotra: "",
-  grandmotherGotra: "",
-  complexion: "",
-  bloodGroup: "",
-  motherTongue: "hindi",
-  stateSlug: "",
-  nativeCity: "",
-  countryCode: "IN",
-  nriResidencyStatus: "",
-  ownHouse: false,
-  educationTier: "",
-  college: "",
-  professionSector: "",
-  employerName: "",
-  incomeBracketPersonal: "",
-  birthTime: "",
-  birthTimeUnknown: true,
-  birthPlace: "",
-  rashi: "",
-  nakshatra: "",
-  manglikStatus: "dont_know",
-  familyType: "",
-  fatherOccupation: "",
-  motherOccupation: "",
-  siblingsSummary: "",
-  hobbiesText: "",
-  bioShort: "",
-};
+export { INITIAL_EXTENDED_FORM, type ExtendedIntakeFormState };
 
 interface ExtendedIntakeFieldsProps {
   open: boolean;
@@ -78,6 +15,7 @@ interface ExtendedIntakeFieldsProps {
   queuedPhotos: ExtractedImageCandidate[];
   onRemovePhoto: (id: string) => void;
   onAddPhotoFiles: (files: FileList) => void;
+  showPhotoSection?: boolean;
 }
 
 export function ExtendedIntakeFields({
@@ -88,6 +26,7 @@ export function ExtendedIntakeFields({
   queuedPhotos,
   onRemovePhoto,
   onAddPhotoFiles,
+  showPhotoSection = true,
 }: ExtendedIntakeFieldsProps) {
   const filledCount = [
     value.maternalGotra,
@@ -380,46 +319,47 @@ export function ExtendedIntakeFields({
             />
           </label>
 
-          {/* Queued Portrait Photos */}
-          <div className="pt-1 border-t border-maroon/10">
-            <div className="flex items-center justify-between gap-2 mb-2">
-              <span className="text-[11px] font-bold text-maroon-deep">
-                Portrait Photos Attached ({queuedPhotos.length})
-              </span>
-              <label className="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-maroon/20 text-[11px] font-semibold text-maroon-deep hover:bg-ivory">
-                <ImagePlus className="w-3 h-3" aria-hidden="true" /> Attach Photo(s)
-                <input
-                  type="file"
-                  multiple
-                  accept="image/*"
-                  aria-label="Attach portrait photo to entry"
-                  onChange={(e) => {
-                    if (e.target.files?.length) onAddPhotoFiles(e.target.files);
-                    e.target.value = "";
-                  }}
-                  className="sr-only"
-                />
-              </label>
-            </div>
-            {queuedPhotos.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {queuedPhotos.map((p, idx) => (
-                  <div key={p.id} className="relative w-14 h-18 rounded-xl overflow-hidden border border-maroon/20 bg-white">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={p.dataUrl} alt={`Queued portrait ${idx + 1}`} className="w-full h-16 object-cover" />
-                    <button
-                      type="button"
-                      aria-label={`Remove queued portrait ${idx + 1}`}
-                      onClick={() => onRemovePhoto(p.id)}
-                      className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-maroon-deep text-ivory flex items-center justify-center"
-                    >
-                      <X className="w-2.5 h-2.5" aria-hidden="true" />
-                    </button>
-                  </div>
-                ))}
+          {showPhotoSection && (
+            <div className="pt-1 border-t border-maroon/10">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <span className="text-[11px] font-bold text-maroon-deep">
+                  Portrait Photos Attached ({queuedPhotos.length})
+                </span>
+                <label className="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-maroon/20 text-[11px] font-semibold text-maroon-deep hover:bg-ivory">
+                  <ImagePlus className="w-3 h-3" aria-hidden="true" /> Attach Photo(s)
+                  <input
+                    type="file"
+                    multiple
+                    accept="image/*"
+                    aria-label="Attach portrait photo to entry"
+                    onChange={(e) => {
+                      if (e.target.files?.length) onAddPhotoFiles(e.target.files);
+                      e.target.value = "";
+                    }}
+                    className="sr-only"
+                  />
+                </label>
               </div>
-            )}
-          </div>
+              {queuedPhotos.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {queuedPhotos.map((p, idx) => (
+                    <div key={p.id} className="relative w-14 h-16 rounded-xl overflow-hidden border border-maroon/20 bg-white">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={p.dataUrl} alt={`Queued portrait ${idx + 1}`} className="w-full h-16 object-cover object-top" />
+                      <button
+                        type="button"
+                        aria-label={`Remove queued portrait ${idx + 1}`}
+                        onClick={() => onRemovePhoto(p.id)}
+                        className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-maroon-deep text-ivory flex items-center justify-center"
+                      >
+                        <X className="w-2.5 h-2.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

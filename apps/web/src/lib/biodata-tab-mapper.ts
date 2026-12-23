@@ -1,0 +1,154 @@
+import type { ParsedBiodata } from "./biodata-parser.ts";
+import {
+  INITIAL_EXTENDED_FORM,
+  type CoreIntakeFormState,
+  type ExtendedIntakeFormState,
+} from "../components/studio/biodataWorkspaceTypes.ts";
+
+export interface MappedParsedFields {
+  coreForm: CoreIntakeFormState;
+  extendedForm: ExtendedIntakeFormState;
+  staffNotes: string;
+  autoFilledKeys: string[];
+  checkKeys: string[];
+}
+
+export const INITIAL_CORE_FORM: CoreIntakeFormState = {
+  firstName: "",
+  lastName: "",
+  gender: "bride",
+  dob: "",
+  mobile: "",
+  communitySlug: "agarwal",
+  ownGotra: "",
+  citySlug: "new-delhi",
+  heightCm: "",
+  weightKg: "",
+  educationDetail: "",
+  occupationTitle: "",
+  diet: "pure_veg",
+};
+
+/**
+ * Maps ParsedBiodata into Core + Extended intake forms while computing AUTO vs CHECK provenance keys
+ * so Rohini desk staff see immediately which fields were extracted vs inferred or missing.
+ */
+export function mapParsedBiodataToForms(
+  parsed: ParsedBiodata,
+  selectedMobile?: string
+): MappedParsedFields {
+  const mobile = selectedMobile || parsed.mobile || "";
+  const coreForm: CoreIntakeFormState = {
+    firstName: parsed.firstName || "",
+    lastName: parsed.lastName || "",
+    gender: parsed.gender,
+    dob: parsed.dob || "",
+    mobile,
+    communitySlug: parsed.communitySlug || "agarwal",
+    ownGotra: parsed.ownGotra || "",
+    citySlug: parsed.citySlug || "new-delhi",
+    heightCm: parsed.heightCm || "",
+    weightKg: parsed.weightKg || "",
+    educationDetail: parsed.education || "",
+    occupationTitle: parsed.occupation || "",
+    diet: parsed.diet || "pure_veg",
+  };
+
+  const extendedForm: ExtendedIntakeFormState = {
+    ...INITIAL_EXTENDED_FORM,
+    subCaste: parsed.subCaste || "",
+    religion: parsed.religion || "hindu",
+    maritalStatus: parsed.maritalStatus || "never_married",
+    maternalGotra: parsed.maternalGotra || "",
+    grandmotherGotra: parsed.grandmotherGotra || "",
+    complexion: parsed.complexion || "",
+    bloodGroup: parsed.bloodGroup || "",
+    motherTongue: parsed.motherTongue || "hindi",
+    stateSlug: parsed.stateSlug || "",
+    nativeCity: parsed.nativeCity || "",
+    countryCode: parsed.countryCode || "IN",
+    nriResidencyStatus: parsed.nriResidencyStatus || "",
+    ownHouse: Boolean(parsed.ownHouse),
+    educationTier: parsed.educationTier || "",
+    college: parsed.college || "",
+    professionSector: parsed.professionSector || "",
+    employerName: parsed.employerName || "",
+    incomeBracketPersonal: parsed.incomeBracketPersonal || "",
+    birthTime: parsed.birthTime || "",
+    birthTimeUnknown: parsed.birthTimeUnknown,
+    birthPlace: parsed.birthPlace || "",
+    rashi: parsed.rashi || "",
+    nakshatra: parsed.nakshatra || "",
+    manglikStatus: parsed.manglikStatus || "dont_know",
+    familyType: parsed.familyType || "",
+    fatherOccupation: parsed.fatherOccupation || "",
+    motherOccupation: parsed.motherOccupation || "",
+    siblingsSummary: parsed.siblingsSummary || "",
+    hobbiesText: parsed.hobbies.join(", "),
+    bioShort: parsed.bioShort || "",
+  };
+
+  const autoFilledKeys: string[] = [];
+  const checkKeys: string[] = [];
+
+  if (parsed.firstName) autoFilledKeys.push("firstName");
+  else checkKeys.push("firstName");
+
+  if (parsed.lastName) autoFilledKeys.push("lastName");
+
+  if (parsed.confidence.gender === "explicit") autoFilledKeys.push("gender");
+  else checkKeys.push("gender");
+
+  if (parsed.dob && !parsed.confidence.dobEstimated) autoFilledKeys.push("dob");
+  else checkKeys.push("dob");
+
+  if (mobile) autoFilledKeys.push("mobile");
+  else checkKeys.push("mobile");
+
+  if (parsed.ownGotra) autoFilledKeys.push("ownGotra");
+  if (parsed.maternalGotra) autoFilledKeys.push("maternalGotra");
+  if (parsed.citySlug) autoFilledKeys.push("citySlug");
+  if (parsed.heightCm) autoFilledKeys.push("heightCm");
+  if (parsed.weightKg) autoFilledKeys.push("weightKg");
+  if (parsed.education) autoFilledKeys.push("educationDetail");
+  if (parsed.occupation) autoFilledKeys.push("occupationTitle");
+  if (parsed.diet) autoFilledKeys.push("diet");
+  if (parsed.fatherOccupation) autoFilledKeys.push("fatherOccupation");
+  if (parsed.motherOccupation) autoFilledKeys.push("motherOccupation");
+  if (parsed.birthTime) autoFilledKeys.push("birthTime");
+  if (parsed.incomeBracketPersonal) autoFilledKeys.push("incomeBracketPersonal");
+
+  const staffNotes = parsed.unmappedLines.length > 0 ? parsed.unmappedLines.slice(0, 6).join("\n") : "";
+
+  return {
+    coreForm,
+    extendedForm,
+    staffNotes,
+    autoFilledKeys,
+    checkKeys,
+  };
+}
+
+/** Formats tab display title and short age/gender subtitle (e.g. "29F · Needs details"). */
+export function formatTabSummaryMeta(tab: {
+  coreForm: CoreIntakeFormState;
+  loading: boolean;
+  createdLink: unknown;
+  checked: boolean;
+  missingCount: number;
+}): { ageGenderTag: string; statusText: string } {
+  let ageStr = "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(tab.coreForm.dob)) {
+    const yr = Number(tab.coreForm.dob.slice(0, 4));
+    const age = Math.max(0, new Date().getFullYear() - yr);
+    if (age >= 15 && age <= 85) ageStr = String(age);
+  }
+  const gChar = tab.coreForm.gender === "groom" ? "M" : "F";
+  const ageGenderTag = ageStr ? `${ageStr}${gChar}` : gChar;
+
+  if (tab.loading) return { ageGenderTag, statusText: "Reading..." };
+  if (tab.createdLink) return { ageGenderTag, statusText: "Profile created" };
+  if (tab.missingCount > 0) return { ageGenderTag, statusText: "Needs details" };
+  if (tab.checked) return { ageGenderTag, statusText: "Checked" };
+  return { ageGenderTag, statusText: "To check" };
+}

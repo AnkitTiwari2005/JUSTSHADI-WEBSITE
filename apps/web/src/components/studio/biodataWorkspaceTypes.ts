@@ -1,0 +1,152 @@
+import type { ExtractedImageCandidate, OcrLanguageMode } from "@/lib/biodata-extract/types";
+import type { ExtractedContactNumber, ParsedBiodata } from "@/lib/biodata-parser";
+
+export interface ExtendedIntakeFormState {
+  subCaste: string;
+  religion: string;
+  maritalStatus: string;
+  maternalGotra: string;
+  grandmotherGotra: string;
+  complexion: string;
+  bloodGroup: string;
+  motherTongue: string;
+  stateSlug: string;
+  nativeCity: string;
+  countryCode: string;
+  nriResidencyStatus: string;
+  ownHouse: boolean;
+  educationTier: string;
+  college: string;
+  professionSector: string;
+  employerName: string;
+  incomeBracketPersonal: string;
+  birthTime: string;
+  birthTimeUnknown: boolean;
+  birthPlace: string;
+  rashi: string;
+  nakshatra: string;
+  manglikStatus: string;
+  familyType: string;
+  fatherOccupation: string;
+  motherOccupation: string;
+  siblingsSummary: string;
+  hobbiesText: string;
+  bioShort: string;
+}
+
+export const INITIAL_EXTENDED_FORM: ExtendedIntakeFormState = {
+  subCaste: "",
+  religion: "hindu",
+  maritalStatus: "never_married",
+  maternalGotra: "",
+  grandmotherGotra: "",
+  complexion: "",
+  bloodGroup: "",
+  motherTongue: "hindi",
+  stateSlug: "",
+  nativeCity: "",
+  countryCode: "IN",
+  nriResidencyStatus: "",
+  ownHouse: false,
+  educationTier: "",
+  college: "",
+  professionSector: "",
+  employerName: "",
+  incomeBracketPersonal: "",
+  birthTime: "",
+  birthTimeUnknown: true,
+  birthPlace: "",
+  rashi: "",
+  nakshatra: "",
+  manglikStatus: "dont_know",
+  familyType: "",
+  fatherOccupation: "",
+  motherOccupation: "",
+  siblingsSummary: "",
+  hobbiesText: "",
+  bioShort: "",
+};
+
+export interface DuplicateMatchItem {
+  userId: string;
+  memberCode: string;
+  firstName: string;
+  lastName: string;
+  citySlug?: string;
+  blueShieldVerified?: boolean;
+  officeBiodataVerified?: boolean;
+}
+
+export interface CoreIntakeFormState {
+  firstName: string;
+  lastName: string;
+  gender: "bride" | "groom";
+  dob: string;
+  mobile: string;
+  communitySlug: string;
+  ownGotra: string;
+  citySlug: string;
+  heightCm: string;
+  weightKg: string;
+  educationDetail: string;
+  occupationTitle: string;
+  diet: string;
+}
+
+export interface CreatedWorkspaceLink {
+  userId?: string;
+  firstName: string;
+  mobile: string;
+  memberCode: string;
+  activationUrl: string;
+  uploadedPhotos?: number;
+}
+
+export interface BiodataWorkspaceTab {
+  id: string;
+  title: string;
+  filename: string;
+  format: string;
+  sourceFile: File | null;
+  pdfBytes: Uint8Array | null;
+  imagePreviewUrl: string | null;
+  pageCount: number;
+  usedOcr: boolean;
+  ocrLanguage: OcrLanguageMode;
+  confidenceNote: string;
+  rawText: string;
+  parsed: ParsedBiodata | null;
+  autoFilledKeys: string[];
+  checkKeys: string[];
+  additionalMobiles: ExtractedContactNumber[];
+  coreForm: CoreIntakeFormState;
+  extendedForm: ExtendedIntakeFormState;
+  staffNotes: string;
+  photos: ExtractedImageCandidate[];
+  checked: boolean;
+  loading: boolean;
+  loadingMessage: string;
+  saving: boolean;
+  error: string | null;
+  createdLink: CreatedWorkspaceLink | null;
+  duplicates: DuplicateMatchItem[];
+}
+
+export type TabComputedStatus = "loading" | "created" | "needs_details" | "checked" | "to_check";
+
+export function getTabMissingReasons(tab: BiodataWorkspaceTab): string[] {
+  const reasons: string[] = [];
+  if (!tab.coreForm.firstName.trim()) reasons.push("First name required");
+  const digits = tab.coreForm.mobile.replace(/\D/g, "").slice(-10);
+  if (!/^[6-9]\d{9}$/.test(digits)) reasons.push("Valid 10-digit mobile required");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tab.coreForm.dob)) reasons.push("Valid DOB required");
+  return reasons;
+}
+
+export function getTabStatus(tab: BiodataWorkspaceTab): TabComputedStatus {
+  if (tab.loading) return "loading";
+  if (tab.createdLink) return "created";
+  if (getTabMissingReasons(tab).length > 0) return "needs_details";
+  if (tab.checked) return "checked";
+  return "to_check";
+}

@@ -63,6 +63,45 @@ export async function preparePortraitFileCandidate(
   };
 }
 
+/** Rotates an ExtractedImageCandidate 90 degrees clockwise inside the browser cleanly. */
+export async function rotatePortraitCandidate90(
+  cand: ExtractedImageCandidate
+): Promise<ExtractedImageCandidate> {
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error("Image decode failed"));
+    el.src = cand.dataUrl;
+  });
+
+  const canvas = document.createElement("canvas");
+  canvas.width = img.naturalHeight || cand.height;
+  canvas.height = img.naturalWidth || cand.width;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return cand;
+
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  ctx.rotate(Math.PI / 2);
+  ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.88));
+  if (!blob) return cand;
+  const dataUrl = await new Promise<string>((resolve) => {
+    const r = new FileReader();
+    r.onloadend = () => resolve(String(r.result ?? ""));
+    r.readAsDataURL(blob);
+  });
+
+  return {
+    ...cand,
+    file: new File([blob], cand.file.name, { type: "image/jpeg" }),
+    dataUrl,
+    width: canvas.width,
+    height: canvas.height,
+    sizeBytes: blob.size,
+  };
+}
+
 async function compressRawBytesToCandidate(
   bytes: Uint8Array,
   filename: string,
