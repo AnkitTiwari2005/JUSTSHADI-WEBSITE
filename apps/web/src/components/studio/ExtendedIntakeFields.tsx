@@ -16,6 +16,9 @@ interface ExtendedIntakeFieldsProps {
   onRemovePhoto: (id: string) => void;
   onAddPhotoFiles: (files: FileList) => void;
   showPhotoSection?: boolean;
+  autoFilledKeys?: string[];
+  checkKeys?: string[];
+  splitMode?: boolean;
 }
 
 export function ExtendedIntakeFields({
@@ -27,7 +30,13 @@ export function ExtendedIntakeFields({
   onRemovePhoto,
   onAddPhotoFiles,
   showPhotoSection = true,
+  autoFilledKeys = [],
+  checkKeys = [],
+  splitMode = false,
 }: ExtendedIntakeFieldsProps) {
+  const autoSet = new Set(autoFilledKeys);
+  const checkSet = new Set(checkKeys);
+
   const filledCount = [
     value.maternalGotra,
     value.maritalStatus !== "never_married" ? value.maritalStatus : "",
@@ -45,16 +54,49 @@ export function ExtendedIntakeFields({
     onChange((prev) => ({ ...prev, [key]: val }));
   }
 
+  function badge(field: string) {
+    if (checkSet.has(field)) {
+      return (
+        <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-950 text-[9px] font-bold uppercase tracking-wider">
+          Check
+        </span>
+      );
+    }
+    if (autoSet.has(field)) {
+      return (
+        <span className="ml-1.5 px-1.5 py-0.5 rounded bg-gold-soft/55 text-maroon-deep text-[9px] font-bold uppercase tracking-wider">
+          Auto
+        </span>
+      );
+    }
+    return null;
+  }
+
+  function fieldClass(field: string) {
+    const base =
+      "mt-1 w-full min-h-[38px] px-3 py-1.5 rounded-xl border text-xs text-ink focus:outline-none focus:border-maroon transition-colors";
+    if (checkSet.has(field)) return `${base} border-amber-400 bg-amber-50/45`;
+    if (autoSet.has(field)) return `${base} border-gold/55 bg-[#FDF8EC]`;
+    return `${base} border-maroon/20 bg-ivory focus:bg-cream`;
+  }
+
+  const twoColGrid = splitMode ? "grid grid-cols-1 sm:grid-cols-2 gap-3" : "grid grid-cols-2 sm:grid-cols-4 gap-2.5";
+
   return (
     <div className="rounded-2xl border border-maroon/15 bg-ivory/40">
       <button
         type="button"
         onClick={onToggle}
-        className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-bold text-maroon-deep hover:bg-ivory/70 rounded-2xl transition-colors"
+        className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-bold text-maroon-deep hover:bg-ivory/75 rounded-2xl transition-colors"
       >
         <span>
-          Full Biodata Details, Kundli &amp; Portraits ({filledCount} extended fields
-          {queuedPhotos.length > 0 ? ` · ${queuedPhotos.length} photo(s) queued` : ""})
+          {showPhotoSection
+            ? "Full Biodata Details, Kundli & Portraits"
+            : "Full Family, Kundli & Career Details"}{" "}
+          <span className="font-semibold text-[#59464B]">
+            ({filledCount} extended filled
+            {showPhotoSection && queuedPhotos.length > 0 ? ` · ${queuedPhotos.length} photo(s)` : ""})
+          </span>
         </span>
         {open ? (
           <ChevronUp className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -64,268 +106,324 @@ export function ExtendedIntakeFields({
       </button>
 
       {open && (
-        <div className="p-3.5 pt-2 border-t border-maroon/10 space-y-3">
+        <div className="p-3.5 pt-3 border-t border-maroon/10 space-y-4">
           {/* Cultural & Marital */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <label className="block text-[11px] font-semibold text-[#4E3B41]">
-              Marital Status
-              <select
-                value={value.maritalStatus}
-                onChange={(e) => patch("maritalStatus", e.target.value)}
-                className="mt-1 w-full min-h-[38px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs text-ink"
-              >
-                <option value="never_married">Never Married</option>
-                <option value="divorced">Divorced</option>
-                <option value="awaiting_divorce">Awaiting Divorce</option>
-                <option value="widow_widower">Widow / Widower</option>
-                <option value="annulled">Annulled</option>
-              </select>
-            </label>
+          <div className="space-y-2">
+            <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7A5612]">
+              Cultural &amp; Gotra Exclusion
+            </div>
+            <div className={twoColGrid}>
+              <label className="block text-[11px] font-semibold text-maroon-deep">
+                <span className="inline-flex items-center">
+                  Marital Status {badge("maritalStatus")}
+                </span>
+                <select
+                  value={value.maritalStatus}
+                  onChange={(e) => patch("maritalStatus", e.target.value)}
+                  className={fieldClass("maritalStatus")}
+                >
+                  <option value="never_married">Never Married</option>
+                  <option value="divorced">Divorced</option>
+                  <option value="awaiting_divorce">Awaiting Divorce</option>
+                  <option value="widow_widower">Widow / Widower</option>
+                  <option value="annulled">Annulled</option>
+                </select>
+              </label>
 
-            <label className="block text-[11px] font-semibold text-[#4E3B41]">
-              Maternal (Mama) Gotra
-              <input
-                value={value.maternalGotra}
-                onChange={(e) => patch("maternalGotra", e.target.value)}
-                placeholder="e.g. Bansal"
-                className="mt-1 w-full min-h-[38px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs text-ink"
-              />
-            </label>
+              <label className="block text-[11px] font-semibold text-maroon-deep">
+                <span className="inline-flex items-center">
+                  Maternal (Mama) Gotra {badge("maternalGotra")}
+                </span>
+                <input
+                  value={value.maternalGotra}
+                  onChange={(e) => patch("maternalGotra", e.target.value)}
+                  placeholder="e.g. Bansal"
+                  className={fieldClass("maternalGotra")}
+                />
+              </label>
 
-            <label className="block text-[11px] font-semibold text-[#4E3B41]">
-              Religion
-              <input
-                value={value.religion}
-                onChange={(e) => patch("religion", e.target.value)}
-                placeholder="hindu"
-                className="mt-1 w-full min-h-[38px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs text-ink"
-              />
-            </label>
+              <label className="block text-[11px] font-semibold text-maroon-deep">
+                <span className="inline-flex items-center">
+                  Religion {badge("religion")}
+                </span>
+                <input
+                  value={value.religion}
+                  onChange={(e) => patch("religion", e.target.value)}
+                  placeholder="hindu"
+                  className={fieldClass("religion")}
+                />
+              </label>
 
-            <label className="block text-[11px] font-semibold text-[#4E3B41]">
-              Sub-Caste
-              <input
-                value={value.subCaste}
-                onChange={(e) => patch("subCaste", e.target.value)}
-                placeholder="e.g. Bisa Agarwal"
-                className="mt-1 w-full min-h-[38px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs text-ink"
-              />
-            </label>
+              <label className="block text-[11px] font-semibold text-maroon-deep">
+                <span className="inline-flex items-center">
+                  Sub-Caste {badge("subCaste")}
+                </span>
+                <input
+                  value={value.subCaste}
+                  onChange={(e) => patch("subCaste", e.target.value)}
+                  placeholder="e.g. Bisa Agarwal"
+                  className={fieldClass("subCaste")}
+                />
+              </label>
+            </div>
           </div>
 
           {/* Career & Education Tiers */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <label className="block text-[11px] font-semibold text-[#4E3B41]">
-              Education Tier
-              <select
-                value={value.educationTier}
-                onChange={(e) => patch("educationTier", e.target.value)}
-                className="mt-1 w-full min-h-[38px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs text-ink"
-              >
-                <option value="">Auto / Unspecified</option>
-                <option value="iit_iim">IIT / IIM / Premier</option>
-                <option value="md_ms">Doctor (MBBS / MD / MS)</option>
-                <option value="ca_cs_cma">CA / CS / CMA</option>
-                <option value="doctorate">PhD / Doctorate</option>
-                <option value="masters">Master&apos;s / MBA / LL.M.</option>
-                <option value="bachelors">Bachelor&apos;s / Graduate</option>
-                <option value="diploma">Diploma</option>
-              </select>
-            </label>
+          <div className="space-y-2 pt-2 border-t border-maroon/8">
+            <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7A5612]">
+              Education Tiers, Firm &amp; Income
+            </div>
+            <div className={twoColGrid}>
+              <label className="block text-[11px] font-semibold text-maroon-deep">
+                <span className="inline-flex items-center">
+                  Education Tier {badge("educationTier")}
+                </span>
+                <select
+                  value={value.educationTier}
+                  onChange={(e) => patch("educationTier", e.target.value)}
+                  className={fieldClass("educationTier")}
+                >
+                  <option value="">Auto / Unspecified</option>
+                  <option value="iit_iim">IIT / IIM / Premier</option>
+                  <option value="md_ms">Doctor (MBBS / MD / MS)</option>
+                  <option value="ca_cs_cma">CA / CS / CMA</option>
+                  <option value="doctorate">PhD / Doctorate</option>
+                  <option value="masters">Master&apos;s / MBA / LL.M.</option>
+                  <option value="bachelors">Bachelor&apos;s / Graduate</option>
+                  <option value="diploma">Diploma</option>
+                </select>
+              </label>
 
-            <label className="block text-[11px] font-semibold text-[#4E3B41]">
-              Profession Sector
-              <select
-                value={value.professionSector}
-                onChange={(e) => patch("professionSector", e.target.value)}
-                className="mt-1 w-full min-h-[38px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs text-ink"
-              >
-                <option value="">Auto / Unspecified</option>
-                <option value="business">Business / Enterprise</option>
-                <option value="it-software">IT &amp; Software</option>
-                <option value="ca-finance">CA / Finance</option>
-                <option value="doctors">Doctors / Medical</option>
-                <option value="lawyers">Lawyers / Legal</option>
-                <option value="mba">Management / MBA</option>
-                <option value="government">Govt / PSU</option>
-                <option value="civil-services">Civil Services (IAS/IPS)</option>
-                <option value="teachers">Teachers / Education</option>
-                <option value="engineers">Engineers</option>
-                <option value="defence">Defence</option>
-              </select>
-            </label>
+              <label className="block text-[11px] font-semibold text-maroon-deep">
+                <span className="inline-flex items-center">
+                  Profession Sector {badge("professionSector")}
+                </span>
+                <select
+                  value={value.professionSector}
+                  onChange={(e) => patch("professionSector", e.target.value)}
+                  className={fieldClass("professionSector")}
+                >
+                  <option value="">Auto / Unspecified</option>
+                  <option value="business">Business / Enterprise</option>
+                  <option value="it-software">IT &amp; Software</option>
+                  <option value="ca-finance">CA / Finance</option>
+                  <option value="doctors">Doctors / Medical</option>
+                  <option value="lawyers">Lawyers / Legal</option>
+                  <option value="mba">Management / MBA</option>
+                  <option value="government">Govt / PSU</option>
+                  <option value="civil-services">Civil Services (IAS/IPS)</option>
+                  <option value="teachers">Teachers / Education</option>
+                  <option value="engineers">Engineers</option>
+                  <option value="defence">Defence</option>
+                </select>
+              </label>
 
-            <label className="block text-[11px] font-semibold text-[#4E3B41]">
-              Employer / Firm
-              <input
-                value={value.employerName}
-                onChange={(e) => patch("employerName", e.target.value)}
-                placeholder="Company or Family Firm"
-                className="mt-1 w-full min-h-[38px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs text-ink"
-              />
-            </label>
+              <label className="block text-[11px] font-semibold text-maroon-deep">
+                <span className="inline-flex items-center">
+                  Employer / Firm {badge("employerName")}
+                </span>
+                <input
+                  value={value.employerName}
+                  onChange={(e) => patch("employerName", e.target.value)}
+                  placeholder="Company or Family Firm"
+                  className={fieldClass("employerName")}
+                />
+              </label>
 
-            <label className="block text-[11px] font-semibold text-[#4E3B41]">
-              Annual Income
-              <input
-                value={value.incomeBracketPersonal}
-                onChange={(e) => patch("incomeBracketPersonal", e.target.value)}
-                placeholder="e.g. 25-35 LPA"
-                className="mt-1 w-full min-h-[38px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs text-ink"
-              />
-            </label>
+              <label className="block text-[11px] font-semibold text-maroon-deep">
+                <span className="inline-flex items-center">
+                  Annual Income {badge("incomeBracketPersonal")}
+                </span>
+                <input
+                  value={value.incomeBracketPersonal}
+                  onChange={(e) => patch("incomeBracketPersonal", e.target.value)}
+                  placeholder="e.g. 25-35 LPA"
+                  className={fieldClass("incomeBracketPersonal")}
+                />
+              </label>
+            </div>
           </div>
 
           {/* Kundli & Origin */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <label className="block text-[11px] font-semibold text-[#4E3B41]">
-              Birth Time (24h HH:MM)
-              <input
-                value={value.birthTime}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  onChange((prev) => ({
-                    ...prev,
-                    birthTime: val,
-                    birthTimeUnknown: !val.trim(),
-                  }));
-                }}
-                placeholder="e.g. 10:22"
-                className="mt-1 w-full min-h-[38px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs text-ink"
-              />
-            </label>
+          <div className="space-y-2 pt-2 border-t border-maroon/8">
+            <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7A5612]">
+              Janam Kundli &amp; Hometown
+            </div>
+            <div className={twoColGrid}>
+              <label className="block text-[11px] font-semibold text-maroon-deep">
+                <span className="inline-flex items-center">
+                  Birth Time (24h HH:MM) {badge("birthTime")}
+                </span>
+                <input
+                  value={value.birthTime}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    onChange((prev) => ({
+                      ...prev,
+                      birthTime: val,
+                      birthTimeUnknown: !val.trim(),
+                    }));
+                  }}
+                  placeholder="e.g. 10:22"
+                  className={`${fieldClass("birthTime")} tabular-nums`}
+                />
+              </label>
 
-            <label className="block text-[11px] font-semibold text-[#4E3B41]">
-              Birth Place
-              <input
-                value={value.birthPlace}
-                onChange={(e) => patch("birthPlace", e.target.value)}
-                placeholder="e.g. New Delhi"
-                className="mt-1 w-full min-h-[38px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs text-ink"
-              />
-            </label>
+              <label className="block text-[11px] font-semibold text-maroon-deep">
+                <span className="inline-flex items-center">
+                  Birth Place {badge("birthPlace")}
+                </span>
+                <input
+                  value={value.birthPlace}
+                  onChange={(e) => patch("birthPlace", e.target.value)}
+                  placeholder="e.g. New Delhi"
+                  className={fieldClass("birthPlace")}
+                />
+              </label>
 
-            <label className="block text-[11px] font-semibold text-[#4E3B41]">
-              Manglik Status
-              <select
-                value={value.manglikStatus}
-                onChange={(e) => patch("manglikStatus", e.target.value)}
-                className="mt-1 w-full min-h-[38px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs text-ink"
-              >
-                <option value="dont_know">Unknown / Calculate Later</option>
-                <option value="non_manglik">Non-Manglik</option>
-                <option value="manglik">Manglik</option>
-                <option value="anshik_manglik">Anshik (Partial) Manglik</option>
-              </select>
-            </label>
+              <label className="block text-[11px] font-semibold text-maroon-deep">
+                <span className="inline-flex items-center">
+                  Manglik Status {badge("manglikStatus")}
+                </span>
+                <select
+                  value={value.manglikStatus}
+                  onChange={(e) => patch("manglikStatus", e.target.value)}
+                  className={fieldClass("manglikStatus")}
+                >
+                  <option value="dont_know">Unknown / Calculate Later</option>
+                  <option value="non_manglik">Non-Manglik</option>
+                  <option value="manglik">Manglik</option>
+                  <option value="anshik_manglik">Anshik (Partial) Manglik</option>
+                </select>
+              </label>
 
-            <label className="block text-[11px] font-semibold text-[#4E3B41]">
-              Native Place / Origin
-              <input
-                value={value.nativeCity}
-                onChange={(e) => patch("nativeCity", e.target.value)}
-                placeholder="e.g. Ballabhgarh"
-                className="mt-1 w-full min-h-[38px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs text-ink"
+              <label className="block text-[11px] font-semibold text-maroon-deep">
+                <span className="inline-flex items-center">
+                  Native Place / Origin {badge("nativeCity")}
+                </span>
+                <input
+                  value={value.nativeCity}
+                  onChange={(e) => patch("nativeCity", e.target.value)}
+                  placeholder="e.g. Ballabhgarh"
+                  className={fieldClass("nativeCity")}
+                />
+              </label>
+
+              <label className="block text-[11px] font-semibold text-maroon-deep">
+                <span className="inline-flex items-center">
+                  Rashi / Nakshatra {badge("rashi")}
+                </span>
+                <input
+                  value={[value.rashi, value.nakshatra].filter(Boolean).join(" / ")}
+                  onChange={(e) => {
+                    const [r, n] = e.target.value.split("/").map((s) => s.trim());
+                    onChange((prev) => ({ ...prev, rashi: r ?? "", nakshatra: n ?? "" }));
+                  }}
+                  placeholder="e.g. Mesha / Ashwini"
+                  className={fieldClass("rashi")}
+                />
+              </label>
+
+              <label className="block text-[11px] font-semibold text-maroon-deep">
+                <span className="inline-flex items-center">
+                  Complexion / Blood {badge("complexion")}
+                </span>
+                <input
+                  value={value.complexion}
+                  onChange={(e) => patch("complexion", e.target.value)}
+                  placeholder="e.g. Fair"
+                  className={fieldClass("complexion")}
+                />
+              </label>
+
+              <label className="block text-[11px] font-semibold text-maroon-deep">
+                <span className="inline-flex items-center">
+                  State / NRI Country {badge("stateSlug")}
+                </span>
+                <input
+                  value={value.nriResidencyStatus || value.stateSlug}
+                  onChange={(e) => patch("stateSlug", e.target.value)}
+                  placeholder="e.g. delhi / haryana"
+                  className={fieldClass("stateSlug")}
+                />
+              </label>
+
+              <label className="flex items-center gap-2 min-h-[38px] pt-4 text-xs font-semibold text-maroon-deep cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={value.ownHouse}
+                  onChange={(e) => patch("ownHouse", e.target.checked)}
+                  className="w-4 h-4 accent-maroon"
+                />
+                Own Residential House
+              </label>
+            </div>
+          </div>
+
+          {/* Family & Bio */}
+          <div className="space-y-2 pt-2 border-t border-maroon/8">
+            <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7A5612]">
+              Family Details &amp; Summary
+            </div>
+            <div className={twoColGrid}>
+              <label className="block text-[11px] font-semibold text-maroon-deep">
+                <span className="inline-flex items-center">
+                  Father&apos;s Name &amp; Occupation {badge("fatherOccupation")}
+                </span>
+                <input
+                  value={value.fatherOccupation}
+                  onChange={(e) => patch("fatherOccupation", e.target.value)}
+                  placeholder="Business / Designation"
+                  className={fieldClass("fatherOccupation")}
+                />
+              </label>
+
+              <label className="block text-[11px] font-semibold text-maroon-deep">
+                <span className="inline-flex items-center">
+                  Mother&apos;s Name &amp; Occupation {badge("motherOccupation")}
+                </span>
+                <input
+                  value={value.motherOccupation}
+                  onChange={(e) => patch("motherOccupation", e.target.value)}
+                  placeholder="Homemaker / Teacher"
+                  className={fieldClass("motherOccupation")}
+                />
+              </label>
+
+              <label className="block text-[11px] font-semibold text-maroon-deep sm:col-span-2">
+                <span className="inline-flex items-center">
+                  Siblings Summary {badge("siblingsSummary")}
+                </span>
+                <input
+                  value={value.siblingsSummary}
+                  onChange={(e) => patch("siblingsSummary", e.target.value)}
+                  placeholder="e.g. 1 Elder Brother (Married), 1 Sister"
+                  className={fieldClass("siblingsSummary")}
+                />
+              </label>
+            </div>
+
+            <label className="block text-[11px] font-semibold text-maroon-deep">
+              <span className="inline-flex items-center">
+                About / Family Notes &amp; Address {badge("bioShort")}
+              </span>
+              <textarea
+                rows={2}
+                value={value.bioShort}
+                onChange={(e) => patch("bioShort", e.target.value)}
+                placeholder="Summary of family background, expectations, or address..."
+                className={fieldClass("bioShort")}
               />
             </label>
           </div>
-
-          {/* Family & Astro extras */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <label className="block text-[11px] font-semibold text-[#4E3B41]">
-              Father&apos;s Name &amp; Occupation
-              <input
-                value={value.fatherOccupation}
-                onChange={(e) => patch("fatherOccupation", e.target.value)}
-                placeholder="Business / Designation"
-                className="mt-1 w-full min-h-[38px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs text-ink"
-              />
-            </label>
-
-            <label className="block text-[11px] font-semibold text-[#4E3B41]">
-              Mother&apos;s Name &amp; Occupation
-              <input
-                value={value.motherOccupation}
-                onChange={(e) => patch("motherOccupation", e.target.value)}
-                placeholder="Homemaker / Teacher"
-                className="mt-1 w-full min-h-[38px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs text-ink"
-              />
-            </label>
-
-            <label className="block text-[11px] font-semibold text-[#4E3B41]">
-              Siblings Summary
-              <input
-                value={value.siblingsSummary}
-                onChange={(e) => patch("siblingsSummary", e.target.value)}
-                placeholder="e.g. 1 Brother (Married)"
-                className="mt-1 w-full min-h-[38px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs text-ink"
-              />
-            </label>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 items-end">
-            <label className="block text-[11px] font-semibold text-[#4E3B41]">
-              Rashi / Nakshatra
-              <input
-                value={[value.rashi, value.nakshatra].filter(Boolean).join(" / ")}
-                onChange={(e) => {
-                  const [r, n] = e.target.value.split("/").map((s) => s.trim());
-                  onChange((prev) => ({ ...prev, rashi: r ?? "", nakshatra: n ?? "" }));
-                }}
-                placeholder="e.g. Mesha / Ashwini"
-                className="mt-1 w-full min-h-[38px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs text-ink"
-              />
-            </label>
-
-            <label className="block text-[11px] font-semibold text-[#4E3B41]">
-              Complexion / Blood
-              <input
-                value={value.complexion}
-                onChange={(e) => patch("complexion", e.target.value)}
-                placeholder="e.g. Fair"
-                className="mt-1 w-full min-h-[38px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs text-ink"
-              />
-            </label>
-
-            <label className="block text-[11px] font-semibold text-[#4E3B41]">
-              State / NRI Country
-              <input
-                value={value.nriResidencyStatus || value.stateSlug}
-                onChange={(e) => patch("stateSlug", e.target.value)}
-                placeholder="e.g. delhi / haryana"
-                className="mt-1 w-full min-h-[38px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs text-ink"
-              />
-            </label>
-
-            <label className="flex items-center gap-2 min-h-[38px] text-xs font-semibold text-maroon-deep">
-              <input
-                type="checkbox"
-                checked={value.ownHouse}
-                onChange={(e) => patch("ownHouse", e.target.checked)}
-                className="accent-maroon"
-              />
-              Own Residential House
-            </label>
-          </div>
-
-          <label className="block text-[11px] font-semibold text-[#4E3B41]">
-            About / Family Notes &amp; Address
-            <textarea
-              rows={2}
-              value={value.bioShort}
-              onChange={(e) => patch("bioShort", e.target.value)}
-              placeholder="Summary of family background, expectations, or address..."
-              className="mt-1 w-full p-2.5 rounded-xl border border-maroon/20 bg-white text-xs text-ink"
-            />
-          </label>
 
           {showPhotoSection && (
-            <div className="pt-1 border-t border-maroon/10">
+            <div className="pt-2 border-t border-maroon/10">
               <div className="flex items-center justify-between gap-2 mb-2">
                 <span className="text-[11px] font-bold text-maroon-deep">
                   Portrait Photos Attached ({queuedPhotos.length})
                 </span>
-                <label className="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-maroon/20 text-[11px] font-semibold text-maroon-deep hover:bg-ivory">
+                <label className="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cream border border-maroon/20 text-[11px] font-semibold text-maroon-deep hover:bg-ivory">
                   <ImagePlus className="w-3 h-3" aria-hidden="true" /> Attach Photo(s)
                   <input
                     type="file"
@@ -343,7 +441,10 @@ export function ExtendedIntakeFields({
               {queuedPhotos.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {queuedPhotos.map((p, idx) => (
-                    <div key={p.id} className="relative w-14 h-16 rounded-xl overflow-hidden border border-maroon/20 bg-white">
+                    <div
+                      key={p.id}
+                      className="relative w-14 h-16 rounded-xl overflow-hidden border border-maroon/20 bg-cream"
+                    >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={p.dataUrl} alt={`Queued portrait ${idx + 1}`} className="w-full h-16 object-cover object-top" />
                       <button

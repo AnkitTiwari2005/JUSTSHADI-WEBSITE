@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import {
   Check,
@@ -13,6 +13,7 @@ import {
   Minus,
   Plus,
   RotateCcw,
+  Wand2,
   X,
 } from "lucide-react";
 import type { ExtractedImageCandidate, OcrLanguageMode } from "@/lib/biodata-extract/types";
@@ -21,9 +22,10 @@ import type { BiodataWorkspaceTab } from "./biodataWorkspaceTypes";
 
 interface BiodataDocumentPaneProps {
   tab: BiodataWorkspaceTab;
+  cropSignal?: number;
   onChangeRawText: (text: string) => void;
   onChangeOcrLanguage: (lang: OcrLanguageMode) => void;
-  onReRead: () => void;
+  onReRead: (overrideRawText?: string) => void;
   onAddCroppedPhoto: (candidate: ExtractedImageCandidate) => void;
   onErrorToast: (msg: string) => void;
 }
@@ -35,8 +37,77 @@ interface CropRect {
   curY: number;
 }
 
+type StructuredRow =
+  | { kind: "section"; text: string }
+  | { kind: "pair"; label: string; value: string }
+  | { kind: "line"; text: string };
+
+const SAMPLE_WHATSAPP_BIODATA = `BIODATA
+Name: Riya Agarwal
+DOB: 14-08-1998
+Birth Time: 08:45 AM
+Birth Place: New Delhi
+Height: 5'4"
+Education: MBA (Finance), Delhi University
+Occupation: Senior Financial Analyst, Gurgaon
+Income: 18 LPA
+Own Gotra: Garg
+Maternal Gotra: Singhal
+Diet: Pure Veg
+Father: Shri Rajesh Garg (Textiles Business, Rohini)
+Mother: Smt. Sunita Garg (Homemaker)
+Residence: Sector 15, Rohini, New Delhi
+Contact: 9811223344`;
+
+function parseStructuredSheetRows(rawText: string): StructuredRow[] {
+  const lines = rawText.split(/\r?\n/);
+  const rows: StructuredRow[] = [];
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) continue;
+
+    if (line.includes("\t")) {
+      const parts = line
+        .split(/\t+/)
+        .map((p) => p.trim())
+        .filter(Boolean);
+      if (parts.length >= 2) {
+        rows.push({ kind: "pair", label: parts[0]!.replace(/[:\-_]+$/, "").trim(), value: parts.slice(1).join(" · ") });
+        continue;
+      }
+    }
+
+    // Section heading detection (short title without separators)
+    if (
+      /^(?:personal|family|educational?|profession|career|contact|horoscope|kundli|about|partner)\b.*$/i.test(line) &&
+      line.length <= 36 &&
+      !/[:_]| :- /.test(line)
+    ) {
+      rows.push({ kind: "section", text: line });
+      continue;
+    }
+
+    // Key :- Value, Key : Value, Key - Value, Key _ Value
+    const kv = line.match(/^([A-Za-z][A-Za-z0-9\s./()'&]{1,34}?)\s*(?::-|[:—–]| _ |_-|-_| - )\s*(.+)$/);
+    if (kv) {
+      rows.push({ kind: "pair", label: kv[1]!.trim(), value: kv[2]!.trim() });
+      continue;
+    }
+
+    const underscoreKv = line.match(/^([A-Za-z][A-Za-z0-9\s./]{1,28}?)_([A-Za-z0-9].+)$/);
+    if (underscoreKv) {
+      rows.push({ kind: "pair", label: underscoreKv[1]!.trim(), value: underscoreKv[2]!.trim() });
+      continue;
+    }
+
+    rows.push({ kind: "line", text: line });
+  }
+  return rows;
+}
+
 export function BiodataDocumentPane({
   tab,
+  cropSignal = 0,
   onChangeRawText,
   onChangeOcrLanguage,
   onReRead,
@@ -57,8 +128,26 @@ export function BiodataDocumentPane({
   const imageRef = useRef<HTMLImageElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
   const scrollWrapRef = useRef<HTMLDivElement>(null);
+  const [containerWidth, setContainerWidth] = useState(0);
 
-  // Reset page & crop when switching active tabs
+  useEffect(() => {
+    const el = scrollWrapRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    let raf = 0;
+    const ro = new ResizeObserver((entries) => {
+      const w = Math.round(entries[0]?.contentRect.width ?? 0);
+      if (w > 0) {
+        cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(() => setContainerWidth(w));
+      }
+    });
+    ro.observe(el);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, []);
+
   useEffect(() => {
     setPageNum(1);
     setCropMode(false);
@@ -69,6 +158,14 @@ export function BiodataDocumentPane({
       setViewMode("document");
     }
   }, [tab.id, tab.pdfBytes, tab.imagePreviewUrl, tab.rawText]);
+
+  useEffect(() => {
+    if (cropSignal > 0 && (tab.pdfBytes || tab.imagePreviewUrl)) {
+      setViewMode("document");
+      setCropMode(true);
+      setCropRect(null);
+    }
+  }, [cropSignal, tab.pdfBytes, tab.imagePreviewUrl]);
 
   // Render active PDF page onto canvas whenever tab/page/zoom changes while in Document mode
   useEffect(() => {
@@ -89,7 +186,6 @@ export function BiodataDocumentPane({
         }
         const origin = typeof window !== "undefined" ? window.location.origin : "";
         const loadingTask = pdfjs.getDocument({
-          // Clone slice so PDF.js worker transfer doesn't detach tab.pdfBytes!
           data: new Uint8Array(bytes),
           verbosity: 0,
           ...(origin
@@ -110,7 +206,11 @@ export function BiodataDocumentPane({
         if (!canvas) return;
         const dpr = typeof window !== "undefined" ? Math.min(2, window.devicePixelRatio || 1) : 1;
         const baseViewport = page.getViewport({ scale: 1 });
-        const availW = scrollWrapRef.current ? Math.max(320, scrollWrapRef.current.clientWidth - 28) : 520;
+        const availW = scrollWrapRef.current
+          ? Math.max(240, scrollWrapRef.current.clientWidth - 24)
+          : containerWidth > 0
+            ? Math.max(240, containerWidth - 24)
+            : 520;
         const fitScale = availW / Math.max(1, baseViewport.width);
         const viewport = page.getViewport({ scale: fitScale * zoom * dpr });
         canvas.width = Math.max(1, Math.round(viewport.width));
@@ -138,9 +238,10 @@ export function BiodataDocumentPane({
       cancelled = true;
       renderTask?.cancel?.();
     };
-  }, [viewMode, tab.id, tab.pdfBytes, tab.pageCount, pageNum, zoom]);
+  }, [viewMode, tab.id, tab.pdfBytes, tab.pageCount, pageNum, zoom, containerWidth]);
 
-  const canVisualCrop = viewMode === "document" && Boolean(tab.pdfBytes || tab.imagePreviewUrl);
+  const hasVisualCanvas = Boolean(tab.pdfBytes || tab.imagePreviewUrl);
+  const canVisualCrop = viewMode === "document" && hasVisualCanvas;
 
   function handleOpenOriginal() {
     if (!tab.sourceFile) {
@@ -215,22 +316,20 @@ export function BiodataDocumentPane({
   }
 
   const selBox = normalizedSelection();
-  const formattedLines = tab.rawText
-    ? tab.rawText.split("\n").map((line, idx) => {
-        const parts = line.includes("\t") ? line.split(/\t+/) : null;
-        return { idx, line, parts };
-      })
-    : [];
+  const structuredRows = useMemo(
+    () => (!hasVisualCanvas && tab.rawText ? parseStructuredSheetRows(tab.rawText) : []),
+    [hasVisualCanvas, tab.rawText]
+  );
 
   return (
-    <section className="bg-cream border border-maroon/15 rounded-2xl overflow-hidden flex flex-col">
-      {/* Toolbar */}
-      <div className="px-3.5 py-2.5 bg-ivory/80 border-b border-maroon/12 flex flex-wrap items-center justify-between gap-2">
-        {/* Document | Text read segmented switch */}
+    <section className="bg-cream border border-maroon/15 rounded-2xl overflow-hidden flex flex-col lg:h-full">
+      {/* Crisp Single-Row Studio Document Toolbar */}
+      <div className="px-2.5 py-2 bg-ivory/85 border-b border-maroon/12 flex flex-wrap sm:flex-nowrap items-center justify-between gap-1.5 shrink-0">
+        {/* Document | Text read segmented pill */}
         <div
           role="tablist"
           aria-label="Document view mode"
-          className="inline-flex items-center p-0.5 rounded-xl bg-parchment border border-maroon/15"
+          className="inline-flex items-center p-0.5 rounded-xl bg-parchment border border-maroon/15 shrink-0"
         >
           {(
             [
@@ -250,14 +349,14 @@ export function BiodataDocumentPane({
                   setCropMode(false);
                   setCropRect(null);
                 }}
-                className={`relative px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                className={`relative px-2 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-colors ${
                   active ? "text-maroon-deep" : "text-[#59464B] hover:text-maroon-deep"
                 }`}
               >
                 {active && (
                   <motion.span
                     layoutId={`doc-view-pill-${tab.id}`}
-                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
                     className="absolute inset-0 bg-cream rounded-lg border border-maroon/15 shadow-sm"
                   />
                 )}
@@ -267,34 +366,34 @@ export function BiodataDocumentPane({
           })}
         </div>
 
-        {/* Zoom + Page + Open + Crop + Re-read */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        {/* Contextual Controls Row (fits cleanly without scrollbar on 1280px laptops) */}
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-1 shrink-0">
           {viewMode === "document" && (
-            <div className="inline-flex items-center rounded-xl border border-maroon/15 bg-cream overflow-hidden">
+            <div className="inline-flex items-center rounded-lg border border-maroon/15 bg-cream overflow-hidden">
               <button
                 type="button"
                 aria-label="Zoom out document"
                 onClick={() => setZoom((z) => Math.max(0.75, Number((z - 0.15).toFixed(2))))}
-                className="min-h-[34px] px-2 hover:bg-ivory text-maroon-deep"
+                className="min-h-[28px] px-1.5 hover:bg-ivory text-maroon-deep"
               >
-                <Minus className="w-3.5 h-3.5" aria-hidden="true" />
+                <Minus className="w-3 h-3" aria-hidden="true" />
               </button>
-              <span className="px-2 text-[11px] font-bold text-maroon-deep tabular-nums">
+              <span className="px-1 text-[10px] font-bold text-maroon-deep tabular-nums">
                 {Math.round(zoom * 100)}%
               </span>
               <button
                 type="button"
                 aria-label="Zoom in document"
                 onClick={() => setZoom((z) => Math.min(2.25, Number((z + 0.15).toFixed(2))))}
-                className="min-h-[34px] px-2 hover:bg-ivory text-maroon-deep"
+                className="min-h-[28px] px-1.5 hover:bg-ivory text-maroon-deep"
               >
-                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                <Plus className="w-3 h-3" aria-hidden="true" />
               </button>
             </div>
           )}
 
           {viewMode === "document" && tab.pdfBytes && tab.pageCount > 1 && (
-            <div className="inline-flex items-center rounded-xl border border-maroon/15 bg-cream overflow-hidden">
+            <div className="inline-flex items-center rounded-lg border border-maroon/15 bg-cream overflow-hidden">
               <button
                 type="button"
                 aria-label="Previous PDF page"
@@ -303,12 +402,12 @@ export function BiodataDocumentPane({
                   setPageNum((p) => Math.max(1, p - 1));
                   setCropRect(null);
                 }}
-                className="min-h-[34px] px-2 hover:bg-ivory text-maroon-deep disabled:opacity-40"
+                className="min-h-[28px] px-1 hover:bg-ivory text-maroon-deep disabled:opacity-40"
               >
-                <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                <ChevronLeft className="w-3 h-3" aria-hidden="true" />
               </button>
-              <span className="px-2 text-[11px] font-bold text-maroon-deep tabular-nums">
-                Page {pageNum}/{tab.pageCount}
+              <span className="px-1 text-[10px] font-bold text-maroon-deep tabular-nums whitespace-nowrap">
+                {pageNum}/{tab.pageCount}
               </span>
               <button
                 type="button"
@@ -318,9 +417,9 @@ export function BiodataDocumentPane({
                   setPageNum((p) => Math.min(tab.pageCount, p + 1));
                   setCropRect(null);
                 }}
-                className="min-h-[34px] px-2 hover:bg-ivory text-maroon-deep disabled:opacity-40"
+                className="min-h-[28px] px-1 hover:bg-ivory text-maroon-deep disabled:opacity-40"
               >
-                <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                <ChevronRight className="w-3 h-3" aria-hidden="true" />
               </button>
             </div>
           )}
@@ -329,56 +428,66 @@ export function BiodataDocumentPane({
             <button
               type="button"
               onClick={handleOpenOriginal}
-              className="min-h-[34px] px-2.5 rounded-xl border border-maroon/15 bg-cream hover:bg-ivory text-xs font-semibold text-maroon-deep inline-flex items-center gap-1"
+              title="Open original file in new tab"
+              aria-label="Open original file"
+              className="min-h-[28px] px-2 rounded-lg border border-maroon/15 bg-cream hover:bg-ivory text-[11px] font-semibold text-maroon-deep inline-flex items-center gap-1 whitespace-nowrap"
             >
-              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> Open
+              <ExternalLink className="w-3 h-3" aria-hidden="true" />
+              <span className="hidden xl:inline">Open</span>
             </button>
           )}
 
           {canVisualCrop && (
             <button
               type="button"
+              aria-label={cropMode ? "Exit photo crop mode" : "Crop photo from document"}
               onClick={() => {
                 setCropMode((c) => !c);
                 setCropRect(null);
               }}
-              className={`min-h-[34px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+              className={`min-h-[28px] px-2 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
                 cropMode
                   ? "bg-gold text-maroon-deep font-bold"
                   : "bg-maroon-deep text-ivory hover:bg-maroon"
               }`}
             >
-              <Crop className="w-3.5 h-3.5" aria-hidden="true" />
-              {cropMode ? "Exit Crop" : "Crop photo"}
+              <Crop className="w-3 h-3" aria-hidden="true" />
+              {cropMode ? "Exit Crop" : "Crop"}
             </button>
           )}
 
-          <select
-            aria-label="OCR language for active document"
-            value={tab.ocrLanguage}
-            onChange={(e) => onChangeOcrLanguage(e.target.value as OcrLanguageMode)}
-            className="min-h-[34px] px-2 rounded-xl border border-maroon/15 bg-cream text-[11px] font-semibold text-maroon-deep"
-          >
-            <option value="eng">ENG</option>
-            <option value="eng+hin">ENG+HIN</option>
-          </select>
+          {/* Only display OCR language picker on PDF/Image docs where OCR applies */}
+          {hasVisualCanvas && (
+            <select
+              aria-label="OCR language for active document"
+              value={tab.ocrLanguage}
+              onChange={(e) => onChangeOcrLanguage(e.target.value as OcrLanguageMode)}
+              className="min-h-[28px] max-w-[66px] px-1 rounded-lg border border-maroon/15 bg-cream text-[10px] font-semibold text-maroon-deep"
+            >
+              <option value="eng">ENG</option>
+              <option value="eng+hin">EN+HI</option>
+            </select>
+          )}
 
           <button
             type="button"
             disabled={tab.loading}
-            onClick={onReRead}
-            className="min-h-[34px] px-2.5 rounded-xl border border-maroon/15 bg-cream hover:bg-ivory text-xs font-semibold text-maroon-deep inline-flex items-center gap-1 disabled:opacity-50"
+            onClick={() => onReRead()}
+            title="Re-parse fields from document"
+            aria-label="Re-read document"
+            className="min-h-[28px] px-2 rounded-lg border border-maroon/15 bg-cream hover:bg-ivory text-[11px] font-semibold text-maroon-deep inline-flex items-center gap-1 whitespace-nowrap disabled:opacity-50"
           >
-            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" /> Re-read
+            <RotateCcw className="w-3 h-3" aria-hidden="true" />
+            <span className="hidden sm:inline">Re-read</span>
           </button>
         </div>
       </div>
 
       {/* Crop Helper Banner */}
       {cropMode && (
-        <div className="px-3.5 py-2 bg-gold-soft/40 border-b border-gold/40 flex flex-wrap items-center justify-between gap-2 text-xs text-maroon-deep">
+        <div className="px-3.5 py-2 bg-gold-soft/45 border-b border-gold/45 flex flex-wrap items-center justify-between gap-2 text-xs text-maroon-deep shrink-0">
           <span className="font-semibold">
-            Drag directly on the document below to select the face or portrait you want to extract.
+            Drag a box over the portrait on the document to extract it directly.
           </span>
           <div className="flex items-center gap-2">
             {selBox && (
@@ -386,7 +495,7 @@ export function BiodataDocumentPane({
                 type="button"
                 disabled={savingCrop}
                 onClick={() => void applyCropSelection()}
-                className="min-h-[32px] px-3 rounded-lg bg-maroon-deep text-ivory font-bold inline-flex items-center gap-1"
+                className="min-h-[30px] px-3 rounded-lg bg-maroon-deep text-ivory font-bold inline-flex items-center gap-1"
               >
                 <Check className="w-3.5 h-3.5" aria-hidden="true" />
                 {savingCrop ? "Cropping..." : "Add Cropped Portrait"}
@@ -398,7 +507,7 @@ export function BiodataDocumentPane({
                 setCropMode(false);
                 setCropRect(null);
               }}
-              className="min-h-[32px] px-2.5 rounded-lg border border-maroon/20 bg-cream font-semibold inline-flex items-center gap-1"
+              className="min-h-[30px] px-2.5 rounded-lg border border-maroon/20 bg-cream font-semibold inline-flex items-center gap-1"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" /> Cancel
             </button>
@@ -406,10 +515,10 @@ export function BiodataDocumentPane({
         </div>
       )}
 
-      {/* Body Area */}
+      {/* Scrollable Document Viewport */}
       <div
         ref={scrollWrapRef}
-        className="relative bg-parchment/70 min-h-[460px] max-h-[680px] overflow-auto p-3 sm:p-4 flex justify-center items-start"
+        className="relative bg-parchment/70 flex-1 min-h-[360px] lg:min-h-0 overflow-auto p-3"
       >
         {tab.loading && (
           <div className="my-auto text-center space-y-2 p-6">
@@ -419,29 +528,43 @@ export function BiodataDocumentPane({
         )}
 
         {!tab.loading && viewMode === "text" && (
-          <div className="w-full space-y-3">
+          <div className="w-full space-y-2.5 h-full flex flex-col">
             <textarea
               aria-label="Extracted raw biodata text"
-              rows={20}
+              rows={18}
               value={tab.rawText}
               onChange={(e) => onChangeRawText(e.target.value)}
-              placeholder="Paste WhatsApp / JustShadi / biodata text here and click Re-read to auto-fill all fields..."
-              className="w-full p-3.5 rounded-xl border border-maroon/20 bg-cream text-xs font-mono leading-relaxed text-ink"
+              placeholder="Paste WhatsApp, email, or typed biodata lines here and click Re-parse Text to auto-fill all matching fields..."
+              className="w-full flex-1 min-h-[280px] p-3.5 rounded-xl border border-maroon/20 bg-cream text-xs font-mono leading-relaxed text-ink focus:outline-none focus:border-maroon"
             />
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#59464B]">
-              <span>Edit noisy OCR text above, then click Re-read to refresh fields without removing photos.</span>
-              <button
-                type="button"
-                onClick={onReRead}
-                className="min-h-[36px] px-3.5 rounded-xl bg-maroon-deep text-ivory font-semibold hover:bg-maroon inline-flex items-center gap-1.5"
-              >
-                <FileText className="w-3.5 h-3.5" aria-hidden="true" /> Re-parse Edited Text
-              </button>
+              <span>Edit noisy lines or paste WhatsApp biodata, then click Re-parse.</span>
+              <div className="flex flex-wrap items-center gap-2">
+                {!tab.rawText.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onChangeRawText(SAMPLE_WHATSAPP_BIODATA);
+                      onReRead(SAMPLE_WHATSAPP_BIODATA);
+                    }}
+                    className="min-h-[34px] px-3 rounded-xl border border-maroon/20 bg-ivory hover:bg-parchment text-maroon-deep font-semibold inline-flex items-center gap-1.5"
+                  >
+                    <Wand2 className="w-3.5 h-3.5" aria-hidden="true" /> Load Sample WhatsApp
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onReRead()}
+                  className="min-h-[34px] px-3.5 rounded-xl bg-maroon-deep text-ivory font-semibold hover:bg-maroon inline-flex items-center gap-1.5"
+                >
+                  <FileText className="w-3.5 h-3.5" aria-hidden="true" /> Re-parse Text
+                </button>
+              </div>
             </div>
           </div>
         )}
 
-        {!tab.loading && viewMode === "document" && (tab.pdfBytes || tab.imagePreviewUrl) && (
+        {!tab.loading && viewMode === "document" && hasVisualCanvas && (
           <div
             ref={surfaceRef}
             onPointerDown={(e) => {
@@ -470,7 +593,7 @@ export function BiodataDocumentPane({
             }}
             onPointerUp={() => setIsDrawingCrop(false)}
             onPointerCancel={() => setIsDrawingCrop(false)}
-            className={`relative bg-white shadow-card border border-maroon/20 rounded-xl overflow-hidden select-none ${
+            className={`relative mx-auto w-fit bg-white shadow-card border border-maroon/20 rounded-xl overflow-hidden select-none ${
               cropMode ? "cursor-crosshair" : ""
             }`}
           >
@@ -508,40 +631,60 @@ export function BiodataDocumentPane({
           </div>
         )}
 
-        {!tab.loading && viewMode === "document" && !tab.pdfBytes && !tab.imagePreviewUrl && (
+        {!tab.loading && viewMode === "document" && !hasVisualCanvas && (
           <div
             style={{ width: `${Math.round(100 * zoom)}%` }}
-            className="max-w-full bg-cream border border-maroon/15 rounded-xl shadow-card p-5 sm:p-6 space-y-2 origin-top"
+            className="max-w-full bg-cream border border-maroon/15 rounded-xl shadow-card overflow-hidden origin-top"
           >
-            {formattedLines.length > 0 ? (
-              formattedLines.map((row) =>
-                row.parts && row.parts.length >= 2 ? (
-                  <div
-                    key={row.idx}
-                    className="grid grid-cols-12 gap-2 py-1 border-b border-maroon/8 text-xs leading-relaxed"
-                  >
-                    <span className="col-span-5 font-semibold text-maroon-deep">{row.parts[0]}</span>
-                    <span className="col-span-7 text-ink">{row.parts.slice(1).join(" · ")}</span>
-                  </div>
-                ) : (
-                  <p key={row.idx} className="text-xs leading-relaxed text-ink whitespace-pre-wrap">
-                    {row.line}
-                  </p>
-                )
-              )
+            {structuredRows.length > 0 ? (
+              <div className="divide-y divide-maroon/8">
+                {structuredRows.map((row, idx) =>
+                  row.kind === "section" ? (
+                    <div
+                      key={idx}
+                      className="px-4 py-2 bg-parchment/70 text-[11px] font-bold uppercase tracking-[0.12em] text-maroon-deep"
+                    >
+                      {row.text}
+                    </div>
+                  ) : row.kind === "pair" ? (
+                    <div
+                      key={idx}
+                      className="px-4 py-2 grid grid-cols-12 gap-3 text-xs leading-relaxed items-baseline hover:bg-ivory/60 transition-colors"
+                    >
+                      <span className="col-span-5 sm:col-span-4 font-semibold text-maroon-deep">
+                        {row.label}
+                      </span>
+                      <span className="col-span-7 sm:col-span-8 text-ink break-words">{row.value}</span>
+                    </div>
+                  ) : (
+                    <p key={idx} className="px-4 py-2 text-xs leading-relaxed text-ink whitespace-pre-wrap">
+                      {row.text}
+                    </p>
+                  )
+                )}
+              </div>
             ) : (
-              <p className="text-xs text-[#59464B]">
-                Walk-in blank sheet — switch to Text read to paste WhatsApp biodata text, or fill in the form beside this panel.
-              </p>
+              <div className="p-6 text-center space-y-2">
+                <p className="text-xs text-[#59464B]">
+                  Blank Walk-in entry — switch to Text read to paste WhatsApp biodata text, or enter fields on the right.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("text")}
+                  className="px-3 py-1.5 rounded-lg bg-ivory border border-maroon/20 text-xs font-semibold text-maroon-deep hover:bg-parchment"
+                >
+                  Open Text Editor
+                </button>
+              </div>
             )}
           </div>
         )}
       </div>
 
-      {/* Footer note */}
-      <div className="px-3.5 py-2 bg-ivory/60 border-t border-maroon/10 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#59464B]">
+      {/* Compact Footer Status Strip */}
+      <div className="px-3 py-1.5 bg-ivory/75 border-t border-maroon/10 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#59464B] shrink-0">
         <span>
-          Read from {tab.format || "Document"}
+          Source: <strong className="text-maroon-deep">{tab.format || "Manual"}</strong>
           {tab.pageCount > 0 ? ` · ${tab.pageCount} page${tab.pageCount === 1 ? "" : "s"}` : ""}
           {tab.usedOcr ? " · Local OCR" : ""}
         </span>

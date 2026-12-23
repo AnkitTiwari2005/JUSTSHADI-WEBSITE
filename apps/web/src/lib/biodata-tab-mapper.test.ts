@@ -24,6 +24,8 @@ test("mapParsedBiodataToForms marks explicit extracted fields AUTO and inferred/
   assert.equal(mapped.extendedForm.maritalStatus, "divorced");
   assert.ok(mapped.autoFilledKeys.includes("firstName"));
   assert.ok(mapped.autoFilledKeys.includes("dob"));
+  assert.ok(mapped.autoFilledKeys.includes("maritalStatus"));
+  assert.ok(mapped.autoFilledKeys.includes("fatherOccupation"));
   assert.ok(mapped.checkKeys.includes("gender"), "inferred gender should carry CHECK badge");
   assert.ok(mapped.checkKeys.includes("mobile"), "missing mobile should carry CHECK badge");
 });

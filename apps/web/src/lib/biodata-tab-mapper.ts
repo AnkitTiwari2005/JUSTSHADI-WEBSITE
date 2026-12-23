@@ -107,16 +107,32 @@ export function mapParsedBiodataToForms(
 
   if (parsed.ownGotra) autoFilledKeys.push("ownGotra");
   if (parsed.maternalGotra) autoFilledKeys.push("maternalGotra");
+  if (parsed.grandmotherGotra) autoFilledKeys.push("grandmotherGotra");
+  if (parsed.communitySlug) autoFilledKeys.push("communitySlug");
+  if (parsed.subCaste) autoFilledKeys.push("subCaste");
+  if (parsed.religion) autoFilledKeys.push("religion");
+  if (parsed.maritalStatus && parsed.maritalStatus !== "never_married") autoFilledKeys.push("maritalStatus");
   if (parsed.citySlug) autoFilledKeys.push("citySlug");
+  if (parsed.stateSlug) autoFilledKeys.push("stateSlug");
+  if (parsed.nativeCity) autoFilledKeys.push("nativeCity");
   if (parsed.heightCm) autoFilledKeys.push("heightCm");
   if (parsed.weightKg) autoFilledKeys.push("weightKg");
+  if (parsed.complexion) autoFilledKeys.push("complexion");
   if (parsed.education) autoFilledKeys.push("educationDetail");
+  if (parsed.educationTier) autoFilledKeys.push("educationTier");
   if (parsed.occupation) autoFilledKeys.push("occupationTitle");
+  if (parsed.professionSector) autoFilledKeys.push("professionSector");
+  if (parsed.employerName) autoFilledKeys.push("employerName");
   if (parsed.diet) autoFilledKeys.push("diet");
   if (parsed.fatherOccupation) autoFilledKeys.push("fatherOccupation");
   if (parsed.motherOccupation) autoFilledKeys.push("motherOccupation");
+  if (parsed.siblingsSummary) autoFilledKeys.push("siblingsSummary");
   if (parsed.birthTime) autoFilledKeys.push("birthTime");
+  if (parsed.birthPlace) autoFilledKeys.push("birthPlace");
+  if (parsed.manglikStatus && parsed.manglikStatus !== "dont_know") autoFilledKeys.push("manglikStatus");
+  if (parsed.rashi || parsed.nakshatra) autoFilledKeys.push("rashi");
   if (parsed.incomeBracketPersonal) autoFilledKeys.push("incomeBracketPersonal");
+  if (parsed.bioShort) autoFilledKeys.push("bioShort");
 
   const staffNotes = parsed.unmappedLines.length > 0 ? parsed.unmappedLines.slice(0, 6).join("\n") : "";
 
