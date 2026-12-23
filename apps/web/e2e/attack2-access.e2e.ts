@@ -118,6 +118,38 @@ describe("ATK-2 interests state machine & quota", () => {
     const th = await db.select().from(chatThreads).where(eq(chatThreads.userAId, [s.id, r.id].sort()[0]!));
     assert.equal(th.length, 1);
   });
+  it("INT-7: withdrawn and declined requests can be re-sent safely while blocking/accepted/pending guards hold", async () => {
+    const s = await makeMember("groom"); const r = await makeMember("bride");
+    const first = await call("POST", "/api/app/interests", { token: s.token, body: { targetId: r.id, message: "First" } });
+    assert.equal(first.status, 200, first.text);
+    const id = first.json.interest.id as string;
+
+    // Withdraw -> resend -> duplicate resend refused -> decline -> resend -> reverse send -> accept
+    assert.equal((await call("PATCH", "/api/app/interests", { token: s.token, body: { interestId: id, status: "WITHDRAWN" } })).status, 200);
+    const r1 = await call("POST", "/api/app/interests", { token: s.token, body: { targetId: r.id, message: "Second" } });
+    assert.equal(r1.status, 200, r1.text);
+    assert.equal(r1.json.resent, true);
+    assert.equal((await call("POST", "/api/app/interests", { token: s.token, body: { targetId: r.id } })).status, 409);
+
+    assert.equal((await call("PATCH", "/api/app/interests", { token: r.token, body: { interestId: id, status: "DECLINED" } })).status, 200);
+    const r2 = await call("POST", "/api/app/interests", { token: s.token, body: { targetId: r.id, message: "Third" } });
+    assert.equal(r2.status, 200, r2.text);
+    assert.equal(r2.json.resent, true);
+
+    // If r declines and later changes mind, r can initiate back without hitting unique pair conflicts; s can accept.
+    assert.equal((await call("PATCH", "/api/app/interests", { token: r.token, body: { interestId: id, status: "DECLINED" } })).status, 200);
+    const rev = await call("POST", "/api/app/interests", { token: r.token, body: { targetId: s.id, message: "Changed mind" } });
+    assert.equal(rev.status, 200, rev.text);
+    assert.equal((await call("PATCH", "/api/app/interests", { token: s.token, body: { interestId: rev.json.interest.id, status: "ACCEPTED" } })).status, 200);
+    assert.equal((await call("POST", "/api/app/interests", { token: s.token, body: { targetId: r.id } })).status, 409);
+
+    // Block always overrides resend permission.
+    const a = await makeMember("groom"); const b = await makeMember("bride");
+    const ab = await call("POST", "/api/app/interests", { token: a.token, body: { targetId: b.id } });
+    assert.equal((await call("PATCH", "/api/app/interests", { token: b.token, body: { interestId: ab.json.interest.id, status: "DECLINED" } })).status, 200);
+    assert.equal((await call("POST", "/api/app/safety", { token: b.token, body: { action: "block", targetId: a.id } })).status, 200);
+    assert.equal((await call("POST", "/api/app/interests", { token: a.token, body: { targetId: b.id } })).status, 403);
+  });
 });
 
 describe("ATK-2 chat / photo-access / billing IDOR", () => {

@@ -154,18 +154,30 @@ async function handlePOST(req: Request) {
   }
   const created = outcome.row;
 
+  if (outcome.resent && created?.id) {
+    await db
+      .delete(notifications)
+      .where(
+        and(
+          eq(notifications.userId, body.targetId),
+          eq(notifications.kind, "INTEREST_RECEIVED"),
+          eq(notifications.href, `/app/interests?i=${created.id}`)
+        )
+      );
+  }
+
   await db.insert(notifications).values({
     userId: body.targetId,
     actorId: ctx.effectiveUserId,
     kind: "INTEREST_RECEIVED",
-    title: `${ctx.profile?.firstName ?? "A verified member"} sent an interest request`,
+    title: `${ctx.profile?.firstName ?? "A verified member"} ${outcome.resent ? "re-sent an interest request" : "sent an interest request"}`,
     body: body.message?.trim().slice(0, 140) || "Review profile and respond inside Interests Hub.",
     // The interest id in the link lets "undo" remove exactly this notification and nobody else's.
     href: created?.id ? `/app/interests?i=${created.id}` : "/app/interests",
   });
 
-  await writeAuditLog(ctx.user.id, "INTEREST_SENT", "interests", created?.id ?? null);
-  return NextResponse.json({ ok: true, interest: created });
+  await writeAuditLog(ctx.user.id, outcome.resent ? "INTEREST_RESENT" : "INTEREST_SENT", "interests", created?.id ?? null);
+  return NextResponse.json({ ok: true, interest: created, resent: Boolean(outcome.resent) });
 }
 
 async function handlePATCH(req: Request) {

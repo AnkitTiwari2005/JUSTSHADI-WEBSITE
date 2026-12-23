@@ -362,6 +362,13 @@ export function ProfileDetailClient({
                     </p>
                   ) : (
                     <>
+                      {(interestState === "DECLINED" || interestState === "WITHDRAWN") && (
+                        <p className="text-xs font-medium text-ink-muted">
+                          {interestState === "DECLINED"
+                            ? "Your earlier request was declined. You can send an updated note to request again."
+                            : "You withdrew an earlier request. Send again whenever your family is ready."}
+                        </p>
+                      )}
                       <input aria-label="Optional warm 1-line family note"
                         value={note}
                         onChange={(e) => setNote(e.target.value)}
@@ -373,7 +380,10 @@ export function ProfileDetailClient({
                         onClick={sendInterest}
                         className="min-h-[44px] w-full rounded-xl bg-maroon-deep text-ivory font-bold text-xs flex items-center justify-center gap-2"
                       >
-                        <Heart className="w-4 h-4 text-gold-soft" /> Send Interest Request →
+                        <Heart className="w-4 h-4 text-gold-soft" />{" "}
+                        {interestState === "DECLINED" || interestState === "WITHDRAWN"
+                          ? "Resend Interest Request →"
+                          : "Send Interest Request →"}
                       </button>
                     </>
                   )}

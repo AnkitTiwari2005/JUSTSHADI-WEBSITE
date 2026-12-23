@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, X, MessageCircle, Heart, Phone } from "lucide-react";
+import { Check, X, MessageCircle, Heart, Phone, RotateCcw } from "lucide-react";
 import { PortalNav } from "@/components/PortalNav";
 import { useToast } from "@/components/ToastProvider";
 import type { ScoredProfileWithExtras } from "@/lib/profile-service";
@@ -28,6 +28,7 @@ export default function InterestsHubPage() {
   }>({ received: [], sent: [], accepted: [], declined: [], shortlisted: [] });
   const [loading, setLoading] = useState(true);
   const [unauth, setUnauth] = useState(false);
+  const [resendingId, setResendingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -74,6 +75,28 @@ export default function InterestsHubPage() {
       load();
     } catch {
       toast.error("Network error responding to interest.");
+    }
+  }
+
+  async function resendInterest(interestId: string, targetId: string) {
+    setResendingId(interestId);
+    try {
+      const res = await fetch("/api/app/interests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetId }),
+      });
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!res.ok || !j.ok) {
+        toast.error(j.error ?? "Could not resend interest request.");
+        return;
+      }
+      toast.success("Interest request sent again.");
+      load();
+    } catch {
+      toast.error("Network error resending interest.");
+    } finally {
+      setResendingId(null);
     }
   }
 
@@ -153,8 +176,15 @@ export default function InterestsHubPage() {
             {list.map((item) => (
               <div key={item.id} className="bg-cream border border-gold/35 rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
-                  <div className="font-serif text-2xl font-bold text-maroon-deep">
-                    {item.profile?.displayName ?? "Verified Member"}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="font-serif text-2xl font-bold text-maroon-deep">
+                      {item.profile?.displayName ?? "Verified Member"}
+                    </div>
+                    {tab === "declined" && (
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-ivory border border-maroon/15 text-ink-muted">
+                        {item.status === "WITHDRAWN" ? "Withdrawn" : "Declined"} · {item.direction === "SENT" ? "You sent" : "Received"}
+                      </span>
+                    )}
                   </div>
                   <div className="text-xs text-ink-muted">
                     {item.profile ? `${item.profile.age} yrs · ${item.profile.heightLabel} · ${item.profile.cityLabel} · ${item.profile.communityLabel}` : ""}
@@ -192,6 +222,17 @@ export default function InterestsHubPage() {
                     <Link href={`/app/chat?peerId=${item.profile.userId}`} className="min-h-[38px] px-4 py-1.5 rounded-full bg-maroon-deep text-ivory text-xs font-bold inline-flex items-center gap-1.5">
                       <MessageCircle className="w-3.5 h-3.5" /> Open Safe Chat
                     </Link>
+                  )}
+                  {tab === "declined" && item.profile && (
+                    <button
+                      type="button"
+                      disabled={resendingId === item.id}
+                      onClick={() => resendInterest(item.id, item.profile!.userId)}
+                      className="min-h-[38px] px-4 py-1.5 rounded-full bg-maroon-deep text-ivory text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-60"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />{" "}
+                      {resendingId === item.id ? "Sending..." : "Resend Request"}
+                    </button>
                   )}
                 </div>
               </div>
