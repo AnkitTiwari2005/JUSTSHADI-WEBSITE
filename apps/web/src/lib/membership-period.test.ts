@@ -41,4 +41,32 @@ describe("membership period maths", () => {
     const r = run(GOLD, "ANNUAL", [sub("GOLD", "ANNUAL", 900)]);
     assert.ok(days(r) <= 730 + 365 + 1, `got ${days(r)}`);
   });
+
+  // A row as the billing code writes it: what it is worth, and when it started.
+  const paidRow = (planCode: string, billingCycle: string, daysLeft: number, valueInr: number, elapsed = 0): ActivePaidSub => ({
+    ...sub(planCode, billingCycle, daysLeft), valueInr, startsAt: new Date(NOW - elapsed * DAY_MS),
+  });
+
+  it("Silver annual + Silver monthly + Platinum monthly: credit is what was paid (105 days), not re-priced at the monthly rate (135)", () => {
+    const first = run(SILVER, "ANNUAL", []);
+    const annual = paidRow("SILVER", first.billingCycle, days(first), SILVER.annualInr + first.carriedInr);
+    const second = run(SILVER, "MONTHLY", [annual]);
+    assert.equal(days(second), 395);
+    const merged = paidRow("SILVER", second.billingCycle, days(second), SILVER.monthlyInr + second.carriedInr);
+    assert.equal(merged.valueInr, 6699 + 799);
+    assert.equal(days(run(PLAT, "MONTHLY", [merged])), 105);
+  });
+  it("a kept higher plan keeps its own billing cycle and carries both payments", () => {
+    const r = run(SILVER, "MONTHLY", [paidRow("PLATINUM", "ANNUAL", 365, PLAT.annualInr)]);
+    assert.equal(r.billingCycle, "ANNUAL");
+    assert.equal(r.carriedInr, PLAT.annualInr);
+  });
+  it("credit is pro-rated by the time left on the row", () => {
+    const r = run(PLAT, "MONTHLY", [paidRow("SILVER", "ANNUAL", 100, 6000, 200)]);
+    assert.ok(Math.abs(r.carriedInr - 2000) < 0.001, `carried ${r.carriedInr}`);
+  });
+  it("a grant recorded with nothing collected carries no credit; an old row without a value is priced from the plan table", () => {
+    assert.equal(run(PLAT, "MONTHLY", [paidRow("SILVER", "OFFICE_MANUAL", 90, 0)]).bonusDays, 0);
+    assert.ok(run(PLAT, "MONTHLY", [sub("SILVER", "MONTHLY", 90)]).bonusDays > 0);
+  });
 });

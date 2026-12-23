@@ -1,11 +1,22 @@
 import { and, eq, gt, inArray, ne, sql } from "drizzle-orm";
-import { consultationBookings, crmLeads, gstInvoices, invoiceCounters, membershipPlans, notifications, razorpayOrders, subscriptions } from "@justshadi/db";
+import { consultationBookings, crmLeads, gstInvoices, invoiceCounters, membershipPlans, notifications, profiles, razorpayOrders, subscriptions } from "@justshadi/db";
 import type { getDb } from "./db";
 import { computeMembershipPeriod, DAY_MS, type PlanPrice } from "./membership-period";
 import { computeGstBreakdown, formatInvoiceNumber, indianFiscalYear } from "./gst-invoice";
+import { resolvePlaceOfSupply } from "./gst-states";
 
 export type Db = ReturnType<typeof getDb>;
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+async function placeOfSupplyFor(
+  tx: Pick<Db, "select">,
+  order: { userId: string | null; customerGstin: string | null; billingState: string | null }
+): Promise<string | null> {
+  const [member] = order.userId
+    ? await tx.select({ stateSlug: profiles.stateSlug }).from(profiles).where(eq(profiles.userId, order.userId)).limit(1)
+    : [];
+  return resolvePlaceOfSupply({ customerGstin: order.customerGstin, billingState: order.billingState, profileStateSlug: member?.stateSlug });
+}
 
 /**
  * Allocates the next gapless invoice number for the current Indian financial year.
@@ -83,16 +94,16 @@ export async function fulfillMembershipOrder(
     const planMap = new Map<string, PlanPrice>(planRows.map((p) => [p.code, p]));
     const activePaid = (
       await tx
-        .select({ planCode: subscriptions.planCode, billingCycle: subscriptions.billingCycle, endsAt: subscriptions.endsAt })
+        .select({ planCode: subscriptions.planCode, billingCycle: subscriptions.billingCycle, startsAt: subscriptions.startsAt, endsAt: subscriptions.endsAt, valueInr: subscriptions.valueInr })
         .from(subscriptions)
         .where(and(eq(subscriptions.userId, order.userId), eq(subscriptions.status, "ACTIVE"), ne(subscriptions.planCode, "FREE"), gt(subscriptions.endsAt, new Date(nowMs))))
-    ).map((r) => ({ planCode: r.planCode, billingCycle: r.billingCycle, endsAt: r.endsAt }));
+    );
     const orderedPlan = planMap.get(order.planCode);
     // Same-plan renewals stack, upgrades convert unused value into bonus days, a lower plan never replaces a higher one
     // (see lib/membership-period.ts). An unknown plan cannot happen (foreign key), but fall back to "starts now".
     const period = orderedPlan
       ? computeMembershipPeriod({ nowMs, ordered: orderedPlan, orderedCycle: order.billingCycle, durationDays, plans: planMap, active: activePaid })
-      : { planCode: order.planCode, endsAt: new Date(nowMs + durationDays * DAY_MS), mode: "new" as const, bonusDays: 0 };
+      : { planCode: order.planCode, endsAt: new Date(nowMs + durationDays * DAY_MS), mode: "new" as const, bonusDays: 0, billingCycle: order.billingCycle, carriedInr: 0 };
     const endsAt = period.endsAt;
 
     await tx.update(subscriptions).set({ status: "EXPIRED" }).where(and(eq(subscriptions.userId, order.userId), eq(subscriptions.status, "ACTIVE")));
@@ -101,7 +112,8 @@ export async function fulfillMembershipOrder(
       .values({
         userId: order.userId,
         planCode: period.planCode,
-        billingCycle: order.billingCycle,
+        billingCycle: period.billingCycle,
+        valueInr: Math.round(order.amountPaise / 100 + period.carriedInr),
         status: "ACTIVE",
         paymentReference: order.razorpayPaymentId ?? args.paymentId,
         endsAt,
@@ -120,6 +132,7 @@ export async function fulfillMembershipOrder(
         gstAmountInr: gst.gstAmountInr,
         totalInr: gst.totalInr,
         customerGstin: order.customerGstin,
+        placeOfSupply: await placeOfSupplyFor(tx, order),
       })
       .returning();
 
@@ -147,8 +160,8 @@ export async function fulfillMembershipOrder(
 }
 
 /**
- * Settles a verified Pandit-Ji priority-token payment. This deliberately does NOT touch subscriptions or GST invoices:
- * routing these orders through the membership logic used to expire a paying member's plan (see audit finding C-5).
+ * Settles a verified Pandit-Ji priority-token payment. It issues its own invoice and deliberately does NOT touch
+ * subscriptions: routing these orders through the membership logic used to expire a paying member's plan.
  */
 export async function settleConsultationToken(
   db: Db,
@@ -171,6 +184,19 @@ export async function settleConsultationToken(
         .update(razorpayOrders)
         .set({ status: "PAID", razorpayPaymentId: order.razorpayPaymentId ?? args.paymentId })
         .where(eq(razorpayOrders.id, order.id));
+
+      // Money received means an invoice (or, without a GSTIN, a receipt), in the same transaction as the settlement.
+      const gst = computeGstBreakdown(Math.round(order.amountPaise / 100));
+      await tx.insert(gstInvoices).values({
+        invoiceNumber: await nextInvoiceNumber(tx),
+        userId: order.userId,
+        bookingRef: order.bookingRef,
+        subtotalInr: gst.subtotalInr,
+        gstAmountInr: gst.gstAmountInr,
+        totalInr: gst.totalInr,
+        customerGstin: order.customerGstin,
+        placeOfSupply: await placeOfSupplyFor(tx, order),
+      });
     }
     const [booking] = await tx
       .update(consultationBookings)

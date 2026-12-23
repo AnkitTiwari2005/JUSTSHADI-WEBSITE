@@ -287,7 +287,7 @@ export function FamilyMatchCompareModal({
               <label className="block text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-1">
                 {hi ? "आपका स्वयं गोत्र (जाँच हेतु)" : "Your Own Gotra (Check)"}
               </label>
-              <input
+              <input aria-label={hi ? "आपका स्वयं गोत्र (जाँच हेतु)" : "Your Own Gotra (Check)"}
                 type="text"
                 value={seekerOwnGotra}
                 onChange={(e) => setSeekerOwnGotra(e.target.value)}
@@ -299,7 +299,7 @@ export function FamilyMatchCompareModal({
               <label className="block text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-1">
                 {hi ? "मामा गोत्र (जाँच हेतु)" : "Maternal Gotra (Check)"}
               </label>
-              <input
+              <input aria-label={hi ? "मामा गोत्र (जाँच हेतु)" : "Maternal Gotra (Check)"}
                 type="text"
                 value={seekerMamaGotra}
                 onChange={(e) => setSeekerMamaGotra(e.target.value)}
@@ -311,7 +311,7 @@ export function FamilyMatchCompareModal({
               <label className="block text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-1">
                 {hi ? "वर/वधू राशि (गुण मिलान हेतु)" : "Your Moon Rashi (Ashtakoot)"}
               </label>
-              <select
+              <select aria-label={hi ? "वर/वधू राशि (गुण मिलान हेतु)" : "Your Moon Rashi (Ashtakoot)"}
                 value={seekerRashiIdx}
                 onChange={(e) => setSeekerRashiIdx(e.target.value)}
                 className="w-full min-h-[36px] rounded-xl border border-maroon/20 bg-white px-2.5 text-xs"
@@ -328,7 +328,7 @@ export function FamilyMatchCompareModal({
               <label className="block text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-1">
                 {hi ? "जन्म नक्षत्र" : "Your Birth Nakshatra"}
               </label>
-              <select
+              <select aria-label={hi ? "जन्म नक्षत्र" : "Your Birth Nakshatra"}
                 value={seekerNakIdx}
                 onChange={(e) => setSeekerNakIdx(e.target.value)}
                 className="w-full min-h-[36px] rounded-xl border border-maroon/20 bg-white px-2.5 text-xs"

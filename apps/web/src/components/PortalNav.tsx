@@ -95,7 +95,8 @@ export function PortalNav({
 
       {/* One swipeable row on phones (it used to wrap into six rows and push the swipe card below the fold); wraps on tablets and up. */}
       <nav aria-label="Member portal sections" className="flex items-center gap-2 md:flex-wrap md:justify-between bg-cream border border-gold/35 rounded-2xl p-2 shadow-sm">
-        <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto md:flex-wrap md:overflow-visible [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {/* The fade on the right edge shows phone users that the row scrolls; the right padding keeps the last tab clear of it. */}
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto max-md:pr-8 max-md:[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] md:flex-wrap md:overflow-visible [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {TABS.map(({ href, label, icon: Icon }) => {
             const active = pathname === href;
             return (

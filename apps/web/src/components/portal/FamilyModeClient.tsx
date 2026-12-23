@@ -163,11 +163,11 @@ export default function FamilyModePage() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold mb-1">Parent Mobile (+91) *</label>
-                <input required value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="10-digit number" className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
+                <input aria-label="Parent Mobile (+91)" required value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="10-digit number" className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
               </div>
               <div>
                 <label className="block text-xs font-semibold mb-1">Relationship</label>
-                <select value={rel} onChange={(e) => setRel(e.target.value)} className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white">
+                <select aria-label="Relationship" value={rel} onChange={(e) => setRel(e.target.value)} className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white">
                   <option>Father</option>
                   <option>Mother</option>
                   <option>Brother / Sister</option>

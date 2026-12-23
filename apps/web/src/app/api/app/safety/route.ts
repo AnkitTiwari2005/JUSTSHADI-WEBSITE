@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
-import { safetyReports, userBlocks, users } from "@justshadi/db";
+import { and, eq, or } from "drizzle-orm";
+import { notifications, safetyReports, userBlocks, users } from "@justshadi/db";
 import { checkRateLimit, getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { forbidDelegate, forbidStaff } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
@@ -47,6 +47,15 @@ async function handlePOST(req: Request) {
       .insert(userBlocks)
       .values({ blockerId: ctx.effectiveUserId, blockedId: body.targetId })
       .onConflictDoNothing();
+    // Neither side should keep seeing the other's name or message text in their notification inbox.
+    await db
+      .delete(notifications)
+      .where(
+        or(
+          and(eq(notifications.userId, ctx.effectiveUserId), eq(notifications.actorId, body.targetId)),
+          and(eq(notifications.userId, body.targetId), eq(notifications.actorId, ctx.effectiveUserId))
+        )
+      );
   }
 
   if (mode === "report" || mode === "block_and_report") {

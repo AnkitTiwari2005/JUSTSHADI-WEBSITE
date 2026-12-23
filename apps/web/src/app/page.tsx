@@ -4,7 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { Smartphone } from "lucide-react";
 import { CONCIERGE_SERVICES, MEMBERSHIP_PLANS, BRAND_INFO } from "@justshadi/shared";
-import { getDirectoryProfiles, getSiteRuntimeData, compactHomeProfile } from "@/lib/profile-service";
+import { getDirectoryProfiles, getSiteRuntimeData } from "@/lib/profile-service";
+import { toGuestCard } from "@/lib/profile-cards";
 import { SwipeDeck } from "@/components/SwipeDeck";
 import { JsonLd } from "@/components/JsonLd";
 import { HeroArchShowcase } from "@/components/HeroArchShowcase";
@@ -99,7 +100,7 @@ export default async function HomePage() {
     getDirectoryProfiles({ viewerUserId: null }),
   ]);
   const signedIn = false;
-  const compactAll = scoredProfiles.map(compactHomeProfile);
+  const compactAll = scoredProfiles.map(toGuestCard);
   const compactBrides = compactAll.filter((p) => p.gender === "bride").slice(0, 6);
   const compactGrooms = compactAll.filter((p) => p.gender === "groom").slice(0, 6);
   // Interleave 6 showcase brides + 6 showcase grooms so HomePage stays lightweight & sub-1s

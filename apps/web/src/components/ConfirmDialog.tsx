@@ -90,7 +90,7 @@ export function ConfirmDialog({
           <label className="block text-xs font-semibold text-maroon-deep mb-1.5">
             Type <span className="font-mono font-bold text-red-700">{requireConfirmText}</span> to continue:
           </label>
-          <input
+          <input aria-label={`Type ${requireConfirmText} to continue`}
             type="text"
             value={typed}
             onChange={(e) => setTyped(e.target.value)}

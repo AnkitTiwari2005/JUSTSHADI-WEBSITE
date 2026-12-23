@@ -544,6 +544,8 @@ export const subscriptions = pgTable(
     paymentReference: varchar("payment_reference", { length: 120 }),
     startsAt: timestamp("starts_at", { withTimezone: true }).defaultNow().notNull(),
     endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    // Rupees this period stands for (paid + credit carried in), used for upgrade credit. Null on free and pre-0006 rows.
+    valueInr: integer("value_inr"),
   },
   (t) => [index("idx_sub_user_status").on(t.userId, t.status)]
 );
@@ -559,6 +561,8 @@ export const razorpayOrders = pgTable("razorpay_orders",
   bookingRef: varchar("booking_ref", { length: 24 }),
   /** Buyer GSTIN captured at checkout so webhook-fulfilled invoices carry it too. */
   customerGstin: varchar("customer_gstin", { length: 24 }),
+  /** Two-digit GST state code the buyer gave at checkout. */
+  billingState: varchar("billing_state", { length: 2 }),
   razorpayOrderId: varchar("razorpay_order_id", { length: 80 }).notNull().unique(),
   razorpayPaymentId: varchar("razorpay_payment_id", { length: 80 }).unique(),
   amountPaise: integer("amount_paise").notNull(),
@@ -578,6 +582,10 @@ export const gstInvoices = pgTable("gst_invoices",
   gstAmountInr: integer("gst_amount_inr").notNull(),
   totalInr: integer("total_inr").notNull(),
   customerGstin: varchar("customer_gstin", { length: 24 }),
+  /** Two-digit GST state code that decides CGST+SGST versus IGST. */
+  placeOfSupply: varchar("place_of_supply", { length: 2 }),
+  /** Set on consultation-token invoices, which have no subscription. */
+  bookingRef: varchar("booking_ref", { length: 24 }),
   storageKeyPdf: text("storage_key_pdf"),
   issuedAt: timestamp("issued_at", { withTimezone: true }).defaultNow().notNull(),
 },
@@ -752,10 +760,12 @@ export const notifications = pgTable(
     title: varchar("title", { length: 160 }).notNull(),
     body: text("body").notNull(),
     href: varchar("href", { length: 200 }).default("/app").notNull(),
+    /** The member whose action produced this notification (null for system and staff notices). */
+    actorId: uuid("actor_id").references(() => users.id, { onDelete: "cascade" }),
     readAt: timestamp("read_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [index("idx_notif_user_time").on(t.userId, t.createdAt)]
+  (t) => [index("idx_notif_user_time").on(t.userId, t.createdAt), index("idx_notif_actor").on(t.actorId)]
 );
 
 /** Razorpay delivers webhooks at-least-once; this table makes processing idempotent by event id. */

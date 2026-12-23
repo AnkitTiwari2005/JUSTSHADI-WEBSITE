@@ -1,5 +1,6 @@
 "use client";
 
+import { GST_STATES } from "@/lib/gst-states";
 import React, { useEffect, useId, useState } from "react";
 import { motion } from "motion/react";
 import {
@@ -87,6 +88,7 @@ export function PanditSlotBooking({
   );
   const [attachReport, setAttachReport] = useState(true);
   const [wantsPriorityToken, setWantsPriorityToken] = useState(false);
+  const [billingState, setBillingState] = useState("");
 
   const [name, setName] = useState("");
   const [mobile, setMobile] = useState("");
@@ -188,6 +190,7 @@ export function PanditSlotBooking({
           notes: notes || undefined,
           consent,
           wantsPriorityToken,
+          billingState: wantsPriorityToken && billingState ? billingState : undefined,
           source,
         }),
       });
@@ -752,6 +755,24 @@ export function PanditSlotBooking({
             </p>
           </div>
         </label>
+
+        {wantsPriorityToken && (
+          <label className="block text-xs">
+            <span className="block font-semibold text-maroon-deep mb-1">
+              {lang === "hi" ? "बिलिंग राज्य (रसीद के लिए)" : "Billing state (for your receipt)"}
+            </span>
+            <select
+              value={billingState}
+              onChange={(e) => setBillingState(e.target.value)}
+              className="w-full min-h-[42px] px-3.5 rounded-xl border border-maroon/20 bg-white text-base sm:text-xs"
+            >
+              <option value="">{lang === "hi" ? "राज्य चुनें" : "Select state"}</option>
+              {GST_STATES.map((st) => (
+                <option key={st.code} value={st.code}>{st.name}</option>
+              ))}
+            </select>
+          </label>
+        )}
 
         <label className="flex items-start gap-3 text-xs text-ink-muted cursor-pointer">
           <input

@@ -143,7 +143,8 @@ export function StudioModerationSafetyTab({
   if (loading && !modData) return <StudioTableSkeleton rows={6} />;
 
   const visibleMedia = (modData?.mediaQueue ?? []).filter((m) => canVerifyIdentity || m.mediaType !== "GOVT_ID");
-  const pendingMediaCount = visibleMedia.filter((m) => m.approvalStatus === "PENDING").length;
+  // The whole queue, not just the first page of it that is listed below.
+  const pendingMediaCount = modData?.counts?.PENDING ?? visibleMedia.filter((m) => m.approvalStatus === "PENDING").length;
   const openReportCount = (safetyData?.reports ?? []).filter((r) => r.status === "OPEN").length;
 
   return (
@@ -181,17 +182,27 @@ export function StudioModerationSafetyTab({
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {visibleMedia.map((m) => (
               <div key={m.id} className="bg-cream border border-maroon/15 rounded-2xl overflow-hidden flex flex-col">
-                <button
-                  type="button"
-                  onClick={() => setLightboxUrl(m.previewUrl)}
-                  className="aspect-[4/3] bg-parchment overflow-hidden block w-full"
-                >
-                  <img
+                {m.mediaType === "VIDEO_60S" ? (
+                  <video
                     src={m.previewUrl}
-                    alt={`${m.firstName} ${m.mediaType}`}
-                    className="w-full h-full object-cover object-top"
+                    controls
+                    preload="metadata"
+                    aria-label={`Video introduction from ${m.firstName}`}
+                    className="aspect-[4/3] bg-black w-full object-contain"
                   />
-                </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setLightboxUrl(m.previewUrl)}
+                    className="aspect-[4/3] bg-parchment overflow-hidden block w-full"
+                  >
+                    <img
+                      src={m.previewUrl}
+                      alt={`${m.firstName} ${m.mediaType}`}
+                      className="w-full h-full object-cover object-top"
+                    />
+                  </button>
+                )}
                 <div className="p-4 space-y-2.5 text-xs flex-1 flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between gap-2">
@@ -237,6 +248,11 @@ export function StudioModerationSafetyTab({
                 </div>
               </div>
             ))}
+            {pendingMediaCount > visibleMedia.filter((m) => m.approvalStatus === "PENDING").length && (
+              <p className="sm:col-span-2 lg:col-span-3 text-xs text-[#5A444B]">
+                Showing the oldest uploads first. Newer ones appear as you review these.
+              </p>
+            )}
             {visibleMedia.length === 0 && (
               <div className="sm:col-span-2 lg:col-span-3 bg-cream border border-maroon/12 rounded-2xl p-8 text-center text-xs text-[#5A444B]">
                 Moderation media queue is currently clear.

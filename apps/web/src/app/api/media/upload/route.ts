@@ -109,8 +109,8 @@ async function handlePOST(req: Request) {
         mediaType === "GOVT_ID"
           ? "Government ID stored encrypted and queued for Blue-Shield verification."
           : mediaType === "PHOTO"
-            ? "Portrait uploaded cleanly: EXIF GPS metadata removed & JustShadi watermark applied."
-            : "60-second intro video uploaded cleanly under private gating.",
+            ? "Photo uploaded (location data removed, watermark applied). Other members will see it once our team has reviewed it."
+            : "Video uploaded. Other members will see it once our team has reviewed it.",
     });
   } catch (err) {
     console.error("[media/upload] failed:", err);

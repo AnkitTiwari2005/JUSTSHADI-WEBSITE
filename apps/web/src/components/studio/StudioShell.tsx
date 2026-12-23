@@ -247,7 +247,7 @@ export function StudioShell({
       >
         <div className="p-4 border-b border-maroon/10 flex items-center gap-2">
           <Search className="w-4 h-4 text-maroon-deep shrink-0" />
-          <input
+          <input aria-label="Jump to workspace or search a member by code / mobile / name"
             type="search"
             value={cmdQuery}
             onChange={(e) => setCmdQuery(e.target.value)}

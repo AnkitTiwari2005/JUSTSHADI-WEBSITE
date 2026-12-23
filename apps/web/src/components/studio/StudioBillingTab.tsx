@@ -1,5 +1,6 @@
 "use client";
 
+import { GST_STATES } from "@/lib/gst-states";
 import React, { useCallback, useEffect, useState } from "react";
 import { Download, Search, ShieldCheck, ToggleLeft, ToggleRight } from "lucide-react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -48,6 +49,7 @@ export function StudioBillingTab({
     amountInr: "3500",
     paymentReference: "ROHINI-DESK-UPI",
     customerGstin: "",
+    billingState: "",
   });
 
   const [confirmMode, setConfirmMode] = useState<"FREE_PROMO" | "PAID_ACTIVE" | null>(null);
@@ -178,6 +180,7 @@ export function StudioBillingTab({
         amountInr: Number(activateForm.amountInr),
         paymentReference: activateForm.paymentReference,
         customerGstin: activateForm.customerGstin || undefined,
+        billingState: activateForm.billingState || undefined,
       }),
     });
     const j = (await res.json().catch(() => ({}))) as { invoiceNumber?: string; error?: string };
@@ -214,7 +217,7 @@ export function StudioBillingTab({
               <ToggleLeft className="w-8 h-8 text-emerald-700 shrink-0" />
             )}
           </div>
-          <input
+          <input aria-label="Announcement bar banner text"
             disabled={!isSuperAdmin}
             value={announcementDraft}
             onChange={(e) => setAnnouncementDraft(e.target.value)}
@@ -319,7 +322,7 @@ export function StudioBillingTab({
                   <tr key={p.code}>
                     <td className="py-2.5 px-3 font-bold text-maroon-deep">{p.code}</td>
                     <td className="py-2 px-3">
-                      <input
+                      <input aria-label="Monthly price in rupees"
                         disabled={!isSuperAdmin}
                         type="number"
                         value={d.monthlyInr}
@@ -328,7 +331,7 @@ export function StudioBillingTab({
                       />
                     </td>
                     <td className="py-2 px-3">
-                      <input
+                      <input aria-label="Annual price in rupees"
                         disabled={!isSuperAdmin}
                         type="number"
                         value={d.annualInr}
@@ -337,7 +340,7 @@ export function StudioBillingTab({
                       />
                     </td>
                     <td className="py-2 px-3">
-                      <input
+                      <input aria-label="Daily profile view limit"
                         disabled={!isSuperAdmin}
                         type="number"
                         placeholder="Unlimited"
@@ -347,7 +350,7 @@ export function StudioBillingTab({
                       />
                     </td>
                     <td className="py-2 px-3">
-                      <input
+                      <input aria-label="Monthly interest limit"
                         disabled={!isSuperAdmin}
                         type="number"
                         placeholder="Unlimited"
@@ -359,7 +362,7 @@ export function StudioBillingTab({
                       />
                     </td>
                     <td className="py-2 px-3">
-                      <input
+                      <input aria-label="Monthly boosts"
                         disabled={!isSuperAdmin}
                         type="number"
                         value={d.monthlyBoosts}
@@ -403,7 +406,7 @@ export function StudioBillingTab({
 
         <div className="relative">
           <Search className="w-3.5 h-3.5 text-[#5A444B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
+          <input aria-label="Search member by name / code / mobile to auto-fill"
             type="search"
             value={memberSearch}
             onChange={(e) => setMemberSearch(e.target.value)}
@@ -502,6 +505,19 @@ export function StudioBillingTab({
               className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-ivory text-base sm:text-xs font-mono"
             />
           </label>
+          <label className="space-y-1">
+            <span className="font-semibold text-maroon-deep">Billing State (for GST)</span>
+            <select
+              value={activateForm.billingState}
+              onChange={(e) => setActivateForm({ ...activateForm, billingState: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-ivory text-base sm:text-xs"
+            >
+              <option value="">From the member's profile</option>
+              {GST_STATES.map((s) => (
+                <option key={s.code} value={s.code}>{s.name}</option>
+              ))}
+            </select>
+          </label>
         </div>
 
         <button type="submit" className="min-h-[42px] px-6 rounded-full bg-maroon-deep text-ivory font-semibold">
@@ -557,7 +573,9 @@ export function StudioBillingTab({
                   <tr key={inv.id} className="hover:bg-ivory">
                     <td className="py-2.5 px-4 font-mono font-bold text-maroon-deep">{inv.invoiceNumber}</td>
                     <td className="py-2.5 px-3">
-                      {inv.firstName ?? "Member"} {inv.lastName ?? ""} ({inv.memberCode ?? "—"})
+                      {inv.bookingRef
+                        ? `Consultation ${inv.bookingRef}`
+                        : `${inv.firstName ?? "Member"} ${inv.lastName ?? ""} (${inv.memberCode ?? "—"})`}
                     </td>
                     <td className="py-2.5 px-3">{formatInr(inv.subtotalInr)}</td>
                     <td className="py-2.5 px-3">{formatInr(inv.gstAmountInr)}</td>

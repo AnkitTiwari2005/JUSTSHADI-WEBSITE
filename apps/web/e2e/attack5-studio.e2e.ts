@@ -248,11 +248,24 @@ describe("ATK-5 moderation & safety", () => {
     for (let i = 0; i < 3; i++) await addMedia(m.id, { type: "PHOTO", approval: "APPROVED" });
     const gov = await addMedia(m.id, { type: "GOVT_ID", approval: "PENDING" });
     const ids = (r: any) => r.json.mediaQueue.map((x: any) => x.id);
+    // The queue is first in, first reviewed: an old upload is on page one, and every newer one is reachable on a later page.
+    const everything = async (token: string) => {
+      const out: string[] = [];
+      for (let page = 1; page <= 30; page++) {
+        const r = await call("GET", `/api/studio/moderation?status=PENDING&page=${page}&pageSize=100`, { token }); ok(r);
+        out.push(...ids(r));
+        if (r.json.mediaQueue.length < 100) break;
+      }
+      return out;
+    };
     const rmRes = await call("GET", "/api/studio/moderation", { token: rm.token }); ok(rmRes);
-    assert.ok(ids(rmRes).includes(old.id) && ids(rmRes).includes(gov.id), "RM sees old pending + ID");
+    assert.ok(ids(rmRes).includes(old.id), "an old pending upload is on the first page");
     assert.equal(rmRes.json.mediaQueue[0].approvalStatus, "PENDING", "pending first");
-    const modRes = await call("GET", "/api/studio/moderation", { token: mod.token }); ok(modRes);
-    assert.ok(ids(modRes).includes(old.id) && !ids(modRes).includes(gov.id), "moderator must not see GOVT_ID");
+    const waiting = rmRes.json.mediaQueue.filter((x: any) => x.approvalStatus === "PENDING").map((x: any) => Date.parse(x.createdAt));
+    assert.deepEqual(waiting, [...waiting].sort((a, b) => a - b), "oldest pending first");
+    assert.ok((await everything(rm.token)).includes(gov.id), "RM can reach the ID document");
+    const modIds = await everything(mod.token);
+    assert.ok(modIds.includes(old.id) && !modIds.includes(gov.id), "moderator must not see GOVT_ID");
     assert.ok(ids(await call("GET", "/api/studio/moderation?status=PENDING&type=PHOTO", { token: rm.token })).includes(old.id));
     is(await call("POST", "/api/studio/moderation", { token: mod.token, body: { action: "reject_media", mediaId: gov.id } }), 403, "moderator on GOVT_ID");
     ok(await call("POST", "/api/studio/moderation", { token: mod.token, body: { action: "reject_media", mediaId: old.id, reason: "Face not clear" } }), "reject");

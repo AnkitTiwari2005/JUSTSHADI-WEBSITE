@@ -4,7 +4,8 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Check, Copy, Heart, Lock, Scale, Share2, Trash2, X } from "lucide-react";
-import { getDisplayMatchScore, type PublicProfileCardDTO } from "@/lib/demo-profiles";
+import { getDisplayMatchScore } from "@/lib/demo-profiles";
+import type { ProfileCardData } from "@/lib/profile-cards";
 import { useToast } from "@/components/ToastProvider";
 import { BlueShieldHeritageBadge } from "@/components/BespokeSvgElements";
 import { FamilyMatchCompareModal } from "@/components/FamilyMatchCompareModal";
@@ -35,8 +36,8 @@ interface ShortlistContextValue {
   signedIn: boolean;
   isStaff: boolean;
   isSaved: (userId: string) => boolean;
-  toggleProfile: (profile: PublicProfileCardDTO) => void;
-  addProfile: (profile: PublicProfileCardDTO, silent?: boolean) => void;
+  toggleProfile: (profile: ProfileCardData) => void;
+  addProfile: (profile: ProfileCardData, silent?: boolean) => void;
   removeProfile: (userId: string) => void;
   clearAll: () => void;
   openDrawer: () => void;
@@ -49,7 +50,7 @@ const STORAGE_KEY_LEGACY = "js_shortlist";
 const MAX_SHORTLIST = 30;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function toSnap(p: PublicProfileCardDTO, signedIn: boolean): ShortlistedProfileSnap {
+function toSnap(p: ProfileCardData, signedIn: boolean): ShortlistedProfileSnap {
   return {
     userId: p.userId,
     displayName: p.displayName,
@@ -64,7 +65,7 @@ function toSnap(p: PublicProfileCardDTO, signedIn: boolean): ShortlistedProfileS
     dietLabel: p.dietLabel,
     manglikLabel: p.manglikLabel,
     familyLabel: p.familyLabel,
-    gunaScoreOutOf36: p.raw?.gunaScoreOutOf36 ?? null,
+    gunaScoreOutOf36: p.gunaScoreOutOf36 ?? null,
     photoUrl: p.photoUrl,
     photoAccessGranted: p.photoAccessGranted !== false,
     matchScore: getDisplayMatchScore(p, signedIn),
@@ -171,7 +172,7 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
   );
 
   const toggleProfile = useCallback(
-    (profile: PublicProfileCardDTO) => {
+    (profile: ProfileCardData) => {
       const alreadySaved = items.some((i) => i.userId === profile.userId);
       if (!alreadySaved && items.length >= MAX_SHORTLIST) {
         toast.error(`Guest shortlist supports up to ${MAX_SHORTLIST} profiles. Clear or sign in to save more.`);
@@ -210,7 +211,7 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
   );
 
   const addProfile = useCallback(
-    (profile: PublicProfileCardDTO, silent = false) => {
+    (profile: ProfileCardData, silent = false) => {
       if (items.some((i) => i.userId === profile.userId)) return;
       if (items.length >= MAX_SHORTLIST) {
         if (!silent) toast.error(`Shortlist supports up to ${MAX_SHORTLIST} profiles. Clear older picks first.`);

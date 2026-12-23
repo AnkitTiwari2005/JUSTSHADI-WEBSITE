@@ -266,7 +266,7 @@ export default function PrivacySettingsPage() {
             </h2>
             <div className="space-y-2 text-xs">
               <label className="block font-bold">Who can view your clear profile photos?</label>
-              <select
+              <select aria-label="Who can view your clear profile photos?"
                 value={photoVis}
                 onChange={(e) => setPhotoVis(e.target.value as typeof photoVis)}
                 className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white"
@@ -345,7 +345,10 @@ export default function PrivacySettingsPage() {
                           />
                         )}
                         <div className="min-w-0">
-                          <div className="font-bold text-maroon-deep">{m.mediaType} · {m.approvalStatus}</div>
+                          <div className="font-bold text-maroon-deep">
+                            {m.mediaType} ·{" "}
+                            {m.approvalStatus === "APPROVED" ? "Approved" : m.approvalStatus === "REJECTED" ? "Not approved" : "Under review"}
+                          </div>
                           {m.mediaType === "PHOTO" && (
                             <div className="text-[11px] text-ink-muted">EXIF scrubbed · Watermark active</div>
                           )}
@@ -413,7 +416,7 @@ export default function PrivacySettingsPage() {
             </p>
           </div>
           <div className="flex gap-2 shrink-0">
-            <input value={deleteText} onChange={(e) => setDeleteText(e.target.value)} placeholder="Type DELETE" className="w-28 min-h-[40px] px-3 rounded-xl border border-rose-300 bg-white" />
+            <input aria-label="Type DELETE" value={deleteText} onChange={(e) => setDeleteText(e.target.value)} placeholder="Type DELETE" className="w-28 min-h-[40px] px-3 rounded-xl border border-rose-300 bg-white" />
             <button
               type="button"
               disabled={deleteText !== "DELETE"}

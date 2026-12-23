@@ -64,13 +64,13 @@ export function PlanetaryTable({
               {lang === "hi" ? lagnaSignHi : lagnaSignEn}
             </td>
             <td className="px-3 py-2.5 font-mono tabular-nums text-maroon/80 border-b border-gold/10">{lagnaDms}</td>
-            <td className="px-3 py-2.5 text-maroon/65 border-b border-gold/10">—</td>
+            <td className="px-3 py-2.5 text-maroon/70 border-b border-gold/10">—</td>
             <td className="px-3 py-2.5 font-bold tabular-nums text-maroon border-b border-gold/10">1</td>
-            <td className="px-3 py-2.5 tabular-nums text-maroon/65 border-b border-gold/10">1</td>
-            <td className="px-3 py-2.5 text-maroon/65 border-b border-gold/10">
+            <td className="px-3 py-2.5 tabular-nums text-maroon/70 border-b border-gold/10">1</td>
+            <td className="px-3 py-2.5 text-maroon/70 border-b border-gold/10">
               {lang === "hi" ? "जन्म लग्न" : "Ascendant"}
             </td>
-            <td className="px-3 py-2.5 text-maroon/55 border-b border-gold/10">—</td>
+            <td className="px-3 py-2.5 text-maroon/70 border-b border-gold/10">—</td>
           </tr>
 
           {planets.map((p) => {
@@ -123,7 +123,7 @@ export function PlanetaryTable({
                     {lang === "hi" ? p.dignityHi : p.dignityEn}
                   </span>
                 </td>
-                <td className="px-3 py-2.5 font-mono text-[11px] tabular-nums text-maroon/65 border-b border-gold/10">
+                <td className="px-3 py-2.5 font-mono text-[11px] tabular-nums text-maroon/70 border-b border-gold/10">
                   {p.tropicalSignEn.split(" ")[0]} {p.tropicalDms}
                 </td>
               </tr>

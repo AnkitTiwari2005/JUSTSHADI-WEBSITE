@@ -23,7 +23,7 @@ export default function TermsPage() {
     <div className="mx-auto max-w-[920px] px-4 sm:px-6 lg:px-8 py-12">
       <JsonLd data={jsonLd} />
       <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-maroon">
-        Service Agreement · Last Updated: 10 December 2026
+        Service Agreement · Last Updated: 23 December 2026
       </p>
       <h1 className="font-display text-3xl sm:text-4xl font-semibold text-maroon-deep mt-2">
         Terms of Use &amp; Member Conduct
@@ -59,7 +59,7 @@ export default function TermsPage() {
           <p className="mt-1.5">
             JustShadi supports a platform Pricing Mode configured by management. Whenever an introductory Free mode is
             active, core connections may be unlocked at zero charge; paid Silver, Gold, Platinum, and Concierge plans apply
-            clear upfront fees (plus 18% GST) as published on{" "}
+            clear upfront fees (inclusive of 18% GST) as published on{" "}
             <Link href="/membership" className="text-maroon underline">
               /membership
             </Link>{" "}

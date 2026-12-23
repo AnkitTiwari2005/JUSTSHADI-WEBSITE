@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import {
   getDummyPasswordHash,
   hashPasswordAsync,
@@ -22,9 +22,8 @@ import {
   writeAuditLog,
 } from "@/lib/auth";
 import { safeRoute } from "@/lib/api-safe";
+import { clearLoginAttempts, reserveLoginAttempt } from "@/lib/login-attempts";
 
-const MAX_FAILED_ATTEMPTS = 8;
-const LOCK_MINUTES = 15;
 /** Member codes look like JS-XXXXXXXX. Real emails/phones never match this shape. */
 const MEMBER_CODE_RE = /^js[-_][a-z0-9]{6,}$/i;
 
@@ -67,7 +66,7 @@ async function handlePOST(req: Request) {
       .limit(1);
 
     // Per-account lockout that holds across instances. OTP login stays available, so the owner is never locked out entirely.
-    if (u?.lockedUntil && u.lockedUntil.getTime() > Date.now()) {
+    if (u && !(await reserveLoginAttempt(db, u.id))) {
       return NextResponse.json(
         { ok: false, error: "Too many failed attempts. Try again in a few minutes or sign in with a Mobile OTP." },
         { status: 429 }
@@ -77,15 +76,7 @@ async function handlePOST(req: Request) {
     // Always burn one scrypt computation so response time does not reveal whether the account exists.
     const passwordOk = await verifyPasswordAsync(password, u?.passwordHash ?? (await getDummyPasswordHash()));
     if (!u || !u.passwordHash || !passwordOk) {
-      if (u) {
-        await db
-          .update(users)
-          .set({
-            failedLoginAttempts: sql`CASE WHEN ${users.failedLoginAttempts} + 1 >= ${MAX_FAILED_ATTEMPTS} THEN 0 ELSE ${users.failedLoginAttempts} + 1 END`,
-            lockedUntil: sql`CASE WHEN ${users.failedLoginAttempts} + 1 >= ${MAX_FAILED_ATTEMPTS} THEN now() + (${LOCK_MINUTES} * interval '1 minute') ELSE ${users.lockedUntil} END`,
-          })
-          .where(eq(users.id, u.id));
-      } else {
+      if (!u) {
         // Burn a matching no-op indexed write so remote-DB latency cannot reveal account existence.
         await db
           .update(users)
@@ -94,6 +85,8 @@ async function handlePOST(req: Request) {
       }
       return NextResponse.json({ ok: false, error: "Incorrect mobile/email or password." }, { status: 401 });
     }
+    // The password was right, so this was not a failed attempt, whatever the account checks below decide.
+    await clearLoginAttempts(db, u.id);
     if (u.accountStatus === "SUSPENDED" || u.accountStatus === "DELETION_PENDING") {
       return NextResponse.json({ ok: false, error: "Account is deactivated or suspended." }, { status: 403 });
     }
@@ -109,10 +102,7 @@ async function handlePOST(req: Request) {
 
     // Transparently upgrade legacy scrypt parameters on successful login.
     const upgrade = passwordNeedsRehash(u.passwordHash) ? { passwordHash: await hashPasswordAsync(password) } : {};
-    await db
-      .update(users)
-      .set({ failedLoginAttempts: 0, lockedUntil: null, ...upgrade })
-      .where(eq(users.id, u.id));
+    if (upgrade.passwordHash) await clearLoginAttempts(db, u.id, upgrade);
 
     const [prof] = await db.select().from(profiles).where(eq(profiles.userId, u.id)).limit(1);
     const session = await createSession(u.id, req.headers.get("user-agent") ?? "web");

@@ -212,7 +212,7 @@ function ChatInner() {
             <form onSubmit={sendMsg} className="p-4 border-t border-maroon/10 bg-white/70 space-y-2">
               {err && <div className="text-xs text-rose-700 font-semibold">{err}</div>}
               <div className="flex gap-2">
-                <input
+                <input aria-label="Write a respectful message"
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   placeholder="Write a respectful message..."

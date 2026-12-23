@@ -8,7 +8,7 @@ import { StageCompletionModal, type StagePrefillData } from "@/components/StageC
 import { ProfileCard } from "@/components/ProfileCard";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/ToastProvider";
-import type { PublicProfileCardDTO } from "@/lib/demo-profiles";
+import type { ProfileCardData } from "@/lib/profile-cards";
 
 interface MeResponse {
   ok: boolean;
@@ -74,7 +74,7 @@ export default function MemberDashboardPage() {
   const [matchesLoading, setMatchesLoading] = useState(true);
   const [unauth, setUnauth] = useState(false);
   const [me, setMe] = useState<MeResponse | null>(null);
-  const [matches, setMatches] = useState<PublicProfileCardDTO[]>([]);
+  const [matches, setMatches] = useState<ProfileCardData[]>([]);
   const [tab, setTab] = useState<"matches" | "views" | "kundlis" | "preferences" | "notifications">("matches");
   const [stageModalOpen, setStageModalOpen] = useState(false);
   const [confirmDeleteKundliId, setConfirmDeleteKundliId] = useState<string | null>(null);
@@ -127,7 +127,7 @@ export default function MemberDashboardPage() {
 
       const pRes = await profilesPromise;
       if (pRes.ok) {
-        const pJson = (await pRes.json()) as { profiles?: PublicProfileCardDTO[] };
+        const pJson = (await pRes.json()) as { profiles?: ProfileCardData[] };
         setMatches(pJson.profiles ?? []);
       }
     } finally {
@@ -267,7 +267,7 @@ export default function MemberDashboardPage() {
           </p>
           <div className="flex justify-center gap-3 pt-2">
             <Link href="/login" className="min-h-[44px] px-6 rounded-full bg-maroon-deep text-ivory font-bold text-xs inline-flex items-center">
-              Sign In / Quick Demo Login →
+              Sign In →
             </Link>
             <Link href="/register" className="min-h-[44px] px-5 rounded-full border border-maroon/25 text-maroon-deep font-bold text-xs inline-flex items-center">
               Register Free (45s)
@@ -386,7 +386,7 @@ export default function MemberDashboardPage() {
               </button>
             ) : (
               <form onSubmit={confirmPhoneVerifyOtp} className="flex flex-wrap items-center gap-2 shrink-0">
-                <input
+                <input aria-label="6-digit OTP"
                   value={verifyOtpCode}
                   onChange={(e) => setVerifyOtpCode(e.target.value)}
                   maxLength={6}
@@ -520,27 +520,27 @@ export default function MemberDashboardPage() {
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
               <div>
                 <label className="block font-bold mb-1">Min Age</label>
-                <input type="number" min={18} max={70} value={prefForm.ageMin} onChange={(e) => setPrefForm({ ...prefForm, ageMin: Number(e.target.value) })} className="w-full min-h-[40px] px-3 rounded-xl border border-maroon/20 bg-white" />
+                <input aria-label="Min Age" type="number" min={18} max={70} value={prefForm.ageMin} onChange={(e) => setPrefForm({ ...prefForm, ageMin: Number(e.target.value) })} className="w-full min-h-[40px] px-3 rounded-xl border border-maroon/20 bg-white" />
               </div>
               <div>
                 <label className="block font-bold mb-1">Max Age</label>
-                <input type="number" min={18} max={75} value={prefForm.ageMax} onChange={(e) => setPrefForm({ ...prefForm, ageMax: Number(e.target.value) })} className="w-full min-h-[40px] px-3 rounded-xl border border-maroon/20 bg-white" />
+                <input aria-label="Max Age" type="number" min={18} max={75} value={prefForm.ageMax} onChange={(e) => setPrefForm({ ...prefForm, ageMax: Number(e.target.value) })} className="w-full min-h-[40px] px-3 rounded-xl border border-maroon/20 bg-white" />
               </div>
               <div>
                 <label className="block font-bold mb-1">Height Min (cm)</label>
-                <input type="number" min={120} max={220} value={prefForm.heightMinCm} onChange={(e) => setPrefForm({ ...prefForm, heightMinCm: Number(e.target.value) })} className="w-full min-h-[40px] px-3 rounded-xl border border-maroon/20 bg-white" />
+                <input aria-label="Height Min (cm)" type="number" min={120} max={220} value={prefForm.heightMinCm} onChange={(e) => setPrefForm({ ...prefForm, heightMinCm: Number(e.target.value) })} className="w-full min-h-[40px] px-3 rounded-xl border border-maroon/20 bg-white" />
               </div>
               <div>
                 <label className="block font-bold mb-1">Height Max (cm)</label>
-                <input type="number" min={130} max={225} value={prefForm.heightMaxCm} onChange={(e) => setPrefForm({ ...prefForm, heightMaxCm: Number(e.target.value) })} className="w-full min-h-[40px] px-3 rounded-xl border border-maroon/20 bg-white" />
+                <input aria-label="Height Max (cm)" type="number" min={130} max={225} value={prefForm.heightMaxCm} onChange={(e) => setPrefForm({ ...prefForm, heightMaxCm: Number(e.target.value) })} className="w-full min-h-[40px] px-3 rounded-xl border border-maroon/20 bg-white" />
               </div>
               <div>
                 <label className="block font-bold mb-1">Weight Min (kg)</label>
-                <input type="number" min={35} max={150} value={prefForm.weightMinKg} onChange={(e) => setPrefForm({ ...prefForm, weightMinKg: Number(e.target.value) })} className="w-full min-h-[40px] px-3 rounded-xl border border-maroon/20 bg-white" />
+                <input aria-label="Weight Min (kg)" type="number" min={35} max={150} value={prefForm.weightMinKg} onChange={(e) => setPrefForm({ ...prefForm, weightMinKg: Number(e.target.value) })} className="w-full min-h-[40px] px-3 rounded-xl border border-maroon/20 bg-white" />
               </div>
               <div>
                 <label className="block font-bold mb-1">Min Gunas (/36)</label>
-                <input type="number" min={0} max={36} value={prefForm.preferKundliGunaMin} onChange={(e) => setPrefForm({ ...prefForm, preferKundliGunaMin: Number(e.target.value) })} className="w-full min-h-[40px] px-3 rounded-xl border border-maroon/20 bg-white" />
+                <input aria-label="Min Gunas (/36)" type="number" min={0} max={36} value={prefForm.preferKundliGunaMin} onChange={(e) => setPrefForm({ ...prefForm, preferKundliGunaMin: Number(e.target.value) })} className="w-full min-h-[40px] px-3 rounded-xl border border-maroon/20 bg-white" />
               </div>
             </div>
 

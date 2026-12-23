@@ -292,7 +292,7 @@ export function StudioIntakeTab({ prefill }: { prefill?: IntakeDraftPrefill | nu
 
         <div className="grid lg:grid-cols-2 gap-4 text-xs">
           <div className="space-y-2">
-            <textarea
+            <textarea aria-label={"Paste WhatsApp biodata text here...\nName: Aarav Goyal\nDOB: 14-05-1996\nMobile: 9811223344\nGotra: Goyal\nCity: Rohini\nEducation: B.Tech DTU"}
               rows={5}
               value={smartRawText}
               onChange={(e) => setSmartRawText(e.target.value)}

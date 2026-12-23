@@ -75,19 +75,19 @@ export function LeadEnquiryInlineForm({
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-        <input name="name" required placeholder="Your Name *" className="min-h-[44px] px-3.5 rounded-xl border border-maroon/20 bg-white" />
-        <input name="mobile" type="tel" inputMode="numeric" required placeholder="10-digit Mobile (+91) *" className="min-h-[44px] px-3.5 rounded-xl border border-maroon/20 bg-white" />
+        <input aria-label="Your Name" name="name" required placeholder="Your Name *" className="min-h-[44px] px-3.5 rounded-xl border border-maroon/20 bg-white" />
+        <input aria-label="10-digit Mobile (+91)" name="mobile" type="tel" inputMode="numeric" required placeholder="10-digit Mobile (+91) *" className="min-h-[44px] px-3.5 rounded-xl border border-maroon/20 bg-white" />
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-        <input name="city" placeholder="City / NCR Location" className="min-h-[44px] px-3.5 rounded-xl border border-maroon/20 bg-white" />
-        <select name="profileFor" defaultValue="son" className="min-h-[44px] px-3.5 rounded-xl border border-maroon/20 bg-white">
+        <input aria-label="City / NCR Location" name="city" placeholder="City / NCR Location" className="min-h-[44px] px-3.5 rounded-xl border border-maroon/20 bg-white" />
+        <select aria-label="Profile is for" name="profileFor" defaultValue="son" className="min-h-[44px] px-3.5 rounded-xl border border-maroon/20 bg-white">
           <option value="son">Enquiring for Son</option>
           <option value="daughter">Enquiring for Daughter</option>
           <option value="myself">Enquiring for Self</option>
           <option value="sibling">Sibling / Family</option>
         </select>
       </div>
-      <textarea name="message" rows={3} placeholder="Preferred communities, Gotra, budget or timeline notes..." className="w-full p-3.5 rounded-xl border border-maroon/20 bg-white" />
+      <textarea aria-label="Preferred communities, Gotra, budget or timeline notes" name="message" rows={3} placeholder="Preferred communities, Gotra, budget or timeline notes..." className="w-full p-3.5 rounded-xl border border-maroon/20 bg-white" />
       <label className="flex items-start gap-2 text-xs text-ink-muted">
         <input type="checkbox" name="acceptedPrivacy" required className="mt-0.5 accent-maroon" />
         <span>I consent under JustShadi&apos;s <Link href="/privacy" className="underline text-maroon-deep font-semibold">DPDP Privacy Notice</Link>.</span>

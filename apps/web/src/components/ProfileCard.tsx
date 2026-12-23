@@ -13,7 +13,8 @@ import {
   X,
   Ruler,
 } from "lucide-react";
-import { getDisplayMatchScore, type PublicProfileCardDTO } from "@/lib/demo-profiles";
+import { getDisplayMatchScore } from "@/lib/demo-profiles";
+import type { ProfileCardData } from "@/lib/profile-cards";
 import { SpotlightCard, TiltedCard } from "@/components/ReactBitsMotion";
 import { BlueShieldHeritageBadge, CompatibilityFitArc } from "@/components/BespokeSvgElements";
 import { ProtectedPortrait } from "@/components/ProtectedPortrait";
@@ -26,7 +27,7 @@ export function ProfileCard({
   compact = false,
   signedIn = false,
 }: {
-  profile: PublicProfileCardDTO;
+  profile: ProfileCardData;
   isShortlisted?: boolean;
   onToggleShortlist?: (userId: string) => void;
   compact?: boolean;
@@ -97,7 +98,7 @@ export function ProfileCard({
                     {profile.displayName}
                   </h3>
                   {profile.blueShieldVerified && (
-                    <span className="js-seal-sheen relative overflow-hidden inline-flex items-center rounded-full" title="Blue-Shield ID Verified" aria-label="Blue-Shield ID Verified">
+                    <span role="img" className="js-seal-sheen relative overflow-hidden inline-flex items-center rounded-full" title="Blue-Shield ID Verified" aria-label="Blue-Shield ID Verified">
                       <BlueShieldHeritageBadge size={15} />
                     </span>
                   )}
@@ -129,7 +130,7 @@ export function ProfileCard({
               <div className="py-1 flex items-baseline justify-between gap-2">
                 <dt className="text-ink-muted shrink-0">Physical &amp; Diet</dt>
                 <dd className="font-medium text-right truncate">
-                  {profile.weightLabel} · {profile.dietLabel}
+                  {[profile.weightLabel, profile.dietLabel].filter(Boolean).join(" · ")}
                 </dd>
               </div>
               <div className="py-1 flex items-baseline justify-between gap-2">
@@ -233,7 +234,7 @@ export function ProfileCard({
               </div>
               <div className="p-3 rounded-2xl bg-cream border border-maroon/10 flex items-center gap-2.5">
                 <Ruler className="w-4 h-4 text-gold-dark shrink-0" />
-                <div><strong>Physical:</strong> {profile.heightLabel} · {profile.weightLabel}</div>
+                <div><strong>Physical:</strong> {[profile.heightLabel, profile.weightLabel].filter(Boolean).join(" · ")}</div>
               </div>
               <div className="p-3 rounded-2xl bg-cream border border-maroon/10 flex items-center gap-2.5">
                 <GraduationCap className="w-4 h-4 text-gold-dark shrink-0" />

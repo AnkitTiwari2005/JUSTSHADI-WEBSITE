@@ -328,6 +328,7 @@ async function handlePOST(req: Request, context: { params: Promise<{ id: string 
       rawBuf,
       visibility,
       setPrimary: form.get("setPrimary") !== "false",
+      uploadedByStaff: true,
     });
     if (!stored.ok) return NextResponse.json({ ok: false, error: stored.error }, { status: stored.status });
     await writeAuditLogStrict(ctx.user.id, "STUDIO_MEMBER_PHOTO_UPLOADED", "profile_media", stored.mediaId, { targetUserId: id });
@@ -439,6 +440,7 @@ async function handlePOST(req: Request, context: { params: Promise<{ id: string 
       rawBuf: Buffer.from(cleaned, "base64"),
       visibility: body.visibility,
       setPrimary: body.setPrimary !== false,
+      uploadedByStaff: true,
     });
     if (!stored.ok) return NextResponse.json({ ok: false, error: stored.error }, { status: stored.status });
     await writeAuditLogStrict(ctx.user.id, "STUDIO_MEMBER_PHOTO_UPLOADED", "profile_media", stored.mediaId, { targetUserId: id });

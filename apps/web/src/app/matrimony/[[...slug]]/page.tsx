@@ -4,7 +4,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { COMMUNITY_CANONICAL_MAP, MATRIMONY_DIRECTORIES, findDirectoryBySlugPath } from "@justshadi/shared";
 import { getSessionContext } from "@/lib/auth";
-import { compactHomeProfile, getDirectoryProfiles, getSeoDirectoryOverride } from "@/lib/profile-service";
+import { getDirectoryProfiles, getSeoDirectoryOverride } from "@/lib/profile-service";
+import { toGuestCard, toMemberCard } from "@/lib/profile-cards";
 import { ProfileCard } from "@/components/ProfileCard";
 import { JsonLd } from "@/components/JsonLd";
 import { ShieldCheck } from "lucide-react";
@@ -83,6 +84,10 @@ export default async function MatrimonyDirectoryPage({ params }: { params: Param
         return true;
       });
 
+  // These listings are themselves a statement about the member (previous marriage, disability). Showing names on them to
+  // anonymous visitors would disclose exactly what the guest card leaves out, so the cards are for signed-in members.
+  const signInToViewCards = !ctx && Boolean(fp.maritalStatus || fp.differentlyAbled);
+
   const baseUrl = "https://justshadi.in";
   const breadcrumbLd = {
     "@context": "https://schema.org",
@@ -160,14 +165,31 @@ export default async function MatrimonyDirectoryPage({ params }: { params: Param
         <section className="space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
             <h2 className="font-serif text-2xl sm:text-3xl font-bold text-maroon-deep">
-              {dir.isHub
+              {signInToViewCards
+                ? `${dir.label} Profiles`
+                : dir.isHub
                 ? "Curated Cross-Community Sample Profiles"
                 : `${matching.length} Matching Verified Profile${matching.length === 1 ? "" : "s"} in ${dir.label}`}
             </h2>
             <span className="text-xs text-ink-muted">Live verified filter · Privacy-gated details</span>
           </div>
 
-          {matching.length === 0 ? (
+          {signInToViewCards ? (
+            <div className="bg-cream border border-gold/45 rounded-3xl p-8 space-y-3 shadow-card">
+              <h3 className="font-serif text-2xl font-bold text-maroon-deep">Sign in to view these profiles</h3>
+              <p className="text-sm text-ink-muted max-w-2xl leading-relaxed">
+                To protect members&apos; privacy, profiles in this category are shown only to signed-in members.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Link href="/register" className="min-h-[44px] inline-flex items-center px-6 py-2.5 rounded-full bg-maroon-deep text-ivory text-xs font-bold hover:bg-maroon">
+                  Register Free →
+                </Link>
+                <Link href={`/login?next=${encodeURIComponent(dir.path)}`} className="min-h-[44px] inline-flex items-center px-6 py-2.5 rounded-full border border-maroon/25 text-maroon-deep text-xs font-bold">
+                  Sign In
+                </Link>
+              </div>
+            </div>
+          ) : matching.length === 0 ? (
             <div className="bg-cream border border-gold/45 rounded-3xl p-8 space-y-3 shadow-card">
               <h3 className="font-serif text-2xl font-bold text-maroon-deep">
                 Category Expanding — Confidential Offline Desk Available
@@ -185,8 +207,8 @@ export default async function MatrimonyDirectoryPage({ params }: { params: Param
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {/* ProfileCard is a client component: everything passed here is serialised into the page payload.
-                  Guests therefore get capped teaser cards only (no raw attributes / prompts); members get a capped list. */}
-              {(ctx ? matching.slice(0, 48) : matching.slice(0, 12).map(compactHomeProfile)).map((p) => (
+                  Both are whitelisted card shapes (lib/profile-cards.ts), capped in number. */}
+              {(ctx ? matching.slice(0, 48).map(toMemberCard) : matching.slice(0, 12).map(toGuestCard)).map((p) => (
                 <ProfileCard key={p.userId} profile={p} signedIn={Boolean(ctx)} />
               ))}
             </div>

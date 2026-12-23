@@ -14,6 +14,8 @@ import {
   isValidIstBookingDate,
 } from "@/lib/consultation-slots";
 import { safeRoute } from "@/lib/api-safe";
+import { companyIsGstRegistered } from "@/lib/gst-invoice";
+import { isGstStateCode, resolvePlaceOfSupply } from "@/lib/gst-states";
 
 const SLOT_INDEX = "uq_consult_active_slot";
 const DEFAULT_TOKEN_INR = 251;
@@ -126,6 +128,12 @@ async function handlePOST(req: Request) {
   if (needsPayment && !isLiveGateway && !sandboxPaymentsAllowed()) {
     // Fail closed before reserving anything: no fake "sandbox" priority tokens in production.
     return jsonError(503, "Priority token payment is temporarily unavailable. Choose the free callback or call 011-41424098.");
+  }
+
+  if (d.billingState && !isGstStateCode(d.billingState)) return jsonError(422, "Select a valid billing state.");
+  const billingState = resolvePlaceOfSupply({ billingState: d.billingState, profileStateSlug: ctx?.profile?.stateSlug });
+  if (needsPayment && companyIsGstRegistered() && !billingState) {
+    return jsonError(422, "Select your billing state for the GST invoice.");
   }
 
   // 1) Reserve the slot. Capacity is enforced by a partial unique index, so concurrent requests cannot both win.
@@ -275,6 +283,7 @@ async function handlePOST(req: Request) {
         bookingRef,
         razorpayOrderId: rzpOrderId,
         amountPaise: tokenAmountPaise,
+        billingState,
         status: "CREATED",
       });
       await tx.update(consultationBookings).set({ razorpayOrderId: rzpOrderId }).where(eq(consultationBookings.id, bookingId));

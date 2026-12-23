@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
 import { ChevronDown, Search, Heart, Scale } from "lucide-react";
 import { TOP_GOTRAS, MATRIMONY_DIRECTORIES } from "@justshadi/shared";
-import type { PublicProfileCardDTO } from "@/lib/demo-profiles";
+import type { ProfileCardData } from "@/lib/profile-cards";
 import { ProfileCard } from "@/components/ProfileCard";
 import { MagnetWrapper } from "@/components/ReactBitsMotion";
 import { VedicMandalaMedallion } from "@/components/BespokeSvgElements";
@@ -194,14 +194,14 @@ export function FeaturedProfilesSection({
   profiles,
   signedIn = false,
 }: {
-  profiles: PublicProfileCardDTO[];
+  profiles: ProfileCardData[];
   signedIn?: boolean;
 }) {
   const { lang } = useLanguage();
   const tf = SITE_DICTIONARY[lang].featured;
   const [tab, setTab] = useState<"all" | "bride" | "groom">("all");
   const { items: shortlistedItems, openDrawer, openCompare, signedIn: clientSignedIn } = useShortlist();
-  const [liveProfiles, setLiveProfiles] = useState<PublicProfileCardDTO[]>(profiles);
+  const [liveProfiles, setLiveProfiles] = useState<ProfileCardData[]>(profiles);
   const effectiveSignedIn = signedIn || clientSignedIn;
 
   useEffect(() => {
@@ -213,7 +213,7 @@ export function FeaturedProfilesSection({
     let active = true;
     fetch("/api/profiles?limit=12", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((j: { profiles?: PublicProfileCardDTO[] } | null) => {
+      .then((j: { profiles?: ProfileCardData[] } | null) => {
         if (active && Array.isArray(j?.profiles) && j.profiles.length > 0) {
           setLiveProfiles(j.profiles);
         }

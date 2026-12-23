@@ -18,6 +18,7 @@ import { KundliLocationField, type KundliGeoValue } from "@/components/KundliLoc
 import { KundliPrintShell } from "@/components/KundliPrintLetterhead";
 import { PlanetaryTable } from "@/components/PlanetaryTable";
 import { SudarshanChakraSvg } from "@/components/SudarshanChakraSvg";
+import { SampleDataNotice } from "@/components/SampleDataNotice";
 import { ToolsQuickSwitch } from "@/components/ToolsQuickSwitch";
 import { useLanguage } from "@/components/LanguageContext";
 import { useToast } from "@/components/ToastProvider";
@@ -46,7 +47,7 @@ export function FreeKundliClient() {
   const { lang, setLang } = useLanguage();
   const [mode, setMode] = useState<"birth" | "nakshatra" | "name">("birth");
   const [gender, setGender] = useState<"male" | "female">("male");
-  const [name, setName] = useState("Rohan Sharma");
+  const [name, setName] = useState("Sample Chart");
   const [dob, setDob] = useState("1993-08-20");
   const [time, setTime] = useState("14:15");
   const [timeUnknown, setTimeUnknown] = useState(false);
@@ -175,6 +176,8 @@ export function FreeKundliClient() {
             <ToolsQuickSwitch currentPath="/free-kundli" />
           </div>
 
+          {name === "Sample Chart" && (mode !== "birth" || (dob === "1993-08-20" && time === "14:15")) && <SampleDataNotice lang={lang} />}
+
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 no-print">
         <div>
@@ -252,7 +255,7 @@ export function FreeKundliClient() {
 
           <div className="flex flex-wrap items-center gap-3 text-xs">
             {savedItems.length > 0 && (
-              <select
+              <select aria-label="Load a saved chart"
                 defaultValue=""
                 onChange={(e) => {
                   const s = savedItems.find((x) => x.id === e.target.value)?.personPayload;
@@ -277,7 +280,7 @@ export function FreeKundliClient() {
               </select>
             )}
 
-            <select
+            <select aria-label="Ayanamsa"
               value={ayanamsa}
               onChange={(e) => setAyanamsa(e.target.value as AyanamsaSystem)}
               className="min-h-[38px] rounded-xl border border-gold/25 bg-ivory px-2.5 py-1 text-xs font-semibold text-maroon"
@@ -286,7 +289,7 @@ export function FreeKundliClient() {
               <option value="raman">B.V. Raman</option>
             </select>
 
-            <select
+            <select aria-label="Rahu and Ketu calculation"
               value={rahuMode}
               onChange={(e) => setRahuMode(e.target.value as RahuNodeMode)}
               className="min-h-[38px] rounded-xl border border-gold/25 bg-ivory px-2.5 py-1 text-xs font-semibold text-maroon"
@@ -310,17 +313,17 @@ export function FreeKundliClient() {
 
         {showSamvat && mode === "birth" && (
           <div className="rounded-2xl border border-gold/25 bg-ivory/80 p-3 grid grid-cols-2 sm:grid-cols-5 gap-2 items-end text-xs">
-            <input type="number" value={vsYear} onChange={(e) => setVsYear(Number(e.target.value))} placeholder="Samvat Year" className="rounded-lg border border-gold/25 bg-cream px-2 py-2 tabular-nums" />
-            <select value={vsMasa} onChange={(e) => setVsMasa(Number(e.target.value))} className="rounded-lg border border-gold/25 bg-cream px-2 py-2">
+            <input aria-label="Samvat Year" type="number" value={vsYear} onChange={(e) => setVsYear(Number(e.target.value))} placeholder="Samvat Year" className="rounded-lg border border-gold/25 bg-cream px-2 py-2 tabular-nums" />
+            <select aria-label="Hindu month" value={vsMasa} onChange={(e) => setVsMasa(Number(e.target.value))} className="rounded-lg border border-gold/25 bg-cream px-2 py-2">
               {["Chaitra", "Vaishakha", "Jyeshtha", "Ashadha", "Shravana", "Bhadrapada", "Ashwin", "Kartika", "Margashirsha", "Pausha", "Magha", "Phalguna"].map((m, i) => (
                 <option key={m} value={i}>{m}</option>
               ))}
             </select>
-            <select value={vsPaksha} onChange={(e) => setVsPaksha(e.target.value as "Shukla" | "Krishna")} className="rounded-lg border border-gold/25 bg-cream px-2 py-2">
+            <select aria-label="Paksha (lunar fortnight)" value={vsPaksha} onChange={(e) => setVsPaksha(e.target.value as "Shukla" | "Krishna")} className="rounded-lg border border-gold/25 bg-cream px-2 py-2">
               <option value="Shukla">Shukla</option>
               <option value="Krishna">Krishna</option>
             </select>
-            <input type="number" min={1} max={15} value={vsTithi} onChange={(e) => setVsTithi(Number(e.target.value))} className="rounded-lg border border-gold/25 bg-cream px-2 py-2 tabular-nums" />
+            <input aria-label="Tithi (1 to 15)" type="number" min={1} max={15} value={vsTithi} onChange={(e) => setVsTithi(Number(e.target.value))} className="rounded-lg border border-gold/25 bg-cream px-2 py-2 tabular-nums" />
             <button
               type="button"
               onClick={() => {
@@ -340,8 +343,9 @@ export function FreeKundliClient() {
             <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
               {lang === "hi" ? "पूरा नाम" : "Full Name"}
             </label>
-            <input
+            <input aria-label={lang === "hi" ? "पूरा नाम" : "Full Name"}
               type="text"
+              maxLength={80}
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="w-full min-h-[44px] rounded-xl border border-gold/25 bg-ivory/70 px-3 py-2 text-sm text-maroon"
@@ -352,7 +356,7 @@ export function FreeKundliClient() {
             <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
               {lang === "hi" ? "लिंग (विवाह बल हेतु)" : "Gender (For Vivah Timing)"}
             </label>
-            <select
+            <select aria-label={lang === "hi" ? "लिंग (विवाह बल हेतु)" : "Gender (For Vivah Timing)"}
               value={gender}
               onChange={(e) => setGender(e.target.value as "male" | "female")}
               className="w-full min-h-[44px] rounded-xl border border-gold/25 bg-ivory/70 px-3 py-2 text-sm text-maroon"
@@ -368,7 +372,7 @@ export function FreeKundliClient() {
                 <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
                   {lang === "hi" ? "जन्म तिथि" : "Birth Date"}
                 </label>
-                <input
+                <input aria-label={lang === "hi" ? "जन्म तिथि" : "Birth Date"}
                   type="date"
                   value={dob}
                   min="1930-01-01"
@@ -381,7 +385,7 @@ export function FreeKundliClient() {
                 <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
                   {lang === "hi" ? "समय" : "Time"}
                 </label>
-                <input
+                <input aria-label={lang === "hi" ? "समय" : "Time"}
                   type="time"
                   disabled={timeUnknown}
                   value={time}
@@ -424,17 +428,17 @@ export function FreeKundliClient() {
 
         {mode === "nakshatra" && (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <select value={rashiIndex} onChange={(e) => setRashiIndex(Number(e.target.value))} className="min-h-[44px] rounded-xl border border-gold/25 bg-ivory/70 px-3 text-sm text-maroon">
+            <select aria-label="Rashi (Moon sign)" value={rashiIndex} onChange={(e) => setRashiIndex(Number(e.target.value))} className="min-h-[44px] rounded-xl border border-gold/25 bg-ivory/70 px-3 text-sm text-maroon">
               {RASHIS.map((r) => (
                 <option key={r.index} value={r.index}>{lang === "hi" ? r.hi : r.en}</option>
               ))}
             </select>
-            <select value={nakshatraIndex} onChange={(e) => setNakshatraIndex(Number(e.target.value))} className="min-h-[44px] rounded-xl border border-gold/25 bg-ivory/70 px-3 text-sm text-maroon">
+            <select aria-label="Nakshatra" value={nakshatraIndex} onChange={(e) => setNakshatraIndex(Number(e.target.value))} className="min-h-[44px] rounded-xl border border-gold/25 bg-ivory/70 px-3 text-sm text-maroon">
               {NAKSHATRAS.map((n) => (
                 <option key={n.index} value={n.index}>{lang === "hi" ? n.hi : n.en}</option>
               ))}
             </select>
-            <select value={charan} onChange={(e) => setCharan(Number(e.target.value))} className="min-h-[44px] rounded-xl border border-gold/25 bg-ivory/70 px-3 text-sm text-maroon">
+            <select aria-label="Charan (pada)" value={charan} onChange={(e) => setCharan(Number(e.target.value))} className="min-h-[44px] rounded-xl border border-gold/25 bg-ivory/70 px-3 text-sm text-maroon">
               {[1, 2, 3, 4].map((p) => (
                 <option key={p} value={p}>Pada {p}</option>
               ))}
@@ -669,7 +673,7 @@ export function FreeKundliClient() {
                     [lang === "hi" ? "नामाक्षर" : "Name Letters", report.avakahada.syllables.join(", ").toUpperCase()],
                   ].map(([k, v]) => (
                     <div key={k} className="rounded-2xl border border-gold/20 bg-cream p-3.5">
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-maroon/60">{k}</p>
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-maroon/70">{k}</p>
                       <p className="mt-1 text-sm font-bold text-maroon">{v}</p>
                     </div>
                   ))}
@@ -692,7 +696,7 @@ export function FreeKundliClient() {
                     [lang === "hi" ? "विक्रम / शक संवत" : "Samvat Years", `VS ${report.panchang.vikramSamvat} · Shaka ${report.panchang.shakaSamvat}`],
                   ].map(([k, v]) => (
                     <div key={k} className="rounded-2xl border border-gold/20 bg-cream p-3.5">
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-maroon/60">{k}</p>
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-maroon/70">{k}</p>
                       <p className="mt-1 text-sm font-bold text-maroon tabular-nums">{v}</p>
                     </div>
                   ))}
@@ -726,7 +730,7 @@ export function FreeKundliClient() {
                       <summary className="cursor-pointer list-none px-4 py-3 flex flex-wrap items-center justify-between gap-3">
                         <div className="flex items-center gap-3">
                           <span className="font-serif text-base font-bold text-maroon">{md.lord}</span>
-                          <span className="text-xs text-maroon/65 tabular-nums">({md.years} yrs)</span>
+                          <span className="text-xs text-maroon/70 tabular-nums">({md.years} yrs)</span>
                           {md.isCurrent && (
                             <span className="rounded-full bg-maroon px-2 py-0.5 text-[10px] font-bold text-gold-soft uppercase">
                               Running
@@ -774,7 +778,7 @@ export function FreeKundliClient() {
                   <h3 className="font-serif text-lg font-bold text-maroon">
                     {lang === "hi" ? "जैमिनी चर दशा" : "Jaimini Chara Dasha"}
                   </h3>
-                  <p className="text-[11px] text-maroon/65">{lang === "hi" ? report.charaDasha.directionHi : report.charaDasha.directionEn}</p>
+                  <p className="text-[11px] text-maroon/70">{lang === "hi" ? report.charaDasha.directionHi : report.charaDasha.directionEn}</p>
                   <div className="space-y-1.5 text-xs">
                     {report.charaDasha.periods.map((c, idx) => (
                       <div key={idx} className={`flex items-center justify-between rounded-xl px-3 py-2 border ${c.isCurrent ? "border-maroon bg-ivory font-bold text-maroon" : "border-gold/15 text-maroon/80"}`}>
@@ -931,7 +935,7 @@ export function FreeKundliClient() {
                     <div key={idx} className={`rounded-2xl border p-4 ${y.present && y.category === "benefic" ? "border-emerald-200 bg-emerald-50/50" : y.present ? "border-amber-300 bg-amber-50/60" : "border-gold/20 bg-cream"}`}>
                       <div className="flex items-center justify-between gap-2">
                         <h4 className="font-serif text-base font-bold text-maroon">{lang === "hi" ? y.nameHi : y.nameEn}</h4>
-                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${y.present ? "bg-maroon text-gold-soft" : "bg-ivory text-maroon/55"}`}>
+                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${y.present ? "bg-maroon text-gold-soft" : "bg-ivory text-maroon/70"}`}>
                           {y.present ? "Active" : "Absent"}
                         </span>
                       </div>

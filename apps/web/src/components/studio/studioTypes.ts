@@ -167,7 +167,7 @@ export interface StudioMemberDetailResponse {
   } | null;
   media: {
     id: string;
-    mediaType: "PHOTO" | "VIDEO" | "GOVT_ID";
+    mediaType: "PHOTO" | "VIDEO_60S" | "GOVT_ID";
     isPrimary: boolean;
     visibility: "ALL_SIGNED_IN" | "ACCEPTED_ONLY" | "ON_REQUEST";
     approvalStatus: "PENDING" | "APPROVED" | "REJECTED";
@@ -215,13 +215,14 @@ export interface StudioModerationResponse {
   mediaQueue: {
     id: string;
     userId: string;
-    mediaType: "PHOTO" | "VIDEO" | "GOVT_ID";
+    mediaType: "PHOTO" | "VIDEO_60S" | "GOVT_ID";
     approvalStatus: string;
     createdAt: string;
     firstName: string;
     lastName: string;
     previewUrl: string;
   }[];
+  counts?: Partial<Record<"PENDING" | "APPROVED" | "REJECTED", number>>;
 }
 
 export interface StudioSafetyResponse {
@@ -348,6 +349,7 @@ export interface StudioBillingResponse {
     gstAmountInr: number;
     totalInr: number;
     customerGstin: string | null;
+    bookingRef?: string | null;
     issuedAt: string;
     firstName: string | null;
     lastName: string | null;

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
-import { gstInvoices, profiles, subscriptions, users } from "@justshadi/db";
+import { consultationBookings, gstInvoices, profiles, razorpayOrders, subscriptions, users } from "@justshadi/db";
 import { getSessionContext, isBillingOrRmRole } from "@/lib/auth";
 import { isUuid } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
@@ -32,18 +32,28 @@ async function handleGET(req: Request, context: { params: Promise<{ id: string }
     ? await db.select().from(subscriptions).where(eq(subscriptions.id, inv.subscriptionId)).limit(1)
     : [];
 
+  // Consultation invoices have no subscription; the buyer may not have an account at all.
+  const [booking] = inv.bookingRef
+    ? await db.select().from(consultationBookings).where(eq(consultationBookings.bookingRef, inv.bookingRef)).limit(1)
+    : [];
+  const [tokenOrder] = inv.bookingRef
+    ? await db.select().from(razorpayOrders).where(eq(razorpayOrders.bookingRef, inv.bookingRef)).limit(1)
+    : [];
+
   const html = renderGstInvoiceHtml({
     invoiceNumber: inv.invoiceNumber,
     issuedAt: inv.issuedAt,
-    memberName: p ? `${p.firstName} ${p.lastName}` : "JustShadi Member",
-    memberCode: u?.memberCode ?? "MEMBER",
+    memberName: p ? `${p.firstName} ${p.lastName}` : booking?.name ?? "JustShadi Member",
+    memberCode: u?.memberCode ?? inv.bookingRef ?? "MEMBER",
     customerGstin: inv.customerGstin,
     planName: sub?.planCode ?? "Membership",
-    billingCycle: sub?.billingCycle ?? "MONTHLY",
+    billingCycle: inv.bookingRef ? "ONE-TIME" : sub?.billingCycle ?? "MONTHLY",
+    description: inv.bookingRef ? `Pandit-Ji consultation priority token (booking ${inv.bookingRef})` : undefined,
+    placeOfSupply: inv.placeOfSupply,
     subtotalInr: inv.subtotalInr,
     gstAmountInr: inv.gstAmountInr,
     totalInr: inv.totalInr,
-    paymentReference: sub?.paymentReference,
+    paymentReference: sub?.paymentReference ?? tokenOrder?.razorpayPaymentId,
   });
 
   return new NextResponse(html, {

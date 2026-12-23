@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { COMMUNITY_CANONICAL_MAP, LEGAL_MIN_AGE, METRO_CITY_GROUPS } from "@justshadi/shared";
 import { checkRateLimit, getClientIp, getSessionContext } from "@/lib/auth";
-import { compactHomeProfile, getDirectoryProfiles } from "@/lib/profile-service";
+import { getDirectoryProfiles } from "@/lib/profile-service";
+import { toGuestCard, toMemberCard } from "@/lib/profile-cards";
 import { safeRoute } from "@/lib/api-safe";
 
 function finiteInt(raw: string | null, fallback: number, min: number, max: number): number {
@@ -141,9 +142,9 @@ async function handleGET(req: Request) {
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const slice = filtered.slice((page - 1) * pageSize, page * pageSize);
 
-  // Guests only ever see the coarse teaser card (same shape the public home page already ships): no free-text prompts,
-  // no hobbies, no detailed `raw` attributes. Full profile data requires a signed-in session.
-  const profiles = isGuest ? slice.map(compactHomeProfile) : slice;
+  // Lists carry cards only (see lib/profile-cards.ts). Full profile data comes from /api/profiles/[id], which counts
+  // towards the daily view limit; returning it here would let anyone page round that limit.
+  const profiles = isGuest ? slice.map(toGuestCard) : slice.map(toMemberCard);
 
   return NextResponse.json(
     {

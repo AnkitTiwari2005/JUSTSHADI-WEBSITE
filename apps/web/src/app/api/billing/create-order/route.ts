@@ -4,7 +4,8 @@ import { generateRandomHex, membershipPlans, platformSettings, razorpayOrders, s
 import { checkRateLimit, getClientIp, getSessionContext, readJsonBody } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { forbidStaff } from "@/lib/guards";
-import { normalizeAndValidateGstin } from "@/lib/gst-invoice";
+import { companyIsGstRegistered, normalizeAndValidateGstin } from "@/lib/gst-invoice";
+import { isGstStateCode, resolvePlaceOfSupply } from "@/lib/gst-states";
 import { safeRoute } from "@/lib/api-safe";
 import { highestActive, planRank, type PlanPrice } from "@/lib/membership-period";
 
@@ -24,6 +25,7 @@ async function handlePOST(req: Request) {
     planCode?: string;
     billingCycle?: "monthly" | "annual";
     customerGstin?: string;
+    billingState?: string;
   }>(req);
   if (!body) {
     return NextResponse.json({ ok: false, error: "Invalid JSON checkout payload." }, { status: 400 });
@@ -33,6 +35,16 @@ async function handlePOST(req: Request) {
   if (!gstCheck.valid) {
     return NextResponse.json({ ok: false, error: "Enter a valid 15-character Indian GSTIN or leave blank." }, { status: 422 });
   }
+
+  if (body.billingState && !isGstStateCode(body.billingState)) {
+    return NextResponse.json({ ok: false, error: "Select a valid billing state." }, { status: 422 });
+  }
+  // GST needs the buyer's state: the GSTIN's, the one chosen at checkout, or the one on the member's profile.
+  const billingState = resolvePlaceOfSupply({
+    customerGstin: gstCheck.value,
+    billingState: body.billingState,
+    profileStateSlug: ctx.profile?.stateSlug,
+  });
 
   const planCode = (typeof body.planCode === "string" ? body.planCode : "").toUpperCase().slice(0, 24);
   const cycle = body.billingCycle === "annual" ? "ANNUAL" : "MONTHLY";
@@ -47,6 +59,10 @@ async function handlePOST(req: Request) {
       },
       { status: 400 }
     );
+  }
+
+  if (companyIsGstRegistered() && !billingState) {
+    return NextResponse.json({ ok: false, error: "Select your billing state for the GST invoice." }, { status: 422 });
   }
 
   const [plan] = await db.select().from(membershipPlans).where(eq(membershipPlans.code, planCode)).limit(1);
@@ -122,6 +138,7 @@ async function handlePOST(req: Request) {
     billingCycle: cycle,
     kind: "MEMBERSHIP",
     customerGstin: gstCheck.value,
+    billingState,
     razorpayOrderId: rzpOrderId,
     amountPaise,
     status: "CREATED",

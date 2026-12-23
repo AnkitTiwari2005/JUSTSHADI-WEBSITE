@@ -17,7 +17,7 @@ export default function PrivacyPage() {
     name: "JustShadi Privacy Policy (DPDP Act 2023)",
     url: `${BRAND_INFO.siteUrl}/privacy`,
     publisher: { "@id": `${BRAND_INFO.siteUrl}/#organization` },
-    dateModified: "2026-12-10",
+    dateModified: "2026-12-23",
   };
 
   return (
@@ -30,7 +30,7 @@ export default function PrivacyPage() {
         Privacy Policy &amp; Member Data Safeguards
       </h1>
       <p className="mt-2 text-xs text-muted">
-        Effective Date: 10 December 2026 · Data Fiduciary: {BRAND_INFO.legalEntity} ({BRAND_INFO.officeAddress})
+        Effective Date: 23 December 2026 · Data Fiduciary: {BRAND_INFO.legalEntity} ({BRAND_INFO.officeAddress})
       </p>
 
       <div className="mt-8 space-y-6 bg-cream border border-line rounded-3xl p-6 sm:p-8 text-sm text-ink leading-relaxed">
@@ -202,9 +202,10 @@ export default function PrivacyPage() {
             <br />
             <strong>Address:</strong> {BRAND_INFO.officeAddress}
             <br />
-            <strong>Resolution SLAs:</strong> Acknowledgement within <strong>24 hours</strong>; urgent non-consensual
-            photo takedown/account freeze within <strong>72 hours</strong>; final written grievance resolution within{" "}
-            <strong>15–30 days</strong> (and maximum 90 days before Data Protection Board escalation rights apply).
+            <strong>Resolution timelines:</strong> Acknowledgement within <strong>24 hours</strong>; intimate or morphed
+            images and impersonation acted on within <strong>2 hours</strong>; other urgent complaints within{" "}
+            <strong>36 hours</strong>; written resolution within <strong>7 days</strong>. Data-protection complaints we
+            cannot resolve may be taken to the Data Protection Board.
           </p>
         </section>
       </div>

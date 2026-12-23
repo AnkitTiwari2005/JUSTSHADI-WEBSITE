@@ -1,8 +1,8 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { and, desc, eq, gt, lt, ne } from "drizzle-orm";
+import { and, desc, eq, gt, isNotNull, lt, ne, sql } from "drizzle-orm";
 import { auditLogs, razorpayOrders, subscriptions, timingSafeHexEqual, webhookEvents } from "@justshadi/db";
-import { writeAuditLog, writeAuditLogStrict } from "@/lib/auth";
+import { writeAuditLog } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { fulfillMembershipOrder, settleConsultationToken } from "@/lib/billing";
 import { safeRoute } from "@/lib/api-safe";
@@ -151,15 +151,32 @@ async function handlePOST(req: Request) {
           });
         }
         // Strict: the running total of partial refunds is read back from these rows, so a lost row must fail the webhook (Razorpay retries).
-        await writeAuditLogStrict(order.userId, isFullRefund ? "RAZORPAY_REFUND_PROCESSED" : "RAZORPAY_PARTIAL_REFUND_PROCESSED", "razorpay_orders", order.id, {
-          paymentId: refundedPaymentId,
-          refundedPaise: Number.isFinite(refundedPaise) ? refundedPaise : null,
-          orderPaise: order.amountPaise,
-          restoredEarlierPlan,
-          // Finance: a GST credit note is still due for the refunded value (credit notes are issued manually from the Razorpay report).
-          creditNoteRequired: true,
-          // Refunding an OLD payment whose days were already merged into a newer purchase cannot be unpicked automatically.
-          needsManualReview: supersededNeedsReview,
+        // One transaction: the running total of partial refunds is read back from the audit rows, so a lost row must fail the
+        // webhook (Razorpay retries), and a retry must not take the refunded value off the membership twice.
+        await db.transaction(async (tx) => {
+          if (!isFullRefund && order.kind === "MEMBERSHIP" && order.userId) {
+            // Money given back no longer counts towards a later upgrade credit.
+            await tx
+              .update(subscriptions)
+              .set({ valueInr: sql`greatest(0, ${subscriptions.valueInr} - ${Math.round(refundedPaise / 100)})` })
+              .where(and(eq(subscriptions.userId, order.userId), eq(subscriptions.paymentReference, refundedPaymentId), eq(subscriptions.status, "ACTIVE"), isNotNull(subscriptions.valueInr)));
+          }
+          await tx.insert(auditLogs).values({
+            actorUserId: order.userId,
+            action: isFullRefund ? "RAZORPAY_REFUND_PROCESSED" : "RAZORPAY_PARTIAL_REFUND_PROCESSED",
+            targetTable: "razorpay_orders",
+            targetId: order.id,
+            metadata: {
+              paymentId: refundedPaymentId,
+              refundedPaise: Number.isFinite(refundedPaise) ? refundedPaise : null,
+              orderPaise: order.amountPaise,
+              restoredEarlierPlan,
+              // Finance: a GST credit note is still due for the refunded value (credit notes are issued manually from the Razorpay report).
+              creditNoteRequired: true,
+              // Refunding an OLD payment whose days were already merged into a newer purchase cannot be unpicked automatically.
+              needsManualReview: supersededNeedsReview,
+            },
+          });
         });
       }
     }

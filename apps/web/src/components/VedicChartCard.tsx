@@ -35,7 +35,7 @@ export function VedicChartCard({
       <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
         <div>
           <h3 className="font-serif text-lg font-bold text-maroon leading-snug">{title}</h3>
-          {subtitle && <p className="text-xs text-maroon/65 mt-0.5 tabular-nums">{subtitle}</p>}
+          {subtitle && <p className="text-xs text-maroon/70 mt-0.5 tabular-nums">{subtitle}</p>}
         </div>
 
         <div
@@ -98,7 +98,7 @@ export function VedicChartCard({
         )}
       </div>
 
-      <p className="mt-3 text-center text-[11px] text-maroon/55">
+      <p className="mt-3 text-center text-[11px] text-maroon/70">
         {lang === "hi" ? "* वक्री ग्रह (Retrograde)" : "* Retrograde · Numbers indicate Rashi (1=Mesha..12=Meena)"}
       </p>
     </div>

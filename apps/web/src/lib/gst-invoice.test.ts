@@ -4,12 +4,14 @@ import {
   companyIsGstRegistered,
   computeGstBreakdown,
   formatInvoiceNumber,
+  supplierStateCode,
   gstinChecksumValid,
   indianFiscalYear,
   istDateString,
   normalizeAndValidateGstin,
   renderGstInvoiceHtml,
 } from "./gst-invoice.ts";
+import { resolvePlaceOfSupply } from "./gst-states.ts";
 
 test("GSTIN checksum accepts real-format numbers and rejects typos", () => {
   assert.equal(gstinChecksumValid("27AAPFU0939F1ZV"), true);
@@ -36,9 +38,9 @@ test("invoice date is the IST calendar date, not the UTC slice", () => {
 });
 
 test("invoice numbers are zero-padded sequential values", () => {
-  assert.equal(formatInvoiceNumber("2026-27", 1), "JS/2026-27/000001");
-  assert.equal(formatInvoiceNumber("2026-27", 123456), "JS/2026-27/123456");
-  assert.ok(formatInvoiceNumber("2026-27", 1).length <= 40);
+  assert.equal(formatInvoiceNumber("2026-27", 1), "JS/26-27/000001");
+  assert.equal(formatInvoiceNumber("2026-27", 123456), "JS/26-27/123456");
+  assert.ok(formatInvoiceNumber("2026-27", 999999).length <= 16, "CGST Rule 46(b)");
 });
 
 test("GST breakdown always sums back to the total", () => {
@@ -66,4 +68,38 @@ test("receipt is NOT labelled a tax invoice until the company GSTIN is valid", (
     if (prev === undefined) delete process.env.COMPANY_GSTIN;
     else process.env.COMPANY_GSTIN = prev;
   }
+});
+
+test("tax lines follow the place of supply: CGST+SGST at home, IGST across a state line", () => {
+  const prev = process.env.COMPANY_GSTIN;
+  const params = { invoiceNumber: "JS/26-27/000001", issuedAt: new Date(), memberName: "A", memberCode: "JS-1", planName: "GOLD", billingCycle: "MONTHLY", subtotalInr: 847, gstAmountInr: 153, totalInr: 1000 };
+  try {
+    process.env.COMPANY_GSTIN = "07AAPFU0939F1ZX";
+    if (!companyIsGstRegistered()) process.env.COMPANY_GSTIN = "27AAPFU0939F1ZV";
+    const home = supplierStateCode();
+    const away = home === "29" ? "33" : "29";
+
+    const local = renderGstInvoiceHtml({ ...params, placeOfSupply: home });
+    assert.match(local, /CGST \(9%\)<\/td><td class="right">₹76\.50/);
+    assert.match(local, /SGST \(9%\)<\/td><td class="right">₹76\.50/);
+    assert.doesNotMatch(local, /IGST/);
+
+    const inter = renderGstInvoiceHtml({ ...params, placeOfSupply: away });
+    assert.match(inter, /IGST \(18%\)<\/td><td class="right">₹153</);
+    assert.doesNotMatch(inter, /CGST/);
+    assert.match(inter, new RegExp(`Place of Supply: [A-Za-z ]+ \\(${away}\\)`));
+
+    assert.match(renderGstInvoiceHtml(params), /CGST/, "no address on record: the supplier's state applies");
+  } finally {
+    if (prev === undefined) delete process.env.COMPANY_GSTIN;
+    else process.env.COMPANY_GSTIN = prev;
+  }
+});
+
+test("place of supply: GSTIN, then chosen billing state, then profile state", () => {
+  assert.equal(resolvePlaceOfSupply({ customerGstin: "27AAPFU0939F1ZV", billingState: "07" }), "27");
+  assert.equal(resolvePlaceOfSupply({ billingState: "29", profileStateSlug: "delhi" }), "29");
+  assert.equal(resolvePlaceOfSupply({ profileStateSlug: "tamil-nadu" }), "33");
+  assert.equal(resolvePlaceOfSupply({ profileStateSlug: "west-bengal" }), "19");
+  assert.equal(resolvePlaceOfSupply({ billingState: "zz", profileStateSlug: "atlantis" }), null);
 });

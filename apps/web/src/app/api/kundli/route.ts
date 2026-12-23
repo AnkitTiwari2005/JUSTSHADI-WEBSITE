@@ -8,6 +8,8 @@ import { discoverableOnly, forbidStaff, isUuid, jsonError, requirePhoneVerified 
 import { safeRoute } from "@/lib/api-safe";
 // demo profiles disabled
 
+const MAX_NAME_LENGTH = 80;
+
 function profileToKundliPerson(p: typeof profiles.$inferSelect): KundliPersonInput {
   if (/^\d{4}-\d{2}-\d{2}$/.test(p.dob)) {
     return {
@@ -104,6 +106,10 @@ async function handlePOST(req: Request) {
 
     if (!body.groom || !body.bride) {
       return NextResponse.json({ ok: false, error: "Both groom and bride birth/name profiles are required." }, { status: 422 });
+    }
+    // The name is echoed back several times in the report, so it is bounded like every other name field.
+    if ([body.groom, body.bride].some((p) => p.name != null && (typeof p.name !== "string" || p.name.length > MAX_NAME_LENGTH))) {
+      return NextResponse.json({ ok: false, error: `Names can be at most ${MAX_NAME_LENGTH} characters.` }, { status: 422 });
     }
     const result = calculateAshtakootMatch(body.groom, body.bride, body.lang ?? "en");
     return NextResponse.json({ ok: true, result });

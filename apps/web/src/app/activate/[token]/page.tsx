@@ -95,7 +95,7 @@ export default function ActivateOfficeProfilePage() {
               <div>
                 <label className="block text-xs font-semibold mb-1">Choose Private Password (min 8 characters) *</label>
                 <div className="relative">
-                  <input
+                  <input aria-label="Choose Private Password (min 8 characters)"
                     type={showPw ? "text" : "password"}
                     minLength={8}
                     required

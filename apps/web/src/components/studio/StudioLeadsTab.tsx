@@ -321,7 +321,7 @@ export function StudioLeadsTab({
                     {(data?.leads ?? []).map((l) => (
                       <tr key={l.id} className="hover:bg-ivory">
                         <td className="py-2.5 px-3">
-                          <input
+                          <input aria-label="Select this lead"
                             type="checkbox"
                             checked={checkedIds.includes(l.id)}
                             onChange={(e) =>
@@ -455,7 +455,7 @@ export function StudioLeadsTab({
                   Save Lead Notes & Schedule
                 </button>
               </div>
-              <textarea
+              <textarea aria-label="Write RM call summary or family expectations"
                 rows={2}
                 value={noteEdit}
                 onChange={(e) => setNoteEdit(e.target.value)}

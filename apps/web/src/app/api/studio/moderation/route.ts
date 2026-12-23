@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, count, desc, eq, ne, sql } from "drizzle-orm";
+import { and, count, desc, eq, lt, ne, or, sql } from "drizzle-orm";
 import { notifications, profileMedia, profiles, users } from "@justshadi/db";
 import { COMMUNITY_CANONICAL_MAP } from "@justshadi/shared";
 import { getSessionContext, isBillingOrRmRole, isStaffRole, readJsonBody, writeAuditLogStrict } from "@/lib/auth";
@@ -64,8 +64,13 @@ async function handleGET(req: Request) {
       .from(profileMedia)
       .innerJoin(profiles, eq(profileMedia.userId, profiles.userId))
       .where(where)
-      // Pending items always come first, so an old unreviewed upload can never be pushed out of view by newer, already-reviewed ones.
-      .orderBy(sql`(${profileMedia.approvalStatus} = 'PENDING') DESC`, desc(profileMedia.createdAt))
+      // Pending items come first, oldest first: members wait on this queue, so a busy day must not starve earlier uploads.
+      // Already-reviewed items follow, newest first.
+      .orderBy(
+        sql`(${profileMedia.approvalStatus} = 'PENDING') DESC`,
+        sql`CASE WHEN ${profileMedia.approvalStatus} = 'PENDING' THEN ${profileMedia.createdAt} END ASC`,
+        desc(profileMedia.createdAt)
+      )
       .limit(pageSize)
       .offset(offset),
     db.select({ value: count() }).from(profileMedia).where(where),
@@ -149,6 +154,22 @@ async function handlePOST(req: Request) {
       .where(eq(profileMedia.id, body.mediaId))
       .returning();
     if (!m) return NextResponse.json({ ok: false, error: "Media item not found." }, { status: 404 });
+
+    // The member asked for this to be their main portrait: now that it is visible, retire the previous one. A newer
+    // upload that is still waiting keeps its flag, so it takes over when it is approved in turn.
+    if (status === "APPROVED" && m.mediaType === "PHOTO" && m.isPrimary) {
+      await db
+        .update(profileMedia)
+        .set({ isPrimary: false })
+        .where(
+          and(
+            eq(profileMedia.userId, m.userId),
+            eq(profileMedia.mediaType, "PHOTO"),
+            ne(profileMedia.id, m.id),
+            or(eq(profileMedia.approvalStatus, "APPROVED"), lt(profileMedia.createdAt, m.createdAt))
+          )
+        );
+    }
 
     if (status === "REJECTED") {
       const why = typeof body.reason === "string" ? body.reason.trim().slice(0, 200) : "";

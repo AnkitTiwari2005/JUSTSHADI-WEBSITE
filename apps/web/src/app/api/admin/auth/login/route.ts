@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import {
   getDummyPasswordHash,
   hashPasswordAsync,
@@ -11,9 +11,8 @@ import { getDb, hasDatabase } from "@/lib/db";
 import { checkRateLimit, getClientIp, readJsonBody } from "@/lib/auth";
 import { finalizeAdminSession, findStaffUserByParsed, parseStaffIdentifier } from "@/lib/admin-auth";
 import { safeRoute } from "@/lib/api-safe";
+import { clearLoginAttempts, reserveLoginAttempt } from "@/lib/login-attempts";
 
-const MAX_FAILED_ATTEMPTS = 8;
-const LOCK_MINUTES = 15;
 
 async function handlePOST(req: Request) {
   try {
@@ -41,7 +40,7 @@ async function handlePOST(req: Request) {
     const db = getDb();
     const u = parsed ? await findStaffUserByParsed(parsed) : null;
 
-    if (u?.lockedUntil && u.lockedUntil.getTime() > Date.now()) {
+    if (u && !(await reserveLoginAttempt(db, u.id))) {
       return NextResponse.json(
         { ok: false, error: "Too many failed attempts on this staff account. Wait a few minutes or sign in with Admin OTP." },
         { status: 429 }
@@ -51,15 +50,7 @@ async function handlePOST(req: Request) {
     // Constant-time password hash check + matching DB write keep timing uniform across valid & unknown IDs.
     const passwordOk = await verifyPasswordAsync(password, u?.passwordHash ?? (await getDummyPasswordHash()));
     if (!u || !u.passwordHash || !passwordOk) {
-      if (u) {
-        await db
-          .update(users)
-          .set({
-            failedLoginAttempts: sql`CASE WHEN ${users.failedLoginAttempts} + 1 >= ${MAX_FAILED_ATTEMPTS} THEN 0 ELSE ${users.failedLoginAttempts} + 1 END`,
-            lockedUntil: sql`CASE WHEN ${users.failedLoginAttempts} + 1 >= ${MAX_FAILED_ATTEMPTS} THEN now() + (${LOCK_MINUTES} * interval '1 minute') ELSE ${users.lockedUntil} END`,
-          })
-          .where(eq(users.id, u.id));
-      } else {
+      if (!u) {
         await db
           .update(users)
           .set({ failedLoginAttempts: 0 })
@@ -68,15 +59,14 @@ async function handlePOST(req: Request) {
       return NextResponse.json({ ok: false, error: "Invalid staff credentials." }, { status: 401 });
     }
 
+    // The password was right, so this was not a failed attempt, whatever the account checks below decide.
+    await clearLoginAttempts(db, u.id);
     if (u.accountStatus === "SUSPENDED" || u.accountStatus === "DELETION_PENDING") {
       return NextResponse.json({ ok: false, error: "This staff account is deactivated or suspended." }, { status: 403 });
     }
 
     const upgrade = passwordNeedsRehash(u.passwordHash) ? { passwordHash: await hashPasswordAsync(password) } : {};
-    await db
-      .update(users)
-      .set({ failedLoginAttempts: 0, lockedUntil: null, ...upgrade })
-      .where(eq(users.id, u.id));
+    if (upgrade.passwordHash) await clearLoginAttempts(db, u.id, upgrade);
 
     return await finalizeAdminSession(req, u, "LOGIN_ADMIN_PASSWORD");
   } catch (err) {

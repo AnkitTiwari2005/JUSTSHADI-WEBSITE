@@ -96,7 +96,7 @@ export default function ForgotPasswordPage() {
             <form onSubmit={requestOtp} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold mb-1">Registered 10-digit Mobile (+91)</label>
-                <input
+                <input aria-label="Registered 10-digit Mobile (+91)"
                   required
                   type="tel"
                   inputMode="numeric"
@@ -116,7 +116,7 @@ export default function ForgotPasswordPage() {
             <form onSubmit={submitReset} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold mb-1">6-digit Reset OTP</label>
-                <input
+                <input aria-label="6-digit Reset OTP"
                   required
                   maxLength={6}
                   value={code}
@@ -127,7 +127,7 @@ export default function ForgotPasswordPage() {
               <div>
                 <label className="block text-xs font-semibold mb-1">New Password (min 8 chars)</label>
                 <div className="relative">
-                  <input
+                  <input aria-label="New Password (min 8 chars)"
                     required
                     minLength={8}
                     type={showPw ? "text" : "password"}

@@ -36,6 +36,7 @@ export function siderealSunLongitude(jd: number): number {
 }
 
 /** Accurate lunar tropical longitude with primary evection, variation & annual inequality -> Sidereal Lahiri. */
+/** @deprecated Low precision (up to about 0.3°). Use computePlanetaryStateAtJd() from ./ephemeris, which charts and matching share. */
 export function siderealMoonLongitude(jd: number): number {
   const T = (jd - 2451545.0) / 36525.0;
   const Lp = normDeg(218.3164477 + 481267.88123421 * T);

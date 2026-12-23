@@ -211,7 +211,7 @@ export function RegisterClient({ nextPath = "/app" }: { nextPath?: string }) {
                   ? "अपने मोबाइल पर प्राप्त 6-अंकीय OTP कोड दर्ज करें।"
                   : "Enter the 6-digit SMS code sent to confirm your mobile number."}
             </p>
-            <input
+            <input aria-label={lang === "hi" ? "6-अंकीय OTP" : "6-digit OTP"}
               value={otpCode}
               onChange={(e) => setOtpCode(e.target.value)}
               maxLength={6}

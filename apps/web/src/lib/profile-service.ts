@@ -38,6 +38,7 @@ import {
   DEMO_SEEKER_PREFS,
   type PublicProfileCardDTO,
 } from "./demo-profiles";
+import { guestEducationLabel } from "./profile-cards";
 
 function formatHeightFeetInches(cm: number | null | undefined): string {
   if (!cm) return "5'5\"";
@@ -426,12 +427,14 @@ function hydrateCandidateRowToDTO({
     gender: profile.gender,
     age: raw.age,
     heightLabel: formatHeightFeetInches(profile.heightCm),
-    weightLabel: `${profile.weightKg ?? (profile.gender === "groom" ? 72 : 55)} kg · ${titleCaseSlug(profile.bodyType) || "Balanced"}`,
+    weightLabel: viewerId ? `${profile.weightKg ?? (profile.gender === "groom" ? 72 : 55)} kg · ${titleCaseSlug(profile.bodyType) || "Balanced"}` : "",
     cityLabel: titleCaseSlug(profile.citySlug) || "New Delhi",
     communityLabel: titleCaseSlug(profile.communitySlug),
     ownGotra: viewerId ? (profile.ownGotra ?? "Not Specified") : "Signed-in members",
     maternalGotra: viewerId ? (profile.maternalGotra ?? "Not Specified") : "Signed-in members",
-    educationLabel: profile.educationDetail || titleCaseSlug(profile.educationTier) || "Graduate",
+    educationLabel: viewerId
+      ? profile.educationDetail || titleCaseSlug(profile.educationTier) || "Graduate"
+      : guestEducationLabel(profile.educationTier),
     professionLabel,
     dietLabel: labelDiet(profile.diet),
     manglikLabel: labelManglik(profile.manglikStatus),
@@ -439,8 +442,8 @@ function hydrateCandidateRowToDTO({
     blueShieldVerified: profile.blueShieldVerified,
     officeBiodataVerified: profile.officeBiodataVerified,
     isElite: profile.isElite,
-    prompts,
-    hobbies: profile.hobbies,
+    prompts: viewerId ? prompts : [],
+    hobbies: viewerId ? profile.hobbies : [],
     raw: safeRaw,
     match,
     isShortlisted: shortlistedIds.has(user.id),
@@ -465,8 +468,11 @@ function hydrateCandidateRowToDTO({
   };
 }
 
-/** Strips heavy non-visual breakdown arrays from homepage ISR props to cut Flight HTML size. */
-export function compactHomeProfile(p: ScoredProfileWithExtras): PublicProfileCardDTO {
+/**
+ * Shrinks a profile for the in-memory guest directory. SERVER ONLY: it keeps `raw` so pages can filter on it; anything sent
+ * to a browser goes through toGuestCard() / toMemberCard() in ./profile-cards.
+ */
+function compactHomeProfile(p: ScoredProfileWithExtras): PublicProfileCardDTO {
   return {
     userId: p.userId,
     displayName: p.displayName,

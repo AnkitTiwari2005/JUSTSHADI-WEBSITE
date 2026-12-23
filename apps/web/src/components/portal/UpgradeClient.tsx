@@ -1,5 +1,6 @@
 "use client";
 
+import { GST_STATES } from "@/lib/gst-states";
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -51,6 +52,7 @@ function UpgradeInner() {
   const [selectedPlan, setSelectedPlan] = useState(initialPlan === "FREE" ? "GOLD" : initialPlan);
   const [cycle, setCycle] = useState<"monthly" | "annual">(initialCycle);
   const [gstin, setGstin] = useState("");
+  const [billingState, setBillingState] = useState("");
   const [pricingMode, setPricingMode] = useState<"FREE_PROMO" | "PAID_ACTIVE">("FREE_PROMO");
   const [invoices, setInvoices] = useState<InvoiceRow[]>([]);
   const [activeSub, setActiveSub] = useState<{ planCode: string; endsAt: string } | null>(null);
@@ -125,7 +127,7 @@ function UpgradeInner() {
       const res = await fetch("/api/billing/create-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planCode: selectedPlan, billingCycle: cycle, customerGstin: gstin }),
+        body: JSON.stringify({ planCode: selectedPlan, billingCycle: cycle, customerGstin: gstin, billingState: billingState || undefined }),
       });
       const j = (await res.json()) as {
         ok?: boolean;
@@ -261,7 +263,17 @@ function UpgradeInner() {
 
               <div>
                 <label className="block text-xs font-semibold mb-1">Optional Business / Family GSTIN (for Tax Invoice)</label>
-                <input value={gstin} onChange={(e) => setGstin(e.target.value)} placeholder="15-char GSTIN (optional)" className="w-full min-h-[42px] px-3.5 rounded-xl border border-maroon/20 bg-white text-xs" />
+                <input aria-label="Optional Business / Family GSTIN (for Tax Invoice)" value={gstin} onChange={(e) => setGstin(e.target.value)} placeholder="15-char GSTIN (optional)" className="w-full min-h-[42px] px-3.5 rounded-xl border border-maroon/20 bg-white text-xs" />
+              </div>
+
+              <div>
+                <label htmlFor="billing-state" className="block text-xs font-semibold mb-1">Billing state (for your GST invoice)</label>
+                <select id="billing-state" value={billingState} onChange={(e) => setBillingState(e.target.value)} className="w-full min-h-[42px] px-3.5 rounded-xl border border-maroon/20 bg-white text-xs">
+                  <option value="">Use the state on my profile</option>
+                  {GST_STATES.map((st) => (
+                    <option key={st.code} value={st.code}>{st.name}</option>
+                  ))}
+                </select>
               </div>
 
               {sandboxOrder ? (

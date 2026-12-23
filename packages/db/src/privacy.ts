@@ -13,6 +13,7 @@ type AnyDb = PgDatabase<any, typeof schema>;
 const {
   auditLogs,
   chatThreads,
+  cmsJobApplications,
   consultationBookings,
   crmLeads,
   dpdpConsents,
@@ -41,6 +42,19 @@ const {
   webhookEvents,
 } = schema;
 
+/**
+ * Records people can create without signing in (job applications, enquiries, bookings) are tied to a member only by a
+ * contact detail. Only a detail the member has PROVEN is theirs may be used: the phone once it is OTP-verified. Email
+ * is never verified here, so matching on it would let anyone export or delete a stranger's records.
+ */
+function verifiedPhone10(user: { phoneE164: string; phoneVerifiedAt: Date | null }): string | null {
+  if (!user.phoneVerifiedAt) return null;
+  const digits = user.phoneE164.replace(/\D/g, "").slice(-10);
+  return digits.length === 10 ? digits : null;
+}
+
+const samePhone = (column: unknown, phone10: string) => sql`right(regexp_replace(${column}, '[^0-9]', '', 'g'), 10) = ${phone10}`;
+
 export type ErasureResult =
   | { ok: true; mediaDeleted: number }
   | { ok: false; reason: "not_found" | "not_a_member" | "already_erased" };
@@ -50,7 +64,7 @@ export type ErasureResult =
  *
  * Deleted: profile, preferences, photos/ID documents (including the encrypted blobs), prompts, kundlis, swipes,
  * shortlists, interests, chats, photo requests, views, blocks made by/against the member, notifications, push tokens,
- * sessions, OTP rows, family links, leads and consultation contact details.
+ * sessions, OTP rows, family links, job applications, leads and consultation contact details.
  *
  * Deliberately retained (legal basis: DPDP s.7 / s.8(7) – legal obligation & legitimate use):
  *  - payment orders, subscriptions and GST invoices (GST/Companies Act retention, 6–8 years) – the row keeps no
@@ -90,14 +104,25 @@ export async function eraseMemberAccount(db: AnyDb, userId: string): Promise<Era
     await tx
       .delete(familyDelegates)
       .where(or(eq(familyDelegates.primaryUserId, userId), eq(familyDelegates.delegateUserId, userId)));
-    await tx.delete(notifications).where(eq(notifications.userId, userId));
+    // Their own inbox, and every notice their actions put in someone else's (it carries their name or message text).
+    await tx.delete(notifications).where(or(eq(notifications.userId, userId), eq(notifications.actorId, userId)));
     await tx.delete(pushTokens).where(eq(pushTokens.userId, userId));
     await tx.delete(sessions).where(eq(sessions.userId, userId));
 
     const otpTargets = [user.phoneE164, ...(user.email ? [user.email] : [])];
     await tx.delete(otpVerifications).where(inArray(otpVerifications.target, otpTargets));
-    const leadMatches = [eq(crmLeads.mobile, user.phoneE164), ...(user.email ? [eq(crmLeads.email, user.email)] : [])];
-    await tx.delete(crmLeads).where(or(...leadMatches));
+    const phone10 = verifiedPhone10(user);
+    const myBookings = or(
+      eq(consultationBookings.userId, userId),
+      ...(phone10 ? [samePhone(consultationBookings.mobile, phone10)] : [])
+    )!;
+    // Enquiries: those behind the member's own bookings, plus any made with their verified number.
+    const bookingLeads = await tx.select({ leadId: consultationBookings.leadId }).from(consultationBookings).where(myBookings);
+    const leadIds = bookingLeads.map((b) => b.leadId).filter((id): id is string => Boolean(id));
+    const leadFilters = [
+      ...(leadIds.length ? [inArray(crmLeads.id, leadIds)] : []),
+      ...(phone10 ? [samePhone(crmLeads.mobile, phone10)] : []),
+    ];
 
     // Consultation bookings: free the slot and strip contact details, keep the (anonymous) payment linkage.
     await tx
@@ -111,7 +136,10 @@ export async function eraseMemberAccount(db: AnyDb, userId: string): Promise<Era
         kundliSummary: null,
         status: sql`CASE WHEN ${consultationBookings.status} = 'RESERVED' THEN 'CANCELLED' ELSE ${consultationBookings.status} END`,
       })
-      .where(eq(consultationBookings.userId, userId));
+      .where(myBookings);
+
+    if (leadFilters.length) await tx.delete(crmLeads).where(or(...leadFilters));
+    if (phone10) await tx.delete(cmsJobApplications).where(samePhone(cmsJobApplications.mobile, phone10));
 
     await tx
       .update(users)
@@ -202,6 +230,7 @@ export async function buildMemberDataExport(db: AnyDb, userId: string) {
   if (!user) return null;
   const [profile] = await db.select().from(profiles).where(eq(profiles.userId, userId)).limit(1);
   const [preferences] = await db.select().from(partnerPreferences).where(eq(partnerPreferences.userId, userId)).limit(1);
+  const phone10 = verifiedPhone10(user);
   const [
     prompts,
     media,
@@ -220,6 +249,8 @@ export async function buildMemberDataExport(db: AnyDb, userId: string) {
     notifs,
     devices,
     consultations,
+    jobApplications,
+    enquiries,
   ] = await Promise.all([
     db.select().from(profilePrompts).where(eq(profilePrompts.userId, userId)),
     db.select().from(profileMedia).where(eq(profileMedia.userId, userId)),
@@ -243,7 +274,12 @@ export async function buildMemberDataExport(db: AnyDb, userId: string) {
     db.select().from(dpdpConsents).where(eq(dpdpConsents.userId, userId)),
     db.select().from(notifications).where(eq(notifications.userId, userId)),
     db.select({ platform: pushTokens.platform, updatedAt: pushTokens.updatedAt }).from(pushTokens).where(eq(pushTokens.userId, userId)),
-    db.select().from(consultationBookings).where(eq(consultationBookings.userId, userId)),
+    db
+      .select()
+      .from(consultationBookings)
+      .where(or(eq(consultationBookings.userId, userId), ...(phone10 ? [samePhone(consultationBookings.mobile, phone10)] : []))),
+    phone10 ? db.select().from(cmsJobApplications).where(samePhone(cmsJobApplications.mobile, phone10)) : Promise.resolve([]),
+    phone10 ? db.select().from(crmLeads).where(samePhone(crmLeads.mobile, phone10)) : Promise.resolve([]),
   ]);
 
   const threads = await db
@@ -320,7 +356,25 @@ export async function buildMemberDataExport(db: AnyDb, userId: string) {
       orders: orders.map((o) => ({ ...o, razorpayPaymentId: o.razorpayPaymentId })),
       invoices,
     },
-    consultations: consultations.map((c) => ({ ...c })),
+    // Staff-only working notes and assignments are not part of the member's data.
+    consultations: consultations.map(({ staffNotes: _notes, assignedStaffId: _staff, ...c }) => c),
+    jobApplications: jobApplications.map((a) => ({
+      name: a.applicantName,
+      mobile: a.mobile,
+      email: a.email,
+      note: a.note,
+      createdAt: a.createdAt,
+    })),
+    enquiries: enquiries.map((l) => ({
+      source: l.source,
+      name: l.name,
+      mobile: l.mobile,
+      email: l.email,
+      city: l.city,
+      topic: l.topic,
+      message: l.message,
+      createdAt: l.createdAt,
+    })),
     consents,
     notifications: notifs,
     devices,

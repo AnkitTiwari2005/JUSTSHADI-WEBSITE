@@ -1,3 +1,5 @@
+import { gstStateLabel, isGstStateCode, resolvePlaceOfSupply } from "./gst-states.ts";
+
 export interface GstBreakdown {
   subtotalInr: number;
   gstAmountInr: number;
@@ -67,10 +69,18 @@ export function indianFiscalYear(instant: Date): string {
   return `${startYear}-${String((startYear + 1) % 100).padStart(2, "0")}`;
 }
 
-/** Rule 46 compliant: <= 16 chars would be ideal; ours is JS/2026-27/000123 (17) — still well under the 40-char column. */
+/** CGST Rule 46(b) caps the serial number at 16 characters: JS/26-27/000123 is 15. */
 export function formatInvoiceNumber(fiscalYear: string, sequence: number): string {
-  return `JS/${fiscalYear}/${String(sequence).padStart(6, "0")}`;
+  return `JS/${fiscalYear.slice(2)}/${String(sequence).padStart(6, "0")}`;
 }
+
+/** The state we supply from: the first two digits of our GSTIN (Delhi until one is configured). */
+export function supplierStateCode(): string {
+  const code = (process.env.COMPANY_GSTIN || "").trim().slice(0, 2);
+  return isGstStateCode(code) ? code : "07";
+}
+
+const rupees = (n: number) => `₹${n.toLocaleString("en-IN", Number.isInteger(n) ? {} : { minimumFractionDigits: 2 })}`;
 
 /** True when COMPANY_GSTIN is configured and passes the checksum, i.e. we are entitled to issue a GST *tax* invoice. */
 export function companyIsGstRegistered(): boolean {
@@ -85,6 +95,10 @@ export function renderGstInvoiceHtml(params: {
   customerGstin?: string | null;
   planName: string;
   billingCycle: string;
+  /** Overrides the default membership line, e.g. for a consultation token. */
+  description?: string;
+  /** GST state code recorded when the invoice was issued. */
+  placeOfSupply?: string | null;
   subtotalInr: number;
   gstAmountInr: number;
   totalInr: number;
@@ -100,10 +114,22 @@ export function renderGstInvoiceHtml(params: {
   const memberName = escapeHtml(params.memberName);
   const memberCode = escapeHtml(params.memberCode);
   const customerGstin = params.customerGstin ? escapeHtml(params.customerGstin) : null;
-  const planName = escapeHtml(params.planName);
   const billingCycle = escapeHtml(params.billingCycle);
   const paymentRef = escapeHtml(params.paymentReference || "Verified Settlement");
   const dateStr = istDateString(params.issuedAt);
+  const description = escapeHtml(params.description ?? `JustShadi ${params.planName} Membership Subscription`);
+
+  const supplierState = supplierStateCode();
+  const placeOfSupply = resolvePlaceOfSupply({ customerGstin: params.customerGstin, billingState: params.placeOfSupply }) ?? supplierState;
+  const taxRow = (label: string, amount: number) =>
+    `<tr><td colspan="2">${label}</td><td class="right">${rupees(amount)}</td></tr>`;
+  // Within our own state the 18% splits into CGST and SGST; across a state line it is a single IGST charge.
+  const taxRows = !taxInvoice
+    ? taxRow("Taxes included in the amount", params.gstAmountInr)
+    : placeOfSupply === supplierState
+      ? taxRow("CGST (9%)", params.gstAmountInr / 2) + taxRow("SGST (9%)", params.gstAmountInr / 2)
+      : taxRow("IGST (18%)", params.gstAmountInr);
+  const supplyLine = taxInvoice ? `<br/>Place of Supply: ${escapeHtml(gstStateLabel(placeOfSupply))}` : "";
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -147,7 +173,7 @@ export function renderGstInvoiceHtml(params: {
       <div>
         <strong>Billed To:</strong><br/>
         ${memberName} (Ref: ${memberCode})<br/>
-        ${customerGstin ? `Customer GSTIN: ${customerGstin}` : "Individual / Family Consumer"}
+        ${customerGstin ? `Customer GSTIN: ${customerGstin}` : "Individual / Family Consumer"}${supplyLine}
       </div>
       <div style="text-align:right">
         <strong>Payment Reference:</strong><br/>
@@ -164,14 +190,11 @@ export function renderGstInvoiceHtml(params: {
       </thead>
       <tbody>
         <tr>
-          <td>JustShadi ${planName} Membership Subscription</td>
+          <td>${description}</td>
           <td>${billingCycle}</td>
           <td class="right">₹${params.subtotalInr.toLocaleString("en-IN")}</td>
         </tr>
-        <tr>
-          <td colspan="2">${taxInvoice ? "CGST (9%) + SGST (9%) · Total GST 18%" : "Taxes included in the amount"}</td>
-          <td class="right">₹${params.gstAmountInr.toLocaleString("en-IN")}</td>
-        </tr>
+        ${taxRows}
         <tr class="total">
           <td colspan="2">Total Paid (Inclusive of GST)</td>
           <td class="right">₹${params.totalInr.toLocaleString("en-IN")}</td>

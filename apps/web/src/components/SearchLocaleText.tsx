@@ -21,7 +21,7 @@ export function SearchGenderSelect({ defaultValue }: { defaultValue: string }) {
   const { lang } = useLanguage();
   const ts = SITE_DICTIONARY[lang].search;
   return (
-    <select id="f-gender" name="g" defaultValue={defaultValue} className="w-full min-h-[38px] rounded-xl border border-maroon/20 bg-white px-2.5 py-1.5 text-xs">
+    <select aria-label="Looking for" id="f-gender" name="g" defaultValue={defaultValue} className="w-full min-h-[38px] rounded-xl border border-maroon/20 bg-white px-2.5 py-1.5 text-xs">
       <option value="all">{ts.allProfiles}</option>
       <option value="bride">{ts.bridesOnly}</option>
       <option value="groom">{ts.groomsOnly}</option>
@@ -33,7 +33,7 @@ export function SearchReligionSelect({ defaultValue }: { defaultValue: string })
   const { lang } = useLanguage();
   const ts = SITE_DICTIONARY[lang].search;
   return (
-    <select id="f-religion" name="religion" defaultValue={defaultValue} className="w-full min-h-[38px] rounded-xl border border-maroon/20 bg-white px-2.5 py-1.5 text-xs">
+    <select aria-label="Religion" id="f-religion" name="religion" defaultValue={defaultValue} className="w-full min-h-[38px] rounded-xl border border-maroon/20 bg-white px-2.5 py-1.5 text-xs">
       <option value="">{ts.anyFaith}</option>
       <option value="hindu">Hindu</option>
       <option value="jain">Jain</option>

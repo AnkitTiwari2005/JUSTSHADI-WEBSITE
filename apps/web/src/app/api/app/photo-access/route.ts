@@ -98,6 +98,7 @@ async function handlePOST(req: Request) {
 
   await db.insert(notifications).values({
     userId: body.ownerId,
+    actorId: ctx.effectiveUserId,
     kind: "PHOTO_REQUEST",
     title: `${ctx.profile?.firstName ?? "A member"} requested private photo access`,
     body: "Approve or decline photo visibility inside Privacy & Settings.",
@@ -145,6 +146,7 @@ async function handlePATCH(req: Request) {
   if (body.status === "APPROVED" && updated[0]) {
     await db.insert(notifications).values({
       userId: updated[0].requesterId,
+      actorId: ctx.effectiveUserId,
       kind: "PHOTO_REQUEST_APPROVED",
       title: `${ctx.profile?.firstName ?? "A member"} approved your private photo request`,
       body: "You can now view their photos from their profile.",

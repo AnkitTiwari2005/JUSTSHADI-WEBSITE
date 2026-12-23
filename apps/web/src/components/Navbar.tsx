@@ -7,6 +7,7 @@ import { motion } from "motion/react";
 import { useLanguage } from "@/components/LanguageContext";
 import { useShortlist } from "@/components/ShortlistContext";
 import { SITE_DICTIONARY } from "@/lib/i18n";
+import { BRAND_INFO } from "@justshadi/shared";
 import {
   Menu,
   X,
@@ -125,13 +126,12 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
     try {
       const istParts = new Intl.DateTimeFormat("en-US", {
         timeZone: "Asia/Kolkata",
-        weekday: "short",
         hour: "numeric",
         hour12: false,
       }).formatToParts(new Date());
-      const weekday = istParts.find((p) => p.type === "weekday")?.value ?? "Mon";
       const hour = Number(istParts.find((p) => p.type === "hour")?.value ?? 12);
-      setDeskOnlineNow(weekday !== "Sun" && hour >= 10 && hour < 19);
+      // Same hours as BRAND_INFO.hoursIst and the bookable consultation slots: every day, 10 AM to 8 PM IST.
+      setDeskOnlineNow(hour >= 10 && hour < 20);
     } catch {
       setDeskOnlineNow(null);
     }
@@ -269,7 +269,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-gold" />
                 )}
               </span>
-              {deskOnlineNow ? "Matchmakers online — Rohini Desk" : "Rohini Desk · Mon–Sat 10 AM–7 PM IST"}
+              {deskOnlineNow ? "Matchmakers online — Rohini Desk" : `Rohini Desk · ${BRAND_INFO.hoursIst}`}
             </span>
             <Link href="/elite" className="text-gold-soft font-semibold hover:underline">
               JustShadi Elite →

@@ -13,13 +13,14 @@ import {
 import { KundliLocationField, type KundliGeoValue } from "@/components/KundliLocationField";
 import { KundliPrintShell } from "@/components/KundliPrintLetterhead";
 import { useLanguage } from "@/components/LanguageContext";
+import { SampleDataNotice } from "@/components/SampleDataNotice";
 import { ToolsQuickSwitch } from "@/components/ToolsQuickSwitch";
 import { VedicChartCard } from "@/components/VedicChartCard";
 
 export function ManglikDoshaClient() {
   const langPillId = useId();
   const { lang, setLang } = useLanguage();
-  const [name, setName] = useState("Ananya Verma");
+  const [name, setName] = useState("Sample Chart");
   const [dob, setDob] = useState("1995-05-15");
   const [time, setTime] = useState("10:30");
   const [timeUnknown, setTimeUnknown] = useState(false);
@@ -30,7 +31,7 @@ export function ManglikDoshaClient() {
     tzOffsetHours: 5.5,
   });
   const [ayanamsa, setAyanamsa] = useState<AyanamsaSystem>("lahiri");
-  const [rahuMode, setRahuMode] = useState<RahuNodeMode>("true");
+  const [rahuMode] = useState<RahuNodeMode>("true");
 
   const computed = useMemo<{ report: FullPersonKundliReport | null; error: string }>(() => {
     try {
@@ -62,6 +63,8 @@ export function ManglikDoshaClient() {
       <div className="no-print">
         <ToolsQuickSwitch currentPath="/manglik-dosha" />
       </div>
+
+      {dob === "1995-05-15" && time === "10:30" && <SampleDataNotice lang={lang} />}
 
       {/* Editorial Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 no-print">
@@ -113,8 +116,9 @@ export function ManglikDoshaClient() {
             <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
               {lang === "hi" ? "नाम" : "Full Name"}
             </label>
-            <input
+            <input aria-label={lang === "hi" ? "नाम" : "Full Name"}
               type="text"
+              maxLength={80}
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="w-full min-h-[44px] rounded-xl border border-gold/25 bg-ivory/70 px-3 py-2 text-sm text-maroon"
@@ -124,7 +128,7 @@ export function ManglikDoshaClient() {
             <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
               {lang === "hi" ? "जन्म तिथि" : "Birth Date"}
             </label>
-            <input
+            <input aria-label={lang === "hi" ? "जन्म तिथि" : "Birth Date"}
               type="date"
               value={dob}
               min="1930-01-01"
@@ -137,7 +141,7 @@ export function ManglikDoshaClient() {
             <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
               {lang === "hi" ? "जन्म समय" : "Birth Time"}
             </label>
-            <input
+            <input aria-label={lang === "hi" ? "जन्म समय" : "Birth Time"}
               type="time"
               disabled={timeUnknown}
               value={time}
@@ -149,7 +153,7 @@ export function ManglikDoshaClient() {
             <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
               {lang === "hi" ? "अयनांश" : "Ayanamsa"}
             </label>
-            <select
+            <select aria-label={lang === "hi" ? "अयनांश" : "Ayanamsa"}
               value={ayanamsa}
               onChange={(e) => setAyanamsa(e.target.value as AyanamsaSystem)}
               className="w-full min-h-[44px] rounded-xl border border-gold/25 bg-ivory/70 px-3 py-2 text-sm text-maroon"
@@ -256,17 +260,17 @@ export function ManglikDoshaClient() {
               {/* 3 Perspective Grid */}
               <div className="grid grid-cols-3 gap-3 pt-1">
                 <div className="rounded-2xl bg-cream border border-gold/20 p-3 text-center">
-                  <p className="text-[10px] uppercase font-semibold text-maroon/60">{lang === "hi" ? "लग्न से मंगल" : "From Lagna"}</p>
+                  <p className="text-[10px] uppercase font-semibold text-maroon/70">{lang === "hi" ? "लग्न से मंगल" : "From Lagna"}</p>
                   <p className="mt-0.5 font-serif text-xl font-bold text-maroon tabular-nums">
                     {report.timeUnknown ? "—" : `H-${m.marsHouseLagna}`}
                   </p>
                 </div>
                 <div className="rounded-2xl bg-cream border border-gold/20 p-3 text-center">
-                  <p className="text-[10px] uppercase font-semibold text-maroon/60">{lang === "hi" ? "चंद्र से मंगल" : "From Moon"}</p>
+                  <p className="text-[10px] uppercase font-semibold text-maroon/70">{lang === "hi" ? "चंद्र से मंगल" : "From Moon"}</p>
                   <p className="mt-0.5 font-serif text-xl font-bold text-maroon tabular-nums">H-{m.marsHouseMoon}</p>
                 </div>
                 <div className="rounded-2xl bg-cream border border-gold/20 p-3 text-center">
-                  <p className="text-[10px] uppercase font-semibold text-maroon/60">{lang === "hi" ? "शुक्र से मंगल" : "From Venus"}</p>
+                  <p className="text-[10px] uppercase font-semibold text-maroon/70">{lang === "hi" ? "शुक्र से मंगल" : "From Venus"}</p>
                   <p className="mt-0.5 font-serif text-xl font-bold text-maroon tabular-nums">H-{m.marsHouseVenus}</p>
                 </div>
               </div>
@@ -306,7 +310,7 @@ export function ManglikDoshaClient() {
                     {lang === "hi" ? marsGochar.summaryHi : marsGochar.summaryEn}
                   </p>
                   {marsGochar.nextIngressDate && (
-                    <p className="text-[11px] font-medium text-maroon/65 tabular-nums">
+                    <p className="text-[11px] font-medium text-maroon/70 tabular-nums">
                       {lang === "hi" ? "अगला परिवर्तन: " : "Next Sign Shift: "}
                       {marsGochar.nextIngressDate} → {lang === "hi" ? marsGochar.nextIngressSignHi : marsGochar.nextIngressSignEn}
                     </p>

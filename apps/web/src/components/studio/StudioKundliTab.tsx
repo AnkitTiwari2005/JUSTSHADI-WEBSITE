@@ -277,7 +277,7 @@ export function StudioKundliTab({
                     </option>
                   ))}
                 </select>
-                <input
+                <input aria-label="Consultation outcome / follow-up note"
                   value={notesDraft[b.id] ?? b.staffNotes ?? ""}
                   onChange={(e) => setNotesDraft({ ...notesDraft, [b.id]: e.target.value })}
                   placeholder="Consultation outcome / follow-up note..."
@@ -451,7 +451,7 @@ export function StudioKundliTab({
             <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
               {gallery.map((g, idx) => (
                 <div key={idx} className="p-3 rounded-xl bg-ivory border border-maroon/12 space-y-2">
-                  <input
+                  <input aria-label="Card Title"
                     disabled={!isSuperAdmin}
                     value={g.title}
                     onChange={(e) => {
@@ -479,7 +479,7 @@ export function StudioKundliTab({
                       </option>
                     ))}
                   </select>
-                  <input
+                  <input aria-label="Editorial Caption"
                     disabled={!isSuperAdmin}
                     value={g.caption}
                     onChange={(e) => {

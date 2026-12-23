@@ -262,6 +262,7 @@ async function handlePOST(req: Request) {
   });
   await db.insert(notifications).values({
     userId: peerId,
+    actorId: ctx.effectiveUserId,
     kind: "CHAT_MESSAGE",
     title: `New message from ${ctx.profile?.firstName ?? "Verified Match"}`,
     body: text.slice(0, 120),

@@ -335,7 +335,7 @@ export function StudioCmsTeamTab({
               <h2 className="font-serif text-lg font-bold text-maroon-deep flex items-center gap-1.5">
                 <Plus className="w-4 h-4" /> Publish Verified Success Story
               </h2>
-              <input
+              <input aria-label="Couple Names (e.g. Rohan & Ananya)"
                 required
                 placeholder="Couple Names (e.g. Rohan & Ananya) *"
                 value={storyForm.coupleNames}
@@ -343,13 +343,13 @@ export function StudioCmsTeamTab({
                 className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-ivory text-base sm:text-xs"
               />
               <div className="grid grid-cols-2 gap-2">
-                <input
+                <input aria-label="City"
                   placeholder="City"
                   value={storyForm.cityLabel}
                   onChange={(e) => setStoryForm({ ...storyForm, cityLabel: e.target.value })}
                   className="px-3 py-2 rounded-xl border border-maroon/20 bg-ivory text-base sm:text-xs"
                 />
-                <input
+                <input aria-label="Wedding Label"
                   placeholder="Wedding Label"
                   value={storyForm.marriedDateLabel}
                   onChange={(e) => setStoryForm({ ...storyForm, marriedDateLabel: e.target.value })}
@@ -368,14 +368,14 @@ export function StudioCmsTeamTab({
                   </option>
                 ))}
               </select>
-              <input
+              <input aria-label="Written Consent Reference ID (Required)"
                 required
                 placeholder="Written Consent Reference ID (Required) *"
                 value={storyForm.consentDocumentKey}
                 onChange={(e) => setStoryForm({ ...storyForm, consentDocumentKey: e.target.value })}
                 className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-ivory text-base sm:text-xs"
               />
-              <textarea
+              <textarea aria-label="Verified family quote"
                 required
                 rows={3}
                 placeholder="Verified family quote..."
@@ -466,7 +466,7 @@ export function StudioCmsTeamTab({
                   </button>
                 )}
               </div>
-              <input
+              <input aria-label="Article Headline"
                 required
                 placeholder="Article Headline *"
                 value={blogForm.title}
@@ -474,20 +474,20 @@ export function StudioCmsTeamTab({
                 className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-ivory text-base sm:text-xs"
               />
               {!blogForm.editingId && (
-                <input
+                <input aria-label="Optional custom URL slug"
                   placeholder="Optional custom URL slug"
                   value={blogForm.slug}
                   onChange={(e) => setBlogForm({ ...blogForm, slug: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-ivory font-mono text-xs"
                 />
               )}
-              <input
+              <input aria-label="Short Excerpt (1-2 lines)"
                 placeholder="Short Excerpt (1-2 lines)"
                 value={blogForm.excerpt}
                 onChange={(e) => setBlogForm({ ...blogForm, excerpt: e.target.value })}
                 className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-ivory text-base sm:text-xs"
               />
-              <textarea
+              <textarea aria-label="Markdown Article Body"
                 required
                 rows={5}
                 placeholder="Markdown Article Body *"
@@ -506,7 +506,7 @@ export function StudioCmsTeamTab({
                 <div className="text-gray-700 text-xs line-clamp-2">
                   {blogForm.seoDescription || blogForm.excerpt || "Meta summary preview appears here."}
                 </div>
-                <input
+                <input aria-label="SEO Title Override"
                   placeholder="SEO Title Override"
                   value={blogForm.seoTitle}
                   onChange={(e) => setBlogForm({ ...blogForm, seoTitle: e.target.value })}
@@ -516,7 +516,7 @@ export function StudioCmsTeamTab({
                   <span>Meta Description</span>
                   <span className={descLen > 155 ? "text-amber-700" : "text-emerald-700"}>{descLen}/155 chars</span>
                 </div>
-                <input
+                <input aria-label="SEO Description Override"
                   placeholder="SEO Description Override"
                   value={blogForm.seoDescription}
                   onChange={(e) => setBlogForm({ ...blogForm, seoDescription: e.target.value })}
@@ -589,14 +589,14 @@ export function StudioCmsTeamTab({
             {canEditContent && (
               <form onSubmit={addFaq} className="bg-cream border border-maroon/15 rounded-2xl p-5 space-y-2.5">
                 <h3 className="font-serif text-lg font-bold text-maroon-deep">Add FAQ</h3>
-                <input
+                <input aria-label="Question"
                   required
                   placeholder="Question"
                   value={faqForm.question}
                   onChange={(e) => setFaqForm({ ...faqForm, question: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-ivory text-base sm:text-xs"
                 />
-                <textarea
+                <textarea aria-label="Answer"
                   required
                   rows={3}
                   placeholder="Answer"
@@ -634,20 +634,20 @@ export function StudioCmsTeamTab({
             {canEditContent && (
               <form onSubmit={addJob} className="bg-cream border border-maroon/15 rounded-2xl p-5 space-y-2.5">
                 <h3 className="font-serif text-lg font-bold text-maroon-deep">Post Careers Role</h3>
-                <input
+                <input aria-label="Role Title"
                   required
                   placeholder="Role Title"
                   value={jobForm.title}
                   onChange={(e) => setJobForm({ ...jobForm, title: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-ivory text-base sm:text-xs"
                 />
-                <input
+                <input aria-label="Location & Type"
                   placeholder="Location & Type"
                   value={jobForm.locationType}
                   onChange={(e) => setJobForm({ ...jobForm, locationType: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-ivory text-base sm:text-xs"
                 />
-                <textarea
+                <textarea aria-label="Description"
                   rows={2}
                   placeholder="Description"
                   value={jobForm.description}
@@ -692,19 +692,19 @@ export function StudioCmsTeamTab({
                   Close
                 </button>
               </div>
-              <input
+              <input aria-label="SEO Title (<=80)"
                 value={seoEdit.seoTitle}
                 onChange={(e) => setSeoEdit({ ...seoEdit, seoTitle: e.target.value })}
                 placeholder="SEO Title (<=80)"
                 className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-ivory"
               />
-              <input
+              <input aria-label="Meta Description (<=180)"
                 value={seoEdit.seoDescription}
                 onChange={(e) => setSeoEdit({ ...seoEdit, seoDescription: e.target.value })}
                 placeholder="Meta Description (<=180)"
                 className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-ivory"
               />
-              <textarea
+              <textarea aria-label="Directory intro copy"
                 rows={2}
                 value={seoEdit.introBody}
                 onChange={(e) => setSeoEdit({ ...seoEdit, introBody: e.target.value })}
@@ -718,7 +718,7 @@ export function StudioCmsTeamTab({
           )}
 
           <div className="bg-cream border border-maroon/15 rounded-2xl p-4 space-y-3">
-            <input
+            <input aria-label="Search 86 /matrimony/... SEO routes"
               type="search"
               value={dirQuery}
               onChange={(e) => setDirQuery(e.target.value)}
@@ -845,14 +845,14 @@ export function StudioCmsTeamTab({
             <h2 className="font-serif text-lg font-bold text-maroon-deep flex items-center gap-1.5">
               <KeyRound className="w-4 h-4 text-[#9A6E1C]" /> Invite Rohini Staff Member
             </h2>
-            <input
+            <input aria-label="10-Digit Mobile"
               required
               placeholder="10-Digit Mobile *"
               value={inviteForm.mobile}
               onChange={(e) => setInviteForm({ ...inviteForm, mobile: e.target.value })}
               className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-ivory text-base sm:text-xs"
             />
-            <input
+            <input aria-label="Staff Email Address"
               required
               type="email"
               placeholder="Staff Email Address *"

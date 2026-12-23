@@ -298,7 +298,7 @@ export function ProfileDetailClient({
 
                 {reportOpen && (
                   <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-2">
-                    <select value={reportReason} onChange={(e) => setReportReason(e.target.value)} className="w-full p-2 rounded-lg border text-xs bg-white">
+                    <select aria-label="Reason for report" value={reportReason} onChange={(e) => setReportReason(e.target.value)} className="w-full p-2 rounded-lg border text-xs bg-white">
                       <option>Misleading details / spam</option>
                       <option>Inappropriate messages</option>
                       <option>Duplicate or fake photo</option>
@@ -362,7 +362,7 @@ export function ProfileDetailClient({
                     </p>
                   ) : (
                     <>
-                      <input
+                      <input aria-label="Optional warm 1-line family note"
                         value={note}
                         onChange={(e) => setNote(e.target.value)}
                         placeholder="Optional warm 1-line family note..."

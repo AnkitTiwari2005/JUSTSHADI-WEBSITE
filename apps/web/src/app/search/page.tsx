@@ -2,7 +2,8 @@ import React from "react";
 import Link from "next/link";
 import { COMMUNITY_CANONICAL_MAP, LEGAL_MIN_AGE, METRO_CITY_GROUPS, TOP_GOTRAS } from "@justshadi/shared";
 import { getSessionContext } from "@/lib/auth";
-import { compactHomeProfile, getDirectoryProfiles } from "@/lib/profile-service";
+import { getDirectoryProfiles } from "@/lib/profile-service";
+import { toGuestCard, toMemberCard } from "@/lib/profile-cards";
 import { ProfileCard } from "@/components/ProfileCard";
 import { SwipeDeckGlyph } from "@/components/BespokeSvgElements";
 import {
@@ -212,7 +213,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
   const totalPages = isGuest ? Math.min(rawTotalPages, 3) : rawTotalPages;
   const safePage = Math.min(currentPage, totalPages);
   const rawSlice = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
-  const pageItems = isGuest ? rawSlice.map(compactHomeProfile) : rawSlice;
+  const pageItems = isGuest ? rawSlice.map(toGuestCard) : rawSlice.map(toMemberCard);
   const displayCount = isGuest ? Math.min(filtered.length, pageSize * 3) : filtered.length;
 
   const countCommunity = (slug: string) => {

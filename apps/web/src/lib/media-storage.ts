@@ -67,6 +67,8 @@ export async function storeMemberMedia(
     visibility?: AllowedMediaVisibility;
     setPrimary?: boolean;
     autoApproveId?: boolean;
+    /** Studio uploads are already reviewed by the staff member doing them; member uploads wait in the moderation queue. */
+    uploadedByStaff?: boolean;
   }
 ): Promise<StoreMemberMediaResult> {
   const { targetUserId, mediaType, declaredMime, rawBuf } = params;
@@ -142,19 +144,20 @@ export async function storeMemberMedia(
       .where(and(eq(profileMedia.userId, targetUserId), eq(profileMedia.mediaType, mediaType)));
     if (Number(again?.value ?? 0) >= maxAllowed) return null;
 
+    const approvalStatus =
+      mediaType === "GOVT_ID" ? (params.autoApproveId ? "APPROVED" : "PENDING") : params.uploadedByStaff ? "APPROVED" : "PENDING";
+
     await tx.insert(mediaBlobs).values({ mediaKey: baseKey, mimeType: storedMime, dataBase64: sealedOriginal });
     if (mediaType === "PHOTO" && sealedWatermarked) {
       await tx.insert(mediaBlobs).values({ mediaKey: watermarkedKey, mimeType: storedMime, dataBase64: sealedWatermarked });
-      if (makePrimary) {
+      // A photo still under review must not displace the portrait members can currently see; it takes over on approval.
+      if (makePrimary && approvalStatus === "APPROVED") {
         await tx
           .update(profileMedia)
           .set({ isPrimary: false })
           .where(and(eq(profileMedia.userId, targetUserId), eq(profileMedia.mediaType, "PHOTO")));
       }
     }
-
-    const approvalStatus =
-      mediaType === "GOVT_ID" ? (params.autoApproveId ? "APPROVED" : "PENDING") : "APPROVED";
 
     const [row] = await tx
       .insert(profileMedia)

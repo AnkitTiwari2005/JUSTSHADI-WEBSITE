@@ -30,6 +30,7 @@ import { PlanetaryTable } from "@/components/PlanetaryTable";
 import { useLanguage } from "@/components/LanguageContext";
 import { PanditSlotBooking } from "@/components/PanditSlotBooking";
 import { useToast } from "@/components/ToastProvider";
+import { SampleDataNotice } from "@/components/SampleDataNotice";
 import { ToolsQuickSwitch } from "@/components/ToolsQuickSwitch";
 import { VedicChartCard } from "@/components/VedicChartCard";
 import { VedicReportTabs } from "@/components/VedicReportTabs";
@@ -63,7 +64,7 @@ interface SavedKundliRecord {
 }
 
 const DEFAULT_GROOM: PersonFormState = {
-  name: "Rohan Sharma",
+  name: "Sample Groom",
   dob: "1993-08-20",
   time: "14:15",
   timeUnknown: false,
@@ -74,7 +75,7 @@ const DEFAULT_GROOM: PersonFormState = {
 };
 
 const DEFAULT_BRIDE: PersonFormState = {
-  name: "Ananya Verma",
+  name: "Sample Bride",
   dob: "1995-05-15",
   time: "10:30",
   timeUnknown: false,
@@ -291,6 +292,10 @@ export function KundliMatchingClient() {
             <ToolsQuickSwitch currentPath="/kundli-matching" />
           </div>
 
+      {[{ person: groom, sample: DEFAULT_GROOM }, { person: bride, sample: DEFAULT_BRIDE }].some(
+        ({ person, sample }) => person.name === sample.name && (mode !== "birth" || (person.dob === sample.dob && person.time === sample.time))
+      ) && <SampleDataNotice lang={lang} />}
+
       {/* Editorial Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 no-print">
         <div>
@@ -419,8 +424,8 @@ export function KundliMatchingClient() {
             </p>
             <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 items-end">
               <div>
-                <label className="block text-[10px] uppercase text-maroon/65">{lang === "hi" ? "किसके लिए" : "Apply To"}</label>
-                <select
+                <label className="block text-[10px] uppercase text-maroon/70">{lang === "hi" ? "किसके लिए" : "Apply To"}</label>
+                <select aria-label={lang === "hi" ? "किसके लिए" : "Apply To"}
                   value={samvatTarget}
                   onChange={(e) => setSamvatTarget(e.target.value as "groom" | "bride")}
                   className="w-full rounded-lg border border-gold/25 bg-cream px-2 py-2"
@@ -430,8 +435,8 @@ export function KundliMatchingClient() {
                 </select>
               </div>
               <div>
-                <label className="block text-[10px] uppercase text-maroon/65">{lang === "hi" ? "संवत वर्ष" : "Samvat Year"}</label>
-                <input
+                <label className="block text-[10px] uppercase text-maroon/70">{lang === "hi" ? "संवत वर्ष" : "Samvat Year"}</label>
+                <input aria-label={lang === "hi" ? "संवत वर्ष" : "Samvat Year"}
                   type="number"
                   value={vsYear}
                   onChange={(e) => setVsYear(Number(e.target.value))}
@@ -439,8 +444,8 @@ export function KundliMatchingClient() {
                 />
               </div>
               <div>
-                <label className="block text-[10px] uppercase text-maroon/65">{lang === "hi" ? "मास" : "Masa"}</label>
-                <select
+                <label className="block text-[10px] uppercase text-maroon/70">{lang === "hi" ? "मास" : "Masa"}</label>
+                <select aria-label={lang === "hi" ? "मास" : "Masa"}
                   value={vsMasa}
                   onChange={(e) => setVsMasa(Number(e.target.value))}
                   className="w-full rounded-lg border border-gold/25 bg-cream px-2 py-2"
@@ -451,8 +456,8 @@ export function KundliMatchingClient() {
                 </select>
               </div>
               <div>
-                <label className="block text-[10px] uppercase text-maroon/65">{lang === "hi" ? "पक्ष" : "Paksha"}</label>
-                <select
+                <label className="block text-[10px] uppercase text-maroon/70">{lang === "hi" ? "पक्ष" : "Paksha"}</label>
+                <select aria-label={lang === "hi" ? "पक्ष" : "Paksha"}
                   value={vsPaksha}
                   onChange={(e) => setVsPaksha(e.target.value as "Shukla" | "Krishna")}
                   className="w-full rounded-lg border border-gold/25 bg-cream px-2 py-2"
@@ -462,8 +467,8 @@ export function KundliMatchingClient() {
                 </select>
               </div>
               <div>
-                <label className="block text-[10px] uppercase text-maroon/65">{lang === "hi" ? "तिथि (1-15)" : "Tithi (1-15)"}</label>
-                <input
+                <label className="block text-[10px] uppercase text-maroon/70">{lang === "hi" ? "तिथि (1-15)" : "Tithi (1-15)"}</label>
+                <input aria-label={lang === "hi" ? "तिथि (1-15)" : "Tithi (1-15)"}
                   type="number"
                   min={1}
                   max={15}
@@ -498,7 +503,7 @@ export function KundliMatchingClient() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="font-serif text-lg font-bold text-maroon">{heading}</h2>
                   {savedCharts.length > 0 && (
-                    <select
+                    <select aria-label="Load a saved chart"
                       defaultValue=""
                       onChange={(e) => {
                         if (e.target.value) applySavedChart(side, e.target.value);
@@ -521,8 +526,9 @@ export function KundliMatchingClient() {
                   <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
                     {lang === "hi" ? "पूरा नाम" : "Full Name"}
                   </label>
-                  <input
+                  <input aria-label={lang === "hi" ? "पूरा नाम" : "Full Name"}
                     type="text"
+                    maxLength={80}
                     value={state.name}
                     onChange={(e) => setState({ ...state, name: e.target.value })}
                     className="w-full min-h-[44px] rounded-xl border border-gold/25 bg-cream px-3 py-2 text-sm text-maroon"
@@ -536,7 +542,7 @@ export function KundliMatchingClient() {
                         <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
                           {lang === "hi" ? "जन्म तिथि" : "Birth Date"}
                         </label>
-                        <input
+                        <input aria-label={lang === "hi" ? "जन्म तिथि" : "Birth Date"}
                           type="date"
                           value={state.dob}
                           min="1930-01-01"
@@ -549,7 +555,7 @@ export function KundliMatchingClient() {
                         <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
                           {lang === "hi" ? "जन्म समय" : "Birth Time"}
                         </label>
-                        <input
+                        <input aria-label={lang === "hi" ? "जन्म समय" : "Birth Time"}
                           type="time"
                           disabled={state.timeUnknown}
                           value={state.time}
@@ -591,7 +597,7 @@ export function KundliMatchingClient() {
                       <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
                         {lang === "hi" ? "राशि" : "Rashi"}
                       </label>
-                      <select
+                      <select aria-label={lang === "hi" ? "राशि" : "Rashi"}
                         value={state.rashiIndex}
                         onChange={(e) => setState({ ...state, rashiIndex: Number(e.target.value) })}
                         className="w-full min-h-[44px] rounded-xl border border-gold/25 bg-cream px-2.5 py-2 text-xs font-medium text-maroon"
@@ -607,7 +613,7 @@ export function KundliMatchingClient() {
                       <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
                         {lang === "hi" ? "नक्षत्र" : "Nakshatra"}
                       </label>
-                      <select
+                      <select aria-label={lang === "hi" ? "नक्षत्र" : "Nakshatra"}
                         value={state.nakshatraIndex}
                         onChange={(e) => setState({ ...state, nakshatraIndex: Number(e.target.value) })}
                         className="w-full min-h-[44px] rounded-xl border border-gold/25 bg-cream px-2.5 py-2 text-xs font-medium text-maroon"
@@ -623,7 +629,7 @@ export function KundliMatchingClient() {
                       <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
                         {lang === "hi" ? "चरण" : "Charan"}
                       </label>
-                      <select
+                      <select aria-label={lang === "hi" ? "चरण" : "Charan"}
                         value={state.charan}
                         onChange={(e) => setState({ ...state, charan: Number(e.target.value) })}
                         className="w-full min-h-[44px] rounded-xl border border-gold/25 bg-cream px-2.5 py-2 text-xs font-medium text-maroon"
@@ -794,7 +800,7 @@ export function KundliMatchingClient() {
                           </th>
                           <td className="px-4 py-3 text-maroon/80 max-w-md">{lang === "hi" ? k.noteHi ?? k.note : k.note}</td>
                           <td className="px-4 py-3 font-serif text-base font-bold text-maroon tabular-nums whitespace-nowrap">
-                            {k.score} <span className="text-xs font-normal text-maroon/60">/ {k.max}</span>
+                            {k.score} <span className="text-xs font-normal text-maroon/70">/ {k.max}</span>
                           </td>
                           <td className="px-4 py-3 w-40">
                             <div className="h-2 rounded-full bg-ivory overflow-hidden border border-gold/20">
@@ -940,7 +946,7 @@ export function KundliMatchingClient() {
                   const ad = md?.antardashas.find((a) => a.isCurrent);
                   return (
                     <div key={idx} className="rounded-2xl border border-gold/25 bg-cream p-4">
-                      <p className="text-[11px] font-semibold uppercase text-maroon/60">
+                      <p className="text-[11px] font-semibold uppercase text-maroon/70">
                         {p.name} — {lang === "hi" ? "वर्तमान विंशोत्तरी दशा" : "Active Vimshottari Dasha"}
                       </p>
                       <p className="mt-1 font-serif text-base font-bold text-maroon">

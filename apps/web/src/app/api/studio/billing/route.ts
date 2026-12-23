@@ -24,7 +24,8 @@ import {
 } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { nextInvoiceNumber } from "@/lib/billing";
-import { computeGstBreakdown, normalizeAndValidateGstin } from "@/lib/gst-invoice";
+import { companyIsGstRegistered, computeGstBreakdown, normalizeAndValidateGstin } from "@/lib/gst-invoice";
+import { isGstStateCode, resolvePlaceOfSupply } from "@/lib/gst-states";
 import { invalidateDirectoryCache } from "@/lib/profile-service";
 import { safeRoute } from "@/lib/api-safe";
 
@@ -75,6 +76,7 @@ async function handleGET(req: Request) {
         gstAmountInr: gstInvoices.gstAmountInr,
         totalInr: gstInvoices.totalInr,
         customerGstin: gstInvoices.customerGstin,
+        bookingRef: gstInvoices.bookingRef,
         issuedAt: gstInvoices.issuedAt,
         firstName: profiles.firstName,
         lastName: profiles.lastName,
@@ -137,6 +139,7 @@ async function handlePOST(req: Request) {
     amountInr?: number;
     paymentReference?: string;
     customerGstin?: string;
+    billingState?: string;
     monthlyInr?: number;
     annualInr?: number;
     dailyViewLimit?: number | null;
@@ -295,6 +298,19 @@ async function handlePOST(req: Request) {
       return NextResponse.json({ ok: false, error: "This account is suspended or awaiting deletion. Restore it before activating a plan." }, { status: 409 });
     }
 
+    if (body.billingState && !isGstStateCode(body.billingState)) {
+      return NextResponse.json({ ok: false, error: "Select a valid billing state." }, { status: 422 });
+    }
+    const [targetProfile] = await db.select({ stateSlug: profiles.stateSlug }).from(profiles).where(eq(profiles.userId, target.id)).limit(1);
+    const placeOfSupply = resolvePlaceOfSupply({
+      customerGstin: gstCheck.value,
+      billingState: body.billingState,
+      profileStateSlug: targetProfile?.stateSlug,
+    });
+    if (companyIsGstRegistered() && !placeOfSupply) {
+      return NextResponse.json({ ok: false, error: "Select the customer's billing state for the GST invoice." }, { status: 422 });
+    }
+
     const rawDays = Number(body.durationDays ?? 90);
     const days = Number.isFinite(rawDays) ? Math.max(15, Math.min(1825, Math.round(rawDays))) : 90;
     const endsAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
@@ -326,6 +342,7 @@ async function handlePOST(req: Request) {
           userId: target.id,
           planCode,
           billingCycle: "OFFICE_MANUAL",
+          valueInr: totalInr,
           status: "ACTIVE",
           activatedManuallyById: ctx.user.id,
           paymentReference,
@@ -343,6 +360,7 @@ async function handlePOST(req: Request) {
           gstAmountInr: gst.gstAmountInr,
           totalInr: gst.totalInr,
           customerGstin: gstCheck.value,
+          placeOfSupply,
         })
         .returning();
       await tx.insert(notifications).values({

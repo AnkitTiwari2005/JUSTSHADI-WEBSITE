@@ -173,7 +173,7 @@ export function GocharAndVivahPanel({
       {/* Key Transit Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="rounded-2xl border border-gold/25 bg-cream p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-maroon/60">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-maroon/70">
             {lang === "hi" ? "शनि गोचर स्थिति" : "Shani (Saturn) Transit"}
           </p>
           <p className="mt-1 font-serif text-base font-bold text-maroon">
@@ -185,7 +185,7 @@ export function GocharAndVivahPanel({
         </div>
 
         <div className="rounded-2xl border border-gold/25 bg-cream p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-maroon/60">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-maroon/70">
             {lang === "hi" ? "गुरु (बृहस्पति) गोचर" : "Guru (Jupiter) Transit"}
           </p>
           <p className="mt-1 font-serif text-base font-bold text-maroon">
@@ -197,7 +197,7 @@ export function GocharAndVivahPanel({
         </div>
 
         <div className="rounded-2xl border border-gold/25 bg-cream p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-maroon/60">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-maroon/70">
             {lang === "hi" ? "चंद्र बल व तारा बल" : "Chandra Bal & Tara Bal"}
           </p>
           <p className="mt-1 font-serif text-base font-bold text-maroon">
@@ -209,7 +209,7 @@ export function GocharAndVivahPanel({
         </div>
 
         <div className="rounded-2xl border border-gold/25 bg-cream p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-maroon/60">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-maroon/70">
             {lang === "hi" ? "राहु - केतु अक्ष" : "Rahu – Ketu Axis"}
           </p>
           <p className="mt-1 font-serif text-base font-bold text-maroon">
@@ -271,7 +271,7 @@ export function GocharAndVivahPanel({
                 </th>
                 <td className="px-3 py-2.5 font-medium text-maroon border-b border-gold/10">
                   {lang === "hi" ? r.signNameHi : r.signNameEn}{" "}
-                  <span className="font-mono text-[11px] text-maroon/65 tabular-nums">{r.dms}</span>
+                  <span className="font-mono text-[11px] text-maroon/70 tabular-nums">{r.dms}</span>
                 </td>
                 <td className="px-3 py-2.5 text-maroon/80 border-b border-gold/10">
                   {lang === "hi" ? r.nakshatraNameHi : r.nakshatraNameEn}-{r.pada}

@@ -223,31 +223,55 @@ function sunHeliocentricEarthPos(d: number): { sunTropicalLon: number; xe: numbe
   };
 }
 
+/** Longitude terms of the lunar theory in Meeus, "Astronomical Algorithms", table 47.A: [D, M, M', F, 1e-6 degrees]. */
+const MOON_LONGITUDE_TERMS: ReadonlyArray<readonly [number, number, number, number, number]> = [
+  [0, 0, 1, 0, 6288774], [2, 0, -1, 0, 1274027], [2, 0, 0, 0, 658314], [0, 0, 2, 0, 213618], [0, 1, 0, 0, -185116],
+  [0, 0, 0, 2, -114332], [2, 0, -2, 0, 58793], [2, -1, -1, 0, 57066], [2, 0, 1, 0, 53322], [2, -1, 0, 0, 45758],
+  [0, 1, -1, 0, -40923], [1, 0, 0, 0, -34720], [0, 1, 1, 0, -30383], [2, 0, 0, -2, 15327], [0, 0, 1, 2, -12528],
+  [0, 0, 1, -2, 10980], [4, 0, -1, 0, 10675], [0, 0, 3, 0, 10034], [4, 0, -2, 0, 8548], [2, 1, -1, 0, -7888],
+  [2, 1, 0, 0, -6766], [1, 0, -1, 0, -5163], [1, 1, 0, 0, 4987], [2, -1, 1, 0, 4036], [2, 0, 2, 0, 3994],
+  [4, 0, 0, 0, 3861], [2, 0, -3, 0, 3665], [0, 1, -2, 0, -2689], [2, 0, -1, 2, -2602], [2, -1, -2, 0, 2390],
+  [1, 0, 1, 0, -2348], [2, -2, 0, 0, 2236], [0, 1, 2, 0, -2120], [0, 2, 0, 0, -2069], [2, -2, -1, 0, 2048],
+  [2, 0, 1, -2, -1773], [2, 0, 0, 2, -1595], [4, -1, -1, 0, 1215], [0, 0, 2, 2, -1110], [3, 0, -1, 0, -892],
+  [2, 1, 1, 0, -810], [4, -1, -2, 0, 759], [0, 2, -1, 0, -713], [2, 2, -1, 0, -700], [2, 1, -2, 0, 691],
+  [2, -1, 0, -2, 596], [4, 0, 1, 0, 549], [0, 0, 4, 0, 537], [4, -1, 0, 0, 520], [1, 0, -2, 0, -487],
+  [2, 1, 0, -2, -399], [0, 0, 2, -2, -381], [1, 1, 1, 0, 351], [3, 0, -2, 0, -340], [4, 0, -3, 0, 330],
+  [2, -1, 2, 0, 327], [0, 2, 1, 0, -323], [1, 1, -1, 0, 299], [2, 0, 3, 0, 294],
+];
+
+/** Seconds by which uniform (ephemeris) time runs ahead of clock (universal) time, linearly interpolated by year. */
+function deltaTSeconds(year: number): number {
+  const table: ReadonlyArray<readonly [number, number]> = [[1900, -3], [1920, 21], [1940, 24], [1960, 33], [1980, 51], [2000, 64], [2020, 69], [2100, 93]];
+  const hi = table.findIndex(([y]) => year < y);
+  if (hi === 0) return table[0]![1];
+  if (hi < 0) return table[table.length - 1]![1];
+  const [y0, v0] = table[hi - 1]!;
+  const [y1, v1] = table[hi]!;
+  return v0 + ((v1 - v0) * (year - y0)) / (y1 - y0);
+}
+
+/** Moon's mean-equinox ecliptic longitude. `d` is days of universal time from J2000. */
 function moonTropicalLon(d: number): number {
-  const T = d / 36525.0;
-  const Lp = wrapDeg(218.3164477 + 481267.88123421 * T - 0.0015786 * T * T);
-  const D = wrapDeg(297.8501921 + 445267.1114034 * T - 0.0018819 * T * T) * DEG2RAD;
-  const M = wrapDeg(357.5291092 + 35999.0502909 * T) * DEG2RAD;
-  const Mp = wrapDeg(134.9633964 + 477198.8675055 * T + 0.0087414 * T * T) * DEG2RAD;
-  const F = wrapDeg(93.272095 + 483202.0175233 * T - 0.0036539 * T * T) * DEG2RAD;
+  const T = (d + deltaTSeconds(2000 + d / 365.25) / 86400) / 36525.0;
+  const Lp = wrapDeg(218.3164477 + 481267.88123421 * T - 0.0015786 * T * T + (T * T * T) / 538841);
+  const D = wrapDeg(297.8501921 + 445267.1114034 * T - 0.0018819 * T * T + (T * T * T) / 545868) * DEG2RAD;
+  const M = wrapDeg(357.5291092 + 35999.0502909 * T - 0.0001536 * T * T) * DEG2RAD;
+  const Mp = wrapDeg(134.9633964 + 477198.8675055 * T + 0.0087414 * T * T + (T * T * T) / 69699) * DEG2RAD;
+  const F = wrapDeg(93.272095 + 483202.0175233 * T - 0.0036539 * T * T - (T * T * T) / 3526000) * DEG2RAD;
 
-  const corr =
-    6.288774 * Math.sin(Mp) +
-    1.274027 * Math.sin(2 * D - Mp) +
-    0.658314 * Math.sin(2 * D) +
-    0.213618 * Math.sin(2 * Mp) -
-    0.185116 * Math.sin(M) -
-    0.114332 * Math.sin(2 * F) +
-    0.058793 * Math.sin(2 * D - 2 * Mp) +
-    0.057066 * Math.sin(2 * D - M - Mp) +
-    0.053322 * Math.sin(2 * D + Mp) +
-    0.045758 * Math.sin(2 * D - M) -
-    0.040923 * Math.sin(M - Mp) -
-    0.03472 * Math.sin(D) -
-    0.030383 * Math.sin(M + Mp) +
-    0.015327 * Math.sin(2 * D - 2 * F);
+  // Terms involving the Sun's anomaly shrink as the Earth's orbit becomes more circular.
+  const E = 1 - 0.002516 * T - 0.0000074 * T * T;
+  let sum = 0;
+  for (const [cd, cm, cmp, cf, coeff] of MOON_LONGITUDE_TERMS) {
+    const eccentricity = cm === 0 ? 1 : Math.abs(cm) === 1 ? E : E * E;
+    sum += coeff * eccentricity * Math.sin(cd * D + cm * M + cmp * Mp + cf * F);
+  }
+  // Perturbations by Venus and Jupiter and the flattening of the Earth.
+  const A1 = wrapDeg(119.75 + 131.849 * T) * DEG2RAD;
+  const A2 = wrapDeg(53.09 + 479264.29 * T) * DEG2RAD;
+  sum += 3958 * Math.sin(A1) + 1962 * Math.sin(Lp * DEG2RAD - F) + 318 * Math.sin(A2);
 
-  return wrapDeg(Lp + corr);
+  return wrapDeg(Lp + sum / 1e6);
 }
 
 interface OrbitalElements {

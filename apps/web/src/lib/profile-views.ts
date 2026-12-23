@@ -37,6 +37,7 @@ export async function reserveProfileView(args: {
     await tx.insert(profileViews).values({ viewerId: args.viewerId, viewedId: args.viewedId });
     await tx.insert(notifications).values({
       userId: args.viewedId,
+      actorId: args.viewerId,
       kind: "PROFILE_VIEW",
       title: `${args.viewerFirstName} viewed your profile`,
       body: "Open Who Viewed You or Matches to inspect compatibility.",

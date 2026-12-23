@@ -79,12 +79,10 @@ export const metadata: Metadata = {
     description:
       "Verified Hindu matrimony with bilingual 36-Guna Kundli matching, Gotra protection, watermarked photos & Family Mode.",
   },
+  // Indexing is the default, so it is not stated here: a site-wide "index, follow" also landed on 404 pages next to their
+  // own "noindex". Only the preview-size hints for Google remain.
   robots: {
-    index: true,
-    follow: true,
     googleBot: {
-      index: true,
-      follow: true,
       "max-image-preview": "large",
       "max-snippet": -1,
       "max-video-preview": -1,

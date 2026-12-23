@@ -99,18 +99,18 @@ export function CareersApplyClient({
         <h3 className="font-serif text-2xl font-bold text-maroon-deep">Apply Directly (Synced to Studio HR Inbox)</h3>
         <div>
           <label className="block text-xs font-bold uppercase mb-1">Role *</label>
-          <select name="jobId" value={selectedJobId} onChange={(e) => setSelectedJobId(e.target.value)} required className="w-full min-h-[44px] px-3.5 rounded-xl border border-maroon/20 bg-white">
+          <select aria-label="Role" name="jobId" value={selectedJobId} onChange={(e) => setSelectedJobId(e.target.value)} required className="w-full min-h-[44px] px-3.5 rounded-xl border border-maroon/20 bg-white">
             {jobs.map((j) => (
               <option key={j.id} value={j.id}>{j.title}</option>
             ))}
           </select>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-          <input name="applicantName" required placeholder="Full Name *" className="min-h-[44px] px-3.5 rounded-xl border border-maroon/20 bg-white" />
-          <input name="mobile" required type="tel" placeholder="10-digit Mobile *" className="min-h-[44px] px-3.5 rounded-xl border border-maroon/20 bg-white" />
-          <input name="email" required type="email" placeholder="Email Address *" className="min-h-[44px] px-3.5 rounded-xl border border-maroon/20 bg-white" />
+          <input aria-label="Full Name" name="applicantName" required placeholder="Full Name *" className="min-h-[44px] px-3.5 rounded-xl border border-maroon/20 bg-white" />
+          <input aria-label="10-digit Mobile" name="mobile" required type="tel" placeholder="10-digit Mobile *" className="min-h-[44px] px-3.5 rounded-xl border border-maroon/20 bg-white" />
+          <input aria-label="Email Address" name="email" required type="email" placeholder="Email Address *" className="min-h-[44px] px-3.5 rounded-xl border border-maroon/20 bg-white" />
         </div>
-        <textarea name="note" rows={3} placeholder="Relevant matchmaking, customer advisory, or engineering experience (plus LinkedIn/portfolio link)..." className="w-full p-3.5 rounded-xl border border-maroon/20 bg-white" />
+        <textarea aria-label="Relevant matchmaking, customer advisory, or engineering experience (plus LinkedIn/portfolio link)" name="note" rows={3} placeholder="Relevant matchmaking, customer advisory, or engineering experience (plus LinkedIn/portfolio link)..." className="w-full p-3.5 rounded-xl border border-maroon/20 bg-white" />
         {errMsg && <div className="p-3 rounded-xl bg-rose-50 text-rose-800 text-xs font-semibold">{errMsg}</div>}
         {okMsg && (
           <div className="p-3 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-semibold flex items-center gap-2">

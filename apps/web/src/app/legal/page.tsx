@@ -45,18 +45,22 @@ export default function LegalPage() {
           </div>
         </div>
 
-        <section>
+        <section id="grievance">
           <h2 className="font-display text-lg font-semibold text-maroon-deep">
             IT (Intermediary Guidelines) Rules 2021 &amp; DPDP Act 2023 Notice
           </h2>
           <p className="mt-1.5">
-            Member-uploaded biographies, preferences, and photos are verified for KYC integrity but originate from the
-            respective families. Upon notice at{" "}
+            Member-uploaded photos and video introductions are reviewed by our team before other members can see them.
+            Biographies and preferences come from the respective families and are not independently verified.
+          </p>
+          <p className="mt-1.5">
+            Send complaints to{" "}
             <a href={`mailto:${BRAND_INFO.grievanceEmail}`} className="text-maroon underline">
               {BRAND_INFO.grievanceEmail}
             </a>{" "}
-            or via in-app safety reporting, verified takedown requests for impersonation, non-consensual imagery, or
-            inaccurate personal records are acted upon within 24–72 hours.
+            or use in-app safety reporting. We acknowledge complaints within 24 hours and resolve them within 7 days.
+            Intimate or morphed images and impersonation are acted on within 2 hours of a complaint, and other urgent
+            complaints within 36 hours.
           </p>
         </section>
 
@@ -65,9 +69,8 @@ export default function LegalPage() {
             GST &amp; E-Commerce Transparency
           </h2>
           <p className="mt-1.5">
-            All paid membership prices listed on JustShadi display the applicable GST rate (18% GST added on self-serve
-            plans and concierge retainers) prior to payment authorisation on Razorpay. Official B2B/B2C GST invoices are
-            generated and stored in your account ledger.
+            Membership prices shown on JustShadi include 18% GST, and the amount you pay on Razorpay is the price shown.
+            A GST invoice or payment receipt for each payment is stored against your account.
           </p>
         </section>
 

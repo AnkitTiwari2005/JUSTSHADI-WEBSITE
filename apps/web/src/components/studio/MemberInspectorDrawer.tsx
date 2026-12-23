@@ -853,7 +853,7 @@ export function MemberInspectorDrawer({
                         <option value="SAFETY">Safety Observation</option>
                       </select>
                     </div>
-                    <textarea
+                    <textarea aria-label="Log private conversation notes with family, expectations, or verification checks"
                       rows={2}
                       value={noteText}
                       onChange={(e) => setNoteText(e.target.value)}

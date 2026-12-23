@@ -1,14 +1,10 @@
 import {
   inferNakshatraFromName,
-  lahiriAyanamsa,
   normDeg,
   resolveMoonChartPosition,
-  siderealLagnaRashi,
-  siderealMarsLongitude,
-  siderealMoonLongitude,
-  siderealSunLongitude,
   toJulianDay,
 } from "./astronomy.ts";
+import { computePlanetaryStateAtJd } from "./ephemeris.ts";
 import { NAKSHATRAS, PLANET_FRIENDS, RASHIS } from "./tables.ts";
 
 export interface KundliPersonInput {
@@ -124,8 +120,11 @@ export function computePersonChart(person: KundliPersonInput) {
   const year = Number(dobMatch[1]);
   const month = Number(dobMatch[2]);
   const day = Number(dobMatch[3]);
+  if (year < 1900 || year > 2100) {
+    throw new Error(`Birth year for ${person.name} must be between 1900 and 2100.`);
+  }
   if (!isValidCalendarDate(year, month, day)) {
-    throw new Error(`Calendar date "${person.dob}" for ${person.name} does not exist (year 1900–2100).`);
+    throw new Error(`Calendar date "${person.dob}" for ${person.name} does not exist.`);
   }
 
   if (!person.timeUnknown && !person.time) {
@@ -156,10 +155,14 @@ export function computePersonChart(person: KundliPersonInput) {
   const lng = typeof person.lng === "number" ? person.lng : 77.209;
   const jd = toJulianDay(year, month, day, localHour - tz);
 
-  const moonDeg = siderealMoonLongitude(jd);
-  const sunDeg = siderealSunLongitude(jd);
-  const marsDeg = siderealMarsLongitude(jd);
-  const lagnaIdx = siderealLagnaRashi(jd, lat, lng);
+  // Same engine as the chart pages, so a member's match report and birth chart can never disagree. (The older low-precision
+  // Moon formula was up to 0.28 degrees out: enough to put some births in the neighbouring nakshatra.)
+  const state = computePlanetaryStateAtJd({ jd, lat, lng });
+  const siderealOf = (key: "Sun" | "Moon" | "Mars") => state.planets.find((p) => p.key === key)!.siderealLon;
+  const moonDeg = siderealOf("Moon");
+  const sunDeg = siderealOf("Sun");
+  const marsDeg = siderealOf("Mars");
+  const lagnaIdx = state.lagnaSignIndex;
   const moonPos = resolveMoonChartPosition(moonDeg);
 
   const marsRashi = Math.floor(marsDeg / 30) % 12;
@@ -181,7 +184,7 @@ export function computePersonChart(person: KundliPersonInput) {
     manglikCancelled,
     sunDeg: Number(sunDeg.toFixed(2)),
     moonDeg: Number(moonDeg.toFixed(2)),
-    ayanamsa: Number(lahiriAyanamsa(jd).toFixed(4)),
+    ayanamsa: Number(state.ayanamsaDeg.toFixed(4)),
     tithiIndex,
   };
 }

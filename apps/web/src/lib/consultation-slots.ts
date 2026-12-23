@@ -231,5 +231,7 @@ export const ConsultationBookSchema = z.object({
   attachedKundliSummary: z.string().trim().max(300).optional(),
   notes: z.string().trim().max(500).optional(),
   wantsPriorityToken: z.boolean().optional().default(false),
+  /** GST state code, only used when the priority token is actually charged. */
+  billingState: z.string().max(2).optional(),
   source: z.enum(["pandit_ji", "kundli_matching"]).optional().default("pandit_ji"),
 });

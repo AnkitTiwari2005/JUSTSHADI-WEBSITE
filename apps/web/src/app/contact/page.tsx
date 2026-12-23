@@ -26,7 +26,7 @@ export default function ContactPage() {
       postalCode: "110089",
       addressCountry: "IN",
     },
-    openingHours: "Mo-Sa 10:00-19:00",
+    openingHours: "Mo-Su 10:00-20:00",
   };
   return (
     <>

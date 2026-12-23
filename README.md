@@ -23,7 +23,9 @@ Schema is managed with `drizzle-kit push` for development. For an existing produ
 `packages/db/migrations/` in order (all are idempotent): `0001`, `0002`, `0003_otp_ip_throttle.sql`
 (adds `otp_verifications.ip_hash`, required by the per-requester OTP throttles — deploy it **before** the new code) and
 `0004_updated_at_indexes.sql` (indexes behind the directory's read-time safety filters; safe to apply at any time) and
-`0005_studio_admin_v2.sql` (admin v2: the `member_notes` table plus new CRM, careers, consultation and settings columns — deploy it **before** the new code).
+`0005_studio_admin_v2.sql` (admin v2: the `member_notes` table plus new CRM, careers, consultation and settings columns — deploy it **before** the new code) and
+`0006_value_actor_invoicing.sql` (stored membership value, notification actor, billing state and invoice columns — deploy it
+**before** the new code).
 
 ## Admin portal
 
@@ -44,12 +46,23 @@ Schema is managed with `drizzle-kit push` for development. For an existing produ
   converts the unused value of the old plan into extra days of the new one. Buying a lower plan while a higher one is active is
   refused at checkout (and, if a payment slips through, extends the higher plan by the equivalent value instead of replacing it).
 * `db:create-admin` stops if the phone and the email belong to two different accounts, so it can never promote the wrong person.
+* Membership value: each subscription stores the rupee value actually paid (or granted). Upgrades convert the unused part of
+  that stored value, and a partial refund reduces it.
+* Photos and videos uploaded by members stay hidden from others until staff approve them in **Moderation** (oldest first).
+  Someone must work that queue every day. Media approved before this change stays approved.
+* GST invoices: prices include 18% GST. With `COMPANY_GSTIN` set, checkout asks for the billing state when it cannot be
+  worked out from the profile. Credit notes are **not** generated; find refunds that need one in the audit trail
+  (`creditNoteRequired`).
 
 ## Security regression suites
 
 * `npm test` — unit and integration tests (no server needed).
 * `npm run e2e -w apps/web` — end-to-end product flows against a running server.
-* `npm run lint -w apps/web` — ESLint (Next core-web-vitals + TypeScript). Currently 0 errors; the remaining warnings are `<img>` and unused-variable notes.
+* `npm run lint -w apps/web` — ESLint (Next core-web-vitals + TypeScript). Currently 0 errors; the remaining warnings are `<img>` notes and one unescaped apostrophe.
+* `npm run attack:8 -w apps/web` — Round 2 and 3 audit regressions (guest data exposure, profile-view limit, plan value,
+  erasure and export, notifications, photo review, GST invoices, login attempts). Needs a production-mode server started
+  with a test `COMPANY_GSTIN` and `ALLOW_SANDBOX_PAYMENTS=true`. Never set the sandbox flag on a real deployment. Run
+  attack 2 to 7 with both unset.
 * `npm run attack:7 -w apps/web` — pre-launch audit regressions (plan stacking and upgrades, swipe-undo side effects, cumulative refunds,
   oversized uploads, photo-access approval, real 404s and canonical URLs). Needs the production-mode server.
 * `npm run attack:6 -w apps/web` — regression tests for the external review findings (chat read access, swipe undo, partial refunds,

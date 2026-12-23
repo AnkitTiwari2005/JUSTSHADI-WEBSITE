@@ -99,7 +99,7 @@ export function KundliLocationField({
       </div>
 
       <div className="relative">
-        <MapPin className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-maroon/50" />
+        <MapPin className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-maroon/70" />
         <input
           id={inputId}
           type="text"
@@ -160,12 +160,12 @@ export function KundliLocationField({
                 >
                   <span>
                     <strong className="font-semibold">{city.name}</strong>{" "}
-                    <span className="text-maroon/65">
+                    <span className="text-maroon/70">
                       {city.state}
                       {city.country !== "India" ? `, ${city.country}` : ""}
                     </span>
                   </span>
-                  <span className="shrink-0 font-mono text-[10px] text-maroon/55 tabular-nums">
+                  <span className="shrink-0 font-mono text-[10px] text-maroon/70 tabular-nums">
                     {city.tzOffsetHours >= 0 ? `+${city.tzOffsetHours}` : city.tzOffsetHours}h
                   </span>
                 </button>
@@ -178,8 +178,8 @@ export function KundliLocationField({
       {showAdvanced && (
         <div className="grid grid-cols-3 gap-2 rounded-xl border border-gold/20 bg-ivory/75 p-2.5 text-xs">
           <div>
-            <label className="block text-[10px] uppercase text-maroon/60">Lat</label>
-            <input
+            <label className="block text-[10px] uppercase text-maroon/70">Lat</label>
+            <input aria-label="Lat"
               type="number"
               step="0.0001"
               value={value.lat}
@@ -188,8 +188,8 @@ export function KundliLocationField({
             />
           </div>
           <div>
-            <label className="block text-[10px] uppercase text-maroon/60">Lng</label>
-            <input
+            <label className="block text-[10px] uppercase text-maroon/70">Lng</label>
+            <input aria-label="Lng"
               type="number"
               step="0.0001"
               value={value.lng}
@@ -198,8 +198,8 @@ export function KundliLocationField({
             />
           </div>
           <div>
-            <label className="block text-[10px] uppercase text-maroon/60">TZ (UTC±)</label>
-            <input
+            <label className="block text-[10px] uppercase text-maroon/70">TZ (UTC±)</label>
+            <input aria-label="TZ (UTC±)"
               type="number"
               step="0.5"
               value={value.tzOffsetHours}
@@ -218,8 +218,8 @@ export function KundliLocationField({
           </div>
           <div className="grid grid-cols-4 gap-2 items-end">
             <div>
-              <label className="block text-[10px] text-maroon/60">{lang === "hi" ? "घटी" : "Ghati"}</label>
-              <input
+              <label className="block text-[10px] text-maroon/70">{lang === "hi" ? "घटी" : "Ghati"}</label>
+              <input aria-label={lang === "hi" ? "घटी" : "Ghati"}
                 type="number"
                 min={0}
                 max={59}
@@ -229,8 +229,8 @@ export function KundliLocationField({
               />
             </div>
             <div>
-              <label className="block text-[10px] text-maroon/60">{lang === "hi" ? "पल" : "Pal"}</label>
-              <input
+              <label className="block text-[10px] text-maroon/70">{lang === "hi" ? "पल" : "Pal"}</label>
+              <input aria-label={lang === "hi" ? "पल" : "Pal"}
                 type="number"
                 min={0}
                 max={59}
@@ -240,8 +240,8 @@ export function KundliLocationField({
               />
             </div>
             <div>
-              <label className="block text-[10px] text-maroon/60">{lang === "hi" ? "विपल" : "Vipal"}</label>
-              <input
+              <label className="block text-[10px] text-maroon/70">{lang === "hi" ? "विपल" : "Vipal"}</label>
+              <input aria-label={lang === "hi" ? "विपल" : "Vipal"}
                 type="number"
                 min={0}
                 max={59}

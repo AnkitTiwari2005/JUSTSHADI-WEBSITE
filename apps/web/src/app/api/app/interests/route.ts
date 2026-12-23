@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { and, count, desc, eq, gte, or, sql } from "drizzle-orm";
+import { and, desc, eq, or } from "drizzle-orm";
 import { chatThreads, interests, notifications, profiles, shortlists, userBlocks, users } from "@justshadi/db";
 import { checkRateLimit, getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
-import { isUniqueViolation, requirePhoneVerified, discoverableOnly, forbidStaff } from "@/lib/guards";
+import { requirePhoneVerified, discoverableOnly, forbidStaff } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 import { createInterestAtomic } from "@/lib/interest-send";
 import { getDirectoryProfiles, getMemberQuotaSummary } from "@/lib/profile-service";
+import { toMemberCard } from "@/lib/profile-cards";
 import { safeRoute } from "@/lib/api-safe";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -21,7 +22,7 @@ async function handleGET(req: Request) {
 
   const db = getDb();
   const allProfiles = await getDirectoryProfiles({ viewerUserId: ctx.effectiveUserId });
-  const profileMap = new Map(allProfiles.map((p) => [p.userId, p]));
+  const profileMap = new Map(allProfiles.map((p) => [p.userId, toMemberCard(p)]));
 
   const rows = await db
     .select()
@@ -155,6 +156,7 @@ async function handlePOST(req: Request) {
 
   await db.insert(notifications).values({
     userId: body.targetId,
+    actorId: ctx.effectiveUserId,
     kind: "INTEREST_RECEIVED",
     title: `${ctx.profile?.firstName ?? "A verified member"} sent an interest request`,
     body: body.message?.trim().slice(0, 140) || "Review profile and respond inside Interests Hub.",
@@ -231,6 +233,7 @@ async function handlePATCH(req: Request) {
   if (body.status === "ACCEPTED") {
     await db.insert(notifications).values({
       userId: row.senderId,
+      actorId: ctx.effectiveUserId,
       kind: "INTEREST_ACCEPTED",
       title: `${ctx.profile?.firstName ?? "Your match"} accepted your interest!`,
       body: "Contact card & 1-to-1 Safe Chat are now unlocked.",

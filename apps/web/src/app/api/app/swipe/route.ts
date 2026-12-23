@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { and, count, eq, gte, or } from "drizzle-orm";
-import { interests, notifications, profiles, shortlists, swipes, userBlocks, users } from "@justshadi/db";
+import { and, eq, or } from "drizzle-orm";
+import { notifications, profiles, shortlists, swipes, userBlocks, users } from "@justshadi/db";
 import { checkRateLimit, getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
-import { isUniqueViolation, requirePhoneVerified, discoverableOnly, forbidStaff } from "@/lib/guards";
+import { requirePhoneVerified, discoverableOnly, forbidStaff } from "@/lib/guards";
 import { createInterestAtomic } from "@/lib/interest-send";
 import { getDb, hasDatabase } from "@/lib/db";
 import { getDirectoryProfiles, getMemberQuotaSummary } from "@/lib/profile-service";
+import { toMemberCard } from "@/lib/profile-cards";
 import { safeRoute } from "@/lib/api-safe";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -20,7 +21,7 @@ async function handleGET(req: Request) {
     viewerUserId: ctx.effectiveUserId,
     excludeSwiped: true,
   });
-  return NextResponse.json({ ok: true, profiles: items.slice(0, 60) });
+  return NextResponse.json({ ok: true, profiles: items.slice(0, 60).map(toMemberCard) });
 }
 
 async function handlePOST(req: Request) {
@@ -124,6 +125,7 @@ async function handlePOST(req: Request) {
       } else if (outcome.kind === "ok") {
         await db.insert(notifications).values({
           userId: body.targetId,
+          actorId: ctx.effectiveUserId,
           kind: "INTEREST_RECEIVED",
           title: `${ctx.profile?.firstName ?? "A verified match"} sent you an interest`,
           body: safeNote?.slice(0, 140) || "Open Interests Hub to view profile and respond.",

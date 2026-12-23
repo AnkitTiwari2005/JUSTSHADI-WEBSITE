@@ -14,19 +14,19 @@ import {
   Info,
   Lock,
 } from "lucide-react";
-import { getDisplayMatchScore, type PublicProfileCardDTO } from "@/lib/demo-profiles";
+import { getDisplayMatchScore } from "@/lib/demo-profiles";
+import type { ProfileCardData } from "@/lib/profile-cards";
 import { MagnetWrapper } from "@/components/ReactBitsMotion";
 import { ProtectedPortrait } from "@/components/ProtectedPortrait";
 import { useShortlist } from "@/components/ShortlistContext";
 import { useToast } from "@/components/ToastProvider";
 import {
   BlueShieldHeritageBadge,
-  CompatibilityFitArc,
   MandapCrestLogo,
 } from "@/components/BespokeSvgElements";
 
 interface SwipeActionRecord {
-  profile: PublicProfileCardDTO;
+  profile: ProfileCardData;
   action: "RIGHT_LIKE" | "LEFT_PASS";
 }
 
@@ -35,7 +35,7 @@ export function SwipeDeck({
   signedIn = false,
   isStaff = false,
 }: {
-  profiles: PublicProfileCardDTO[];
+  profiles: ProfileCardData[];
   signedIn?: boolean;
   isStaff?: boolean;
 }) {
@@ -308,7 +308,7 @@ export function SwipeDeck({
                       )}
                     </div>
                     <p className="text-[11.5px] text-ink-muted mt-1 tabular-nums truncate">
-                      {current.weightLabel} · {current.communityLabel} · Gotra: {current.ownGotra}
+                      {[current.weightLabel, current.communityLabel].filter(Boolean).join(" · ")} · Gotra: {current.ownGotra}
                     </p>
                   </div>
 
