@@ -130,7 +130,7 @@ export default async function HomePage() {
     <div className="space-y-0">
       <JsonLd data={faqJsonLd} />
       {/* 1. ARCHITECTURAL EDITORIAL HERO */}
-      <section className="relative overflow-hidden bg-ivory jali-dark pt-3 pb-8 sm:pt-4 sm:pb-10 lg:pt-4 lg:pb-11">
+      <section className="relative overflow-hidden bg-ivory jali-dark pt-3 pb-6 sm:pt-4 sm:pb-7 lg:pt-4 lg:pb-8">
         <div aria-hidden="true" className="font-dev pointer-events-none select-none hidden xl:block absolute -right-6 top-6 text-[18rem] leading-none text-maroon/[0.035]">
           शुभ
         </div>
@@ -145,7 +145,7 @@ export default async function HomePage() {
             </div>
           </div>
 
-          <div className="mt-3 lg:mt-3.5 relative z-20">
+          <div className="mt-6 sm:mt-7 lg:mt-8 relative z-20">
             <QuickHeroSearch />
           </div>
         </div>
