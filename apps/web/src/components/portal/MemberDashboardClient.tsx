@@ -251,8 +251,21 @@ export default function MemberDashboardPage() {
 
   if (loading) {
     return (
-      <div className="py-16 bg-ivory min-h-[82vh] max-w-6xl mx-auto px-4 text-sm text-ink-muted">
-        Loading your personalized 6-Matrix Member Portal...
+      <div className="py-10 bg-ivory min-h-[84vh]" aria-busy="true" aria-label="Loading member dashboard">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-6">
+          <PortalNav />
+          <div className="bg-maroon-deep/90 jali rounded-3xl p-6 sm:p-8 shadow-lift min-h-[168px] animate-pulse" />
+          <div className="flex flex-wrap gap-2">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="h-10 w-32 rounded-full bg-cream border border-maroon/12 animate-pulse" />
+            ))}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="h-[340px] rounded-2xl bg-cream border border-maroon/10 animate-pulse" />
+            ))}
+          </div>
+        </div>
       </div>
     );
   }

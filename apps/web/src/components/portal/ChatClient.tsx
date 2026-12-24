@@ -244,7 +244,26 @@ function ChatInner() {
 
 export default function ChatPage() {
   return (
-    <Suspense fallback={<div className="py-16 max-w-5xl mx-auto px-4 text-sm text-ink-muted">Loading chat...</div>}>
+    <Suspense
+      fallback={
+        <div className="py-10 bg-ivory min-h-[84vh]" aria-busy="true" aria-label="Loading conversations">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-5">
+            <div className="h-[58px] rounded-2xl bg-cream border border-gold/35 animate-pulse" />
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 bg-cream border border-gold/40 rounded-3xl overflow-hidden shadow-card min-h-[540px]">
+              <div className="md:col-span-4 border-b md:border-b-0 md:border-r border-maroon/10 p-4 space-y-3 bg-ivory/60">
+                <div className="h-7 w-44 rounded-lg bg-maroon/10 animate-pulse" />
+                <div className="h-14 rounded-2xl bg-cream border border-maroon/10 animate-pulse" />
+                <div className="h-14 rounded-2xl bg-cream border border-maroon/10 animate-pulse" />
+              </div>
+              <div className="md:col-span-8 p-6 flex flex-col justify-between">
+                <div className="h-5 w-48 rounded-lg bg-maroon/10 animate-pulse" />
+                <div className="h-11 rounded-full bg-white border border-maroon/15 animate-pulse" />
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+    >
       <ChatInner />
     </Suspense>
   );

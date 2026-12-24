@@ -32,8 +32,34 @@
 
   body {
     background-color: #faf6ef;
-    color: #221619;
+    background-image:
+      radial-gradient(ellipse 90% 45% at 15% 0%, rgba(200, 150, 62, 0.085), transparent 65%),
+      radial-gradient(ellipse 75% 40% at 88% 8%, rgba(158, 27, 50, 0.055), transparent 65%),
+      radial-gradient(ellipse 70% 50% at 50% 60%, rgba(15, 107, 92, 0.03), transparent 70%);
+    color: #1f1215;
     overflow-x: clip;
+  }
+
+  p,
+  dd {
+    text-wrap: pretty;
+  }
+
+  a,
+  button,
+  summary,
+  select,
+  input,
+  textarea,
+  label,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: #5a464c;
+    opacity: 1;
   }
 
   :where(a:any-link, button, input, select, textarea, summary, [tabindex]):focus-visible {
@@ -108,7 +134,7 @@ dialog::backdrop {
   }
 }
 
-@media screen and (prefers-reduced-motion: no-preference) {
+@media screen and (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
   .spring-lift {
     transition: transform 0.36s var(--spring-luxury), box-shadow 0.28s ease;
   }
@@ -138,7 +164,6 @@ dialog::backdrop {
 
 .balance-wrap {
   flex-wrap: wrap;
-  flex-wrap: balance;
 }
 
 @keyframes marquee {
@@ -212,8 +237,10 @@ dialog::backdrop {
     pointer-events: none;
   }
 
-  .btn-shimmer:hover::after {
-    animation: shine-sweep 0.85s ease-out;
+  @media (hover: hover) and (pointer: fine) {
+    .btn-shimmer:hover::after {
+      animation: shine-sweep 0.85s ease-out;
+    }
   }
 
   @supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
@@ -278,7 +305,6 @@ dialog::backdrop {
   .js-vedic-draw > line,
   .js-vedic-draw > polygon,
   .js-vedic-draw-cell {
-    stroke: #7a5612 !important;
     stroke-width: 1.5px !important;
   }
   .js-seal-sheen::after,
@@ -298,6 +324,7 @@ dialog::backdrop {
   html,
   body {
     background: #ffffff !important;
+    background-image: none !important;
     color: #1f0a10 !important;
   }
   main {
@@ -416,21 +443,70 @@ dialog::backdrop {
   }
 }
 
-/* Effect E: Metallic Gold Rim Glow (seam-free across fractional browser zoom & 3D tilt) */
-.rounded-3xl:not(.sticky):not(.fixed):not(.absolute):not([role="dialog"]),
-.rounded-2xl:not(.sticky):not(.fixed):not(.absolute):not([role="dialog"]) {
-  transition: border-color 0.25s ease, box-shadow 0.25s ease;
-}
-.rounded-3xl:not(.sticky):not(.fixed):not(.absolute):not([role="dialog"]):hover,
-.rounded-2xl:not(.sticky):not(.fixed):not(.absolute):not([role="dialog"]):hover {
-  border-color: rgba(200, 150, 62, 0.72);
+/* Subtle tactile 3D surface edge bevels across cards and interactive elements */
+.bg-cream.rounded-3xl,
+.bg-cream.rounded-2xl {
   box-shadow:
-    inset 0 1px 0 0 rgba(255, 248, 224, 0.85),
-    0 0 0 1px rgba(231, 201, 131, 0.35),
-    0 14px 30px -12px rgba(45, 8, 18, 0.14);
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 0 rgba(92, 17, 36, 0.06),
+    0 1px 2px rgba(45, 8, 18, 0.05),
+    0 12px 26px -12px rgba(45, 8, 18, 0.14);
 }
 
-/* Effect I: Interactive Scrollytelling Step Spotlight (Steps 01..03) */
+.btn-3d {
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 248, 224, 0.35),
+    0 4px 0 0 rgba(28, 4, 11, 0.88),
+    0 12px 22px -8px rgba(45, 8, 18, 0.34);
+  transition: transform 0.18s cubic-bezier(0.23, 1, 0.32, 1), box-shadow 0.18s ease, background-color 0.18s ease;
+}
+
+.btn-3d:active {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 248, 224, 0.25),
+    0 1px 0 0 rgba(28, 4, 11, 0.88),
+    0 4px 10px -4px rgba(45, 8, 18, 0.3);
+}
+
+/* Effect E: Metallic Gold Rim Glow on fine-pointer hover for interactive cards only */
+a.rounded-3xl:not(.sticky):not(.fixed):not(.absolute),
+a.rounded-2xl:not(.sticky):not(.fixed):not(.absolute),
+button.rounded-3xl:not(.sticky):not(.fixed):not(.absolute),
+button.rounded-2xl:not(.sticky):not(.fixed):not(.absolute),
+[data-interactive-card="true"] {
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .btn-3d:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 248, 224, 0.45),
+      0 6px 0 0 rgba(28, 4, 11, 0.9),
+      0 18px 28px -8px rgba(45, 8, 18, 0.38);
+  }
+  a.rounded-3xl:not(.sticky):not(.fixed):not(.absolute):hover,
+  a.rounded-2xl:not(.sticky):not(.fixed):not(.absolute):hover,
+  button.rounded-3xl:not(.sticky):not(.fixed):not(.absolute):hover,
+  button.rounded-2xl:not(.sticky):not(.fixed):not(.absolute):hover,
+  [data-interactive-card="true"]:hover {
+    border-color: rgba(200, 150, 62, 0.78);
+    transform: translateY(-2px);
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 250, 232, 0.95),
+      inset 0 -2px 0 0 rgba(200, 150, 62, 0.16),
+      0 0 0 1px rgba(231, 201, 131, 0.4),
+      0 18px 34px -12px rgba(45, 8, 18, 0.18);
+  }
+  .js-spotlight-glow {
+    transition: opacity 0.22s ease;
+  }
+  .group\/spot:hover .js-spotlight-glow {
+    opacity: 1;
+  }
+}
+
+/* Effect I: Interactive Scrollytelling Step Spotlight (Steps 01..03) without dropping AA contrast */
 .js-fx-step-card {
   border: 1px solid transparent;
 }
@@ -441,7 +517,7 @@ dialog::backdrop {
   transform: translateY(-4px);
 }
 [data-fx-step-idx][data-fx-step-active="0"] {
-  opacity: 0.68;
+  border-color: rgba(92, 17, 36, 0.08);
 }
 
 @keyframes jsSealSweep {

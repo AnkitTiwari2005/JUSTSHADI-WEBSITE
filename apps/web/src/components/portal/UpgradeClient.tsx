@@ -353,7 +353,21 @@ function UpgradeInner() {
 
 export default function UpgradePage() {
   return (
-    <Suspense fallback={<div className="py-16 max-w-5xl mx-auto px-4 text-sm text-ink-muted">Loading upgrade checkout...</div>}>
+    <Suspense
+      fallback={
+        <div className="py-10 bg-ivory min-h-[84vh]" aria-busy="true" aria-label="Loading plans and invoices">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
+            <div className="h-[58px] rounded-2xl bg-cream border border-gold/35 animate-pulse" />
+            <div className="h-44 rounded-3xl bg-cream border border-gold/35 animate-pulse" />
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="h-56 rounded-3xl bg-cream border border-maroon/10 animate-pulse" />
+              ))}
+            </div>
+          </div>
+        </div>
+      }
+    >
       <UpgradeInner />
     </Suspense>
   );

@@ -118,8 +118,7 @@ export default function InterestsHubPage() {
         <PortalNav />
 
         <div>
-          <span className="text-xs font-bold uppercase tracking-widest text-gold-dark">Matches &amp; Shortlists</span>
-          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-maroon-deep mt-1">Interests &amp; Shortlist Hub</h1>
+          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-maroon-deep">Interests &amp; Shortlist Hub</h1>
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -144,7 +143,11 @@ export default function InterestsHubPage() {
         </div>
 
         {loading ? (
-          <div className="text-sm text-ink-muted">Loading...</div>
+          <div className="space-y-4" aria-busy="true" aria-label="Loading interests">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="h-24 rounded-3xl bg-cream border border-maroon/10 animate-pulse" />
+            ))}
+          </div>
         ) : tab === "shortlisted" ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {data.shortlisted.length === 0 ? (

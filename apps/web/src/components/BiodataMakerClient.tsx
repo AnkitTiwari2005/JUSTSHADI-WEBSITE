@@ -230,10 +230,7 @@ export function BiodataMakerClient() {
 
         <div className="no-print flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <span className="text-xs font-bold uppercase tracking-widest text-gold-dark">
-              {tb.badge}
-            </span>
-            <h1 className="font-serif text-3xl sm:text-5xl font-bold text-maroon-deep mt-1">
+            <h1 className="font-serif text-3xl sm:text-5xl font-bold text-maroon-deep">
               {tb.title}
             </h1>
             <p className="text-sm text-ink-muted mt-1">
@@ -381,7 +378,7 @@ export function BiodataMakerClient() {
             </div>
             <div>
               <label htmlFor="bd-exp" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">Partner Expectations</label>
-              <textarea id="bd-exp" rows={2} value={fields.expectations} onChange={(e) => updateField("expectations", e.target.value)} className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-white" />
+              <textarea id="bd-exp" rows={2} value={fields.expectations} onChange={(e) => updateField("expectations", e.target.value)} className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-white leading-relaxed" />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

@@ -48,7 +48,7 @@ export function ProtectedPortrait({
           <Lock className="w-5 h-5 text-gold-soft" />
         </div>
         <span className="text-[11px] font-bold uppercase tracking-wider text-gold-soft">{resolvedTitle}</span>
-        <span className="text-[10px] text-ivory/75 mt-0.5 max-w-[22ch]">{resolvedNote}</span>
+        <span className="text-[11px] text-ivory/80 mt-0.5 max-w-[24ch]">{resolvedNote}</span>
       </div>
     );
   }
@@ -75,7 +75,7 @@ export function ProtectedPortrait({
       {showCornerSeal && !isPlaceholderSvg && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-2.5 left-2.5 z-10 px-2 py-0.5 rounded-md bg-maroon-deep/75 border border-gold/30 text-[9px] font-bold uppercase tracking-[0.16em] text-ivory/90 shadow-xs"
+          className="pointer-events-none absolute top-2.5 left-2.5 z-10 px-2 py-0.5 rounded-md bg-maroon-deep/75 border border-gold/30 text-[10px] font-bold uppercase tracking-[0.14em] text-ivory/95 shadow-xs"
         >
           JustShadi · Protected
         </span>

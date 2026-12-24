@@ -35,8 +35,7 @@ export default async function SwipePage() {
         )}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <span className="text-xs font-bold uppercase tracking-widest text-gold-dark">Interactive Discovery</span>
-            <h1 className="font-serif text-3xl sm:text-4xl font-bold text-maroon-deep mt-1">
+            <h1 className="font-serif text-3xl sm:text-4xl font-bold text-maroon-deep">
               Left / Right Match Swipe
             </h1>
             <p className="text-sm text-ink-muted mt-1">
@@ -45,12 +44,13 @@ export default async function SwipePage() {
           </div>
           <Link
             href="/search"
-            className="px-4 py-2.5 rounded-full bg-cream border border-maroon/20 text-xs font-bold text-maroon-deep hover:border-gold self-start"
+            className="min-h-[42px] inline-flex items-center px-4 py-2 rounded-full bg-cream border border-maroon/20 text-xs font-bold text-maroon-deep hover:border-gold self-start"
           >
             Switch to Filter List →
           </Link>
         </div>
 
+        <h2 className="sr-only">Active match profile card</h2>
         <SwipeDeck profiles={profiles} signedIn={Boolean(ctx) && !isStaffViewer} isStaff={isStaffViewer} />
       </div>
     </div>

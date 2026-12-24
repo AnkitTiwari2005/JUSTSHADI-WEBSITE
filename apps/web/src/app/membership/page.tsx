@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
-import { MEMBERSHIP_PLANS } from "@justshadi/shared";
+import { getSiteRuntimeData } from "@/lib/profile-service";
 import { MembershipClient } from "@/components/MembershipClient";
 import { JsonLd } from "@/components/JsonLd";
+
+export const revalidate = 120;
 
 export const metadata: Metadata = {
   title: "Membership Plans & Transparent Pricing",
@@ -38,12 +40,13 @@ const MEMBERSHIP_FAQS = [
   },
 ];
 
-export default function MembershipPage() {
+export default async function MembershipPage() {
+  const siteData = await getSiteRuntimeData();
   const offerCatalog = {
     "@context": "https://schema.org",
     "@type": "OfferCatalog",
     name: "JustShadi Matrimonial Membership Plans",
-    itemListElement: MEMBERSHIP_PLANS.map((p) => ({
+    itemListElement: siteData.plans.map((p) => ({
       "@type": "Offer",
       name: `${p.name} Plan`,
       price: String(p.monthlyInr),
@@ -67,7 +70,11 @@ export default function MembershipPage() {
     <>
       <JsonLd data={offerCatalog} />
       <JsonLd data={faqSchema} />
-      <MembershipClient faqs={MEMBERSHIP_FAQS} />
+      <MembershipClient
+        faqs={MEMBERSHIP_FAQS}
+        initialPricingMode={siteData.pricingMode}
+        initialPlans={siteData.plans}
+      />
     </>
   );
 }

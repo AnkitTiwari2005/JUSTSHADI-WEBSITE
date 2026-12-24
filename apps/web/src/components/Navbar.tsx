@@ -230,7 +230,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
     <>
       {/* Top Heritage Utility Strip */}
       <div className="no-print print:hidden bg-maroon-deep text-ivory/90 text-xs border-b border-gold/25">
-        <div className="max-w-[1380px] mx-auto px-3 sm:px-6 py-1.5 flex items-center justify-between gap-2 sm:gap-3">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-1.5 flex items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-2 truncate min-w-0">
             <ShieldCheck className="w-3.5 h-3.5 text-gold shrink-0" />
             <span className="truncate">
@@ -241,7 +241,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
           <div
             role="group"
             aria-label="Language"
-            className="sm:hidden inline-flex items-center rounded-full bg-white/10 border border-gold/35 p-0.5 text-[10px] font-bold shrink-0"
+            className="sm:hidden inline-flex items-center rounded-full bg-white/10 border border-gold/35 p-0.5 text-[11px] font-bold shrink-0"
           >
             {(["en", "hi"] as const).map((code) => (
               <button
@@ -249,16 +249,16 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
                 type="button"
                 aria-pressed={lang === code}
                 onClick={() => setLang(code)}
-                className={`px-2 py-0.5 rounded-full transition-colors ${
-                  lang === code ? "bg-gold text-maroon-deep" : "text-ivory/85 hover:text-white"
+                className={`min-w-[28px] px-2 py-0.5 rounded-full transition-colors ${
+                  lang === code ? "bg-gold text-maroon-deep" : "text-ivory/90 hover:text-white"
                 }`}
               >
                 {code === "en" ? "EN" : "हिं"}
               </button>
             ))}
           </div>
-          <div className="hidden md:flex items-center gap-4 shrink-0 text-[11px]">
-            <span className="inline-flex items-center gap-1.5 text-ivory/80">
+          <div className="hidden md:flex items-center gap-4 shrink-0 text-xs">
+            <span className="inline-flex items-center gap-1.5 text-ivory/85">
               <span className="relative flex h-2 w-2" aria-hidden="true">
                 {deskOnlineNow ? (
                   <>
@@ -271,7 +271,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
               </span>
               {deskOnlineNow ? "Matchmakers online — Rohini Desk" : `Rohini Desk · ${BRAND_INFO.hoursIst}`}
             </span>
-            <Link href="/elite" className="text-gold-soft font-semibold hover:underline">
+            <Link href="/elite" className="text-gold-soft font-semibold hover:underline py-0.5">
               JustShadi Elite →
             </Link>
           </div>
@@ -280,7 +280,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
 
       {/* Main Sticky Header */}
       <header className="sticky top-0 z-40 sticky-header-scroll bg-ivory/95 backdrop-blur-xl border-b border-maroon/10">
-        <div className="max-w-[1380px] mx-auto px-3 sm:px-6 h-14 sm:h-[60px] flex items-center justify-between gap-2 sm:gap-4 relative">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 sm:h-[60px] flex items-center justify-between gap-2 sm:gap-4 relative">
           <Link href="/" className="group flex items-center gap-2 sm:gap-2.5 shrink-0">
             <BrandLogoMark />
             <div className="leading-none">
@@ -288,7 +288,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
                 <span className="font-sans font-extrabold">Just</span>
                 <span className="font-serif italic font-bold text-gold-dark text-[1.4rem]">Shadi</span>
               </div>
-              <div className="font-dev text-[10px] tracking-[0.2em] uppercase text-ink-muted mt-0.5 hidden xl:block">
+              <div className="font-dev text-[11px] tracking-[0.16em] uppercase text-ink-muted mt-0.5 hidden xl:block">
                 शुभ विवाह · Est. 2005
               </div>
             </div>
@@ -730,7 +730,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
       {/* Thumb-Friendly Sticky Bottom Navigation on Mobile */}
       <nav
         aria-label="Mobile quick navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-ivory/95 backdrop-blur-xl border-t border-maroon/15 px-2 py-1 flex items-center justify-around text-[11px] font-semibold text-ink-muted shadow-[0_-6px_24px_-12px_rgba(45,8,18,0.25)]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-ivory/95 backdrop-blur-xl border-t border-maroon/15 px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] flex items-center justify-around text-[11px] font-semibold text-ink-muted shadow-[0_-6px_24px_-12px_rgba(45,8,18,0.25)]"
       >
         {[
           { label: lang === "hi" ? "होम" : "Home", href: "/", Icon: Compass },

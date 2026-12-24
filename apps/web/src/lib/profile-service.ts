@@ -30,7 +30,7 @@ import {
   type MemberPreferences,
   type SwipeSignalSummary,
 } from "@justshadi/matching";
-import { COMMUNITY_CANONICAL_MAP, CONCIERGE_SERVICES, computeAgeFromDob } from "@justshadi/shared";
+import { COMMUNITY_CANONICAL_MAP, CONCIERGE_SERVICES, MEMBERSHIP_PLANS, computeAgeFromDob } from "@justshadi/shared";
 import { getDb, hasDatabase } from "./db";
 import { discoverableOnly } from "./guards";
 import { istMonthStart } from "./time";
@@ -1637,12 +1637,16 @@ const fetchSiteRuntimeDataCached = unstable_cache(
         kundliGateEnabled?: boolean;
       },
       verifiedMemberCount: 0, // unknown without a database: never publish an invented member count
+      plans: MEMBERSHIP_PLANS.map((p) => ({
+        ...p,
+        features: [...p.features],
+      })),
     };
 
     if (!hasDatabase()) return fallback;
     try {
       const db = getDb();
-      const [[settings], stories, faqs, services, jobs, posts, [profCount]] = await Promise.all([
+      const [[settings], stories, faqs, services, jobs, posts, [profCount], dbPlans] = await Promise.all([
         db.select().from(platformSettings).where(eq(platformSettings.id, 1)).limit(1),
         db.select().from(cmsStories).where(eq(cmsStories.isPublished, true)).orderBy(desc(cmsStories.createdAt)),
         db.select().from(cmsFaqs).where(eq(cmsFaqs.isPublished, true)).orderBy(cmsFaqs.sortOrder),
@@ -1654,7 +1658,26 @@ const fetchSiteRuntimeDataCached = unstable_cache(
           .where(eq(cmsBlogPosts.isPublished, true))
           .orderBy(desc(cmsBlogPosts.publishedAt)),
         db.select({ value: count() }).from(profiles),
+        db.select().from(membershipPlans),
       ]);
+
+      const planByCode = new Map(dbPlans.map((p) => [p.code, p]));
+      const mergedPlans = MEMBERSHIP_PLANS.map((base) => {
+        const dbPlan = planByCode.get(base.code);
+        if (!dbPlan) return { ...base, features: [...base.features] };
+        return {
+          ...base,
+          name: dbPlan.name || base.name,
+          monthlyInr: Number.isFinite(dbPlan.monthlyInr) ? dbPlan.monthlyInr : base.monthlyInr,
+          annualInr: Number.isFinite(dbPlan.annualInr) ? dbPlan.annualInr : base.annualInr,
+          dailyViewLimit: dbPlan.dailyViewLimit === undefined ? base.dailyViewLimit : dbPlan.dailyViewLimit,
+          monthlyInterestLimit:
+            dbPlan.monthlyInterestLimit === undefined ? base.monthlyInterestLimit : dbPlan.monthlyInterestLimit,
+          monthlyBoosts: typeof dbPlan.monthlyBoosts === "number" ? dbPlan.monthlyBoosts : base.monthlyBoosts,
+          features:
+            Array.isArray(dbPlan.features) && dbPlan.features.length > 0 ? dbPlan.features : [...base.features],
+        };
+      });
 
       return {
         pricingMode: settings?.pricingMode ?? fallback.pricingMode,
@@ -1674,6 +1697,7 @@ const fetchSiteRuntimeDataCached = unstable_cache(
         jobs,
         posts,
         verifiedMemberCount: Number(profCount?.value ?? 0),
+        plans: mergedPlans,
       };
     } catch (err) {
       console.error("[site-runtime] database read failed, serving fallback content:", err);

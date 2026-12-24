@@ -166,7 +166,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <ShortlistProvider>
                 <a
                   href="#main"
-                  className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2.5 focus:bg-maroon-deep focus:text-gold-soft focus:font-semibold focus:rounded-xl focus:shadow-lg"
+                  className="fixed top-3 left-3 z-[100] px-4 py-2.5 rounded-xl bg-maroon-deep text-gold-soft font-semibold shadow-lg -translate-y-24 opacity-0 pointer-events-none focus:translate-y-0 focus:opacity-100 focus:pointer-events-auto transition-[transform,opacity] duration-150"
                 >
                   Skip to main content
                 </a>

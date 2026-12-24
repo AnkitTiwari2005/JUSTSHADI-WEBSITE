@@ -374,8 +374,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                 </div>
 
                 {/* Multi-select Community Checkboxes */}
-                <details open={communities.length > 0} className="rounded-xl border border-maroon/12 bg-ivory/70 p-2.5">
-                  <summary className="cursor-pointer text-[11px] font-bold uppercase tracking-wider text-maroon-deep select-none">
+                <details open={communities.length > 0} className="border-t border-maroon/10 pt-2.5">
+                  <summary className="cursor-pointer text-[11px] font-bold uppercase tracking-wider text-maroon-deep select-none py-0.5">
                     <SearchLocaleText k="communities" fallback="Communities" /> {communities.length > 0 ? `(${communities.length})` : ""}
                   </summary>
                   <div className="mt-2 space-y-1.5 max-h-40 overflow-y-auto pr-1 text-xs">
@@ -387,7 +387,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                             <input type="checkbox" name="community" value={c.slug} defaultChecked={communities.includes(c.slug)} className="h-3.5 w-3.5 accent-maroon" />
                             <span>{c.label}</span>
                           </span>
-                          <span className="text-[10px] font-semibold text-ink-muted tabular-nums">{cnt}</span>
+                          <span className="text-[11px] font-semibold text-ink-muted tabular-nums">{cnt}</span>
                         </label>
                       );
                     })}
@@ -395,8 +395,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                 </details>
 
                 {/* Multi-select Cities Checkboxes */}
-                <details open={cities.length > 0} className="rounded-xl border border-maroon/12 bg-ivory/70 p-2.5">
-                  <summary className="cursor-pointer text-[11px] font-bold uppercase tracking-wider text-maroon-deep select-none">
+                <details open={cities.length > 0} className="border-t border-maroon/10 pt-2.5">
+                  <summary className="cursor-pointer text-[11px] font-bold uppercase tracking-wider text-maroon-deep select-none py-0.5">
                     <SearchLocaleText k="citiesNcr" fallback="Cities & NCR" /> {cities.length > 0 ? `(${cities.length})` : ""}
                   </summary>
                   <div className="mt-2 space-y-1.5 max-h-36 overflow-y-auto pr-1 text-xs">
@@ -408,7 +408,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                             <input type="checkbox" name="city" value={c.slug} defaultChecked={cities.includes(c.slug)} className="h-3.5 w-3.5 accent-maroon" />
                             <span>{c.label}</span>
                           </span>
-                          <span className="text-[10px] font-semibold text-ink-muted tabular-nums">{cnt}</span>
+                          <span className="text-[11px] font-semibold text-ink-muted tabular-nums">{cnt}</span>
                         </label>
                       );
                     })}
@@ -416,8 +416,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                 </details>
 
                 {/* Multi-select Education */}
-                <details open={educations.length > 0} className="rounded-xl border border-maroon/12 bg-ivory/70 p-2.5">
-                  <summary className="cursor-pointer text-[11px] font-bold uppercase tracking-wider text-maroon-deep select-none">
+                <details open={educations.length > 0} className="border-t border-maroon/10 pt-2.5">
+                  <summary className="cursor-pointer text-[11px] font-bold uppercase tracking-wider text-maroon-deep select-none py-0.5">
                     <SearchLocaleText k="educationTier" fallback="Education Tier" /> {educations.length > 0 ? `(${educations.length})` : ""}
                   </summary>
                   <div className="mt-2 space-y-1.5 text-xs">
@@ -427,15 +427,15 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                           <input type="checkbox" name="education" value={e.slug} defaultChecked={educations.includes(e.slug)} className="h-3.5 w-3.5 accent-maroon" />
                           <span>{e.label}</span>
                         </span>
-                        <span className="text-[10px] font-semibold text-ink-muted tabular-nums">{countEdu(e.slug)}</span>
+                        <span className="text-[11px] font-semibold text-ink-muted tabular-nums">{countEdu(e.slug)}</span>
                       </label>
                     ))}
                   </div>
                 </details>
 
                 {/* Multi-select Profession */}
-                <details open={professions.length > 0} className="rounded-xl border border-maroon/12 bg-ivory/70 p-2.5">
-                  <summary className="cursor-pointer text-[11px] font-bold uppercase tracking-wider text-maroon-deep select-none">
+                <details open={professions.length > 0} className="border-t border-maroon/10 pt-2.5">
+                  <summary className="cursor-pointer text-[11px] font-bold uppercase tracking-wider text-maroon-deep select-none py-0.5">
                     <SearchLocaleText k="professionSector" fallback="Profession Sector" /> {professions.length > 0 ? `(${professions.length})` : ""}
                   </summary>
                   <div className="mt-2 space-y-1.5 text-xs">
@@ -445,15 +445,15 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                           <input type="checkbox" name="profession" value={pr.slug} defaultChecked={professions.includes(pr.slug)} className="h-3.5 w-3.5 accent-maroon" />
                           <span>{pr.label}</span>
                         </span>
-                        <span className="text-[10px] font-semibold text-ink-muted tabular-nums">{countProf(pr.slug)}</span>
+                        <span className="text-[11px] font-semibold text-ink-muted tabular-nums">{countProf(pr.slug)}</span>
                       </label>
                     ))}
                   </div>
                 </details>
 
                 {/* Multi-select Diet */}
-                <details open={diets.length > 0} className="rounded-xl border border-maroon/12 bg-ivory/70 p-2.5">
-                  <summary className="cursor-pointer text-[11px] font-bold uppercase tracking-wider text-maroon-deep select-none">
+                <details open={diets.length > 0} className="border-t border-maroon/10 pt-2.5">
+                  <summary className="cursor-pointer text-[11px] font-bold uppercase tracking-wider text-maroon-deep select-none py-0.5">
                     <SearchLocaleText k="dietPreference" fallback="Diet Preference" /> {diets.length > 0 ? `(${diets.length})` : ""}
                   </summary>
                   <div className="mt-2 space-y-1.5 text-xs">
@@ -466,8 +466,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                   </div>
                 </details>
 
-                <fieldset className="p-3 rounded-xl bg-ivory border border-maroon/10 space-y-2">
-                  <legend className="text-[11px] font-bold uppercase tracking-wider text-gold-dark px-1">
+                <fieldset className="pt-3 border-t border-maroon/12 space-y-2">
+                  <legend className="text-[11px] font-bold uppercase tracking-wider text-gold-dark">
                     <SearchLocaleText k="gotraExclusion" fallback="Gotra, Manglik & Photo Gate" />
                   </legend>
                   <div>
@@ -596,6 +596,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
             </div>
           ) : (
             <>
+              <h2 className="sr-only">Verified Profile Directory Results</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                 {pageItems.map((p) => (
                   <ProfileCard key={p.userId} profile={p} signedIn={Boolean(ctx)} />

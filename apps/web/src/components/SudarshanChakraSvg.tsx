@@ -3,6 +3,7 @@
 import React, { useId, useState } from "react";
 import { motion } from "motion/react";
 import type { PlanetPosition, SudarshanChakraReport } from "@justshadi/kundli";
+import { getPlanetColor } from "./planetColors";
 
 function toRad(deg: number): number {
   return (deg * Math.PI) / 180;
@@ -37,17 +38,22 @@ function sectorAnnulusPath(
   ].join(" ");
 }
 
-function formatPlanetTokens(planets: PlanetPosition[], lang: "en" | "hi"): string[] {
+interface ColoredToken {
+  text: string;
+  key: string;
+}
+
+function formatPlanetRows(planets: PlanetPosition[], lang: "en" | "hi"): ColoredToken[][] {
   if (planets.length === 0) return [];
-  const codes = planets.map(
-    (p) => `${lang === "hi" ? p.shortHi : p.shortEn}${p.retrograde && !["Ra", "Ke", "रा", "के"].includes(p.shortEn) ? "*" : ""}`
-  );
-  if (codes.length <= 2) return [codes.join(" ")];
-  const lines: string[] = [];
-  for (let i = 0; i < codes.length; i += 2) {
-    lines.push(codes.slice(i, i + 2).join(" "));
+  const tokens: ColoredToken[] = planets.map((p) => ({
+    key: p.key,
+    text: `${lang === "hi" ? p.shortHi : p.shortEn}${p.retrograde && !["Ra", "Ke", "रा", "के"].includes(p.shortEn) ? "*" : ""}`,
+  }));
+  const rows: ColoredToken[][] = [];
+  for (let i = 0; i < tokens.length; i += 2) {
+    rows.push(tokens.slice(i, i + 2));
   }
-  return lines.slice(0, 2);
+  return rows.slice(0, 2);
 }
 
 export function SudarshanChakraSvg({
@@ -120,9 +126,14 @@ export function SudarshanChakraSvg({
                 </linearGradient>
               </defs>
 
+              {/* Concentric Colored Dharma Bands for Lagna, Chandra, Surya Rings */}
+              <circle cx={cx} cy={cy} r={rSunOut} fill="#FFF5F7" fillOpacity="0.65" />
+              <circle cx={cx} cy={cy} r={rMoonOut} fill="#EFF8FF" fillOpacity="0.85" />
+              <circle cx={cx} cy={cy} r={rLagnaOut} fill="#FFFBEB" fillOpacity="0.92" />
+
               {/* Outer Ornamental Halo */}
-              <circle cx={cx} cy={cy} r={244} fill="none" stroke={`url(#${gradGoldRing})`} strokeWidth="1.5" strokeDasharray="3 4" opacity="0.65" />
-              <circle cx={cx} cy={cy} r={rSunOut} fill={`url(#${gradDial})`} stroke={`url(#${gradGoldRing})`} strokeWidth="2.4" />
+              <circle cx={cx} cy={cy} r={244} fill="none" stroke={`url(#${gradGoldRing})`} strokeWidth="1.6" strokeDasharray="3 4" opacity="0.72" />
+              <circle cx={cx} cy={cy} r={rSunOut} fill="none" stroke={`url(#${gradGoldRing})`} strokeWidth="2.5" />
 
               {/* Animated Ring Boundary Guides */}
               <motion.circle
@@ -130,8 +141,9 @@ export function SudarshanChakraSvg({
                 cy={cy}
                 r={rMoonOut}
                 fill="none"
-                stroke="#C8963E"
-                strokeWidth="1.4"
+                stroke="#0F766E"
+                strokeOpacity="0.6"
+                strokeWidth="1.5"
                 className="js-vedic-ring"
                 initial={{ pathLength: 0.7, opacity: 0.6 }}
                 animate={{ pathLength: 1, opacity: 0.9 }}
@@ -142,9 +154,9 @@ export function SudarshanChakraSvg({
                 cy={cy}
                 r={rLagnaOut}
                 fill="none"
-                stroke="#5C1124"
-                strokeOpacity="0.45"
-                strokeWidth="1.3"
+                stroke="#B45309"
+                strokeOpacity="0.65"
+                strokeWidth="1.4"
                 className="js-vedic-ring"
                 initial={{ pathLength: 0.7, opacity: 0.5 }}
                 animate={{ pathLength: 1, opacity: 0.85 }}
@@ -165,9 +177,9 @@ export function SudarshanChakraSvg({
                 const outerSlot = polar(cx, cy, (rMoonOut + rSunOut) / 2, centerDeg);
                 const houseBadgePos = polar(cx, cy, 242, centerDeg);
 
-                const lTokens = formatPlanetTokens(sec.lagna.planets, lang);
-                const mTokens = formatPlanetTokens(sec.moon.planets, lang);
-                const sTokens = formatPlanetTokens(sec.sun.planets, lang);
+                const lTokens = formatPlanetRows(sec.lagna.planets, lang);
+                const mTokens = formatPlanetRows(sec.moon.planets, lang);
+                const sTokens = formatPlanetRows(sec.sun.planets, lang);
 
                 return (
                   <g
@@ -187,11 +199,11 @@ export function SudarshanChakraSvg({
                   >
                     <path
                       d={wedgePath}
-                      fill={isSelected ? "#C8963E" : isMarriageAxis ? "#C8963E" : "transparent"}
-                      fillOpacity={isSelected ? 0.2 : isMarriageAxis ? 0.06 : 0}
-                      stroke="#5C1124"
-                      strokeOpacity={isSelected ? 0.65 : 0.25}
-                      strokeWidth={isSelected ? 1.5 : 0.85}
+                      fill={isSelected ? "#D97706" : isMarriageAxis ? "#F59E0B" : "transparent"}
+                      fillOpacity={isSelected ? 0.22 : isMarriageAxis ? 0.08 : 0}
+                      stroke="#8B1D24"
+                      strokeOpacity={isSelected ? 0.85 : 0.28}
+                      strokeWidth={isSelected ? 1.6 : 0.9}
                       vectorEffect="non-scaling-stroke"
                     />
 
@@ -201,14 +213,14 @@ export function SudarshanChakraSvg({
                       y={houseBadgePos.y}
                       textAnchor="middle"
                       dominantBaseline="middle"
-                      fontSize="9"
-                      fontWeight={isSelected ? "800" : "600"}
-                      fill={isSelected ? "#2D0812" : "#8C5E14"}
+                      fontSize="9.5"
+                      fontWeight={isSelected ? "800" : "700"}
+                      fill={isSelected ? "#8B1D24" : "#85560F"}
                     >
                       H{sec.houseNumber}
                     </text>
 
-                    {/* Inner Ring (Lagna) */}
+                    {/* Inner Ring (Lagna - Saffron Gold Ring) */}
                     <text
                       x={innerSlot.x}
                       y={innerSlot.y - (lTokens.length > 0 ? 5.5 : 0)}
@@ -216,12 +228,12 @@ export function SudarshanChakraSvg({
                       dominantBaseline="middle"
                       fontSize="8.5"
                       fontWeight="700"
-                      fill="#8C5E14"
+                      fill="#92400E"
                       style={{ fontVariantNumeric: "tabular-nums" }}
                     >
                       {sec.lagna.signIndex + 1}
                     </text>
-                    {lTokens.map((line, li) => (
+                    {lTokens.map((row, li) => (
                       <text
                         key={`l-${li}`}
                         x={innerSlot.x}
@@ -230,13 +242,17 @@ export function SudarshanChakraSvg({
                         dominantBaseline="middle"
                         fontSize="8.5"
                         fontWeight="800"
-                        fill="#2D0812"
                       >
-                        {line}
+                        {row.map((tk, ci) => (
+                          <tspan key={ci} fill={getPlanetColor(tk.key).ink}>
+                            {ci > 0 ? " " : ""}
+                            {tk.text}
+                          </tspan>
+                        ))}
                       </text>
                     ))}
 
-                    {/* Middle Ring (Chandra / Moon) */}
+                    {/* Middle Ring (Chandra / Moon - Peacock Sky Ring) */}
                     <text
                       x={midSlot.x}
                       y={midSlot.y - (mTokens.length > 0 ? 6 : 0)}
@@ -244,12 +260,12 @@ export function SudarshanChakraSvg({
                       dominantBaseline="middle"
                       fontSize="8.5"
                       fontWeight="700"
-                      fill="#8C5E14"
+                      fill="#0F766E"
                       style={{ fontVariantNumeric: "tabular-nums" }}
                     >
                       {sec.moon.signIndex + 1}
                     </text>
-                    {mTokens.map((line, li) => (
+                    {mTokens.map((row, li) => (
                       <text
                         key={`m-${li}`}
                         x={midSlot.x}
@@ -258,13 +274,17 @@ export function SudarshanChakraSvg({
                         dominantBaseline="middle"
                         fontSize="8.5"
                         fontWeight="800"
-                        fill="#5C1124"
                       >
-                        {line}
+                        {row.map((tk, ci) => (
+                          <tspan key={ci} fill={getPlanetColor(tk.key).ink}>
+                            {ci > 0 ? " " : ""}
+                            {tk.text}
+                          </tspan>
+                        ))}
                       </text>
                     ))}
 
-                    {/* Outer Ring (Surya / Sun) */}
+                    {/* Outer Ring (Surya / Sun - Kumkum Rose Ring) */}
                     <text
                       x={outerSlot.x}
                       y={outerSlot.y - (sTokens.length > 0 ? 6 : 0)}
@@ -272,12 +292,12 @@ export function SudarshanChakraSvg({
                       dominantBaseline="middle"
                       fontSize="8.5"
                       fontWeight="700"
-                      fill="#8C5E14"
+                      fill="#8B1D24"
                       style={{ fontVariantNumeric: "tabular-nums" }}
                     >
                       {sec.sun.signIndex + 1}
                     </text>
-                    {sTokens.map((line, li) => (
+                    {sTokens.map((row, li) => (
                       <text
                         key={`s-${li}`}
                         x={outerSlot.x}
@@ -285,10 +305,14 @@ export function SudarshanChakraSvg({
                         textAnchor="middle"
                         dominantBaseline="middle"
                         fontSize="8.5"
-                        fontWeight="700"
-                        fill="#3B2329"
+                        fontWeight="800"
                       >
-                        {line}
+                        {row.map((tk, ci) => (
+                          <tspan key={ci} fill={getPlanetColor(tk.key).ink}>
+                            {ci > 0 ? " " : ""}
+                            {tk.text}
+                          </tspan>
+                        ))}
                       </text>
                     ))}
                   </g>
@@ -310,15 +334,15 @@ export function SudarshanChakraSvg({
             </svg>
           </div>
 
-          <div className="mt-2 flex flex-wrap items-center justify-center gap-4 text-[11px] text-ink-muted">
+          <div className="mt-2.5 flex flex-wrap items-center justify-center gap-4 text-[11px] font-medium text-ink-muted">
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#2D0812]" /> {lang === "hi" ? "आंतरिक: लग्न" : "Inner: Lagna"}
+              <span className="w-3 h-3 rounded-full bg-[#FEF3C7] border border-[#B45309]" /> {lang === "hi" ? "आंतरिक: लग्न" : "Inner: Lagna"}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#5C1124]" /> {lang === "hi" ? "मध्य: चंद्र" : "Middle: Moon"}
+              <span className="w-3 h-3 rounded-full bg-[#E0F2FE] border border-[#0F766E]" /> {lang === "hi" ? "मध्य: चंद्र" : "Middle: Moon"}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#8C5E14]" /> {lang === "hi" ? "बाह्य: सूर्य" : "Outer: Sun"}
+              <span className="w-3 h-3 rounded-full bg-[#FFE4E6] border border-[#8B1D24]" /> {lang === "hi" ? "बाह्य: सूर्य" : "Outer: Sun"}
             </span>
           </div>
         </div>
@@ -368,14 +392,18 @@ export function SudarshanChakraSvg({
                     {slot.planets.length === 0 ? (
                       <span className="text-[11px] text-ink-muted italic">{lang === "hi" ? "रिक्त" : "Vacant"}</span>
                     ) : (
-                      slot.planets.map((p) => (
-                        <span
-                          key={p.key}
-                          className="px-2 py-0.5 rounded-full bg-cream border border-gold/40 font-bold text-maroon-deep"
-                        >
-                          {lang === "hi" ? p.nameHi : p.nameEn}
-                        </span>
-                      ))
+                      slot.planets.map((p) => {
+                        const c = getPlanetColor(p.key);
+                        return (
+                          <span
+                            key={p.key}
+                            style={{ backgroundColor: c.bg, borderColor: c.border, color: c.ink }}
+                            className="px-2 py-0.5 rounded-full border font-bold"
+                          >
+                            {lang === "hi" ? p.nameHi : p.nameEn}
+                          </span>
+                        );
+                      })
                     )}
                   </div>
                 </div>

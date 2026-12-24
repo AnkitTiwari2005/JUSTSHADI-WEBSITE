@@ -2,6 +2,7 @@
 
 import React, { useId } from "react";
 import { RASHIS } from "@justshadi/kundli";
+import { getPlanetColor } from "./planetColors";
 
 export interface ChartPlanetToken {
   key: string;
@@ -44,8 +45,15 @@ const HOUSE_POLYGONS: string[] = [
   "350,10 265,95 180,10",            // H12
 ];
 
-function stackRows(labels: { text: string; highlight?: boolean; isAsc?: boolean }[], maxPerRow: number) {
-  const rows: { text: string; highlight?: boolean; isAsc?: boolean }[][] = [];
+interface ChartStackItem {
+  text: string;
+  planetKey?: string;
+  highlight?: boolean;
+  isAsc?: boolean;
+}
+
+function stackRows(labels: ChartStackItem[], maxPerRow: number) {
+  const rows: ChartStackItem[][] = [];
   for (let i = 0; i < labels.length; i += maxPerRow) {
     rows.push(labels.slice(i, i + maxPerRow));
   }
@@ -74,9 +82,11 @@ export function VedicNorthChartSvg({
   const uid = useId().replace(/:/g, "");
   const gradPaper = `${uid}-paper`;
   const gradAsc = `${uid}-asc`;
+  const gradKendra = `${uid}-kendra`;
+  const gradTrikona = `${uid}-trikona`;
   const gradWarn = `${uid}-warn`;
 
-  const byHouse: Record<number, { text: string; highlight?: boolean; isAsc?: boolean }[]> = {};
+  const byHouse: Record<number, ChartStackItem[]> = {};
   for (let h = 1; h <= 12; h++) byHouse[h] = [];
 
   if (showAsc) {
@@ -89,7 +99,7 @@ export function VedicNorthChartSvg({
   for (const p of planets) {
     const label = `${lang === "hi" ? p.shortHi : p.shortEn}${p.retrograde && !["Ra", "Ke", "रा", "के"].includes(p.shortEn) ? "*" : ""}`;
     const isMarsHighlight = highlightMars && p.key === "Mars";
-    byHouse[p.house]?.push({ text: label, highlight: isMarsHighlight });
+    byHouse[p.house]?.push({ text: label, planetKey: p.key, highlight: isMarsHighlight });
   }
 
   return (
@@ -103,15 +113,24 @@ export function VedicNorthChartSvg({
       <defs>
         <linearGradient id={gradPaper} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor="#FFFDF9" />
-          <stop offset="100%" stopColor="#F8EFE2" />
+          <stop offset="55%" stopColor="#FCF4E4" />
+          <stop offset="100%" stopColor="#F6E8CC" />
         </linearGradient>
         <linearGradient id={gradAsc} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#F3E5CA" stopOpacity="0.85" />
-          <stop offset="100%" stopColor="#E6CE9E" stopOpacity="0.4" />
+          <stop offset="0%" stopColor="#FDE68A" stopOpacity="0.62" />
+          <stop offset="100%" stopColor="#FCD34D" stopOpacity="0.28" />
+        </linearGradient>
+        <linearGradient id={gradKendra} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#FEF3C7" stopOpacity="0.52" />
+          <stop offset="100%" stopColor="#FDE68A" stopOpacity="0.2" />
+        </linearGradient>
+        <linearGradient id={gradTrikona} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#D1FAE5" stopOpacity="0.58" />
+          <stop offset="100%" stopColor="#A7F3D0" stopOpacity="0.24" />
         </linearGradient>
         <linearGradient id={gradWarn} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#FADDD8" stopOpacity="0.85" />
-          <stop offset="100%" stopColor="#F3B8B2" stopOpacity="0.45" />
+          <stop offset="0%" stopColor="#FECACA" stopOpacity="0.76" />
+          <stop offset="100%" stopColor="#FCA5A5" stopOpacity="0.4" />
         </linearGradient>
       </defs>
 
@@ -123,11 +142,25 @@ export function VedicNorthChartSvg({
         height="340"
         rx="6"
         fill={`url(#${gradPaper})`}
-        stroke="#B58934"
-        strokeWidth="1.8"
+        stroke="#B8860B"
+        strokeWidth="2.2"
       />
 
-      {/* Ascendant / Highlighted Houses Subtle Tint */}
+      {/* Classic Illuminated House Palette (Kendras, Trikonas, Upachaya & Mystical Houses) */}
+      {[1, 7, 11].map((mIdx) => (
+        <polygon key={`m-${mIdx}`} points={HOUSE_POLYGONS[mIdx]} fill="#FDF2F8" fillOpacity="0.55" />
+      ))}
+      {[2, 5, 10].map((uIdx) => (
+        <polygon key={`u-${uIdx}`} points={HOUSE_POLYGONS[uIdx]} fill="#EFF6FF" fillOpacity="0.55" />
+      ))}
+      {[3, 6, 9].map((kIdx) => (
+        <polygon key={`k-${kIdx}`} points={HOUSE_POLYGONS[kIdx]} fill={`url(#${gradKendra})`} />
+      ))}
+      {[4, 8].map((tIdx) => (
+        <polygon key={`t-${tIdx}`} points={HOUSE_POLYGONS[tIdx]} fill={`url(#${gradTrikona})`} />
+      ))}
+
+      {/* Ascendant / Highlighted Houses Accent Tint */}
       {showAsc && <polygon points={HOUSE_POLYGONS[0]} fill={`url(#${gradAsc})`} />}
       {highlightHouses.map((hh) => {
         const poly = HOUSE_POLYGONS[hh - 1];
@@ -135,15 +168,19 @@ export function VedicNorthChartSvg({
         return <polygon key={hh} points={poly} fill={`url(#${gradWarn})`} />;
       })}
 
-      {/* Outer Frame & Diamond Lines */}
-      <g className="js-vedic-draw" stroke="#B58934" strokeWidth="1.25" fill="none">
+      {/* Outer Heritage Double Frame, Corner Lotus Studs & Diamond Lines */}
+      <g className="js-vedic-draw" stroke="#B8860B" strokeWidth="1.4" fill="none">
         <rect x="10" y="10" width="340" height="340" rx="4" />
+        <rect x="14" y="14" width="332" height="332" rx="2" stroke="#8B1D24" strokeOpacity="0.5" strokeWidth="0.85" />
         <line x1="10" y1="10" x2="350" y2="350" />
         <line x1="350" y1="10" x2="10" y2="350" />
-        <polygon points="180,10 350,180 180,350 10,180" />
+        <polygon points="180,10 350,180 180,350 10,180" stroke="#8B1D24" strokeOpacity="0.82" strokeWidth="1.5" />
       </g>
+      {[[16,16],[344,16],[344,344],[16,344]].map(([cx, cy], idx) => (
+        <circle key={idx} cx={cx} cy={cy} r="2.6" fill="#C96A10" stroke="#8B1D24" strokeWidth="0.8" />
+      ))}
 
-      {/* Sign Numbers & Stacked Planet Tokens */}
+      {/* Sign Numbers & Vivid Stacked Planet Tokens */}
       {HOUSE_BOXES.map((box, idx) => {
         const houseNo = idx + 1;
         const signNo = ((lagnaIndex + idx) % 12) + 1;
@@ -158,9 +195,9 @@ export function VedicNorthChartSvg({
               y={box.sy}
               textAnchor="middle"
               dominantBaseline="middle"
-              fontSize="10"
-              fontWeight="600"
-              fill="#9B752F"
+              fontSize="10.5"
+              fontWeight="700"
+              fill="#85560F"
               style={{ fontVariantNumeric: "tabular-nums" }}
             >
               {signNo}
@@ -169,27 +206,25 @@ export function VedicNorthChartSvg({
               <text
                 key={rIdx}
                 x={box.x}
-                y={startY + rIdx * 14}
+                y={startY + rIdx * 15}
                 textAnchor="middle"
                 dominantBaseline="middle"
-                fontSize={list.length > 4 ? "10.5" : "11.5"}
-                fontWeight="700"
+                fontSize={list.length > 4 ? "11.5" : "13"}
+                fontWeight="800"
               >
-                {row.map((item, cIdx) => (
-                  <tspan
-                    key={cIdx}
-                    fill={
-                      item.isAsc
-                        ? "#8B1D24"
-                        : item.highlight
-                        ? "#B91C1C"
-                        : "#2D0812"
-                    }
-                  >
-                    {cIdx > 0 ? " " : ""}
-                    {item.text}
-                  </tspan>
-                ))}
+                {row.map((item, cIdx) => {
+                  const pColor = item.isAsc
+                    ? "#8B1D24"
+                    : item.highlight
+                    ? "#B91C1C"
+                    : getPlanetColor(item.planetKey).ink;
+                  return (
+                    <tspan key={cIdx} fill={pColor}>
+                      {cIdx > 0 ? " " : ""}
+                      {item.text}
+                    </tspan>
+                  );
+                })}
               </text>
             ))}
           </g>
@@ -241,8 +276,9 @@ export function VedicSouthChartSvg({
   const uid = useId().replace(/:/g, "");
   const gradPaper = `${uid}-sp`;
   const gradAsc = `${uid}-sa`;
+  const gradSanctum = `${uid}-ss`;
 
-  const bySign: Record<number, { text: string; isAsc?: boolean; highlight?: boolean }[]> = {};
+  const bySign: Record<number, ChartStackItem[]> = {};
   for (let s = 0; s < 12; s++) bySign[s] = [];
 
   if (showAsc) {
@@ -253,9 +289,13 @@ export function VedicSouthChartSvg({
     const label = `${lang === "hi" ? p.shortHi : p.shortEn}${p.retrograde && !["Ra", "Ke", "रा", "के"].includes(p.shortEn) ? "*" : ""}`;
     bySign[p.signIndex]?.push({
       text: label,
+      planetKey: p.key,
       highlight: highlightMars && p.key === "Mars",
     });
   }
+
+  const kendraSigns = new Set([(lagnaIndex + 3) % 12, (lagnaIndex + 6) % 12, (lagnaIndex + 9) % 12]);
+  const trikonaSigns = new Set([(lagnaIndex + 4) % 12, (lagnaIndex + 8) % 12]);
 
   return (
     <svg
@@ -268,11 +308,15 @@ export function VedicSouthChartSvg({
       <defs>
         <linearGradient id={gradPaper} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor="#FFFDF9" />
-          <stop offset="100%" stopColor="#F8EFE2" />
+          <stop offset="100%" stopColor="#F6E8CC" />
         </linearGradient>
         <linearGradient id={gradAsc} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#F5E8CD" stopOpacity="0.85" />
-          <stop offset="100%" stopColor="#E6CE9E" stopOpacity="0.45" />
+          <stop offset="0%" stopColor="#FDE68A" stopOpacity="0.65" />
+          <stop offset="100%" stopColor="#FCD34D" stopOpacity="0.3" />
+        </linearGradient>
+        <linearGradient id={gradSanctum} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#FFFDF9" />
+          <stop offset="100%" stopColor="#F3E2C1" />
         </linearGradient>
       </defs>
 
@@ -284,8 +328,8 @@ export function VedicSouthChartSvg({
         height="340"
         rx="6"
         fill={`url(#${gradPaper})`}
-        stroke="#B58934"
-        strokeWidth="1.8"
+        stroke="#B8860B"
+        strokeWidth="2.1"
       />
 
       {Object.entries(SOUTH_GRID_POS).map(([signStr, [gx, gy]]) => {
@@ -293,6 +337,15 @@ export function VedicSouthChartSvg({
         const cellX = 10 + gx * 85;
         const cellY = 10 + gy * 85;
         const isLagna = showAsc && sIdx === lagnaIndex;
+        const isKendra = kendraSigns.has(sIdx);
+        const isTrikona = trikonaSigns.has(sIdx);
+        const cellFill = isLagna
+          ? `url(#${gradAsc})`
+          : isKendra
+          ? "#FEF7E5"
+          : isTrikona
+          ? "#F0FBF6"
+          : "transparent";
         const list = bySign[sIdx] ?? [];
         const rows = stackRows(list, 2);
         const startY = cellY + 48 - ((rows.length - 1) * 14) / 2;
@@ -306,24 +359,31 @@ export function VedicSouthChartSvg({
               y={cellY}
               width="85"
               height="85"
-              fill={isLagna ? `url(#${gradAsc})` : "transparent"}
-              stroke="#B58934"
-              strokeWidth="1.15"
+              fill={cellFill}
+              stroke="#B8860B"
+              strokeWidth="1.2"
             />
             {isLagna && (
-              <path
-                d={`M ${cellX} ${cellY + 18} L ${cellX + 18} ${cellY}`}
-                stroke="#8B1D24"
-                strokeWidth="1.4"
-              />
+              <>
+                <path
+                  d={`M ${cellX} ${cellY + 20} L ${cellX + 20} ${cellY}`}
+                  stroke="#8B1D24"
+                  strokeWidth="1.6"
+                />
+                <path
+                  d={`M ${cellX} ${cellY + 13} L ${cellX + 13} ${cellY}`}
+                  stroke="#B8860B"
+                  strokeWidth="1.1"
+                />
+              </>
             )}
             <text
               x={cellX + 79}
               y={cellY + 14}
               textAnchor="end"
               fontSize="9.5"
-              fontWeight="600"
-              fill="#9B752F"
+              fontWeight="700"
+              fill="#85560F"
             >
               {rashiLabel}
             </text>
@@ -331,27 +391,25 @@ export function VedicSouthChartSvg({
               <text
                 key={rIdx}
                 x={cellX + 42.5}
-                y={startY + rIdx * 14}
+                y={startY + rIdx * 15}
                 textAnchor="middle"
                 dominantBaseline="middle"
-                fontSize={list.length > 4 ? "10" : "11"}
-                fontWeight="700"
+                fontSize={list.length > 4 ? "11" : "12.5"}
+                fontWeight="800"
               >
-                {row.map((item, cIdx) => (
-                  <tspan
-                    key={cIdx}
-                    fill={
-                      item.isAsc
-                        ? "#8B1D24"
-                        : item.highlight
-                        ? "#B91C1C"
-                        : "#2D0812"
-                    }
-                  >
-                    {cIdx > 0 ? " " : ""}
-                    {item.text}
-                  </tspan>
-                ))}
+                {row.map((item, cIdx) => {
+                  const pColor = item.isAsc
+                    ? "#8B1D24"
+                    : item.highlight
+                    ? "#B91C1C"
+                    : getPlanetColor(item.planetKey).ink;
+                  return (
+                    <tspan key={cIdx} fill={pColor}>
+                      {cIdx > 0 ? " " : ""}
+                      {item.text}
+                    </tspan>
+                  );
+                })}
               </text>
             ))}
           </g>
@@ -359,7 +417,8 @@ export function VedicSouthChartSvg({
       })}
 
       {/* Center Heritage Sanctuary */}
-      <rect className="js-vedic-draw" x="95" y="95" width="170" height="170" fill="#FAF5EA" stroke="#B58934" strokeWidth="1.2" />
+      <rect className="js-vedic-draw" x="95" y="95" width="170" height="170" fill={`url(#${gradSanctum})`} stroke="#8B1D24" strokeOpacity="0.65" strokeWidth="1.35" />
+      <rect x="101" y="101" width="158" height="158" fill="none" stroke="#C8963E" strokeOpacity="0.55" strokeWidth="0.9" strokeDasharray="3 3" />
       <text
         x="180"
         y="168"
@@ -376,9 +435,9 @@ export function VedicSouthChartSvg({
           x="180"
           y="190"
           textAnchor="middle"
-          fontSize="10"
-          fontWeight="500"
-          fill="#7D5C2B"
+          fontSize="10.5"
+          fontWeight="600"
+          fill="#85560F"
         >
           {centerSubtitle}
         </text>

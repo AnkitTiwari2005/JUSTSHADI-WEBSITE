@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { PhoneCall, Check, SlidersHorizontal, X, Lock } from "lucide-react";
+import { PhoneCall, Check, SlidersHorizontal, X, Lock, ArrowUp } from "lucide-react";
 import { BRAND_INFO } from "@justshadi/shared";
 import { BrandLogoMark } from "@/components/Navbar";
 import { useToast } from "@/components/ToastProvider";
@@ -35,6 +35,7 @@ export function Footer({
   const [nlMsg, setNlMsg] = useState("");
   const [showCookieBanner, setShowCookieBanner] = useState(false);
   const [analyticsCookie, setAnalyticsCookie] = useState(true);
+  const [showScrollTop, setShowScrollTop] = useState(false);
   const [cbStatus, setCbStatus] = useState<"idle" | "sending" | "ok" | "err">("idle");
   const [cbMsg, setCbMsg] = useState("");
 
@@ -53,6 +54,21 @@ export function Footer({
       setShowCookieBanner(true);
     }
   }, []);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const next = window.scrollY > 420;
+      setShowScrollTop((prev) => (prev === next ? prev : next));
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  function scrollToTop() {
+    const reduce = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+  }
 
   function closeOnBackdrop(e: React.PointerEvent<HTMLDialogElement>) {
     const d = e.currentTarget;
@@ -170,7 +186,7 @@ export function Footer({
                   <span className="font-sans font-extrabold text-ivory">Just</span>
                   <span className="font-serif italic font-bold text-gold-soft">Shadi</span>
                 </div>
-                <span className="text-[10px] font-sans uppercase tracking-[0.25em] text-gold-soft/80">
+                <span className="text-[11px] font-sans uppercase tracking-[0.2em] text-gold-soft/85">
                   Est. {BRAND_INFO.foundedYear} · New Delhi
                 </span>
               </div>
@@ -198,7 +214,7 @@ export function Footer({
                   value={nlEmail}
                   onChange={(e) => setNlEmail(e.target.value)}
                   placeholder="Enter your email address"
-                  className="flex-1 min-w-0 min-h-[44px] rounded-xl bg-white/10 border border-gold/35 px-3.5 py-2 text-base sm:text-sm text-white placeholder:text-ivory/50 focus:outline-none focus:border-gold"
+                  className="flex-1 min-w-0 min-h-[44px] rounded-xl bg-white/10 border border-gold/35 px-3.5 py-2 text-base sm:text-sm text-white placeholder:text-ivory/65 focus:outline-none focus:border-gold"
                 />
                 <button
                   type="submit"
@@ -256,7 +272,7 @@ export function Footer({
 
           <div className="lg:col-span-3 space-y-3 text-sm">
             <h2 className="font-semibold text-gold-soft uppercase tracking-wider text-xs">Rohini Desk &amp; Legal</h2>
-            <p className="text-ivory/80 leading-relaxed">{BRAND_INFO.officeAddress}</p>
+            <p className="text-ivory/80 leading-relaxed">{BRAND_INFO.officeAddress.replace(/ 110089$/, "\u00A0110089")}</p>
             <p className="text-ivory/90 font-medium">
               <a href={phoneHref} className="hover:text-gold-soft">{phoneDisplay}</a> ·{" "}
               <a href={whatsappHref} className="hover:text-gold-soft">WhatsApp {whatsappDisplay}</a>
@@ -288,14 +304,29 @@ export function Footer({
         </div>
       </footer>
 
-      {/* Floating Compact Matchmaker Dock */}
+      {/* Scroll Back to Top Floating Tactile Button (appears only after scrolling down; zero initial fold impact) */}
+      <button
+        type="button"
+        aria-label="Scroll back to top"
+        title="Back to top"
+        onClick={scrollToTop}
+        className={`no-print fixed right-4 z-30 w-11 h-11 rounded-full bg-cream text-maroon-deep border border-gold/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_4px_0_rgba(140,94,20,0.28),0_12px_22px_-6px_rgba(45,8,18,0.22)] hover:bg-ivory hover:border-maroon/40 active:translate-y-[1px] inline-flex items-center justify-center transition-[opacity,transform] duration-200 bottom-[68px] ${
+          hideFloatingButtonOnMobile || showCookieBanner ? "max-md:bottom-[120px]" : "max-md:bottom-[122px]"
+        } ${
+          showScrollTop ? "opacity-100 translate-y-0 pointer-events-auto" : "opacity-0 translate-y-3 pointer-events-none"
+        }`}
+      >
+        <ArrowUp className="w-4 h-4 text-maroon-deep" />
+      </button>
+
+      {/* Floating Compact Matchmaker Dock — permanently anchored bottom-4 right-4 on desktop so cookie notice never shifts it */}
       <button
         type="button"
         aria-label="Talk to a matchmaker"
         onClick={() => callbackDialogRef.current?.showModal()}
-        className={`spring-lift active:scale-95 no-print fixed right-4 z-30 min-h-[44px] inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-maroon-deep text-ivory text-xs font-semibold border border-gold/60 ring-1 ring-inset ring-white/10 shadow-lift hover:bg-maroon hover:border-gold ${
-          showCookieBanner ? "bottom-[152px] sm:bottom-[120px] md:bottom-[70px]" : "bottom-16 md:bottom-4"
-        } ${hideFloatingButtonOnMobile ? "max-md:hidden" : ""}`}
+        className={`spring-lift active:scale-95 no-print fixed right-4 bottom-4 max-md:bottom-[68px] z-30 min-h-[44px] inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-maroon-deep text-ivory text-xs font-semibold border border-gold/60 ring-1 ring-inset ring-white/10 shadow-lift hover:bg-maroon hover:border-gold ${
+          hideFloatingButtonOnMobile || showCookieBanner ? "max-md:hidden" : ""
+        }`}
       >
         <PhoneCall className="w-3.5 h-3.5 text-gold-soft shrink-0" />
         <span className="h-3.5 w-px bg-gold/35 shrink-0" aria-hidden="true" />
@@ -306,37 +337,38 @@ export function Footer({
         </span>
       </button>
 
-      {/* Non-Overlapping Slim Bottom Cookie Notice Bar */}
+      {/* Non-Overlapping Slim Bottom-Left Single-Row Cookie Pill on Desktop, Slim Bar on Mobile */}
       {showCookieBanner && (
         <div
           role="region"
           aria-label="Cookie consent"
-          className="no-print fixed bottom-[58px] md:bottom-0 inset-x-0 z-30 bg-maroon-deep/95 text-ivory border-t border-gold/40 px-3 sm:px-4 py-1.5 sm:py-2.5 shadow-2xl backdrop-blur-md"
+          className="no-print fixed bottom-[58px] inset-x-0 md:bottom-3 md:left-4 md:right-auto z-30 bg-maroon-deep/95 text-ivory border-t md:border border-gold/40 md:rounded-full px-3.5 py-1.5 md:px-3.5 md:py-1.5 shadow-2xl backdrop-blur-md"
         >
-          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1 sm:gap-2">
-            <p className="text-[11px] sm:text-xs leading-snug text-ivory/90">
-              Essential cookies keep sessions secure; optional analytics tune matches.{" "}
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-1.5 md:gap-2.5">
+            <p className="text-[11px] sm:text-xs leading-snug text-ivory/90 md:whitespace-nowrap">
+              <span className="md:hidden">Essential cookies keep sessions secure; optional analytics tune matches. </span>
+              <span className="hidden md:inline">Cookies keep sessions secure · </span>
               <Link href="/cookies" className="underline text-gold-soft">Cookie Policy</Link>
             </p>
-            <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap shrink-0">
+            <div className="flex items-center gap-1.5 flex-nowrap shrink-0">
               <button
                 type="button"
                 onClick={() => saveCookies("all")}
-                className="min-h-[34px] px-2.5 sm:px-3.5 py-1 rounded-full bg-gold text-maroon-deep text-[11px] sm:text-xs font-bold hover:bg-gold-soft whitespace-nowrap"
+                className="min-h-[30px] px-2.5 py-0.5 rounded-full bg-gold text-maroon-deep text-[11px] font-bold hover:bg-gold-soft whitespace-nowrap"
               >
                 Accept all
               </button>
               <button
                 type="button"
                 onClick={() => saveCookies("necessary")}
-                className="min-h-[34px] px-2.5 sm:px-3.5 py-1 rounded-full border border-ivory/30 text-ivory text-[11px] sm:text-xs font-semibold hover:border-gold whitespace-nowrap"
+                className="min-h-[30px] px-2.5 py-0.5 rounded-full border border-ivory/35 text-ivory text-[11px] font-semibold hover:border-gold whitespace-nowrap"
               >
-                Necessary only
+                Essential only
               </button>
               <button
                 type="button"
                 onClick={() => cookieDialogRef.current?.showModal()}
-                className="min-h-[34px] px-1.5 sm:px-2 text-gold-soft text-[11px] sm:text-xs underline whitespace-nowrap"
+                className="min-h-[30px] px-1.5 text-gold-soft text-[11px] underline whitespace-nowrap"
               >
                 Preferences
               </button>
@@ -344,9 +376,9 @@ export function Footer({
                 type="button"
                 aria-label="Dismiss cookie notice"
                 onClick={() => saveCookies("necessary")}
-                className="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center text-ivory/80 shrink-0"
+                className="w-7 h-7 rounded-full hover:bg-white/10 flex items-center justify-center text-ivory/80 shrink-0"
               >
-                <X className="w-4 h-4" />
+                <X className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>

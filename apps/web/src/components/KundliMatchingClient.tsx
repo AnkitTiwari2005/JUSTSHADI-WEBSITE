@@ -1,7 +1,6 @@
 "use client";
 
-import React, { useEffect, useId, useMemo, useState } from "react";
-import { motion } from "motion/react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeftRight,
   Calendar,
@@ -25,7 +24,7 @@ import {
 import { CompatibilityFitArc } from "@/components/BespokeSvgElements";
 import { GocharAndVivahPanel } from "@/components/GocharAndVivahPanel";
 import { KundliLocationField, type KundliGeoValue } from "@/components/KundliLocationField";
-import { KundliPrintShell } from "@/components/KundliPrintLetterhead";
+import { KundliMatchPrintBooklet } from "@/components/KundliMatchPrintBooklet";
 import { PlanetaryTable } from "@/components/PlanetaryTable";
 import { useLanguage } from "@/components/LanguageContext";
 import { PanditSlotBooking } from "@/components/PanditSlotBooking";
@@ -113,8 +112,6 @@ function toEngineInput(
 
 export function KundliMatchingClient() {
   const { toast } = useToast();
-  const modePillId = useId();
-  const langPillId = useId();
 
   const { lang, setLang } = useLanguage();
   const [mode, setMode] = useState<"birth" | "nakshatra" | "name">("birth");
@@ -277,35 +274,22 @@ export function KundliMatchingClient() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 print:py-0 print:px-0">
-      <KundliPrintShell
-        reportTitle={
-          lang === "hi"
-            ? `अष्टकूट व पोरुथम गुण मिलान — ${groom.name} एवं ${bride.name}`
-            : `Ashtakoot & Porutham Milan Report — ${groom.name} & ${bride.name}`
-        }
-        lang={lang}
-        ayanamsa={ayanamsa}
-        rahuMode={rahuMode}
-      >
-        <div className="space-y-8 print:space-y-4">
-          <div className="no-print">
-            <ToolsQuickSwitch currentPath="/kundli-matching" />
-          </div>
+      <div className="space-y-8 print:hidden">
+        <div>
+          <ToolsQuickSwitch currentPath="/kundli-matching" />
+        </div>
 
       {[{ person: groom, sample: DEFAULT_GROOM }, { person: bride, sample: DEFAULT_BRIDE }].some(
         ({ person, sample }) => person.name === sample.name && (mode !== "birth" || (person.dob === sample.dob && person.time === sample.time))
       ) && <SampleDataNotice lang={lang} />}
 
       {/* Editorial Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 no-print">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold-dark">
-            {lang === "hi" ? "निःशुल्क पूर्ण वैदिक विश्लेषण · कोई लॉगिन नहीं" : "100% Unlocked Vedic Jyotish · Zero Blurred Gates"}
-          </p>
-          <h1 className="mt-1 font-serif text-3xl sm:text-4xl font-bold text-maroon tracking-tight">
+          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-maroon tracking-tight">
             {lang === "hi" ? "36-गुण अष्टकूट एवं 10 पोरुथम मिलान" : "36-Guna Ashtakoot & 10-Porutham Milan"}
           </h1>
-          <p className="mt-2 max-w-2xl text-sm text-maroon/75 leading-relaxed">
+          <p className="mt-2 max-w-2xl text-[15px] text-ink-muted leading-relaxed">
             {lang === "hi"
               ? "निरयण लाहिड़ी व बी.वी. रमण अयनांश, नाड़ी/भकूट परिहार, मांगलिक संतुलन, 9 ग्रह कुंडली चक्र, गोचर व 24-माह विवाह मुहूर्त पूरी तरह निःशुल्क।"
               : "Sidereal Lahiri & B.V. Raman calculations with 8-Koota Gunas, 10-Porutham, full 9-planet North/South charts, Nadi & Manglik remedies, and 24-month Vivah timing."}
@@ -322,18 +306,11 @@ export function KundliMatchingClient() {
                   type="button"
                   onClick={() => setLang(l)}
                   aria-pressed={active}
-                  className={`relative px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
-                    active ? "text-gold-soft" : "text-maroon/75 hover:text-maroon"
+                  className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
+                    active ? "bg-maroon text-gold-soft shadow-xs" : "text-maroon/75 hover:text-maroon"
                   }`}
                 >
-                  {active && (
-                    <motion.span
-                      layoutId={`km-lang-${langPillId}`}
-                      transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                      className="absolute inset-0 rounded-lg bg-maroon"
-                    />
-                  )}
-                  <span className="relative z-10">{l === "en" ? "English" : "हिन्दी"}</span>
+                  {l === "en" ? "English" : "हिन्दी"}
                 </button>
               );
             })}
@@ -358,18 +335,11 @@ export function KundliMatchingClient() {
                   type="button"
                   onClick={() => setMode(item.id)}
                   aria-pressed={active}
-                  className={`relative px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
-                    active ? "text-gold-soft" : "text-maroon/75 hover:text-maroon"
+                  className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+                    active ? "bg-maroon text-gold-soft shadow-xs" : "text-maroon/75 hover:text-maroon"
                   }`}
                 >
-                  {active && (
-                    <motion.span
-                      layoutId={`km-mode-${modePillId}`}
-                      transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                      className="absolute inset-0 rounded-lg bg-maroon"
-                    />
-                  )}
-                  <span className="relative z-10">{lang === "hi" ? item.hi : item.en}</span>
+                  {lang === "hi" ? item.hi : item.en}
                 </button>
               );
             })}
@@ -1093,147 +1063,19 @@ export function KundliMatchingClient() {
             }}
           />
           </div>
-
-          {/* Dedicated Complete 2-Page A4 Ashtakoot & Porutham Booklet */}
-          <div className="hidden print:block space-y-4">
-            {/* Page 1: Full 8-Koota Table + Qualitative Strengths & Discussions */}
-            <div className="rounded-xl border border-[#C8963E]/60 bg-white overflow-hidden print-avoid">
-              <table className="w-full border-collapse text-left text-[11px]">
-                <thead>
-                  <tr className="bg-[#FAF6EF] text-[10px] uppercase tracking-wider text-[#2D0812] border-b border-[#C8963E]">
-                    <th className="px-3 py-2 font-bold">{lang === "hi" ? "कूट" : "Koota"}</th>
-                    <th className="px-3 py-2 font-bold">{lang === "hi" ? "विवरण" : "Traditional Focus"}</th>
-                    <th className="px-3 py-2 font-bold text-right">{lang === "hi" ? "प्राप्तांक" : "Score"}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E5D8C0]">
-                  {report.baseMatch.kootas.map((k) => (
-                    <tr key={k.key}>
-                      <th scope="row" className="px-3 py-2 font-bold text-[#2D0812]">{lang === "hi" ? k.labelHi : k.labelEn}</th>
-                      <td className="px-3 py-2 text-[#5C3A21]">{lang === "hi" ? k.noteHi ?? k.note : k.note}</td>
-                      <td className="px-3 py-2 text-right font-serif font-bold text-[#2D0812] tabular-nums whitespace-nowrap">
-                        {k.score} / {k.max}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr className="bg-[#FAF6EF] font-bold text-[#2D0812] border-t-2 border-[#C8963E]">
-                    <td colSpan={2} className="px-3 py-2">{lang === "hi" ? "कुल अष्टकूट योग" : "Aggregate Ashtakoot Score"}</td>
-                    <td className="px-3 py-2 text-right font-serif text-sm tabular-nums">{report.baseMatch.totalScore} / 36</td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 print-avoid text-[10.5px]">
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3 space-y-1.5">
-                <h3 className="font-serif text-sm font-bold text-emerald-950">
-                  {lang === "hi" ? "मजबूत पक्ष (Strengths)" : "Strong Foundations"}
-                </h3>
-                <ul className="space-y-1 text-emerald-950/85">
-                  {(lang === "hi" ? report.strengthsNarrativeHi : report.strengthsNarrativeEn).map((item, idx) => (
-                    <li key={idx}>• <strong>{item.title}:</strong> {item.body}</li>
-                  ))}
-                </ul>
-              </div>
-              <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-3 space-y-1.5">
-                <h3 className="font-serif text-sm font-bold text-amber-950">
-                  {lang === "hi" ? "विचारणीय बिंदु" : "Topics for Thoughtful Discussion"}
-                </h3>
-                {(lang === "hi" ? report.watchoutsNarrativeHi : report.watchoutsNarrativeEn).length > 0 ? (
-                  <ul className="space-y-1 text-amber-950/85">
-                    {(lang === "hi" ? report.watchoutsNarrativeHi : report.watchoutsNarrativeEn).map((item, idx) => (
-                      <li key={idx}>• <strong>{item.title}:</strong> {item.body}</li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-emerald-900 font-medium">
-                    {lang === "hi" ? "किसी भी कूट में गंभीर न्यूनता नहीं पाई गई।" : "Balanced scoring across all 8 Kootas."}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {/* Page 2: Couple Side-by-Side D1 Charts + 10 Porutham + Dosha Parihara + Vivah Windows */}
-            <div className="print-break-before space-y-4">
-              <div className="grid grid-cols-2 gap-4 print-avoid">
-                <VedicChartCard
-                  title={`${report.groom.name} — Lagna D1`}
-                  subtitle={`${lang === "hi" ? report.groom.lagnaSignHi : report.groom.lagnaSignEn} Lagna · ${lang === "hi" ? report.groom.avakahada.rashiHi : report.groom.avakahada.rashiEn} Moon`}
-                  lagnaIndex={report.groom.lagnaSignIndex}
-                  planets={report.groom.planets}
-                  centerDateLabel={report.groom.dob}
-                  lang={lang}
-                />
-                <VedicChartCard
-                  title={`${report.bride.name} — Lagna D1`}
-                  subtitle={`${lang === "hi" ? report.bride.lagnaSignHi : report.bride.lagnaSignEn} Lagna · ${lang === "hi" ? report.bride.avakahada.rashiHi : report.bride.avakahada.rashiEn} Moon`}
-                  lagnaIndex={report.bride.lagnaSignIndex}
-                  planets={report.bride.planets}
-                  centerDateLabel={report.bride.dob}
-                  lang={lang}
-                />
-              </div>
-
-              <div className="rounded-xl border border-[#C8963E]/55 bg-white p-3 space-y-2 print-avoid">
-                <div className="flex items-center justify-between border-b border-[#E5D8C0] pb-1">
-                  <h3 className="font-serif text-sm font-bold text-[#2D0812]">
-                    {lang === "hi" ? `10 पोरुथम मिलान (${report.porutham.score}/10)` : `South Indian 10-Porutham (${report.porutham.score}/10)`}
-                  </h3>
-                  <span className="text-[10px] font-semibold text-[#5C3A21]">
-                    {lang === "hi" ? report.porutham.verdictHi : report.porutham.verdictEn}
-                  </span>
-                </div>
-                <div className="grid grid-cols-5 gap-1.5 text-[9.5px]">
-                  {report.porutham.items.map((item) => (
-                    <div key={item.key} className="rounded border border-[#E5D8C0] bg-[#FAF6EF] px-2 py-1.5">
-                      <div className={`font-bold ${item.ok ? "text-emerald-800" : item.critical ? "text-rose-800" : "text-amber-800"}`}>
-                        {item.ok ? "✓ Match" : item.critical ? "✕ Key" : "• Neutral"}
-                      </div>
-                      <div className="font-bold text-[#2D0812]">{lang === "hi" ? item.nameHi : item.nameEn}</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2.5 print-avoid text-[10px]">
-                {report.doshaCards.map((dc) => {
-                  const isClear = !dc.present || dc.cancelled;
-                  const parihara = lang === "hi" ? dc.pariharaHi : dc.pariharaEn;
-                  return (
-                    <div key={dc.key} className="rounded-xl border border-[#C8963E]/55 bg-white p-2.5 space-y-1">
-                      <div className="flex items-center justify-between gap-1">
-                        <strong className="font-serif text-xs text-[#2D0812]">{lang === "hi" ? dc.nameHi : dc.nameEn}</strong>
-                        <span className={`font-bold uppercase text-[9px] ${isClear ? "text-emerald-800" : "text-rose-800"}`}>
-                          {!dc.present ? "Clear" : dc.cancelled ? "Cancelled" : "Present"}
-                        </span>
-                      </div>
-                      <p className="text-[#5C3A21] leading-snug">{lang === "hi" ? dc.summaryHi : dc.summaryEn}</p>
-                      {parihara.length > 0 && (
-                        <p className="text-emerald-900 font-medium leading-snug">{parihara[0]}</p>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-
-              {report.vivahWindows.filter((w) => w.verdict === "shubh").slice(0, 4).length > 0 && (
-                <div className="rounded-xl border border-[#C8963E]/55 bg-[#FAF6EF] px-3 py-2 text-[10px] text-[#2D0812] print-avoid">
-                  <strong>{lang === "hi" ? "शीघ्र शुभ विवाह मुहूर्त: " : "Upcoming Shubh Vivah Windows: "}</strong>
-                  {report.vivahWindows
-                    .filter((w) => w.verdict === "shubh")
-                    .slice(0, 4)
-                    .map((w) => `${w.startDate} – ${w.endDate}`)
-                    .join("  |  ")}
-                </div>
-              )}
-            </div>
-          </div>
         </div>
       )}
-        </div>
-      </KundliPrintShell>
+      </div>
+
+      {/* Standalone Ceremonial Ganesha Cover (Page 1) + 12-Chapter Running Match Booklet (Pages 2–13+) */}
+      {report && (
+        <KundliMatchPrintBooklet
+          report={report}
+          lang={lang}
+          ayanamsa={ayanamsa}
+          rahuMode={rahuMode}
+        />
+      )}
     </div>
   );
 }

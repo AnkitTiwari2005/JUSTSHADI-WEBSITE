@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { Smartphone } from "lucide-react";
-import { CONCIERGE_SERVICES, MEMBERSHIP_PLANS, BRAND_INFO } from "@justshadi/shared";
+import { CONCIERGE_SERVICES, BRAND_INFO } from "@justshadi/shared";
 import { getDirectoryProfiles, getSiteRuntimeData } from "@/lib/profile-service";
 import { toGuestCard } from "@/lib/profile-cards";
 import { SwipeDeck } from "@/components/SwipeDeck";
@@ -130,12 +130,12 @@ export default async function HomePage() {
     <div className="space-y-0">
       <JsonLd data={faqJsonLd} />
       {/* 1. ARCHITECTURAL EDITORIAL HERO */}
-      <section className="relative overflow-hidden bg-ivory jali-dark pt-4 pb-16 sm:pt-5 sm:pb-20 lg:pt-5 lg:pb-20">
+      <section className="relative overflow-hidden bg-ivory jali-dark pt-3 pb-8 sm:pt-4 sm:pb-10 lg:pt-4 lg:pb-11">
         <div aria-hidden="true" className="font-dev pointer-events-none select-none hidden xl:block absolute -right-6 top-6 text-[18rem] leading-none text-maroon/[0.035]">
           शुभ
         </div>
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-8 items-center">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
             {/* Left Editorial Copy & Actions (EN SSR + instant HI toggle) */}
             <HeroTranslatedCopy />
 
@@ -145,7 +145,7 @@ export default async function HomePage() {
             </div>
           </div>
 
-          <div className="mt-4 lg:mt-4 relative z-20">
+          <div className="mt-3 lg:mt-3.5 relative z-20">
             <QuickHeroSearch />
           </div>
         </div>
@@ -163,30 +163,34 @@ export default async function HomePage() {
               {
                 title: "20+ Years",
                 desc: "Est. 2005 · Bhagyodya Matrimonial & Astrology Centre, Rohini",
+                bar: "from-vermilion to-gold",
                 pad: "lg:pr-6",
               },
               {
                 title: "86 Portals",
                 desc: "Indexed communities, NCR cities, professions & NRI corridors",
+                bar: "from-saffron to-gold",
                 pad: "lg:px-6",
               },
               {
                 title: "6-Matrix Fit",
                 desc: "Culture, Physical, Geo, Career, Lifestyle & 36-Guna Astro",
+                bar: "from-peacock to-gold",
                 pad: "lg:px-6",
               },
               {
                 title: "Zero Exposure",
                 desc: "Watermarked portraits & family-gated employer/contact data",
+                bar: "from-maroon to-gold",
                 pad: "lg:pl-6",
               },
             ].map((item, idx) => (
               <RevealInView key={item.title} delay={idx * 0.06} className={`py-3 lg:py-1 ${item.pad}`}>
-                <div className="w-7 h-[2px] rounded-full bg-gold/70 mb-2.5" aria-hidden="true" />
+                <div className={`w-10 h-[3px] rounded-full bg-gradient-to-r ${item.bar} mb-2.5`} aria-hidden="true" />
                 <div className="font-serif text-3xl sm:text-4xl font-semibold text-maroon-deep tabular-nums">
                   {item.title}
                 </div>
-                <p className="text-xs text-ink-muted mt-1.5 leading-relaxed">{item.desc}</p>
+                <p className="text-[13.5px] font-medium text-ink-muted mt-1.5 leading-relaxed">{item.desc}</p>
               </RevealInView>
             ))}
           </div>
@@ -205,18 +209,17 @@ export default async function HomePage() {
       <section className="py-10 lg:py-12 bg-ivory-deep jali-dark border-y border-maroon/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <RevealInView className="lg:col-span-5 space-y-4">
-            <div className="flex items-center gap-3">
-              <SixMatrixRadarSeal size={44} />
-              <span className="text-xs font-bold uppercase tracking-widest text-gold-dark">Swipe &amp; Match Engine</span>
+            <div className="flex items-start gap-3.5">
+              <SixMatrixRadarSeal size={44} className="shrink-0 mt-0.5" />
+              <h2 className="editorial-heading font-serif text-2xl sm:text-4xl font-semibold text-maroon-deep leading-tight">
+                Swipe right on <span className="whitespace-nowrap text-gold-dark italic">6-Matrix</span>{" "}
+                <span className="text-gold-dark italic">certainty.</span>
+              </h2>
             </div>
-            <h2 className="editorial-heading font-serif text-2xl sm:text-4xl font-semibold text-maroon-deep leading-tight">
-              Swipe right on <span className="whitespace-nowrap text-gold-dark italic">6-Matrix</span>{" "}
-              <span className="text-gold-dark italic">certainty.</span>
-            </h2>
-            <p className="editorial-prose text-sm text-ink-muted leading-relaxed">
+            <p className="editorial-prose text-[15px] text-ink-muted leading-relaxed">
               Fast gesture-driven discovery backed by a 100-point compatibility scorer built for Indian families.
             </p>
-            <ul className="space-y-2.5 text-sm text-ink">
+            <ul className="space-y-3 text-sm text-ink">
               {[
                 ["Cultural & Gotra Gate", "Enforces 18+/21+ legal age, Marital & Own/Maternal Gotra rules"],
                 ["Physical, Geo & Career", "Bidirectional Height, Weight, Blood Group, NCR clustering & Relocation"],
@@ -225,8 +228,8 @@ export default async function HomePage() {
                 <li key={title} className="flex items-start gap-2.5">
                   <DiamondLotusTick className="mt-1" />
                   <div>
-                    <div className="font-semibold text-maroon-deep text-sm">{title}</div>
-                    <div className="text-xs text-ink-muted">{sub}</div>
+                    <div className="font-semibold text-maroon-deep text-[14.5px]">{title}</div>
+                    <div className="text-[13.5px] text-ink-muted leading-relaxed">{sub}</div>
                   </div>
                 </li>
               ))}
@@ -235,14 +238,14 @@ export default async function HomePage() {
               <MagnetWrapper strength={4}>
                 <Link
                   href="/app/swipe"
-                  className="btn-shimmer active:scale-[0.98] min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-maroon-deep text-ivory text-sm font-semibold hover:bg-maroon transition-all"
+                  className="btn-3d btn-shimmer active:scale-[0.98] min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-b from-maroon to-maroon-deep text-ivory text-sm font-semibold hover:brightness-110 transition-all"
                 >
                   Launch Full Swipe Deck →
                 </Link>
               </MagnetWrapper>
               <Link
                 href="/compatibility-quiz"
-                className="active:scale-[0.98] min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-cream border border-maroon/20 text-maroon-deep text-sm font-semibold hover:border-gold transition-all"
+                className="active:scale-[0.98] min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-cream border border-gold/45 text-maroon-deep text-sm font-semibold shadow-card hover:border-gold transition-all"
               >
                 Take 6-Q Match DNA Quiz
               </Link>
@@ -259,19 +262,19 @@ export default async function HomePage() {
       <section className="py-10 lg:py-12 bg-ivory">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-5">
           <div className="max-w-2xl">
-            <span className="text-xs font-bold uppercase tracking-widest text-gold-dark">How It Works</span>
-            <h2 className="editorial-heading font-serif text-2xl sm:text-4xl font-semibold text-maroon-deep mt-0.5 leading-tight">
-              Respectful matchmaking from first greeting to shubh vivah.
+            <h2 className="editorial-heading font-serif text-2xl sm:text-4xl font-semibold text-maroon-deep leading-tight">
+              How It Works: from first greeting to shubh&nbsp;vivah.
             </h2>
           </div>
 
           <ArchitecturalHairline className="hidden md:block" />
 
-          <div data-fx-steps="true" className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-maroon/12 border-y border-maroon/12">
+          <div data-fx-steps="true" className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {[
               {
                 num: "01" as const,
                 title: "Register in 45 Seconds",
+                accent: "from-vermilion via-saffron to-gold",
                 img: "/images/step-01-graphic.webp",
                 alt: "Heirloom cream marriage ledger with burgundy fountain pen and antique gold chronometer on warm ivory",
                 body: "Start with 7 core details instead of an exhausting 50-field form. Deeper details open only when you use Kundli, Gotra, or verified chat.",
@@ -279,6 +282,7 @@ export default async function HomePage() {
               {
                 num: "02" as const,
                 title: "Verify & Filter Automatically",
+                accent: "from-peacock via-gold to-peacock",
                 img: "/images/step-02-graphic.webp",
                 alt: "Faceted royal sapphire-blue Blue-Shield crest beside interlocking matte gold Gotra rings on warm ivory",
                 body: "Confirm your mobile via OTP and encrypted ID. Set Own/Maternal Gotra rules, physical preferences, and diet boundaries in one step.",
@@ -286,6 +290,7 @@ export default async function HomePage() {
               {
                 num: "03" as const,
                 title: "Match, Co-Manage & Meet",
+                accent: "from-gold via-vermilion to-gold",
                 img: "/images/step-03-graphic.webp",
                 alt: "North-Indian geometric Kundli chart plaque beside sculpted gold wedding bands and carved jali arch on warm ivory",
                 body: "Swipe or filter across 6 matrices, inspect 36-Guna Ashtakoot scores in Hindi or English, and involve parents cleanly via Family Mode.",
@@ -294,20 +299,21 @@ export default async function HomePage() {
               <RevealInView
                 key={step.num}
                 delay={idx * 0.08}
-                className="group py-3 md:py-4 md:px-4 first:md:pl-0 last:md:pr-0"
+                className="group"
               >
                 <div
                   data-fx-step-idx={idx}
-                  className="js-fx-step-card h-full rounded-2xl p-3 md:p-4 flex flex-col justify-between gap-3.5 transition-all duration-500"
+                  className="js-fx-step-card relative overflow-hidden h-full rounded-3xl bg-cream border border-gold/30 p-4 sm:p-5 shadow-card flex flex-col justify-between gap-4 transition-all duration-500"
                 >
-                  <div className="space-y-3">
+                  <div className={`absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r ${step.accent}`} aria-hidden="true" />
+                  <div className="space-y-3 pt-1">
                     <div className="flex items-center justify-between gap-4">
-                      <div className="font-serif text-3xl sm:text-4xl font-semibold text-gold/75 group-hover:text-gold-dark transition-colors leading-none tabular-nums">
+                      <div className="font-serif text-3xl sm:text-4xl font-semibold text-gold-dark transition-colors leading-none tabular-nums">
                         {step.num}
                       </div>
                       <StepTriptychEmblem step={step.num} />
                     </div>
-                    <div className="relative aspect-[16/9] w-full rounded-2xl overflow-hidden border border-gold/35 bg-ivory shadow-sm">
+                    <div className="relative aspect-[16/9] w-full rounded-2xl overflow-hidden border border-gold/40 bg-ivory shadow-sm">
                       <Image
                         src={step.img}
                         alt={step.alt}
@@ -317,9 +323,9 @@ export default async function HomePage() {
                       />
                     </div>
                   </div>
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <h3 className="font-serif text-xl font-semibold text-maroon-deep">{step.title}</h3>
-                    <p className="editorial-prose text-[13px] text-ink-muted leading-snug">{step.body}</p>
+                    <p className="editorial-prose text-sm text-ink-muted leading-relaxed">{step.body}</p>
                   </div>
                 </div>
               </RevealInView>
@@ -332,8 +338,7 @@ export default async function HomePage() {
       <section className="py-16 sm:py-20 bg-ivory-deep border-t border-maroon/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-8">
           <div>
-            <span className="text-xs font-bold uppercase tracking-widest text-gold-dark">Directories</span>
-            <h2 className="editorial-heading font-serif text-3xl sm:text-5xl font-semibold text-maroon-deep mt-1">
+            <h2 className="editorial-heading font-serif text-3xl sm:text-5xl font-semibold text-maroon-deep">
               Gotra Exclusion &amp; 86 Directory Portals
             </h2>
             <p className="editorial-prose text-sm text-ink-muted mt-1.5 max-w-[64ch]">
@@ -355,26 +360,23 @@ export default async function HomePage() {
         </ScrollParallaxLayer>
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div>
-              <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-gold-soft">
-                <BlueShieldHeritageBadge size={16} />
-                Safety &amp; DPDP Architecture
-              </span>
-              <h2 className="editorial-heading font-serif text-3xl sm:text-5xl font-semibold mt-1.5 text-white">
+            <div className="flex items-center gap-3">
+              <BlueShieldHeritageBadge size={28} />
+              <h2 className="editorial-heading font-serif text-3xl sm:text-5xl font-semibold text-white">
                 Privacy is our core standard.
               </h2>
             </div>
             <Link href="/safety" className="text-xs font-bold text-gold-soft underline">
-              Read Safety &amp; Privacy Guarantees →
+              Safety &amp; DPDP Architecture →
             </Link>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mt-9">
             {(
               [
-                ["progressive", "45-Second Stage-0", "Only 7 basics upfront. Photos, height & horoscope open smoothly in context."],
+                ["progressive", "45-Second Stage-0", "Only 7 basics upfront. Photos, height & horoscope open smoothly inside the portal."],
                 ["shield", "Blue-Shield Review", "OTP verification paired with encrypted government ID checks at our Rohini desk."],
-                ["watermark", "Signed Watermarks", "EXIF GPS stripped automatically; portraits never sit on public open endpoints."],
+                ["watermark", "Signed Watermarks", "EXIF GPS stripped automatically; portraits never sit on open public URLs."],
                 ["family", "Family Mode Access", "Dedicated guardian co-login so families review, shortlist & decide safely together."],
               ] as const
             ).map(([kind, title, body], idx) => (
@@ -385,9 +387,11 @@ export default async function HomePage() {
                 className="group p-6 rounded-3xl bg-white/5 border border-gold/30 hover:border-gold/65"
               >
                 <div className="space-y-3">
-                  <PrivacyPillarGlyph kind={kind} />
-                  <div className="font-serif text-xl font-semibold text-gold-soft">{title}</div>
-                  <p className="text-xs sm:text-sm text-ivory/80 leading-relaxed">{body}</p>
+                  <div className="flex items-center gap-2.5">
+                    <PrivacyPillarGlyph kind={kind} />
+                    <h3 className="font-serif text-xl font-semibold text-gold-soft leading-tight">{title}</h3>
+                  </div>
+                  <p className="text-sm text-ivory/95 leading-relaxed">{body}</p>
                 </div>
               </SpotlightCard>
             ))}
@@ -422,19 +426,19 @@ export default async function HomePage() {
                   English &amp; <span className="font-dev not-italic">हिंदी</span>.
                 </span>
               </h2>
-              <p className="editorial-prose text-sm sm:text-base text-ink-muted leading-relaxed">
+              <p className="editorial-prose text-[15px] sm:text-base text-ink-muted leading-relaxed">
                 Guided by <strong className="font-semibold text-maroon-deep">{BRAND_INFO.advisorName}</strong> at our Rohini centre. Run 36-Guna Ashtakoot checks, generate Janam Kundlis, build printable PDF marriage biodatas, and plan wedding budgets free.
               </p>
               <div className="flex flex-wrap gap-3 pt-1">
                 <Link
                   href="/kundli-matching"
-                  className="btn-shimmer active:scale-[0.98] min-h-[44px] px-5 py-2.5 rounded-full bg-maroon-deep text-ivory text-xs font-bold inline-flex items-center transition-all"
+                  className="btn-3d btn-shimmer active:scale-[0.98] min-h-[44px] px-5 py-2.5 rounded-full bg-gradient-to-b from-maroon to-maroon-deep text-ivory text-[13px] font-bold inline-flex items-center transition-all"
                 >
                   Launch 36-Guna Matcher →
                 </Link>
                 <Link
                   href="/pandit-ji"
-                  className="active:scale-[0.98] min-h-[44px] px-5 py-2.5 rounded-full border border-maroon/25 text-maroon-deep text-xs font-bold inline-flex items-center hover:border-gold transition-all"
+                  className="active:scale-[0.98] min-h-[44px] px-5 py-2.5 rounded-full bg-ivory border border-gold/45 text-maroon-deep text-[13px] font-bold inline-flex items-center shadow-sm hover:border-gold transition-all"
                 >
                   Book Pandit Ji Consultation
                 </Link>
@@ -445,33 +449,34 @@ export default async function HomePage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {(
               [
-                ["kundli", "36-Guna Kundli Matcher", "English + Hindi · Birth Details & Name modes + complete 8-Koota & Manglik score.", "/kundli-matching"],
-                ["janam", "Free Janam Kundli", "Instant personal Rashi, Nakshatra Pada, Lagna & Mars house analysis for any Indian city.", "/free-kundli"],
-                ["manglik", "Manglik Dosha Checker", "Interactive Kuja placement calculator with classical Vedic cancellations explained clearly.", "/manglik-dosha"],
-                ["biodata", "Marriage Biodata Maker", "Live royal letterhead studio downloadable as crisp A4 PDF or shared with families.", "/biodata-maker"],
-                ["dna", "Match DNA Quiz (6 Qs)", "Discover your 6-pillar relationship archetype and calibrate Matrix 6 ranking.", "/compatibility-quiz"],
-                ["budget", "Wedding Budget Planner", "Interactive guest & allocation sliders with printable category breakdown.", "/wedding-budget"],
+                ["kundli", "36-Guna Kundli Matcher", "English + Hindi · Birth Details & Name modes + complete 8-Koota & Manglik score.", "/kundli-matching", "bg-amber-50 border-amber-300 text-amber-900", "Sacred Match", "from-saffron to-gold"],
+                ["janam", "Free Janam Kundli", "Instant personal Rashi, Nakshatra Pada, Lagna & Mars house analysis for any Indian city.", "/free-kundli", "bg-rose-50 border-rose-300 text-rose-900", "13-Page PDF", "from-vermilion to-gold"],
+                ["manglik", "Manglik Dosha Checker", "Interactive Kuja placement calculator with classical Vedic cancellations explained clearly.", "/manglik-dosha", "bg-red-50 border-red-300 text-red-900", "Dosha Audit", "from-vermilion to-saffron"],
+                ["biodata", "Marriage Biodata Maker", "Live royal letterhead studio downloadable as crisp A4 PDF or shared with families.", "/biodata-maker", "bg-indigo-50 border-indigo-300 text-indigo-900", "Studio Tool", "from-blue-700 to-gold"],
+                ["dna", "Match DNA Quiz (6 Qs)", "Discover your 6-pillar relationship archetype and calibrate Matrix 6 ranking.", "/compatibility-quiz", "bg-violet-50 border-violet-300 text-violet-900", "6-Matrix AI", "from-violet-700 to-gold"],
+                ["budget", "Wedding Budget Planner", "Interactive guest & allocation sliders with printable category breakdown.", "/wedding-budget", "bg-emerald-50 border-emerald-300 text-emerald-900", "Free Planner", "from-peacock to-gold"],
               ] as const
-            ).map(([toolKey, title, desc, href], idx) => (
+            ).map(([toolKey, title, desc, href, pillCls, pillLabel, barGrad], idx) => (
               <SpotlightCard
                 key={href}
                 delay={idx * 0.05}
-                className="group rounded-3xl bg-cream border border-maroon/12 hover:border-gold shadow-card"
+                className="group relative overflow-hidden rounded-3xl bg-cream border border-gold/25 hover:border-gold shadow-card"
               >
+                <div className={`h-[3px] w-full bg-gradient-to-r ${barGrad}`} aria-hidden="true" />
                 <Link href={href} className="p-6 h-full flex flex-col justify-between gap-4 block">
                   <div>
                     <div className="flex items-center justify-between gap-3 mb-3">
                       <FreeToolMedallionIcon tool={toolKey} />
-                      <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-bold uppercase tracking-wider">
-                        Free Tool
+                      <span className={`inline-block px-2.5 py-0.5 rounded-full border text-[11px] font-bold uppercase tracking-wider ${pillCls}`}>
+                        {pillLabel}
                       </span>
                     </div>
                     <h3 className="font-serif text-xl font-semibold text-maroon-deep">{title}</h3>
-                    <p className="text-xs sm:text-sm text-ink-muted mt-1.5 leading-relaxed">{desc}</p>
+                    <p className="text-[13.5px] sm:text-sm text-ink-muted mt-1.5 leading-relaxed">{desc}</p>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-maroon-deep">
+                  <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-maroon-deep">
                     <span>Open Tool</span>
-                    <span className="text-gold-dark transition-transform duration-200 group-hover:translate-x-1">→</span>
+                    <span className="text-saffron transition-transform duration-200 group-hover:translate-x-1">→</span>
                   </span>
                 </Link>
               </SpotlightCard>
@@ -483,20 +488,21 @@ export default async function HomePage() {
       {/* 10. CONCIERGE FAMILY LIFESTYLE + MEMBERSHIP MATRIX */}
       <section className="pt-14 pb-10 sm:pt-16 sm:pb-12 bg-ivory-deep border-t border-maroon/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-12">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            <div className="lg:col-span-5 space-y-5">
-              <span className="text-xs font-bold uppercase tracking-widest text-gold-dark">Concierge &amp; Mobile Apps</span>
-              <h2 className="editorial-heading font-serif text-3xl sm:text-4xl font-semibold text-maroon-deep leading-tight">
-                Personal family advisory alongside Android &amp; iOS apps.
-              </h2>
-              <div className="relative aspect-[4/3] rounded-3xl overflow-hidden border border-gold/40 shadow-card">
-                <Image
-                  src="/images/concierge-family.webp"
-                  alt="Warm Indian family discussing matches over tea in a sunlit living room"
-                  fill
-                  sizes="(max-width: 1024px) 92vw, 480px"
-                  className="object-cover"
-                />
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+            <div className="lg:col-span-5 flex flex-col justify-between gap-4">
+              <div className="space-y-4">
+                <h2 className="editorial-heading font-serif text-3xl sm:text-4xl font-semibold text-maroon-deep leading-tight">
+                  Personal family advisory alongside Android &amp; iOS apps.
+                </h2>
+                <div className="relative aspect-[4/3] rounded-3xl overflow-hidden border border-gold/40 shadow-card">
+                  <Image
+                    src="/images/concierge-family.webp"
+                    alt="Warm Indian family discussing matches over tea in a sunlit living room"
+                    fill
+                    sizes="(max-width: 1024px) 92vw, 480px"
+                    className="object-cover"
+                  />
+                </div>
               </div>
               <div className="p-4 rounded-2xl bg-maroon-deep text-ivory flex items-center gap-3.5 text-xs">
                 <Smartphone className="w-8 h-8 text-gold-soft shrink-0" />
@@ -520,11 +526,11 @@ export default async function HomePage() {
                         <span className="font-serif font-semibold text-xl text-maroon-deep">{svc.name}</span>
                         <span className="text-[11px] font-bold text-gold-dark shrink-0">{svc.priceLabel}</span>
                       </div>
-                      <p className="text-xs text-ink-muted leading-relaxed">{svc.tagline}</p>
+                      <p className="text-[13.5px] text-ink-muted leading-relaxed">{svc.tagline}</p>
                     </div>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-maroon-deep">
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-maroon-deep">
                       <span>View Deliverables</span>
-                      <span className="text-gold-dark transition-transform duration-200 group-hover:translate-x-1">→</span>
+                      <span className="text-saffron transition-transform duration-200 group-hover:translate-x-1">→</span>
                     </span>
                   </Link>
                 </SpotlightCard>
@@ -532,31 +538,36 @@ export default async function HomePage() {
             </div>
           </div>
 
-          {/* Highlighted 4-Tier Membership Matrix */}
+          {/* Highlighted 4-Tier Membership Matrix (live-synced with Studio billing config) */}
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-              <div>
-                <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-gold-dark">
-                  <MangalKalashEmblem size={20} animateDraw={false} />
-                  <span>Membership Plans</span>
-                </span>
-                <h2 className="editorial-heading font-serif text-3xl sm:text-4xl font-semibold text-maroon-deep mt-1">
-                  Transparent digital plans with zero hidden fees
-                </h2>
+              <div className="flex items-center gap-3">
+                <MangalKalashEmblem size={28} animateDraw={false} className="shrink-0" />
+                <div>
+                  <h2 className="editorial-heading font-serif text-3xl sm:text-4xl font-semibold text-maroon-deep">
+                    Transparent digital plans with zero hidden fees
+                  </h2>
+                  {siteData.pricingMode === "FREE_PROMO" && (
+                    <p className="text-xs text-ink-muted mt-0.5">
+                      Promotional Free Mode active — core outreach &amp; Safe Chat are unlocked for verified members.
+                    </p>
+                  )}
+                </div>
               </div>
-              <Link href="/membership" className="text-xs font-bold text-maroon-deep underline decoration-gold">
+              <Link href="/membership" className="text-xs font-bold text-maroon-deep underline decoration-gold shrink-0">
                 Compare Full Plan Matrix &amp; Annual Discounts →
               </Link>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-              {MEMBERSHIP_PLANS.map((plan, idx) => {
+              {siteData.plans.map((plan, idx) => {
                 const isPopular = plan.code === "GOLD";
                 const isFree = plan.monthlyInr === 0;
                 return (
                   <RevealInView key={plan.code} delay={idx * 0.06} className="h-full">
                     <TiltedCard maxTilt={3} className="h-full">
                       <div
+                        data-interactive-card="true"
                         className={`h-full rounded-3xl p-6 border flex flex-col justify-between gap-5 shadow-card ${
                           isPopular
                             ? "bg-maroon-deep text-ivory border-gold shadow-lift ring-1 ring-gold/40"
@@ -569,7 +580,7 @@ export default async function HomePage() {
                               {plan.name}
                             </div>
                             {isPopular && (
-                              <span className="px-2.5 py-0.5 rounded-full bg-gold text-maroon-deep text-[10px] font-extrabold">
+                              <span className="px-2.5 py-0.5 rounded-full bg-gold text-maroon-deep text-[11px] font-extrabold">
                                 MOST POPULAR
                               </span>
                             )}
@@ -578,7 +589,7 @@ export default async function HomePage() {
                             ₹{plan.monthlyInr.toLocaleString("en-IN")}
                             <span className="text-xs font-sans font-normal opacity-75">/mo</span>
                           </div>
-                          <ul className={`mt-4 space-y-2 text-xs ${isPopular ? "text-ivory/90" : "text-ink-muted"}`}>
+                          <ul className={`mt-4 space-y-2 text-[13px] ${isPopular ? "text-ivory/95" : "text-ink-muted"}`}>
                             {plan.features.map((f) => (
                               <li key={f} className="flex items-start gap-2">
                                 <DiamondLotusTick /> <span>{f}</span>
@@ -588,12 +599,12 @@ export default async function HomePage() {
                         </div>
                         <Link
                           href={`/app/upgrade?plan=${plan.code.toLowerCase()}`}
-                          className={`active:scale-[0.98] min-h-[44px] w-full py-2.5 rounded-xl text-center text-xs font-bold flex items-center justify-center transition-all ${
+                          className={`btn-3d active:scale-[0.98] min-h-[44px] w-full py-2.5 rounded-xl text-center text-[13px] font-bold flex items-center justify-center transition-all ${
                             isPopular
                               ? "btn-shimmer bg-gold text-maroon-deep hover:bg-gold-soft"
                               : isFree
-                                ? "border border-maroon/25 text-maroon-deep hover:border-gold hover:bg-ivory/80"
-                                : "btn-shimmer bg-maroon-deep text-ivory hover:bg-maroon"
+                                ? "border border-gold/45 bg-ivory text-maroon-deep hover:border-gold hover:bg-ivory-deep"
+                                : "btn-shimmer bg-gradient-to-b from-maroon to-maroon-deep text-ivory hover:brightness-110"
                           }`}
                         >
                           {isFree ? "Join Free" : `Choose ${plan.name}`}
@@ -630,22 +641,22 @@ export default async function HomePage() {
               <h2 className="editorial-heading font-serif text-3xl sm:text-4xl font-semibold text-maroon-deep leading-tight">
                 Real families. Verified introductions. <span className="italic text-gold-dark">Lifelong harmony.</span>
               </h2>
-              <blockquote className="editorial-prose text-sm sm:text-base text-ink-muted leading-relaxed border-l-2 border-gold pl-4">
+              <blockquote className="editorial-prose text-[15px] sm:text-base text-ink-muted leading-relaxed border-l-[3px] border-saffron pl-4">
                 &ldquo;From setting Mama-Gotra filters cleanly to checking a 29/36 Ashtakoot Milan with Pandit Ji in Pitampura, both families felt calm and respected from day one.&rdquo;
               </blockquote>
-              <div className="text-xs font-semibold text-maroon-deep">
+              <div className="text-[13px] font-semibold text-maroon-deep">
                 Published only with signed couple release · Rohini &amp; South Delhi families
               </div>
               <div className="flex flex-wrap gap-3 pt-1">
                 <Link
                   href="/success-stories"
-                  className="btn-shimmer active:scale-[0.98] min-h-[44px] px-6 py-2.5 rounded-full bg-maroon-deep text-ivory text-xs font-bold inline-flex items-center gap-2 transition-all"
+                  className="btn-3d btn-shimmer active:scale-[0.98] min-h-[44px] px-6 py-2.5 rounded-full bg-gradient-to-b from-maroon to-maroon-deep text-ivory text-[13px] font-bold inline-flex items-center gap-2 transition-all"
                 >
                   Explore Verified Couple Stories →
                 </Link>
                 <Link
                   href="/register"
-                  className="active:scale-[0.98] min-h-[44px] px-5 py-2.5 rounded-full border border-maroon/25 text-maroon-deep text-xs font-bold inline-flex items-center hover:border-gold transition-all"
+                  className="active:scale-[0.98] min-h-[44px] px-5 py-2.5 rounded-full bg-ivory border border-gold/45 text-maroon-deep text-[13px] font-bold inline-flex items-center shadow-sm hover:border-gold transition-all"
                 >
                   Begin Your Family Story
                 </Link>

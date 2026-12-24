@@ -582,88 +582,98 @@ export function PanditSlotBooking({
             )}
           </div>
 
-          {days.length === 0 ? (
-            <div className="h-[64px] rounded-2xl bg-ivory animate-pulse" />
-          ) : (
-            <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
-              {days.map((d) => {
-                const active = d.dateIso === selectedDate;
-                const noSlots = d.availableCount === 0;
-                const tag = d.isToday
-                  ? lang === "hi"
-                    ? "आज"
-                    : "Today"
-                  : d.isTomorrow
+          <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
+            {days.length === 0
+              ? Array.from({ length: 7 }, (_, idx) => (
+                  <div
+                    key={idx}
+                    aria-hidden="true"
+                    className="min-h-[60px] rounded-xl border border-maroon/10 bg-ivory animate-pulse"
+                  />
+                ))
+              : days.map((d) => {
+                  const active = d.dateIso === selectedDate;
+                  const noSlots = d.availableCount === 0;
+                  const tag = d.isToday
                     ? lang === "hi"
-                      ? "कल"
-                      : "Tmrw"
-                    : lang === "hi"
-                      ? d.weekdayHi
-                      : d.weekdayEn;
-                return (
-                  <button
-                    key={d.dateIso}
-                    type="button"
-                    disabled={noSlots}
-                    aria-pressed={active}
-                    onClick={() => onSelectDay(d)}
-                    className={`rounded-xl border py-2 px-1.5 text-center transition-all min-h-[60px] ${
-                      noSlots
-                        ? "border-maroon/10 bg-ivory/60 text-ink-muted/50 cursor-not-allowed"
-                        : active
-                          ? "border-gold bg-maroon-deep text-ivory shadow-sm"
-                          : "border-maroon/15 bg-white text-maroon-deep hover:border-gold"
-                    }`}
-                  >
-                    <div className={`text-[10px] font-bold uppercase ${active ? "text-gold-soft" : "text-gold-dark"}`}>
-                      {tag}
-                    </div>
-                    <div className="text-xs sm:text-sm font-bold tabular-nums mt-0.5">
-                      {lang === "hi" ? d.dateShortHi : d.dateShortEn}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          )}
+                      ? "आज"
+                      : "Today"
+                    : d.isTomorrow
+                      ? lang === "hi"
+                        ? "कल"
+                        : "Tmrw"
+                      : lang === "hi"
+                        ? d.weekdayHi
+                        : d.weekdayEn;
+                  return (
+                    <button
+                      key={d.dateIso}
+                      type="button"
+                      disabled={noSlots}
+                      aria-pressed={active}
+                      onClick={() => onSelectDay(d)}
+                      className={`rounded-xl border py-2 px-1.5 text-center transition-all min-h-[60px] ${
+                        noSlots
+                          ? "border-maroon/10 bg-ivory/60 text-ink-muted/50 cursor-not-allowed"
+                          : active
+                            ? "border-gold bg-maroon-deep text-ivory shadow-sm"
+                            : "border-maroon/15 bg-white text-maroon-deep hover:border-gold"
+                      }`}
+                    >
+                      <div className={`text-[11px] font-bold uppercase ${active ? "text-gold-soft" : "text-gold-dark"}`}>
+                        {tag}
+                      </div>
+                      <div className="text-xs sm:text-sm font-bold tabular-nums mt-0.5">
+                        {lang === "hi" ? d.dateShortHi : d.dateShortEn}
+                      </div>
+                    </button>
+                  );
+                })}
+          </div>
         </div>
 
-        {/* Step 3: Time Slots */}
-        {activeDay && (
-          <div className="space-y-2">
-            <span className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-              {lang === "hi" ? "4. 15-मिनट IST समय चुनें" : "4. Choose 15-Min IST Window"}
-            </span>
-            <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2">
-              {activeDay.slots.map((s) => {
-                const active = selectedTime === s.label;
-                const isTaken = (taken[activeDay.dateIso] ?? []).includes(s.label);
-                const blocked = !s.available || isTaken;
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    disabled={blocked}
-                    aria-pressed={active}
-                    onClick={() => {
-                      setSelectedTime(s.label);
-                      setError("");
-                    }}
-                    className={`min-h-[42px] rounded-xl border px-2 py-1.5 text-xs font-bold tabular-nums transition-all ${
-                      blocked
-                        ? "border-maroon/10 bg-ivory/60 text-ink-muted/45 line-through cursor-not-allowed"
-                        : active
-                          ? "border-gold bg-gold/25 text-maroon-deep ring-2 ring-gold-dark/50"
-                          : "border-maroon/15 bg-white text-maroon-deep hover:border-gold"
-                    }`}
-                  >
-                    {s.label}
-                  </button>
-                );
-              })}
-            </div>
+        {/* Step 3: Time Slots (rendered in same 6-col grid skeleton before mount for zero CLS) */}
+        <div className="space-y-2">
+          <span className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+            {lang === "hi" ? "4. 15-मिनट IST समय चुनें" : "4. Choose 15-Min IST Window"}
+          </span>
+          <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2">
+            {activeDay
+              ? activeDay.slots.map((s) => {
+                  const active = selectedTime === s.label;
+                  const isTaken = (taken[activeDay.dateIso] ?? []).includes(s.label);
+                  const blocked = !s.available || isTaken;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      disabled={blocked}
+                      aria-pressed={active}
+                      onClick={() => {
+                        setSelectedTime(s.label);
+                        setError("");
+                      }}
+                      className={`min-h-[42px] rounded-xl border px-2 py-1.5 text-xs font-bold tabular-nums transition-all ${
+                        blocked
+                          ? "border-maroon/10 bg-ivory/60 text-ink-muted/45 line-through cursor-not-allowed"
+                          : active
+                            ? "border-gold bg-gold/25 text-maroon-deep ring-2 ring-gold-dark/50"
+                            : "border-maroon/15 bg-white text-maroon-deep hover:border-gold"
+                      }`}
+                    >
+                      {s.label}
+                    </button>
+                  );
+                })
+              : Array.from({ length: 12 }, (_, idx) => (
+                  <div
+                    key={idx}
+                    aria-hidden="true"
+                    className="min-h-[42px] rounded-xl border border-maroon/10 bg-ivory animate-pulse"
+                  />
+                ))}
           </div>
-        )}
+        </div>
 
         {/* Step 4: Caller Details & Optional ₹251 Priority Toggle */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">

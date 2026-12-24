@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { motion } from "motion/react";
 import { MEMBERSHIP_PLANS, BRAND_INFO } from "@justshadi/shared";
 import { Star, ShieldCheck, Check, Minus } from "lucide-react";
 import { SpotlightCard } from "@/components/ReactBitsMotion";
@@ -27,13 +26,17 @@ function CellBadge({ val }: { val: boolean | string }) {
 
 export function MembershipClient({
   faqs = [],
+  initialPricingMode = null,
+  initialPlans = MEMBERSHIP_PLANS,
 }: {
   faqs?: { q: string; a: string }[];
+  initialPricingMode?: "FREE_PROMO" | "PAID_ACTIVE" | null;
+  initialPlans?: typeof MEMBERSHIP_PLANS | readonly (typeof MEMBERSHIP_PLANS)[number][];
 }) {
   const [annual, setAnnual] = useState(false);
-  const [livePlans, setLivePlans] = useState(MEMBERSHIP_PLANS);
-  // null = not known yet (or the status call failed): show neutral wording instead of guessing "free promo".
-  const [pricingMode, setPricingMode] = useState<"FREE_PROMO" | "PAID_ACTIVE" | null>(null);
+  const [livePlans, setLivePlans] = useState([...initialPlans]);
+  // Hydrated from SSR props so Frame 0 matches DB state without CLS jitter.
+  const [pricingMode, setPricingMode] = useState<"FREE_PROMO" | "PAID_ACTIVE" | null>(initialPricingMode);
 
   useEffect(() => {
     fetch("/api/billing/status", { cache: "no-store" })
@@ -127,9 +130,8 @@ export function MembershipClient({
     <div className="pt-12 sm:pt-16 pb-28 bg-ivory min-h-[82vh]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-12">
         <div className="text-center max-w-2xl mx-auto space-y-4">
-          <span className="text-xs font-bold uppercase tracking-widest text-gold-dark">Transparent Membership Plans</span>
           <h1 className="font-serif editorial-heading text-4xl sm:text-5xl font-bold text-maroon-deep">Choose the plan that fits your search</h1>
-          <p className="editorial-prose text-sm sm:text-base text-ink-muted leading-relaxed mx-auto">
+          <p className="editorial-prose text-[15px] sm:text-base text-ink-muted leading-relaxed mx-auto">
             {pricingMode === "FREE_PROMO"
               ? "Promotional Free Mode Active: Core outreach, Interests & Safe Chat are currently unlocked free for verified members. Paid checkout activates only when switched on from Launch Mode."
               : pricingMode === "PAID_ACTIVE"
@@ -146,37 +148,21 @@ export function MembershipClient({
               type="button"
               aria-pressed={!annual}
               onClick={() => setAnnual(false)}
-              className={`relative min-h-[40px] px-5 py-2 rounded-full transition-colors ${
-                !annual ? "text-ivory" : "text-ink-muted hover:text-maroon"
+              className={`min-h-[40px] px-5 py-2 rounded-full transition-colors ${
+                !annual ? "bg-maroon-deep text-ivory shadow-sm" : "text-ink-muted hover:text-maroon"
               }`}
             >
-              {!annual && (
-                <motion.span
-                  layoutId="membershipCyclePill"
-                  transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                  className="absolute inset-0 rounded-full bg-maroon-deep"
-                />
-              )}
-              <span className="relative z-10">Monthly Billing</span>
+              Monthly Billing
             </button>
             <button
               type="button"
               aria-pressed={annual}
               onClick={() => setAnnual(true)}
-              className={`relative min-h-[40px] px-5 py-2 rounded-full transition-colors ${
-                annual ? "text-ivory" : "text-ink-muted hover:text-maroon"
+              className={`min-h-[40px] px-5 py-2 rounded-full transition-colors ${
+                annual ? "bg-maroon-deep text-ivory shadow-sm" : "text-ink-muted hover:text-maroon"
               }`}
             >
-              {annual && (
-                <motion.span
-                  layoutId="membershipCyclePill"
-                  transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                  className="absolute inset-0 rounded-full bg-maroon-deep"
-                />
-              )}
-              <span className="relative z-10">
-                Annual <span className={annual ? "text-gold-soft ml-1" : "text-gold-dark ml-1"}>Save up to 30%</span>
-              </span>
+              Annual <span className={annual ? "text-gold-soft ml-1" : "text-gold-dark ml-1"}>Save up to 30%</span>
             </button>
           </div>
         </div>
@@ -202,7 +188,7 @@ export function MembershipClient({
                       {plan.name}
                     </span>
                     {isGold && (
-                      <span className="px-2.5 py-0.5 rounded-full bg-gold text-maroon-deep text-[10px] font-extrabold">
+                      <span className="px-2.5 py-0.5 rounded-full bg-gold text-maroon-deep text-[11px] font-extrabold">
                         MOST POPULAR
                       </span>
                     )}
@@ -216,7 +202,7 @@ export function MembershipClient({
                       Inclusive of 18% GST · Tax invoice included
                     </div>
                   )}
-                  <ul className={`mt-5 space-y-2.5 text-xs ${isGold ? "text-ivory/90" : "text-ink-muted"}`}>
+                  <ul className={`mt-5 space-y-2.5 text-[13px] ${isGold ? "text-ivory/95" : "text-ink-muted"}`}>
                     {plan.features.map((f) => (
                       <li key={f} className="flex items-start gap-2">
                         <Star className="w-3.5 h-3.5 text-gold shrink-0 mt-0.5" />
@@ -228,12 +214,12 @@ export function MembershipClient({
 
                 <Link
                   href={price === 0 ? "/register" : `/app/upgrade?plan=${plan.code.toLowerCase()}&cycle=${annual ? "annual" : "monthly"}`}
-                  className={`active:scale-[0.98] min-h-[44px] w-full py-2.5 rounded-xl text-center text-xs font-bold flex items-center justify-center transition-colors ${
+                  className={`btn-3d active:scale-[0.98] min-h-[44px] w-full py-2.5 rounded-xl text-center text-[13px] font-bold flex items-center justify-center transition-all ${
                     isGold
                       ? "btn-shimmer bg-gold text-maroon-deep hover:bg-gold-soft"
                       : isFree
-                        ? "border border-maroon/25 bg-white text-maroon-deep hover:border-gold hover:bg-ivory"
-                        : "btn-shimmer bg-maroon-deep text-ivory hover:bg-maroon"
+                        ? "border border-gold/45 bg-ivory text-maroon-deep hover:border-gold hover:bg-ivory-deep"
+                        : "btn-shimmer bg-gradient-to-b from-maroon to-maroon-deep text-ivory hover:brightness-110"
                   }`}
                 >
                   {price === 0 ? "Register Free" : `Select ${plan.name}`}
@@ -248,7 +234,7 @@ export function MembershipClient({
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
             <div>
               <h2 className="font-serif text-2xl sm:text-3xl font-bold text-maroon-deep">Detailed Plan Comparison</h2>
-              <p className="text-xs text-ink-muted mt-1">
+              <p className="text-[13.5px] text-ink-muted mt-1">
                 Core directory search &amp; 36-Guna Kundli calculations stay free for every family. Upgrades unlock outreach &amp; advisory.
               </p>
             </div>

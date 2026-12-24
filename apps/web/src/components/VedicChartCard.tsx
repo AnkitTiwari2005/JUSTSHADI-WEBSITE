@@ -1,7 +1,6 @@
 "use client";
 
-import React, { useId, useState } from "react";
-import { motion } from "motion/react";
+import React, { useState } from "react";
 import { VedicNorthChartSvg, VedicSouthChartSvg, type ChartPlanetToken } from "./VedicChartsSvg";
 
 export function VedicChartCard({
@@ -28,18 +27,17 @@ export function VedicChartCard({
   defaultStyle?: "north" | "south";
 }) {
   const [style, setStyle] = useState<"north" | "south">(defaultStyle);
-  const pillId = useId();
 
   return (
-    <div className="rounded-3xl print:rounded-xl border border-gold/25 bg-cream print:bg-white p-5 print:p-3 shadow-sm flex flex-col print-avoid">
+    <div className="rounded-3xl print:rounded-xl border border-gold/30 bg-cream print:bg-white p-5 print:p-3 shadow-card print:shadow-none flex flex-col print-avoid">
       <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
         <div>
           <h3 className="font-serif text-lg font-bold text-maroon leading-snug">{title}</h3>
-          {subtitle && <p className="text-xs text-maroon/70 mt-0.5 tabular-nums">{subtitle}</p>}
+          {subtitle && <p className="text-xs font-medium text-ink-muted mt-0.5 tabular-nums">{subtitle}</p>}
         </div>
 
         <div
-          className="inline-flex rounded-xl border border-gold/25 bg-ivory p-1 no-print"
+          className="inline-flex rounded-xl border border-gold/30 bg-ivory p-1 no-print"
           role="group"
           aria-label={lang === "hi" ? "कुंडली शैली" : "Chart style"}
         >
@@ -51,22 +49,15 @@ export function VedicChartCard({
                 type="button"
                 onClick={() => setStyle(key)}
                 aria-pressed={active}
-                className={`relative px-2.5 py-1 text-[11px] font-semibold rounded-lg transition-colors ${
-                  active ? "text-gold-soft" : "text-maroon/75 hover:text-maroon"
+                className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg transition-all ${
+                  active
+                    ? "bg-maroon text-gold-soft shadow-sm"
+                    : "text-maroon/80 hover:text-maroon hover:bg-cream"
                 }`}
               >
-                {active && (
-                  <motion.span
-                    layoutId={`chart-pill-${pillId}`}
-                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                    className="absolute inset-0 rounded-lg bg-maroon"
-                  />
-                )}
-                <span className="relative z-10">
-                  {key === "north"
-                    ? lang === "hi" ? "उत्तर भारतीय" : "North"
-                    : lang === "hi" ? "दक्षिण भारतीय" : "South"}
-                </span>
+                {key === "north"
+                  ? lang === "hi" ? "उत्तर भारतीय" : "North"
+                  : lang === "hi" ? "दक्षिण भारतीय" : "South"}
               </button>
             );
           })}
@@ -98,9 +89,17 @@ export function VedicChartCard({
         )}
       </div>
 
-      <p className="mt-3 text-center text-[11px] text-maroon/70">
-        {lang === "hi" ? "* वक्री ग्रह (Retrograde)" : "* Retrograde · Numbers indicate Rashi (1=Mesha..12=Meena)"}
-      </p>
+      <div className="mt-3 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11px] font-medium text-ink-muted">
+        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#B45309]" />Su</span>
+        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#1D4ED8]" />Mo</span>
+        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#B91C1C]" />Ma</span>
+        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#047857]" />Me</span>
+        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#92400E]" />Ju</span>
+        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#9D174D]" />Ve</span>
+        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#1E3A8A]" />Sa</span>
+        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#6D28D9]" />Ra/Ke</span>
+        <span className="text-gold-dark">· {lang === "hi" ? "* वक्री" : "* Retrograde"}</span>
+      </div>
     </div>
   );
 }

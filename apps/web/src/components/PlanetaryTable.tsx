@@ -2,6 +2,8 @@
 
 import React from "react";
 import type { PlanetPosition } from "@justshadi/kundli";
+import { getPlanetColor } from "./planetColors";
+import { PlanetGlyphIcon } from "./VedicPrintGraphics";
 
 export function PlanetaryTable({
   caption,
@@ -25,10 +27,10 @@ export function PlanetaryTable({
       aria-label={caption}
       className="overflow-x-auto rounded-2xl border border-gold/25 bg-cream"
     >
-      <table className="w-full min-w-[640px] border-separate border-spacing-0 text-left text-xs">
+      <table className="w-full min-w-[640px] border-separate border-spacing-0 text-left text-[13px] print:text-[12px]">
         <caption className="sr-only">{caption}</caption>
         <thead>
-          <tr className="bg-ivory/90 text-[11px] uppercase tracking-wider text-maroon/70">
+          <tr className="bg-ivory/95 text-[11.5px] print:text-[11px] uppercase tracking-wider text-maroon font-bold">
             <th className="sticky left-0 z-10 bg-ivory/95 px-4 py-3 font-semibold border-b border-gold/20">
               {lang === "hi" ? "ग्रह" : "Planet"}
             </th>
@@ -74,19 +76,25 @@ export function PlanetaryTable({
           </tr>
 
           {planets.map((p) => {
+            const pCol = getPlanetColor(p.key);
             const dignityCls =
               p.dignityEn === "Exalted"
-                ? "bg-emerald-100 text-emerald-900"
+                ? "bg-emerald-100 text-emerald-900 border border-emerald-300"
                 : p.dignityEn === "Debilitated"
-                ? "bg-rose-100 text-rose-900"
+                ? "bg-rose-100 text-rose-900 border border-rose-300"
                 : p.dignityEn === "Own sign"
-                ? "bg-amber-100 text-amber-900"
-                : "bg-ivory text-maroon/80";
+                ? "bg-amber-100 text-amber-900 border border-amber-300"
+                : "bg-ivory text-maroon border border-gold/25";
 
             return (
               <tr key={p.key} className="hover:bg-ivory/60 transition-colors">
-                <th scope="row" className="sticky left-0 z-10 bg-cream px-4 py-2.5 font-semibold text-maroon border-b border-gold/10">
-                  {lang === "hi" ? p.nameHi : p.nameEn}
+                <th scope="row" className="sticky left-0 z-10 bg-cream px-4 py-2.5 font-semibold border-b border-gold/10">
+                  <span className="inline-flex items-center gap-2">
+                    <PlanetGlyphIcon planetKey={p.key} size={18} />
+                    <span style={{ color: pCol.ink }} className="font-bold">
+                      {lang === "hi" ? p.nameHi : p.nameEn}
+                    </span>
+                  </span>
                   {p.retrograde && p.id >= 2 && p.id <= 6 && (
                     <span className="ml-1.5 inline-block rounded bg-maroon/10 px-1 py-0.5 text-[10px] font-bold text-maroon">
                       {lang === "hi" ? "व" : "R"}
@@ -119,11 +127,11 @@ export function PlanetaryTable({
                   )}
                 </td>
                 <td className="px-3 py-2.5 border-b border-gold/10">
-                  <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${dignityCls}`}>
+                  <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold ${dignityCls}`}>
                     {lang === "hi" ? p.dignityHi : p.dignityEn}
                   </span>
                 </td>
-                <td className="px-3 py-2.5 font-mono text-[11px] tabular-nums text-maroon/70 border-b border-gold/10">
+                <td className="px-3 py-2.5 font-mono text-[12px] tabular-nums text-maroon/80 border-b border-gold/10">
                   {p.tropicalSignEn.split(" ")[0]} {p.tropicalDms}
                 </td>
               </tr>

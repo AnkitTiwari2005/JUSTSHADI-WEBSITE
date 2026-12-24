@@ -119,8 +119,8 @@ export function ProfileCard({
           </div>
 
           {/* Compact Hairline Details Specification */}
-          <div className="p-3.5 flex-1 flex flex-col justify-between gap-2.5 text-xs">
-            <dl className="divide-y divide-maroon/8 text-[11.5px] text-ink">
+          <div className="p-4 flex-1 flex flex-col justify-between gap-3 text-[13px]">
+            <dl className="divide-y divide-maroon/10 text-[13px] text-ink">
               <div className="py-1 flex items-baseline justify-between gap-2">
                 <dt className="text-ink-muted shrink-0">Community</dt>
                 <dd className="font-semibold text-maroon-deep text-right truncate">
@@ -140,13 +140,13 @@ export function ProfileCard({
             </dl>
 
             <div className="space-y-2 pt-0.5">
-              <div className="flex items-center justify-between text-[10.5px] text-ink-muted">
+              <div className="flex items-center justify-between text-[11px] text-ink-muted">
                 <span className="flex items-center gap-1 truncate">
                   <Lock className="w-3 h-3 text-gold-dark shrink-0" />
                   <span className="truncate">Watermarked · Contacts private</span>
                 </span>
                 {profile.isElite && (
-                  <span className="font-bold text-gold-dark uppercase tracking-wider text-[10px] shrink-0">Elite</span>
+                  <span className="font-bold text-gold-dark uppercase tracking-wider text-[11px] shrink-0">Elite</span>
                 )}
               </div>
 
@@ -154,13 +154,13 @@ export function ProfileCard({
                 <button
                   type="button"
                   onClick={() => setPreviewOpen(true)}
-                  className="min-h-[44px] sm:min-h-[38px] px-2.5 py-1.5 rounded-xl border border-maroon/20 bg-ivory text-maroon-deep font-semibold text-xs hover:border-gold transition-colors"
+                  className="min-h-[44px] sm:min-h-[40px] px-2.5 py-1.5 rounded-xl border border-gold/40 bg-ivory text-maroon-deep font-semibold text-xs shadow-sm hover:border-gold hover:bg-cream transition-all"
                 >
                   Quick Biodata
                 </button>
                 <Link
                   href={signedIn ? `/app/profile/${profile.userId}` : `/register?next=/app/profile/${profile.userId}`}
-                  className="btn-shimmer min-h-[44px] sm:min-h-[38px] px-2.5 py-1.5 rounded-xl bg-maroon-deep text-ivory font-semibold text-xs flex items-center justify-center hover:bg-maroon transition-colors"
+                  className="btn-3d btn-shimmer min-h-[44px] sm:min-h-[40px] px-2.5 py-1.5 rounded-xl bg-gradient-to-b from-maroon to-maroon-deep text-ivory font-semibold text-xs flex items-center justify-center hover:brightness-110 transition-all"
                 >
                   Connect →
                 </Link>

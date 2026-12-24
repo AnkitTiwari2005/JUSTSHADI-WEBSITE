@@ -73,6 +73,8 @@ export function BrandSignatureEffects() {
   const haloY = useSpring(rawY, { stiffness: 360, damping: 28, mass: 0.45 });
   const [haloVisible, setHaloVisible] = useState(false);
   const [haloHot, setHaloHot] = useState(false);
+  const visibleRef = useRef(false);
+  const hotRef = useRef(false);
 
   // Effect K: View Transition async Next.js App Router synchronization refs
   const vtResolveRef = useRef<(() => void) | null>(null);
@@ -131,15 +133,9 @@ export function BrandSignatureEffects() {
     };
 
     syncDust();
-    let timer = 0;
-    const observer = new MutationObserver(() => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(syncDust, 140);
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
+    const timer = window.setTimeout(syncDust, 180);
     return () => {
       window.clearTimeout(timer);
-      observer.disconnect();
     };
   }, [pathname, reducedMotion, fxReady, isStudioRoute]);
 
@@ -190,29 +186,45 @@ export function BrandSignatureEffects() {
     return () => window.removeEventListener("justshadi:celebrate", onCelebrate);
   }, [triggerLotusBurst]);
 
-  // Effect J: Desktop pointer coordinates for brass cursor halo
+  // Effect J: Desktop pointer coordinates for brass cursor halo (ref-guarded to avoid per-pixel state updates)
   useEffect(() => {
     if (typeof window === "undefined" || isStudioRoute) {
-      setHaloVisible(false);
+      if (visibleRef.current) {
+        visibleRef.current = false;
+        setHaloVisible(false);
+      }
       return;
     }
 
     function onMove(e: PointerEvent) {
       if (e.pointerType !== "mouse") {
-        setHaloVisible(false);
+        if (visibleRef.current) {
+          visibleRef.current = false;
+          setHaloVisible(false);
+        }
         return;
       }
       if (!reducedMotion) {
         rawX.set(e.clientX);
         rawY.set(e.clientY);
-        setHaloVisible(true);
+        if (!visibleRef.current) {
+          visibleRef.current = true;
+          setHaloVisible(true);
+        }
         const target = e.target as HTMLElement | null;
-        setHaloHot(Boolean(target?.closest("a, button, summary, [role='button']")));
+        const nextHot = Boolean(target?.closest("a, button, summary, [role='button']"));
+        if (nextHot !== hotRef.current) {
+          hotRef.current = nextHot;
+          setHaloHot(nextHot);
+        }
       }
     }
 
     function onLeave() {
-      setHaloVisible(false);
+      if (visibleRef.current) {
+        visibleRef.current = false;
+        setHaloVisible(false);
+      }
     }
 
     window.addEventListener("pointermove", onMove, { passive: true });
@@ -228,7 +240,6 @@ export function BrandSignatureEffects() {
   useEffect(() => {
     if (typeof window === "undefined" || !fxReady) return;
     let bound = false;
-    let moTimer = 0;
     const check = () => {
       const count = document.querySelectorAll("[data-fx-step-idx]").length;
       if (count > 0 && !bound) {
@@ -237,14 +248,9 @@ export function BrandSignatureEffects() {
       }
     };
     check();
-    const mo = new MutationObserver(() => {
-      window.clearTimeout(moTimer);
-      moTimer = window.setTimeout(check, 140);
-    });
-    mo.observe(document.body, { childList: true, subtree: true });
+    const timer = window.setTimeout(check, 160);
     return () => {
-      window.clearTimeout(moTimer);
-      mo.disconnect();
+      window.clearTimeout(timer);
     };
   }, [pathname, fxReady]);
 

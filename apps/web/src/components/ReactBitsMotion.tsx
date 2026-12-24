@@ -125,35 +125,29 @@ export function SpotlightCard({
   delay?: number;
 }) {
   const cardRef = useRef<HTMLDivElement>(null);
-  const [coords, setCoords] = useState<{ x: number; y: number; active: boolean }>({
-    x: 0,
-    y: 0,
-    active: false,
-  });
 
   return (
     <motion.div
       ref={cardRef}
-      initial={{ opacity: 0, y: 16 }}
+      initial={{ opacity: 0, y: 12 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.08 }}
-      transition={{ duration: 0.48, delay, ease: [0.22, 1, 0.36, 1] }}
-      whileHover={{ y: -4 }}
+      viewport={{ once: true, amount: 0.05 }}
+      transition={{ duration: 0.36, delay, ease: [0.23, 1, 0.32, 1] }}
+      whileHover={{ y: -3 }}
       whileTap={{ scale: 0.995 }}
       onPointerMove={(e) => {
-        if (!cardRef.current) return;
+        if (e.pointerType !== "mouse" || !cardRef.current) return;
         const rect = cardRef.current.getBoundingClientRect();
-        setCoords({ x: e.clientX - rect.left, y: e.clientY - rect.top, active: true });
+        cardRef.current.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+        cardRef.current.style.setProperty("--my", `${e.clientY - rect.top}px`);
       }}
-      onPointerLeave={() => setCoords((prev) => ({ ...prev, active: false }))}
-      className={`relative overflow-hidden transition-[border-color,box-shadow] duration-300 ${className}`}
+      className={`group/spot relative overflow-hidden transition-[border-color,box-shadow] duration-300 ${className}`}
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+        className="js-spotlight-glow pointer-events-none absolute inset-0 opacity-0"
         style={{
-          opacity: coords.active ? 1 : 0,
-          background: `radial-gradient(360px circle at ${coords.x}px ${coords.y}px, ${spotlightColor}, transparent 68%)`,
+          background: `radial-gradient(360px circle at var(--mx, -220px) var(--my, -220px), ${spotlightColor}, transparent 68%)`,
         }}
       />
       <div className={`relative z-10 ${contentClassName}`}>{children}</div>
@@ -162,7 +156,7 @@ export function SpotlightCard({
 }
 
 /**
- * React Bits TiltedCard spring lift on fine pointers (2D compositor transform avoids 3D fractional-zoom GPU tile seams).
+ * Tactile 3D perspective card tilt on desktop mouse pointers with hardware acceleration.
  */
 export function TiltedCard({
   children,
@@ -175,15 +169,22 @@ export function TiltedCard({
 }) {
   const x = useMotionValue(0);
   const y = useMotionValue(0);
-  const offsetX = useSpring(useTransform(x, [-0.5, 0.5], [-maxTilt, maxTilt]), { stiffness: 260, damping: 24 });
-  const offsetY = useSpring(useTransform(y, [-0.5, 0.5], [-maxTilt * 0.75, maxTilt * 0.75]), { stiffness: 260, damping: 24 });
+  const rotateY = useSpring(useTransform(x, [-0.5, 0.5], [-maxTilt, maxTilt]), { stiffness: 280, damping: 24 });
+  const rotateX = useSpring(useTransform(y, [-0.5, 0.5], [maxTilt, -maxTilt]), { stiffness: 280, damping: 24 });
+  const liftY = useSpring(useTransform(y, [-0.5, 0.5], [-2, 2]), { stiffness: 280, damping: 24 });
 
   return (
     <motion.div
       style={{
-        x: offsetX,
-        y: offsetY,
+        transformPerspective: 950,
+        rotateX,
+        rotateY,
+        y: liftY,
+        transformStyle: "preserve-3d",
+        backfaceVisibility: "hidden",
       }}
+      whileHover={{ scale: 1.014 }}
+      transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
       onPointerMove={(e) => {
         if (e.pointerType !== "mouse") return;
         const rect = e.currentTarget.getBoundingClientRect();

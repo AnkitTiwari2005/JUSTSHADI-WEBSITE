@@ -142,7 +142,6 @@ export function LoginClient({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch">
           <div className="bg-maroon-deep jali text-ivory rounded-3xl p-8 flex flex-col justify-between space-y-6 shadow-lift">
             <div className="space-y-3">
-              <span className="text-xs font-bold uppercase tracking-widest text-gold-soft">Welcome Back</span>
               <h1 className="font-serif text-3xl sm:text-4xl font-bold text-white">Sign in safely to JustShadi</h1>
               <p className="text-sm text-ivory/85 leading-relaxed">
                 Your photos, family details and chats remain strictly gated. Sign in with registered Mobile OTP or Email/Mobile &amp; Password — never public Member IDs.

@@ -57,12 +57,16 @@ export function QuickHeroSearch() {
       <form
         onSubmit={onSubmit}
         data-testid="hero-quick-search"
-        className="bg-cream border border-gold/45 rounded-2xl sm:rounded-3xl p-3 sm:px-4 sm:py-3 shadow-lift space-y-1.5"
+        className="bg-gradient-to-b from-cream to-ivory/95 border border-gold/55 rounded-2xl sm:rounded-3xl p-3.5 sm:px-5 sm:py-3 shadow-lift space-y-2 relative overflow-hidden"
       >
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-vermilion via-saffron to-peacock"
+        />
         <div className="flex flex-col lg:flex-row lg:items-end gap-3 lg:gap-4">
-          {/* Gender Toggle Group with spring layoutId capsule */}
+          {/* Gender Toggle Group with explicit active background for full contrast */}
           <fieldset className="lg:border-r lg:border-maroon/12 lg:pr-4 shrink-0">
-            <legend className="text-[10px] font-bold uppercase tracking-widest text-gold-dark mb-1">
+            <legend className="text-[11px] font-bold uppercase tracking-wider text-gold-dark mb-1">
               {t.lookingFor}
             </legend>
             <div className="inline-flex rounded-full bg-ivory-deep p-1 border border-maroon/10 text-xs font-bold relative">
@@ -75,17 +79,10 @@ export function QuickHeroSearch() {
                     aria-pressed={active}
                     onClick={() => onGenderSwitch(g)}
                     className={`relative min-h-[38px] px-4 py-1.5 rounded-full capitalize transition-colors ${
-                      active ? "text-ivory" : "text-ink-muted hover:text-maroon"
+                      active ? "bg-maroon-deep text-ivory shadow-sm" : "text-ink-muted hover:text-maroon"
                     }`}
                   >
-                    {active && (
-                      <motion.span
-                        layoutId="heroGenderPill"
-                        transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                        className="absolute inset-0 rounded-full bg-maroon-deep shadow-sm"
-                      />
-                    )}
-                    <span className="relative z-10">{g === "bride" ? t.bride : t.groom}</span>
+                    {g === "bride" ? t.bride : t.groom}
                   </button>
                 );
               })}
@@ -95,7 +92,7 @@ export function QuickHeroSearch() {
           {/* Compact Filter Dropdown Grid */}
           <div className="flex-1 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-sm">
             <div>
-              <label htmlFor="hs-amin" className="block text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-1">
+              <label htmlFor="hs-amin" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
                 {t.ageFrom} ({gender === "groom" ? "21+" : "18+"})
               </label>
               <select
@@ -110,7 +107,7 @@ export function QuickHeroSearch() {
               </select>
             </div>
             <div>
-              <label htmlFor="hs-amax" className="block text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-1">
+              <label htmlFor="hs-amax" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
                 {t.ageTo}
               </label>
               <select
@@ -125,7 +122,7 @@ export function QuickHeroSearch() {
               </select>
             </div>
             <div className="col-span-2 sm:col-span-1">
-              <label htmlFor="hs-comm" className="block text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-1">
+              <label htmlFor="hs-comm" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
                 {t.community}
               </label>
               <select
@@ -145,7 +142,7 @@ export function QuickHeroSearch() {
               </select>
             </div>
             <div className="col-span-2 sm:col-span-1">
-              <label htmlFor="hs-city" className="block text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-1">
+              <label htmlFor="hs-city" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">
                 {t.city}
               </label>
               <select
@@ -170,14 +167,14 @@ export function QuickHeroSearch() {
           <MagnetWrapper strength={4} className="lg:shrink-0">
             <button
               type="submit"
-              className="btn-shimmer w-full min-h-[44px] px-6 py-2.5 rounded-xl bg-maroon-deep text-ivory font-semibold text-sm inline-flex items-center justify-center gap-2 hover:bg-maroon transition-colors shadow-sm whitespace-nowrap"
+              className="btn-3d btn-shimmer w-full min-h-[44px] px-6 py-2.5 rounded-xl bg-gradient-to-b from-maroon to-maroon-deep text-ivory font-semibold text-sm inline-flex items-center justify-center gap-2 hover:brightness-110 transition-all whitespace-nowrap"
             >
               <Search className="w-4 h-4 text-gold-soft" /> {t.submitSearch} →
             </button>
           </MagnetWrapper>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-ink-muted">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[13px] font-medium text-ink-muted">
           <span>{t.privacyNote}</span>
           {error && (
             <span role="alert" className="font-bold text-red-700">
@@ -232,11 +229,10 @@ export function FeaturedProfilesSection({
     <div>
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-5">
         <div>
-          <span className="text-xs font-bold uppercase tracking-widest text-gold-dark">{tf.kicker}</span>
-          <h2 className="editorial-heading font-serif text-2xl sm:text-4xl font-semibold text-maroon-deep mt-0.5">
+          <h2 className="editorial-heading font-serif text-2xl sm:text-4xl font-semibold text-maroon-deep">
             {tf.title}
           </h2>
-          <p className="editorial-prose text-xs sm:text-sm text-ink-muted mt-1 max-w-[64ch]">
+          <p className="editorial-prose text-sm text-ink-muted mt-1 max-w-[64ch] leading-relaxed">
             {tf.subtitle}
           </p>
         </div>
@@ -280,17 +276,10 @@ export function FeaturedProfilesSection({
                   aria-pressed={active}
                   onClick={() => setTab(t)}
                   className={`relative min-h-[36px] px-3.5 py-1 rounded-full text-xs font-bold transition-colors tabular-nums ${
-                    active ? "text-ivory" : "text-ink-muted hover:text-maroon"
+                    active ? "bg-maroon-deep text-ivory shadow-sm" : "text-ink-muted hover:text-maroon"
                   }`}
                 >
-                  {active && (
-                    <motion.span
-                      layoutId="featuredTabPill"
-                      transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                      className="absolute inset-0 rounded-full bg-maroon-deep shadow-sm"
-                    />
-                  )}
-                  <span className="relative z-10">{label}</span>
+                  {label}
                 </button>
               );
             })}
@@ -346,8 +335,7 @@ export function GotraInteractiveFinder() {
       <div className="bg-cream border border-gold/40 rounded-3xl p-6 sm:p-8 shadow-card">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="max-w-xl">
-            <span className="font-dev text-xs font-bold uppercase tracking-widest text-gold-dark">गोत्र · Vedic Family Tradition</span>
-            <h3 className="editorial-heading font-serif text-2xl sm:text-3xl font-semibold text-maroon-deep mt-1">
+            <h3 className="editorial-heading font-serif text-2xl sm:text-3xl font-semibold text-maroon-deep">
               Gotra-Aware Exclusion Finder
             </h3>
             <p className="editorial-prose text-sm text-ink-muted mt-2 leading-relaxed">
@@ -415,17 +403,10 @@ export function GotraInteractiveFinder() {
                   aria-selected={active}
                   onClick={() => setDirTab(t.key)}
                   className={`relative min-h-[38px] px-4 py-1.5 rounded-xl text-xs font-bold transition-colors ${
-                    active ? "text-ivory" : "text-ink-muted hover:text-maroon"
+                    active ? "bg-maroon-deep text-ivory shadow-sm" : "text-ink-muted hover:text-maroon"
                   }`}
                 >
-                  {active && (
-                    <motion.span
-                      layoutId="dirTabPill"
-                      transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                      className="absolute inset-0 rounded-xl bg-maroon-deep shadow-sm"
-                    />
-                  )}
-                  <span className="relative z-10">{t.label}</span>
+                  {t.label}
                 </button>
               );
             })}
@@ -446,10 +427,10 @@ export function GotraInteractiveFinder() {
             <Link
               key={item.path}
               href={item.path}
-              className="group min-h-[44px] px-3.5 py-2.5 rounded-2xl bg-ivory border border-maroon/10 text-maroon-deep hover:border-gold hover:bg-ivory-deep transition-colors flex items-center justify-between gap-1"
+              className="group min-h-[44px] px-3.5 py-2.5 rounded-2xl bg-cream border border-gold/25 text-maroon-deep shadow-card hover:border-gold hover:bg-ivory transition-all flex items-center justify-between gap-1"
             >
               <span className="truncate">{item.label.replace(" Matrimony", "")}</span>
-              <span className="text-gold-dark shrink-0 transition-transform duration-200 group-hover:translate-x-1">→</span>
+              <span className="text-saffron shrink-0 transition-transform duration-200 group-hover:translate-x-1">→</span>
             </Link>
           ))}
         </motion.div>
@@ -491,7 +472,7 @@ export function FaqAccordion({ faqs }: { faqs: { q: string; a: string }[] }) {
                   transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
                   className="overflow-hidden"
                 >
-                  <div className="editorial-prose pt-1 pb-1 text-[13px] text-ink-muted leading-relaxed pr-6 max-w-[68ch]">
+                  <div className="editorial-prose pt-1 pb-1.5 text-sm text-ink-muted leading-relaxed pr-6 max-w-[68ch]">
                     {item.a}
                   </div>
                 </motion.div>

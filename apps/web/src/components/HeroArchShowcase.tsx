@@ -102,7 +102,7 @@ export function HeroArchShowcase() {
   }
 
   return (
-    <div className="relative w-full max-w-[336px] sm:max-w-[360px] lg:max-w-[348px] xl:max-w-[368px] select-none">
+    <div className="relative w-full max-w-[308px] sm:max-w-[336px] lg:max-w-[298px] xl:max-w-[336px] select-none">
       {/* Background Dotted Orbital Mandala Ring */}
       <svg
         aria-hidden="true"
@@ -113,9 +113,19 @@ export function HeroArchShowcase() {
         <circle cx="100" cy="100" r="68" fill="none" stroke="currentColor" strokeWidth="0.75" strokeOpacity="0.5" />
       </svg>
 
-      {/* Main Hero Arch Canvas */}
+      {/* Ambient Warm Saffron & Gold Halo Behind Arch for 3D Depth */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -inset-4 rounded-full bg-[radial-gradient(circle_at_55%_45%,rgba(201,106,16,0.16),rgba(158,27,50,0.1)_48%,transparent_72%)] blur-2xl"
+      />
+
+      {/* Main Hero Arch Canvas with Layered 3D Heirloom Card Stack */}
       <div className="relative z-10">
-        <div className="js-hero-arch-rim absolute -inset-2.5 arch border border-gold/45 pointer-events-none" aria-hidden="true" />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 translate-x-2 translate-y-2.5 rotate-[1.8deg] arch border border-gold/55 bg-cream/90 shadow-card pointer-events-none"
+        />
+        <div className="js-hero-arch-rim absolute -inset-2.5 arch border-2 border-gold/55 pointer-events-none" aria-hidden="true" />
 
         <div
           className="js-vt-hero-arch arch relative aspect-[4/5] overflow-hidden shadow-lift border-4 border-cream bg-ivory-deep"
@@ -173,7 +183,7 @@ export function HeroArchShowcase() {
 
           <div className="absolute inset-x-3 bottom-3 z-20 flex flex-col items-center gap-1.5">
             {/* Active Tradition Pill */}
-            <div className="inline-flex items-center gap-2 max-w-full px-3.5 py-1.5 rounded-full bg-ivory/95 text-maroon-deep shadow-card backdrop-blur-md border border-gold/35">
+            <div className="inline-flex items-center gap-2 max-w-full px-3 py-1 rounded-full bg-ivory/95 text-maroon-deep shadow-card backdrop-blur-md border border-gold/35">
               <motion.span
                 key={active.id}
                 initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 4 }}
@@ -183,22 +193,22 @@ export function HeroArchShowcase() {
               >
                 <span className="text-maroon-deep">{active.tradition}</span>
                 <span className="text-gold-dark" aria-hidden="true">·</span>
-                <span className="font-dev font-semibold text-gold-dark">{active.blessing}</span>
+                <span className="font-dev font-semibold text-gold-dark leading-none">{active.blessing}</span>
               </motion.span>
 
-              <span className="h-3 w-px bg-maroon/15 shrink-0" aria-hidden="true" />
+              <span className="h-3.5 w-px bg-maroon/15 shrink-0 self-center" aria-hidden="true" />
               <button
                 type="button"
                 onClick={() => setPaused((p) => !p)}
                 aria-label={paused ? "Play tradition carousel" : "Pause tradition carousel"}
-                className="inline-flex items-center justify-center w-5 h-5 rounded-full text-maroon-deep/80 hover:text-maroon-deep hover:bg-maroon/10 transition-colors shrink-0"
+                className="inline-flex items-center justify-center w-6 h-6 rounded-full text-maroon-deep/85 hover:text-maroon-deep hover:bg-maroon/10 transition-colors shrink-0"
               >
                 {paused ? <Play className="w-2.5 h-2.5 fill-current" /> : <Pause className="w-2.5 h-2.5 fill-current" />}
               </button>
             </div>
 
-            {/* 5 Silk Progress Stepper Dashes */}
-            <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-maroon-deep/55 backdrop-blur-sm">
+            {/* 5 Silk Progress Stepper Dashes with 24px accessible hit targets */}
+            <div className="flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-maroon-deep/60 backdrop-blur-sm">
               {TRADITION_SLIDES.map((s, idx) => {
                 const isActive = idx === activeIdx;
                 return (
@@ -208,24 +218,28 @@ export function HeroArchShowcase() {
                     aria-label={`Show ${s.tradition} wedding tradition`}
                     aria-current={isActive ? "true" : undefined}
                     onClick={() => setActiveIdx(idx)}
-                    className={`relative h-1.5 rounded-full overflow-hidden transition-all duration-300 ${
-                      isActive ? "w-6 bg-white/35" : "w-2 bg-white/40 hover:bg-white/75"
-                    }`}
+                    className="relative min-w-[24px] min-h-[24px] px-1 flex items-center justify-center rounded-full"
                   >
-                    {isActive && (
-                      <motion.span
-                        key={`${active.id}-${isAutoPlaying ? "run" : "stop"}`}
-                        initial={{ scaleX: isAutoPlaying ? 0 : 1 }}
-                        animate={{ scaleX: 1 }}
-                        transition={
-                          isAutoPlaying
-                            ? { duration: SLIDE_DURATION_MS / 1000, ease: "linear" }
-                            : { duration: 0.2 }
-                        }
-                        style={{ transformOrigin: "left" }}
-                        className="absolute inset-0 bg-gold-soft rounded-full"
-                      />
-                    )}
+                    <span
+                      className={`relative block h-1.5 rounded-full overflow-hidden transition-all duration-300 ${
+                        isActive ? "w-5 bg-white/35" : "w-2 bg-white/45 hover:bg-white/80"
+                      }`}
+                    >
+                      {isActive && (
+                        <motion.span
+                          key={`${active.id}-${isAutoPlaying ? "run" : "stop"}`}
+                          initial={{ scaleX: isAutoPlaying ? 0 : 1 }}
+                          animate={{ scaleX: 1 }}
+                          transition={
+                            isAutoPlaying
+                              ? { duration: SLIDE_DURATION_MS / 1000, ease: "linear" }
+                              : { duration: 0.2 }
+                          }
+                          style={{ transformOrigin: "left" }}
+                          className="absolute inset-0 bg-gold-soft rounded-full"
+                        />
+                      )}
+                    </span>
                   </button>
                 );
               })}
@@ -267,7 +281,7 @@ export function HeroArchShowcase() {
             />
           </motion.div>
           <div className="absolute inset-x-0 bottom-0 h-11 bg-gradient-to-t from-maroon-deep/85 via-maroon-deep/35 to-transparent" />
-          <span className="absolute inset-x-1.5 bottom-1.5 inline-flex items-center justify-center gap-0.5 text-[9px] font-bold uppercase tracking-wider text-gold-soft">
+          <span className="absolute inset-x-1.5 bottom-1.5 inline-flex items-center justify-center gap-1 rounded-full bg-cream/95 border border-gold/45 px-2 py-0.5 text-[10px] font-bold text-maroon shadow-sm">
             <span>Next</span>
             <ArrowRight className="w-2.5 h-2.5 transition-transform duration-200 group-hover:translate-x-0.5" />
           </span>
@@ -275,12 +289,12 @@ export function HeroArchShowcase() {
       </div>
 
       {/* Top-Right Credential Badge */}
-      <div className="absolute z-20 -right-2 sm:-right-6 top-10 animate-floaty">
+      <div className="absolute z-20 -right-2 sm:-right-6 top-8 animate-floaty">
         <div className="flex items-center gap-2 rounded-full bg-cream px-3.5 py-1.5 shadow-lift border border-gold/40">
           <Heart className="w-4 h-4 fill-gold text-gold shrink-0" />
           <div>
             <div className="font-serif text-base font-bold leading-none text-maroon-deep tabular-nums">94%</div>
-            <div className="text-[9px] font-bold uppercase tracking-wider text-ink-muted">6-Matrix Fit</div>
+            <div className="text-[11px] font-bold tracking-wide text-ink-muted leading-tight">6-Matrix Fit</div>
           </div>
         </div>
       </div>

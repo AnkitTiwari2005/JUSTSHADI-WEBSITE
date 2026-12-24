@@ -280,12 +280,12 @@ export function SwipeDeck({
                 className="object-cover object-top pointer-events-none"
               />
               <div className="absolute inset-x-0 top-3 z-20 px-3 flex items-center justify-between gap-2 pointer-events-none">
-                <span className="px-2.5 py-0.5 rounded-full bg-maroon-deep/85 backdrop-blur-md border border-gold/40 text-gold-soft text-[10px] font-bold uppercase tracking-wider tabular-nums">
+                <span className="px-2.5 py-0.5 rounded-full bg-maroon-deep/85 backdrop-blur-md border border-gold/40 text-gold-soft text-[11px] font-bold uppercase tracking-wider tabular-nums">
                   {index + 1} / {profiles.length} · Watermarked
                 </span>
               </div>
               <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-maroon-deep/65 to-transparent" />
-              <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[10.5px] font-medium text-ivory/95">
+              <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[11px] font-medium text-ivory/95">
                 <span className="inline-flex items-center gap-1">
                   <Lock className="w-3 h-3 text-gold-soft" /> Contacts private
                 </span>
@@ -302,7 +302,7 @@ export function SwipeDeck({
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <h3 className="font-serif text-2xl font-semibold text-maroon-deep leading-none">{current.displayName}</h3>
                       {current.blueShieldVerified && (
-                        <span className="js-seal-sheen relative overflow-hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-ivory-deep border border-gold/50 text-maroon-deep text-[10px] font-bold">
+                        <span className="js-seal-sheen relative overflow-hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-ivory-deep border border-gold/50 text-maroon-deep text-[11px] font-bold">
                           <BlueShieldHeritageBadge size={12} /> Blue-Shield
                         </span>
                       )}
@@ -392,10 +392,11 @@ export function SwipeDeck({
                           </div>
                           <div className="h-1 rounded-full bg-maroon/10 overflow-hidden mt-0.5">
                             <motion.div
-                              initial={{ width: 0 }}
-                              animate={{ width: `${val}%` }}
-                              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                              className="h-full bg-maroon-deep rounded-full"
+                              initial={{ scaleX: 0 }}
+                              animate={{ scaleX: Math.max(0, Math.min(1, Number(val ?? 0) / 100)) }}
+                              transition={{ duration: 0.42, ease: [0.23, 1, 0.32, 1] }}
+                              style={{ transformOrigin: "left" }}
+                              className="h-full w-full bg-maroon-deep rounded-full"
                             />
                           </div>
                         </div>
