@@ -57,6 +57,11 @@ test("buildProfileExtensionFields safely rejects invalid enums and invalid birth
 
 test("sanitizeBirthTime, sanitizeHobbies, and extractCsvExtensions normalize inputs cleanly", () => {
   assert.equal(sanitizeBirthTime("4:50"), "04:50");
+  assert.equal(sanitizeBirthTime("07:30 AM"), "07:30");
+  assert.equal(sanitizeBirthTime("8:45 PM"), "20:45");
+  assert.equal(sanitizeBirthTime("12:00 AM"), "00:00");
+  assert.equal(sanitizeBirthTime("99:99"), undefined);
+  assert.equal(sanitizeBirthTime("13:15 PM"), undefined);
   assert.equal(sanitizeBirthTime("bad"), undefined);
   assert.deepEqual(sanitizeHobbies("Music, Cooking / Reading"), ["Music", "Cooking", "Reading"]);
 

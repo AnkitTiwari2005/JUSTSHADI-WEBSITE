@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Check, ShieldAlert, ShieldCheck, Trash2, X } from "lucide-react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/ToastProvider";
@@ -28,6 +28,9 @@ export function StudioModerationSafetyTab({
   const [shieldFilter, setShieldFilter] = useState<"pending" | "id_uploaded" | "verified" | "all">("pending");
   const [shieldQuery, setShieldQuery] = useState("");
   const [loading, setLoading] = useState(true);
+  // The search box waits for a pause in typing, and only the newest answer is shown (a slower, older one cannot replace it).
+  const [appliedQuery, setAppliedQuery] = useState("");
+  const loadSeq = useRef(0);
   const [modData, setModData] = useState<StudioModerationResponse | null>(null);
   const [safetyData, setSafetyData] = useState<StudioSafetyResponse | null>(null);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
@@ -43,14 +46,20 @@ export function StudioModerationSafetyTab({
   const canVerifyIdentity = staffRole === "SUPER_ADMIN" || staffRole === "RM";
   const isSuperAdmin = staffRole === "SUPER_ADMIN";
 
+  useEffect(() => {
+    const timer = setTimeout(() => setAppliedQuery(shieldQuery.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [shieldQuery]);
+
   const loadAll = useCallback(async () => {
+    const seq = ++loadSeq.current;
     setLoading(true);
     try {
       const sp = new URLSearchParams();
       if (mediaStatusFilter !== "ALL") sp.set("status", mediaStatusFilter);
       if (mediaTypeFilter !== "ALL") sp.set("type", mediaTypeFilter);
       sp.set("shield", shieldFilter);
-      if (shieldQuery.trim()) sp.set("q", shieldQuery.trim());
+      if (appliedQuery) sp.set("q", appliedQuery);
 
       const [mRes, sRes] = await Promise.all([
         fetch(`/api/studio/moderation?${sp.toString()}`, { cache: "no-store" }),
@@ -60,14 +69,15 @@ export function StudioModerationSafetyTab({
         mRes.json() as Promise<StudioModerationResponse>,
         sRes.json() as Promise<StudioSafetyResponse>,
       ]);
+      if (seq !== loadSeq.current) return;
       if (mRes.ok && mJson.ok) setModData(mJson);
       if (sRes.ok && sJson.ok) setSafetyData(sJson);
     } catch {
-      toast.error("Failed to refresh moderation & safety queues.");
+      if (seq === loadSeq.current) toast.error("Failed to refresh moderation & safety queues.");
     } finally {
-      setLoading(false);
+      if (seq === loadSeq.current) setLoading(false);
     }
-  }, [mediaStatusFilter, mediaTypeFilter, shieldFilter, shieldQuery, toast]);
+  }, [mediaStatusFilter, mediaTypeFilter, shieldFilter, appliedQuery, toast]);
 
   useEffect(() => {
     void loadAll();

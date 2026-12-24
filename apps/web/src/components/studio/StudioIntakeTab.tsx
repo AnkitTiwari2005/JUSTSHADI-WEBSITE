@@ -24,6 +24,7 @@ import {
 } from "@/lib/biodata-extract/index";
 import type { ExtractedImageCandidate, OcrLanguageMode } from "@/lib/biodata-extract/types";
 import { parseBiodataText } from "@/lib/biodata-parser";
+import { compressPhotoForUpload } from "@/lib/client-photo";
 import {
   INITIAL_CORE_FORM,
   formatTabSummaryMeta,
@@ -49,7 +50,36 @@ import type { IntakeDraftPrefill, StaffRole, StudioLeadsResponse } from "./studi
 type StudioLeadItem = StudioLeadsResponse["leads"][number];
 
 const MAX_OPEN_TABS = 25;
-const MAX_PHOTOS_PER_TAB = 12;
+// The shared queue stores this many per biodata; allowing more here would mean dropping some on save.
+const MAX_PHOTOS_PER_TAB = 6;
+
+/** Queue copies are recompressed where needed so that one item always fits in a single request. */
+async function queuePhotos(photos: ExtractedImageCandidate[]) {
+  return Promise.all(
+    photos.slice(0, MAX_PHOTOS_PER_TAB).map(async (p) => {
+      if (p.file.size <= 450 * 1024) return { mimeType: p.file.type || "image/jpeg", dataBase64: p.dataUrl };
+      const small = await compressPhotoForUpload(p.file, { maxSide: 1200, targetBytes: 420 * 1024 });
+      return { mimeType: small.file.type || "image/jpeg", dataBase64: small.dataUrl };
+    })
+  );
+}
+
+function photosFromQueue(item: HydratedQueueItem): ExtractedImageCandidate[] {
+  return item.photos.map((ph, idx) => {
+    const f = fileFromDataUrl(ph.dataUrl, `${item.filename || "portrait"}-${idx + 1}.jpg`, ph.mimeType);
+    return {
+      id: ph.key,
+      file: f,
+      dataUrl: ph.dataUrl,
+      width: 600,
+      height: 800,
+      sizeBytes: f.size,
+      sourceLabel: `Queue #${item.queueNumber}`,
+      autoSelected: true,
+      score: 90,
+    };
+  });
+}
 const ACCEPTED_EXTENSIONS = ".pdf,.docx,.doc,.rtf,.odt,.txt,.html,.htm,image/*";
 const DRAFT_STORAGE_KEY = "js_studio_biodata_tabs_v2";
 
@@ -212,9 +242,29 @@ export function StudioIntakeTab({
           staffNotes: s.staffNotes ?? "",
           checked: Boolean(s.checked),
           createdLink: s.createdLink ?? null,
+          photosPending: Boolean(s.queueItemId && !s.createdLink),
         })
       );
       setTabs(restored);
+      const queued = restored.filter((t) => t.photosPending).map((t) => t.queueItemId!);
+      if (queued.length > 0) {
+        void fetch("/api/studio/intake-queue", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "open_items", itemIds: queued }),
+        })
+          .then((r) => (r.ok ? (r.json() as Promise<{ items?: HydratedQueueItem[] }>) : null))
+          .then((j) => {
+            const byId = new Map((j?.items ?? []).map((i) => [i.id, i]));
+            setTabs((prev) =>
+              prev.map((t) => {
+                const item = t.photosPending && t.queueItemId ? byId.get(t.queueItemId) : undefined;
+                return item ? { ...t, photos: [...photosFromQueue(item), ...t.photos], photosPending: false } : t;
+              })
+            );
+          })
+          .catch(() => null);
+      }
       setActiveTabId(
         saved.activeTabId && restored.some((t) => t.id === saved.activeTabId)
           ? saved.activeTabId
@@ -397,6 +447,10 @@ export function StudioIntakeTab({
     async (tabId: string): Promise<CreatedWorkspaceLink | null> => {
       const current = tabsRef.current.find((t) => t.id === tabId);
       if (!current || current.createdLink) return null;
+      if (current.photosPending) {
+        toast.info("This item's photos have not loaded from the queue. Re-open it from the Queue first.");
+        return null;
+      }
 
       if (
         secondCheckEnabled &&
@@ -421,6 +475,7 @@ export function StudioIntakeTab({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             mode: "single",
+            queueItemId: current.queueItemId || undefined,
             row: {
               ...current.coreForm,
               heightCm: current.coreForm.heightCm ? Number(current.coreForm.heightCm) : undefined,
@@ -502,16 +557,23 @@ export function StudioIntakeTab({
           }
         }
 
+        const failedPhotos = current.photos.length - uploadedPhotos;
+        if (failedPhotos > 0) {
+          toast.error(
+            `${failedPhotos} photo(s) did not upload for ${created.firstName}. ${
+              current.queueItemId ? `Copies are kept on Queue #${current.queueNumber}; ` : ""
+            }add them from the member's page.`
+          );
+        }
         if (current.queueItemId) {
-          await fetch("/api/studio/intake-queue", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              action: "mark_approved",
-              itemId: current.queueItemId,
-              approvedUserId: created.userId,
-            }),
-          }).catch(() => null);
+          // The server approved the item with the account. Its photo copies are released only once all of them arrived.
+          if (failedPhotos === 0) {
+            await fetch("/api/studio/intake-queue", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ action: "mark_approved", itemId: current.queueItemId }),
+            }).catch(() => null);
+          }
           setQueueRefreshSignal((n) => n + 1);
         }
 
@@ -600,14 +662,17 @@ export function StudioIntakeTab({
           coreForm: mapped.coreForm,
           extendedForm: mapped.extendedForm,
           staffNotes: mapped.staffNotes,
-          photos: res.images.length > 0 ? res.images.slice(0, MAX_PHOTOS_PER_TAB) : t.photos,
+          // Page scans and images of the biodata itself carry phone numbers and addresses: never attach them by default.
+          photos: res.images.some((i) => i.autoSelected)
+            ? res.images.filter((i) => i.autoSelected).slice(0, MAX_PHOTOS_PER_TAB)
+            : t.photos,
         }));
 
         if (!opts.quiet) {
           toast.success(
             `Loaded ${tabTitle}: ${parsed.confidence.parsedFieldCount} fields${
-              res.images.length > 0 ? ` + ${res.images.length} photo(s)` : ""
-            } (${res.format}).`
+              res.images.some((i) => i.autoSelected) ? ` + ${res.images.filter((i) => i.autoSelected).length} photo(s)` : ""
+            } (${res.format}).${res.images.some((i) => i.autoSelected) ? "" : " No portrait attached — use Crop or Add."}`
           );
         }
       } catch (err) {
@@ -821,79 +886,50 @@ export function StudioIntakeTab({
     toast.info(`Batch complete: created ${okCount} of ${readyTabs.length} checked profile(s).`);
   }
 
+  /** Creates the queue item for a tab, or updates it. Returns its id and number, or null after telling the user why. */
+  async function persistTabToQueue(tab: BiodataWorkspaceTab): Promise<{ id: string; queueNumber?: number; isNew: boolean } | null> {
+    const fields = {
+      candidateName: [tab.coreForm.firstName, tab.coreForm.lastName].filter(Boolean).join(" ") || tab.title,
+      gender: tab.coreForm.gender,
+      age: computeAgeFromDob(tab.coreForm.dob),
+      cityLabel: tab.coreForm.citySlug,
+      mobile: tab.coreForm.mobile,
+      rawText: tab.rawText,
+      draftPayload: buildQueueDraftPayload(tab),
+    };
+    try {
+      // While queue photos are still unloaded, leave the stored ones alone.
+      const photos = tab.photosPending ? undefined : await queuePhotos(tab.photos);
+      const res = await fetch("/api/studio/intake-queue", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          tab.queueItemId
+            ? { action: "save_draft", itemId: tab.queueItemId, ...fields, photos }
+            : { action: "enqueue", items: [{ filename: tab.filename, sourceFormat: tab.format, ...fields, photos }] }
+        ),
+      });
+      const j = (await res.json().catch(() => ({}))) as { created?: { id: string; queueNumber: number }[]; error?: string };
+      if (res.ok && tab.queueItemId) return { id: tab.queueItemId, queueNumber: tab.queueNumber, isNew: false };
+      if (res.ok && j.created?.[0]) return { ...j.created[0], isNew: true };
+      toast.error(j.error ?? "Failed saving to the Queue.");
+    } catch {
+      toast.error("Network error saving to the Queue.");
+    }
+    return null;
+  }
+
   async function saveActiveTabToQueue() {
     if (!activeTab) return;
     setSavingDraft(true);
     try {
-      const name = [activeTab.coreForm.firstName, activeTab.coreForm.lastName].filter(Boolean).join(" ") || activeTab.title;
-      const age = computeAgeFromDob(activeTab.coreForm.dob);
-      const photoBlobs = activeTab.photos.slice(0, 6).map((p) => ({
-        mimeType: p.file.type || "image/jpeg",
-        dataBase64: p.dataUrl,
-      }));
-      const draftPayload = buildQueueDraftPayload(activeTab);
-
-      if (activeTab.queueItemId) {
-        const res = await fetch("/api/studio/intake-queue", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "save_draft",
-            itemId: activeTab.queueItemId,
-            candidateName: name,
-            gender: activeTab.coreForm.gender,
-            age,
-            cityLabel: activeTab.coreForm.citySlug,
-            mobile: activeTab.coreForm.mobile,
-            rawText: activeTab.rawText,
-            draftPayload,
-            photos: photoBlobs,
-          }),
-        });
-        if (!res.ok) {
-          const j = (await res.json().catch(() => ({}))) as { error?: string };
-          toast.error(j.error ?? "Failed updating queue draft.");
-          return;
-        }
-        toast.success(`Saved Queue #${activeTab.queueNumber} draft.`);
-      } else {
-        const res = await fetch("/api/studio/intake-queue", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "enqueue",
-            items: [
-              {
-                filename: activeTab.filename,
-                sourceFormat: activeTab.format,
-                candidateName: name,
-                gender: activeTab.coreForm.gender,
-                age,
-                cityLabel: activeTab.coreForm.citySlug,
-                mobile: activeTab.coreForm.mobile,
-                rawText: activeTab.rawText,
-                draftPayload,
-                photos: photoBlobs,
-              },
-            ],
-          }),
-        });
-        const j = (await res.json().catch(() => ({}))) as {
-          created?: { id: string; queueNumber: number }[];
-          error?: string;
-        };
-        if (!res.ok || !j.created?.length) {
-          toast.error(j.error ?? "Failed saving tab to Queue.");
-          return;
-        }
-        const saved = j.created[0]!;
-        patchTab(activeTab.id, (t) => ({
-          ...t,
-          queueItemId: saved.id,
-          queueNumber: saved.queueNumber,
-          queueStatus: "IN_PROGRESS",
-        }));
+      const saved = await persistTabToQueue(activeTab);
+      if (!saved) return;
+      if (saved.isNew) {
+        patchTab(activeTab.id, (t) => ({ ...t, queueItemId: saved.id, queueNumber: saved.queueNumber, queueStatus: "IN_PROGRESS" }));
         toast.success(`Saved to Shared Queue as #${saved.queueNumber}.`);
+      } else {
+        toast.success(`Saved Queue #${activeTab.queueNumber} draft.`);
       }
       setQueueRefreshSignal((n) => n + 1);
     } finally {
@@ -910,60 +946,27 @@ export function StudioIntakeTab({
     }
     setSavingDraft(true);
     try {
-      let itemId = activeTab.queueItemId;
-      const name = [activeTab.coreForm.firstName, activeTab.coreForm.lastName].filter(Boolean).join(" ") || activeTab.title;
-      const age = computeAgeFromDob(activeTab.coreForm.dob);
-      const draftPayload = buildQueueDraftPayload(activeTab);
-
-      if (!itemId) {
-        const photoBlobs = activeTab.photos.slice(0, 6).map((p) => ({
-          mimeType: p.file.type || "image/jpeg",
-          dataBase64: p.dataUrl,
-        }));
-        const enqRes = await fetch("/api/studio/intake-queue", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "enqueue",
-            items: [
-              {
-                filename: activeTab.filename,
-                sourceFormat: activeTab.format,
-                candidateName: name,
-                gender: activeTab.coreForm.gender,
-                age,
-                cityLabel: activeTab.coreForm.citySlug,
-                mobile: activeTab.coreForm.mobile,
-                rawText: activeTab.rawText,
-                draftPayload,
-                photos: photoBlobs,
-              },
-            ],
-          }),
-        });
-        const enqJson = (await enqRes.json().catch(() => ({}))) as { created?: { id: string; queueNumber: number }[] };
-        itemId = enqJson.created?.[0]?.id;
-      }
-      if (!itemId) {
-        toast.error("Unable to create queue record for 2nd check.");
-        return;
-      }
+      // Save first, so the second checker sees the photos and text as they are now.
+      const saved = await persistTabToQueue(activeTab);
+      if (!saved) return;
+      if (saved.isNew) patchTab(activeTab.id, (t) => ({ ...t, queueItemId: saved.id, queueNumber: saved.queueNumber }));
       const res = await fetch("/api/studio/intake-queue", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "submit_second_check",
-          itemId,
-          candidateName: name,
+          itemId: saved.id,
+          candidateName: [activeTab.coreForm.firstName, activeTab.coreForm.lastName].filter(Boolean).join(" ") || activeTab.title,
           gender: activeTab.coreForm.gender,
-          age,
+          age: computeAgeFromDob(activeTab.coreForm.dob),
           cityLabel: activeTab.coreForm.citySlug,
           mobile: activeTab.coreForm.mobile,
-          draftPayload,
+          draftPayload: buildQueueDraftPayload(activeTab),
         }),
       });
       if (!res.ok) {
-        toast.error("Could not send to 2nd check.");
+        const j = (await res.json().catch(() => ({}))) as { error?: string };
+        toast.error(j.error ?? "Could not send to 2nd check.");
         return;
       }
       toast.success("Submitted for 2nd review in Shared Queue.");
@@ -983,11 +986,16 @@ export function StudioIntakeTab({
     }
     const reason = rejectReasonInput.trim() || "Incomplete or unclear biodata";
     if (target.queueItemId) {
-      await fetch("/api/studio/intake-queue", {
+      const res = await fetch("/api/studio/intake-queue", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "reject_item", itemId: target.queueItemId, reason }),
       }).catch(() => null);
+      if (!res?.ok) {
+        const j = (await res?.json().catch(() => null)) as { error?: string } | null;
+        toast.error(j?.error ?? "Could not reject this item.");
+        return;
+      }
     } else {
       const name = [target.coreForm.firstName, target.coreForm.lastName].filter(Boolean).join(" ") || target.title;
       const enq = await fetch("/api/studio/intake-queue", {
@@ -1034,20 +1042,7 @@ export function StudioIntakeTab({
     }
     const batch = incoming.slice(0, 25);
     let queuedCount = 0;
-    const chunk: Record<string, unknown>[] = [];
-
-    const flushChunk = async () => {
-      if (chunk.length === 0) return;
-      const res = await fetch("/api/studio/intake-queue", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "enqueue", items: chunk.splice(0, chunk.length) }),
-      });
-      if (res.ok) {
-        const j = (await res.json().catch(() => ({}))) as { created?: unknown[] };
-        queuedCount += j.created?.length ?? 0;
-      }
-    };
+    const failed: string[] = [];
 
     for (const file of batch) {
       try {
@@ -1057,7 +1052,7 @@ export function StudioIntakeTab({
         const name =
           [mapped.coreForm.firstName, mapped.coreForm.lastName].filter(Boolean).join(" ") ||
           file.name.replace(/\.[^.]+$/, "");
-        chunk.push({
+        const item = {
           filename: file.name,
           sourceFormat: extracted.format,
           candidateName: name,
@@ -1074,18 +1069,21 @@ export function StudioIntakeTab({
             checkKeys: mapped.checkKeys,
             additionalMobiles: parsed.additionalMobiles,
           },
-          photos: extracted.images.slice(0, 6).map((p) => ({
-            mimeType: p.file.type || "image/jpeg",
-            dataBase64: p.dataUrl,
-          })),
+          photos: await queuePhotos(extracted.images.filter((i) => i.autoSelected)),
+        };
+        const res = await fetch("/api/studio/intake-queue", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "enqueue", items: [item] }),
         });
-        if (chunk.length >= 4) await flushChunk();
+        if (res.ok) queuedCount++;
+        else failed.push(file.name);
       } catch {
-        toast.error(`Skipped ${file.name}`);
+        failed.push(file.name);
       }
     }
-    await flushChunk();
-    toast.success(`Added ${queuedCount} biodata item(s) to the Rohini Queue.`);
+    if (failed.length) toast.error(`Not added (${failed.length}): ${failed.slice(0, 5).join(", ")}`);
+    if (queuedCount) toast.success(`Added ${queuedCount} biodata item(s) to the Rohini Queue.`);
     setQueueRefreshSignal((n) => n + 1);
   }
 
@@ -1098,20 +1096,7 @@ export function StudioIntakeTab({
         ...INITIAL_EXTENDED_FORM,
         ...(dp.extendedForm as Partial<ExtendedIntakeFormState>),
       };
-      const photos: ExtractedImageCandidate[] = item.photos.map((ph, idx) => {
-        const f = fileFromDataUrl(ph.dataUrl, `${item.filename || "portrait"}-${idx + 1}.jpg`, ph.mimeType);
-        return {
-          id: ph.key,
-          file: f,
-          dataUrl: ph.dataUrl,
-          width: 600,
-          height: 800,
-          sizeBytes: f.size,
-          sourceLabel: `Queue #${item.queueNumber}`,
-          autoSelected: true,
-          score: 90,
-        };
-      });
+      const photos = photosFromQueue(item);
       return createEmptyTab({
         queueItemId: item.id,
         queueNumber: item.queueNumber,
@@ -1813,12 +1798,14 @@ export function StudioIntakeTab({
                   onPatchCore={(key: keyof CoreIntakeFormState, val) =>
                     patchTab(activeTab.id, (t) => ({
                       ...t,
+                      error: null,
                       coreForm: { ...t.coreForm, [key]: val },
                     }))
                   }
                   onSetExtended={(updater) =>
                     patchTab(activeTab.id, (t) => ({
                       ...t,
+                      error: null,
                       extendedForm:
                         typeof updater === "function"
                           ? (updater as (prev: ExtendedIntakeFormState) => ExtendedIntakeFormState)(t.extendedForm)
@@ -1848,6 +1835,7 @@ export function StudioIntakeTab({
                   onAddPhotoFiles={(fl) => void handleAddPhotosToActiveTab(fl)}
                   onRemovePhoto={handleRemovePhoto}
                   onOpenMember={onOpenMember}
+                  onDismissError={() => patchTab(activeTab.id, (t) => ({ ...t, error: null }))}
                   onCopyText={(text, label) => {
                     void navigator.clipboard.writeText(text).catch(() => {});
                     toast.info(`Copied ${label}.`);

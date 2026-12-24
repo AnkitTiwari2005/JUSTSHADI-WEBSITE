@@ -10,6 +10,7 @@ import {
   cmsServices,
   cmsStories,
   interests,
+  interestSends,
   membershipPlans,
   partnerPreferences,
   photoAccessRequests,
@@ -1567,8 +1568,8 @@ export async function getMemberQuotaSummary(userId: string, planCode: string): P
       .where(and(eq(profileViews.viewerId, userId), gte(profileViews.viewedAt, dayAgo))),
     db
       .select({ value: count() })
-      .from(interests)
-      .where(and(eq(interests.senderId, userId), gte(interests.createdAt, monthStart))),
+      .from(interestSends)
+      .where(and(eq(interestSends.senderId, userId), gte(interestSends.sentAt, monthStart))),
   ]);
 
   const pricingMode = settings?.pricingMode ?? "FREE_PROMO";

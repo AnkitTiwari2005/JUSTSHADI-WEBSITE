@@ -31,6 +31,7 @@ import { isUuid } from "@/lib/guards";
 import { MAX_MEDIA_FILE_BYTES, MAX_MEDIA_REQUEST_BYTES, readCappedFormData, storeMemberMedia, type AllowedMediaVisibility } from "@/lib/media-storage";
 import { invalidateDirectoryCache } from "@/lib/profile-service";
 import { safeRoute } from "@/lib/api-safe";
+import { sanitizeBirthTime } from "@/lib/studio-import-helpers";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
@@ -164,9 +165,9 @@ async function handlePATCH(req: Request, context: { params: Promise<{ id: string
     return undefined;
   };
 
-  const rawComm = strOpt("communitySlug", 60);
+  const rawComm = strOpt("communitySlug", 48);
   const cleanComm = rawComm
-    ? COMMUNITY_CANONICAL_MAP[rawComm.toLowerCase()] ?? rawComm.toLowerCase().replace(/[^a-z0-9-]+/g, "-")
+    ? (COMMUNITY_CANONICAL_MAP[rawComm.toLowerCase()] ?? rawComm.toLowerCase().replace(/[^a-z0-9-]+/g, "-")).slice(0, 48)
     : undefined;
   const rawCity = strOpt("citySlug", 60);
   const cleanCity = rawCity ? rawCity.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "") : undefined;
@@ -216,9 +217,21 @@ async function handlePATCH(req: Request, context: { params: Promise<{ id: string
       invalid.push(`dob/gender must meet legal minimum age of ${minAge}`);
     }
   }
+  // Date of birth and gender are identity facts that the ID check vouches for, and moderators cannot see the ID documents.
+  // The editor sends every field on each save, so only a real change needs the higher role.
+  const identityChanged =
+    (genderOpt !== undefined && genderOpt !== existingProfile.gender) ||
+    (dobOpt !== undefined && dobOpt !== "" && dobOpt !== existingProfile.dob);
+  if (identityChanged && !isBillingOrRmRole(ctx.user.role)) {
+    return NextResponse.json({ ok: false, error: "Only an RM or Super Admin can change date of birth or gender." }, { status: 403 });
+  }
   if (genderOpt) updates.gender = genderOpt;
   if (dobOpt !== undefined && dobOpt !== "") updates.dob = dobOpt;
-  if (birthTimeOpt !== undefined) updates.birthTime = birthTimeOpt || null;
+  if (birthTimeOpt !== undefined) {
+    const birthTime = birthTimeOpt ? sanitizeBirthTime(birthTimeOpt) : null;
+    if (birthTime === undefined) invalid.push("birthTime must be HH:MM (or HH:MM AM/PM)");
+    else updates.birthTime = birthTime;
+  }
   if (birthTimeUnknownOpt !== undefined) updates.birthTimeUnknown = birthTimeUnknownOpt;
   if (birthPlaceOpt !== undefined) updates.birthPlace = birthPlaceOpt || null;
   if (cleanComm) updates.communitySlug = cleanComm;

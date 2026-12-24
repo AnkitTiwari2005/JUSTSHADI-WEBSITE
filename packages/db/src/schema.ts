@@ -819,6 +819,18 @@ export const consultationBookings = pgTable(
   ]
 );
 
+/** One row per interest request actually sent (including re-sends): the source for quotas and the re-send limit. */
+export const interestSends = pgTable(
+  "interest_sends",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    senderId: uuid("sender_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+    receiverId: uuid("receiver_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("idx_interest_sends_sender").on(t.senderId, t.sentAt)]
+);
+
 export interface IntakeQueueDraftPayload {
   coreForm?: Record<string, unknown>;
   extendedForm?: Record<string, unknown>;

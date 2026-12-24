@@ -79,6 +79,8 @@ export interface ParsedBiodata {
     overall: number;
     gender: "explicit" | "inferred";
     dobEstimated: boolean;
+    /** True when the number could be someone else's, or there was more than one to choose from. */
+    mobileNeedsCheck: boolean;
     warnings: string[];
   };
 }
@@ -470,6 +472,10 @@ const KEY_ALIASES: Array<[string, FieldKey]> = [
   ["origin", "nativePlace"],
   ["hometown", "nativePlace"],
   ["address", "address"],
+  ["candidate mobile", "mobile"],
+  ["candidate contact", "mobile"],
+  ["candidate phone", "mobile"],
+  ["self mobile", "mobile"],
   ["mobile", "mobile"],
   ["mob", "mobile"],
   ["phone", "mobile"],
@@ -1118,6 +1124,21 @@ function mapLocation(rawLoc: string, addressRaw: string, nativeRaw: string, stat
   };
 }
 
+const CANDIDATE_PHONE_RE = /\b(candidate|self|own|boy'?s?|girl'?s?|groom'?s?|bride'?s?)\b[^0-9]{0,20}\b(mobile|mob|phone|contact|whatsapp|number|no)\b/i;
+const RELATIVE_LABEL_RE = /^(father|mother|brother|sister|uncle|mr\b|mr\.|mrs|shri|smt)/i;
+
+/**
+ * Which number is the candidate's own? Biodatas often list a parent first, and the account (with its activation link)
+ * must not quietly go to whoever happens to be on top. Anything less than a clear answer is flagged for the desk.
+ */
+export function pickCandidateMobile(phones: ExtractedContactNumber[]): { mobile: string; needsCheck: boolean; fromRelative: boolean } {
+  const own = phones.find((p) => p.label === "Candidate");
+  if (own) return { mobile: own.mobile, needsCheck: false, fromRelative: false };
+  const unattributed = phones.find((p) => !RELATIVE_LABEL_RE.test(p.label));
+  const chosen = unattributed ?? phones[0];
+  return { mobile: chosen?.mobile ?? "", needsCheck: phones.length > 1 || (!unattributed && phones.length > 0), fromRelative: !unattributed && phones.length > 0 };
+}
+
 function collectPhonesFromText(lines: string[]): ExtractedContactNumber[] {
   const seen = new Set<string>();
   const out: ExtractedContactNumber[] = [];
@@ -1133,6 +1154,7 @@ function collectPhonesFromText(lines: string[]): ExtractedContactNumber[] {
     else if (/brother/i.test(trimmed)) labelHint = "Brother";
     else if (/sister/i.test(trimmed)) labelHint = "Sister";
     else if (/uncle/i.test(trimmed)) labelHint = "Uncle";
+    else if (CANDIDATE_PHONE_RE.test(trimmed)) labelHint = "Candidate";
     else if (/whatsapp/i.test(trimmed)) labelHint = "WhatsApp";
     else if (/^(contact|mobile|phone|ph|mob|tel)\b/i.test(trimmed)) labelHint = "Contact";
 
@@ -1515,7 +1537,13 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
         case "spokenLanguages":
           if (!motherTongue && val) {
             const firstLang = val.split(/[,/\s]+/).find(Boolean)?.toLowerCase() ?? "";
-            if (firstLang) motherTongue = firstLang.slice(0, 32);
+            if (
+              /^(hindi|english|punjabi|haryanvi|marwari|rajasthani|gujarati|marathi|bengali|tamil|telugu|kannada|malayalam|urdu|sindhi|kashmiri|dogri|bhojpuri|maithili|odia|assamese|nepali|konkani|sanskrit|french|german|spanish)$/.test(
+                firstLang
+              )
+            ) {
+              motherTongue = firstLang.slice(0, 32);
+            }
           }
           break;
         case "skills":
@@ -1645,7 +1673,10 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
 
   // Phones & Email
   const phones = collectPhonesFromText(lines);
-  const mobile = phones[0]?.mobile ?? "";
+  const picked = pickCandidateMobile(phones);
+  const mobile = picked.mobile;
+  if (picked.fromRelative) warnings.push("Only a family member's number was found; confirm whose mobile this account should use.");
+  else if (picked.needsCheck) warnings.push("Several phone numbers found; confirm which one is the candidate's.");
   const emailMatch = rawText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
   const email = emailMatch ? emailMatch[0].toLowerCase() : "";
 
@@ -1653,9 +1684,9 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
   const heightNum = parseHeightToCm(heightRaw) ?? parseHeightToCm(rawText.slice(0, 1200));
   const weightNum = parseWeightToKg(weightRaw);
 
-  // Education & Career
-  const education = cleanSpace(educationParts.join("; ")).slice(0, 240);
-  const occupation = cleanSpace(occupationParts.join("; ")).slice(0, 240);
+  // Education & Career (sized cleanly to Postgres profiles varchar caps: 140 / 120)
+  const education = cleanSpace(educationParts.join("; ")).slice(0, 140);
+  const occupation = cleanSpace(occupationParts.join("; ")).slice(0, 120);
   const educationTier = mapEducationTier(education);
   const professionSector = mapProfessionSector(occupation, education);
 
@@ -1682,18 +1713,18 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
   const birthCombined = cleanSpace(`${birthTimeStr} ${birthPlaceStr} ${birthRaw}`);
   const birth = parseBirthTimeAndPlace(birthCombined, loc.citySlug);
 
-  // Family synthesis
+  // Family synthesis (aligned to Postgres profiles varchar caps: 100 / 100 / 180)
   const fatherOccupation = cleanSpace(
     fatherOcc && fatherName
       ? `${fatherOcc} (${fatherName})`
       : fatherOcc || fatherName
-  ).slice(0, 160);
+  ).slice(0, 100);
   const motherOccupation = cleanSpace(
     motherOcc && motherName
       ? `${motherOcc} (${motherName})`
       : motherOcc || motherName
-  ).slice(0, 160);
-  const siblingsSummary = cleanSpace(siblingParts.join(", ").replace(/,\s*\(/g, " (")).slice(0, 240);
+  ).slice(0, 100);
+  const siblingsSummary = cleanSpace(siblingParts.join(", ").replace(/,\s*\(/g, " (")).slice(0, 180);
 
   // Lifestyle & Bio
   const diet = mapDiet(dietRaw);
@@ -1774,6 +1805,7 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
       overall,
       gender: genderConfidence,
       dobEstimated,
+      mobileNeedsCheck: picked.needsCheck,
       warnings,
     },
   };

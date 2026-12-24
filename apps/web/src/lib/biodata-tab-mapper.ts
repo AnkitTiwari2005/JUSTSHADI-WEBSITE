@@ -102,13 +102,15 @@ export function mapParsedBiodataToForms(
   if (parsed.dob && !parsed.confidence.dobEstimated) autoFilledKeys.push("dob");
   else checkKeys.push("dob");
 
-  if (mobile) autoFilledKeys.push("mobile");
+  if (mobile && (selectedMobile || !parsed.confidence.mobileNeedsCheck)) autoFilledKeys.push("mobile");
   else checkKeys.push("mobile");
 
   if (parsed.ownGotra) autoFilledKeys.push("ownGotra");
   if (parsed.maternalGotra) autoFilledKeys.push("maternalGotra");
   if (parsed.grandmotherGotra) autoFilledKeys.push("grandmotherGotra");
-  if (parsed.communitySlug) autoFilledKeys.push("communitySlug");
+  // Only a community written in the biodata is a fact. One guessed from a surname or gotra (or the default) is not.
+  if (parsed.subCaste) autoFilledKeys.push("communitySlug");
+  else checkKeys.push("communitySlug");
   if (parsed.subCaste) autoFilledKeys.push("subCaste");
   if (parsed.religion) autoFilledKeys.push("religion");
   if (parsed.maritalStatus && parsed.maritalStatus !== "never_married") autoFilledKeys.push("maritalStatus");

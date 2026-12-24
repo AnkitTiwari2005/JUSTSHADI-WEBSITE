@@ -17,7 +17,7 @@ interface BiodataPhotosCardProps {
 
 export function BiodataPhotosCard({
   photos,
-  maxPhotos = 12,
+  maxPhotos = 6,
   canCropFromDoc = false,
   onEnlarge,
   onMakeMain,

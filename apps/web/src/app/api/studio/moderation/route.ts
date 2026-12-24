@@ -28,7 +28,8 @@ async function handleGET(req: Request) {
     profConds.push(eq(profiles.blueShieldVerified, false));
   } else if (shieldFilter === "verified") {
     profConds.push(eq(profiles.blueShieldVerified, true));
-  } else if (shieldFilter === "id_uploaded") {
+  } else if (shieldFilter === "id_uploaded" && canSeeIds) {
+    // Who has sent an identity document is itself restricted, so this filter does nothing for moderators.
     profConds.push(
       sql`EXISTS (SELECT 1 FROM ${profileMedia} pm WHERE pm.user_id = ${profiles.userId} AND pm.media_type = 'GOVT_ID')`
     );
@@ -66,7 +67,9 @@ async function handleGET(req: Request) {
     .innerJoin(users, eq(profiles.userId, users.id))
     .where(and(...profConds))
     .orderBy(
-      sql`EXISTS (SELECT 1 FROM ${profileMedia} pm WHERE pm.user_id = ${profiles.userId} AND pm.media_type = 'GOVT_ID' AND pm.approval_status = 'PENDING') DESC`,
+      ...(canSeeIds
+        ? [sql`EXISTS (SELECT 1 FROM ${profileMedia} pm WHERE pm.user_id = ${profiles.userId} AND pm.media_type = 'GOVT_ID' AND pm.approval_status = 'PENDING') DESC`]
+        : []),
       profiles.blueShieldVerified,
       desc(profiles.createdAt)
     )

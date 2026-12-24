@@ -20,7 +20,10 @@ import { safeRoute } from "@/lib/api-safe";
 
 const MAX_ITEMS_PER_ENQUEUE = 6;
 const MAX_PHOTOS_PER_ITEM = 6;
-const MAX_PHOTO_BASE64_BYTES = 650_000;
+// ~1 MB of image data: the desk's scan-sized photos fit, and a whole item still fits the 4 MB request cap.
+const MAX_PHOTO_BASE64_CHARS = 1_400_000;
+const OPEN_STATUSES = ["TO_CHECK", "IN_PROGRESS", "SECOND_CHECK"];
+const FINISHED_MESSAGE = "This queue item is already approved or rejected.";
 const VALID_STATUSES = new Set(["TO_CHECK", "IN_PROGRESS", "SECOND_CHECK", "APPROVED", "REJECTED"]);
 
 function cap(raw: unknown, max: number): string {
@@ -51,34 +54,38 @@ function sanitizeDraftPayload(raw: unknown): IntakeQueueDraftPayload {
   };
 }
 
-interface IncomingPhotoBlob {
-  mimeType?: string;
-  dataBase64?: string;
+type CleanPhoto = { mimeType: string; data: string };
+
+/** Validates every photo before anything is written: a photo that cannot be stored must be reported, never skipped. */
+function parsePhotos(photos: unknown): CleanPhoto[] | null {
+  if (photos === undefined || photos === null) return [];
+  if (!Array.isArray(photos) || photos.length > MAX_PHOTOS_PER_ITEM) return null;
+  const out: CleanPhoto[] = [];
+  for (const raw of photos) {
+    const p = (raw && typeof raw === "object" ? raw : {}) as { mimeType?: unknown; dataBase64?: unknown };
+    const data = typeof p.dataBase64 === "string" ? p.dataBase64.replace(/^data:[^;]+;base64,/, "").trim() : "";
+    if (!data || data.length > MAX_PHOTO_BASE64_CHARS) return null;
+    out.push({ mimeType: p.mimeType === "image/png" || p.mimeType === "image/webp" ? p.mimeType : "image/jpeg", data });
+  }
+  return out;
 }
 
-async function storeIntakeBlobs(
-  db: ReturnType<typeof getDb>,
-  itemId: string,
-  photos: unknown
-): Promise<string[]> {
-  if (!Array.isArray(photos) || photos.length === 0) return [];
+const PHOTO_ERROR = `Each item takes at most ${MAX_PHOTOS_PER_ITEM} photos of up to 1 MB each. Nothing was saved.`;
+
+async function storeIntakeBlobs(db: ReturnType<typeof getDb>, itemId: string, photos: CleanPhoto[]): Promise<string[]> {
   const sealed = isEncryptionConfigured();
   const keys: string[] = [];
-
-  for (const raw of photos.slice(0, MAX_PHOTOS_PER_ITEM)) {
-    const p = (raw && typeof raw === "object" ? raw : {}) as IncomingPhotoBlob;
-    const rawB64 = typeof p.dataBase64 === "string" ? p.dataBase64 : "";
-    const cleaned = rawB64.replace(/^data:[^;]+;base64,/, "").trim();
-    if (!cleaned || cleaned.length > MAX_PHOTO_BASE64_BYTES * 1.4) continue;
-
-    const mimeType =
-      p.mimeType === "image/png" || p.mimeType === "image/webp" ? p.mimeType : "image/jpeg";
+  for (const p of photos) {
     const key = `intake-${itemId.slice(0, 8)}-${generateRandomHex(8)}`;
-    const payload = sealed ? encryptAtRest(cleaned, key) : cleaned;
-    await db.insert(mediaBlobs).values({ mediaKey: key, mimeType, dataBase64: payload });
+    await db.insert(mediaBlobs).values({ mediaKey: key, mimeType: p.mimeType, dataBase64: sealed ? encryptAtRest(p.data, key) : p.data });
     keys.push(key);
   }
   return keys;
+}
+
+/** Stored as entered (the desk must see an under-age biodata for what it is); legal age is enforced at approval. */
+function cleanAge(raw: unknown): number | null {
+  return typeof raw === "number" && Number.isFinite(raw) && raw >= 0 && raw <= 120 ? Math.floor(raw) : null;
 }
 
 async function cleanupIntakeBlobs(db: ReturnType<typeof getDb>, keys: string[] | null | undefined) {
@@ -292,12 +299,17 @@ async function handlePOST(req: Request) {
     const rawItems = Array.isArray(body.items) ? body.items.slice(0, MAX_ITEMS_PER_ENQUEUE) : [];
     if (rawItems.length === 0) return studioError(422, "Provide at least one biodata item to enqueue.");
 
-    const created: { id: string; queueNumber: number }[] = [];
-    for (const raw of rawItems) {
+    const parsedItems = rawItems.map((raw) => {
       const it = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+      return { it, photos: parsePhotos(it.photos) };
+    });
+    if (parsedItems.some((x) => x.photos === null)) return studioError(422, PHOTO_ERROR);
+
+    const created: { id: string; queueNumber: number }[] = [];
+    for (const { it, photos } of parsedItems) {
       const draftPayload = sanitizeDraftPayload(it.draftPayload);
       const id = crypto.randomUUID();
-      const photoKeys = await storeIntakeBlobs(db, id, it.photos);
+      const photoKeys = await storeIntakeBlobs(db, id, photos!);
       const [inserted] = await db
         .insert(biodataIntakeItems)
         .values({
@@ -307,7 +319,7 @@ async function handlePOST(req: Request) {
           filename: cap(it.filename, 180),
           candidateName: cap(it.candidateName, 140) || "Untitled Biodata",
           gender: it.gender === "groom" ? "groom" : it.gender === "bride" ? "bride" : null,
-          age: typeof it.age === "number" && Number.isFinite(it.age) ? Math.max(18, Math.min(99, Math.round(it.age))) : null,
+          age: cleanAge(it.age),
           cityLabel: cap(it.cityLabel, 80) || null,
           mobile: cap(it.mobile, 20) || null,
           rawText: typeof it.rawText === "string" ? it.rawText.slice(0, 30_000) : "",
@@ -389,36 +401,39 @@ async function handlePOST(req: Request) {
   if (action === "save_draft") {
     const itemId = typeof body.itemId === "string" && isUuid(body.itemId) ? body.itemId : null;
     if (!itemId) return studioError(400, "Valid itemId required.");
-    const [existing] = await db.select().from(biodataIntakeItems).where(eq(biodataIntakeItems.id, itemId)).limit(1);
-    if (!existing) return studioError(404, "Queue item not found.");
-
+    const replacement = Array.isArray(body.photos) ? parsePhotos(body.photos) : undefined;
+    if (replacement === null) return studioError(422, PHOTO_ERROR);
     const draftPayload = sanitizeDraftPayload(body.draftPayload);
-    let nextKeys = existing.photoKeys ?? [];
-    if (Array.isArray(body.photos)) {
-      await cleanupIntakeBlobs(db, existing.photoKeys);
-      nextKeys = await storeIntakeBlobs(db, existing.id, body.photos);
-    }
 
-    await db
-      .update(biodataIntakeItems)
-      .set({
-        candidateName: cap(body.candidateName, 140) || existing.candidateName,
-        gender: body.gender === "groom" ? "groom" : body.gender === "bride" ? "bride" : existing.gender,
-        age:
-          typeof body.age === "number" && Number.isFinite(body.age)
-            ? Math.max(18, Math.min(99, Math.round(body.age)))
-            : existing.age,
-        cityLabel: cap(body.cityLabel, 80) || existing.cityLabel,
-        mobile: cap(body.mobile, 20) || existing.mobile,
-        ...(typeof body.rawText === "string" ? { rawText: body.rawText.slice(0, 30_000) } : {}),
-        draftPayload,
-        photoKeys: nextKeys,
-        photoCount: nextKeys.length,
-        claimedById: existing.claimedById ?? ctx.user.id,
-        updatedAt: new Date(),
-      })
-      .where(eq(biodataIntakeItems.id, itemId));
-
+    const outcome = await db.transaction(async (tx) => {
+      const [existing] = await tx.select().from(biodataIntakeItems).where(eq(biodataIntakeItems.id, itemId)).for("update").limit(1);
+      if (!existing) return "missing" as const;
+      if (!OPEN_STATUSES.includes(existing.status)) return "finished" as const;
+      let nextKeys = existing.photoKeys ?? [];
+      if (replacement) {
+        await cleanupIntakeBlobs(tx as unknown as ReturnType<typeof getDb>, existing.photoKeys);
+        nextKeys = await storeIntakeBlobs(tx as unknown as ReturnType<typeof getDb>, existing.id, replacement);
+      }
+      await tx
+        .update(biodataIntakeItems)
+        .set({
+          candidateName: cap(body.candidateName, 140) || existing.candidateName,
+          gender: body.gender === "groom" ? "groom" : body.gender === "bride" ? "bride" : existing.gender,
+          age: cleanAge(body.age) ?? existing.age,
+          cityLabel: cap(body.cityLabel, 80) || existing.cityLabel,
+          mobile: cap(body.mobile, 20) || existing.mobile,
+          ...(typeof body.rawText === "string" ? { rawText: body.rawText.slice(0, 30_000) } : {}),
+          draftPayload,
+          photoKeys: nextKeys,
+          photoCount: nextKeys.length,
+          claimedById: existing.claimedById ?? ctx.user.id,
+          updatedAt: new Date(),
+        })
+        .where(eq(biodataIntakeItems.id, itemId));
+      return "saved" as const;
+    });
+    if (outcome === "missing") return studioError(404, "Queue item not found.");
+    if (outcome === "finished") return studioError(409, FINISHED_MESSAGE);
     return studioJson({ ok: true });
   }
 
@@ -429,16 +444,13 @@ async function handlePOST(req: Request) {
     if (!existing) return studioError(404, "Queue item not found.");
 
     const draftPayload = sanitizeDraftPayload(body.draftPayload);
-    await db
+    const moved = await db
       .update(biodataIntakeItems)
       .set({
         status: "SECOND_CHECK",
         candidateName: cap(body.candidateName, 140) || existing.candidateName,
         gender: body.gender === "groom" ? "groom" : body.gender === "bride" ? "bride" : existing.gender,
-        age:
-          typeof body.age === "number" && Number.isFinite(body.age)
-            ? Math.max(18, Math.min(99, Math.round(body.age)))
-            : existing.age,
+        age: cleanAge(body.age) ?? existing.age,
         cityLabel: cap(body.cityLabel, 80) || existing.cityLabel,
         mobile: cap(body.mobile, 20) || existing.mobile,
         draftPayload,
@@ -446,46 +458,30 @@ async function handlePOST(req: Request) {
         claimedById: null,
         updatedAt: new Date(),
       })
-      .where(eq(biodataIntakeItems.id, itemId));
+      .where(and(eq(biodataIntakeItems.id, itemId), inArray(biodataIntakeItems.status, OPEN_STATUSES)))
+      .returning({ id: biodataIntakeItems.id });
+    if (moved.length === 0) return studioError(409, FINISHED_MESSAGE);
 
     await writeAuditLogStrict(ctx.user.id, "INTAKE_QUEUE_SECOND_CHECK", "biodata_intake_items", itemId);
     return studioJson({ ok: true });
   }
 
+  // Approval itself happens inside /api/studio/import, atomically with creating the account. This call only releases the
+  // queue's copy of the photos, once the desk has confirmed that every one of them reached the new profile.
   if (action === "mark_approved") {
     const itemId = typeof body.itemId === "string" && isUuid(body.itemId) ? body.itemId : null;
-    const approvedUserId = typeof body.approvedUserId === "string" && isUuid(body.approvedUserId) ? body.approvedUserId : null;
     if (!itemId) return studioError(400, "Valid itemId required.");
     const [existing] = await db.select().from(biodataIntakeItems).where(eq(biodataIntakeItems.id, itemId)).limit(1);
     if (!existing) return studioError(404, "Queue item not found.");
-
-    // Prevent the same non-Super-Admin operator from self-approving their own SECOND_CHECK item
-    const [settings] = await db.select().from(platformSettings).where(eq(platformSettings.id, 1)).limit(1);
-    const secondCheckOn = Boolean(settings?.deskConfig?.intakeSecondCheck);
-    if (
-      secondCheckOn &&
-      !isSuperAdmin(ctx.user.role) &&
-      existing.firstCheckedById &&
-      existing.firstCheckedById === ctx.user.id
-    ) {
-      return studioError(403, "Second check must be approved by a different staff operator or Super Admin.");
+    if (existing.status !== "APPROVED") return studioError(409, "Create the profile first; that is what approves the item.");
+    if (existing.reviewedById !== ctx.user.id && !isSuperAdmin(ctx.user.role)) {
+      return studioError(403, "Only the approving operator or a Super Admin may release these photos.");
     }
-
-    await db
-      .update(biodataIntakeItems)
-      .set({
-        status: "APPROVED",
-        reviewedById: ctx.user.id,
-        approvedUserId: approvedUserId ?? existing.approvedUserId,
-        claimedById: null,
-        approvedAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .where(eq(biodataIntakeItems.id, itemId));
-    await cleanupIntakeBlobs(db, existing.photoKeys);
-    await writeAuditLogStrict(ctx.user.id, "INTAKE_QUEUE_APPROVED", "biodata_intake_items", itemId, {
-      approvedUserId,
+    await db.transaction(async (tx) => {
+      await cleanupIntakeBlobs(tx as unknown as ReturnType<typeof getDb>, existing.photoKeys);
+      await tx.update(biodataIntakeItems).set({ photoKeys: [], updatedAt: new Date() }).where(eq(biodataIntakeItems.id, itemId));
     });
+    await writeAuditLogStrict(ctx.user.id, "INTAKE_QUEUE_PHOTOS_RELEASED", "biodata_intake_items", itemId);
     return studioJson({ ok: true });
   }
 
@@ -499,11 +495,6 @@ async function handlePOST(req: Request) {
 
     const reason = cap(body.reason, 300) || "Incomplete or unusable biodata file";
     const rows = await db
-      .select({ id: biodataIntakeItems.id, photoKeys: biodataIntakeItems.photoKeys })
-      .from(biodataIntakeItems)
-      .where(inArray(biodataIntakeItems.id, rawIds));
-
-    await db
       .update(biodataIntakeItems)
       .set({
         status: "REJECTED",
@@ -512,13 +503,15 @@ async function handlePOST(req: Request) {
         claimedById: null,
         updatedAt: new Date(),
       })
-      .where(inArray(biodataIntakeItems.id, rawIds));
+      .where(and(inArray(biodataIntakeItems.id, rawIds), inArray(biodataIntakeItems.status, OPEN_STATUSES)))
+      .returning({ id: biodataIntakeItems.id, photoKeys: biodataIntakeItems.photoKeys });
+    if (rows.length === 0) return studioError(409, FINISHED_MESSAGE);
 
     for (const r of rows) {
       await cleanupIntakeBlobs(db, r.photoKeys);
     }
-    await writeAuditLogStrict(ctx.user.id, "INTAKE_QUEUE_REJECTED", "biodata_intake_items", rawIds[0] ?? null, {
-      count: rawIds.length,
+    await writeAuditLogStrict(ctx.user.id, "INTAKE_QUEUE_REJECTED", "biodata_intake_items", rows[0]!.id, {
+      count: rows.length,
       reason,
     });
     return studioJson({ ok: true, rejectedCount: rows.length });

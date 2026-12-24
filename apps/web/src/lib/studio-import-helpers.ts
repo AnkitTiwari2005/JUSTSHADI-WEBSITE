@@ -40,11 +40,19 @@ export function sanitizeEnum(val: unknown, allowed: Set<string>): string | undef
 
 export function sanitizeBirthTime(val: unknown): string | undefined {
   if (typeof val !== "string") return undefined;
-  const m = val.trim().match(/^(\d{1,2}):(\d{2})$/);
+  const m = val.trim().match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i);
   if (!m) return undefined;
-  const hh = Number(m[1]);
+  let hh = Number(m[1]);
   const mm = Number(m[2]);
-  if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return undefined;
+  const mer = m[3]?.toUpperCase();
+  if (mm < 0 || mm > 59) return undefined;
+  if (mer) {
+    if (hh < 1 || hh > 12) return undefined;
+    if (mer === "AM" && hh === 12) hh = 0;
+    else if (mer === "PM" && hh !== 12) hh += 12;
+  } else if (hh < 0 || hh > 23) {
+    return undefined;
+  }
   return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
 }
 
@@ -149,20 +157,20 @@ export function buildProfileExtensionFields(row: ExtendedProfileInput) {
     maritalStatus,
     maternalGotra: capStr(row.maternalGotra, 60) ?? null,
     grandmotherGotra: capStr(row.grandmotherGotra, 60) ?? null,
-    complexion: capStr(row.complexion, 40) ?? null,
+    complexion: capStr(row.complexion, 24) ?? null,
     bloodGroup: capStr(row.bloodGroup, 8) ?? null,
     motherTongue: slugOrNull(row.motherTongue, 32) ?? "hindi",
     stateSlug: slugOrNull(row.stateSlug, 60) ?? null,
     metroCluster: slugOrNull(row.metroCluster, 40) ?? null,
     countryCode,
-    nriResidencyStatus: capStr(row.nriResidencyStatus, 60) ?? null,
+    nriResidencyStatus: capStr(row.nriResidencyStatus, 40) ?? null,
     nativeCity: capStr(row.nativeCity, 80) ?? null,
     ownHouse: Boolean(row.ownHouse),
     educationTier,
     college: capStr(row.college, 120) ?? null,
     professionSector: slugOrNull(row.professionSector, 48) ?? null,
     employerName: capStr(row.employerName, 120) ?? null,
-    incomeBracketPersonal: capStr(row.incomeBracketPersonal, 60) ?? null,
+    incomeBracketPersonal: capStr(row.incomeBracketPersonal, 48) ?? null,
     diet,
     birthTime,
     birthTimeUnknown,
@@ -175,9 +183,9 @@ export function buildProfileExtensionFields(row: ExtendedProfileInput) {
     charan,
     manglikStatus,
     familyType,
-    fatherOccupation: capStr(row.fatherOccupation, 160) ?? null,
-    motherOccupation: capStr(row.motherOccupation, 160) ?? null,
-    siblingsSummary: capStr(row.siblingsSummary, 240) ?? null,
+    fatherOccupation: capStr(row.fatherOccupation, 100) ?? null,
+    motherOccupation: capStr(row.motherOccupation, 100) ?? null,
+    siblingsSummary: capStr(row.siblingsSummary, 180) ?? null,
     hobbies: sanitizeHobbies(row.hobbies),
     bioShort: capStr(row.bioShort, 480) ?? null,
   };
@@ -216,7 +224,7 @@ export function extractCsvExtensions(getCol: (...names: string[]) => string): Pa
     maritalStatus: getCol("marital_status", "marital") || undefined,
     maternalGotra: capStr(getCol("maternal_gotra", "mama_gotra"), 60),
     grandmotherGotra: capStr(getCol("grandmother_gotra", "dadi_gotra"), 60),
-    complexion: capStr(getCol("complexion"), 40),
+    complexion: capStr(getCol("complexion"), 24),
     bloodGroup: capStr(getCol("blood_group"), 8),
     stateSlug: getCol("state", "state_slug") || undefined,
     nativeCity: capStr(getCol("native_city", "native_place", "origin"), 80),
@@ -225,16 +233,16 @@ export function extractCsvExtensions(getCol: (...names: string[]) => string): Pa
     college: capStr(getCol("college", "university"), 120),
     professionSector: getCol("profession_sector", "sector") || undefined,
     employerName: capStr(getCol("employer", "company"), 120),
-    incomeBracketPersonal: capStr(getCol("income", "annual_income"), 60),
+    incomeBracketPersonal: capStr(getCol("income", "annual_income"), 48),
     birthTime: getCol("birth_time", "tob") || undefined,
     birthPlace: capStr(getCol("birth_place", "pob"), 120),
     rashi: capStr(getCol("rashi"), 40),
     nakshatra: capStr(getCol("nakshatra"), 40),
     manglikStatus: getCol("manglik", "manglik_status") || undefined,
     familyType: getCol("family_type") || undefined,
-    fatherOccupation: capStr(getCol("father_occupation", "father"), 160),
-    motherOccupation: capStr(getCol("mother_occupation", "mother"), 160),
-    siblingsSummary: capStr(getCol("siblings", "siblings_summary"), 240),
+    fatherOccupation: capStr(getCol("father_occupation", "father"), 100),
+    motherOccupation: capStr(getCol("mother_occupation", "mother"), 100),
+    siblingsSummary: capStr(getCol("siblings", "siblings_summary"), 180),
     hobbies: sanitizeHobbies(getCol("hobbies")),
     bioShort: capStr(getCol("bio", "about", "bio_short"), 480),
   };

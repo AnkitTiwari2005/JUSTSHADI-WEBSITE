@@ -149,6 +149,12 @@ async function handlePOST(req: Request) {
       { status: 402 }
     );
   }
+  if (outcome.kind === "cooldown") {
+    return NextResponse.json(
+      { ok: false, error: "You have sent this person several requests recently. Please give them time and try again later." },
+      { status: 429 }
+    );
+  }
   if (outcome.kind === "exists") {
     return NextResponse.json({ ok: false, error: `Interest is already ${outcome.status.toLowerCase()}.` }, { status: 409 });
   }

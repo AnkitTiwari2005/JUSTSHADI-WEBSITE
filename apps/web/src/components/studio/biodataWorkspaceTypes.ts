@@ -103,6 +103,8 @@ export interface CreatedWorkspaceLink {
 }
 
 export interface BiodataWorkspaceTab {
+  /** The item's photos live in the shared queue and have not been loaded into this tab yet. */
+  photosPending?: boolean;
   id: string;
   leadId?: string;
   queueItemId?: string;

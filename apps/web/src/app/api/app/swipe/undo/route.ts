@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq, gte } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { interests, notifications, shortlists, swipes } from "@justshadi/db";
 import { checkRateLimit, getSessionContext } from "@/lib/auth";
 import { forbidStaff, requirePhoneVerified } from "@/lib/guards";
@@ -48,6 +48,10 @@ async function handlePOST(req: Request) {
       if (interest && sentBySwipe) {
         if (interest.status !== "PENDING") return { kind: "responded" as const };
         await tx.delete(interests).where(eq(interests.id, interest.id));
+        // Give the send back: remove only the ledger entry this swipe made.
+        await tx.execute(sql`DELETE FROM interest_sends WHERE id = (
+          SELECT id FROM interest_sends WHERE sender_id = ${ctx.effectiveUserId} AND receiver_id = ${lastSwipe.targetId}
+          ORDER BY sent_at DESC LIMIT 1)`);
         // Delete exactly the notification created for THIS interest (its id is in the link), never another member's.
         await tx
           .delete(notifications)

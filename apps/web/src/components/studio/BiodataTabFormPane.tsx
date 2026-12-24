@@ -13,6 +13,7 @@ import {
   MessageCircle,
   Send,
   Trash2,
+  X,
   XCircle,
 } from "lucide-react";
 import type { ExtractedImageCandidate } from "@/lib/biodata-extract/types";
@@ -44,6 +45,7 @@ interface BiodataTabFormPaneProps {
   onRemovePhoto: (id: string) => void;
   onCopyText: (text: string, label: string) => void;
   onOpenMember?: (userId: string) => void;
+  onDismissError?: () => void;
   onHindiKeyboardWarning: () => void;
 }
 
@@ -94,6 +96,7 @@ export function BiodataTabFormPane({
   onRemovePhoto,
   onCopyText,
   onOpenMember,
+  onDismissError,
   onHindiKeyboardWarning,
 }: BiodataTabFormPaneProps) {
   const [extendedOpen, setExtendedOpen] = useState(true);
@@ -563,10 +566,18 @@ export function BiodataTabFormPane({
               </label>
 
               <label className="space-y-1 block sm:col-span-2">
-                <span className="font-semibold text-maroon-deep inline-flex items-center">
-                  Education <ProvenanceBadge field="educationDetail" />
+                <span className="font-semibold text-maroon-deep flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center">
+                    Education <ProvenanceBadge field="educationDetail" />
+                  </span>
+                  {tab.coreForm.educationDetail.length >= 100 && (
+                    <span className="text-[10px] font-mono text-[#59464B] tabular-nums">
+                      {tab.coreForm.educationDetail.length}/140
+                    </span>
+                  )}
                 </span>
                 <textarea
+                  maxLength={140}
                   rows={tab.coreForm.educationDetail.length > 52 ? 2 : 1}
                   placeholder="e.g. CA / B.Tech DTU"
                   value={tab.coreForm.educationDetail}
@@ -576,10 +587,18 @@ export function BiodataTabFormPane({
               </label>
 
               <label className="space-y-1 block sm:col-span-2">
-                <span className="font-semibold text-maroon-deep inline-flex items-center">
-                  Occupation &amp; Role <ProvenanceBadge field="occupationTitle" />
+                <span className="font-semibold text-maroon-deep flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center">
+                    Occupation &amp; Role <ProvenanceBadge field="occupationTitle" />
+                  </span>
+                  {tab.coreForm.occupationTitle.length >= 90 && (
+                    <span className="text-[10px] font-mono text-[#59464B] tabular-nums">
+                      {tab.coreForm.occupationTitle.length}/120
+                    </span>
+                  )}
                 </span>
                 <textarea
+                  maxLength={120}
                   rows={tab.coreForm.occupationTitle.length > 52 ? 2 : 1}
                   placeholder="e.g. Senior Manager"
                   value={tab.coreForm.occupationTitle}
@@ -668,6 +687,30 @@ export function BiodataTabFormPane({
             onFieldTouched={onMarkFieldVerified}
           />
         </div>
+
+        {tab.error && (
+          <div
+            role="alert"
+            className="mx-4 sm:mx-5 mb-3 p-3 rounded-xl bg-red-50 border border-red-300 text-red-950 text-xs flex items-start justify-between gap-2"
+          >
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-red-700 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>
+                <strong className="font-bold">Unable to save:</strong> {tab.error}
+              </span>
+            </div>
+            {onDismissError && (
+              <button
+                type="button"
+                onClick={onDismissError}
+                aria-label="Dismiss save error"
+                className="shrink-0 p-1 rounded-md hover:bg-red-100 text-red-800"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Dedicated Non-Overlapping Card Verification Footer (ZERO covered fields on laptops/mobile!) */}
         <div className="px-4 sm:px-5 py-3.5 bg-ivory border-t border-maroon/15 flex flex-wrap items-center justify-between gap-2.5">

@@ -25,7 +25,19 @@ Schema is managed with `drizzle-kit push` for development. For an existing produ
 `0004_updated_at_indexes.sql` (indexes behind the directory's read-time safety filters; safe to apply at any time) and
 `0005_studio_admin_v2.sql` (admin v2: the `member_notes` table plus new CRM, careers, consultation and settings columns — deploy it **before** the new code) and
 `0006_value_actor_invoicing.sql` (stored membership value, notification actor, billing state and invoice columns — deploy it
-**before** the new code).
+**before** the new code) and
+`0007_biodata_intake_queue.sql` (the shared office biodata queue — deploy it **before** the new code) and
+`0008_interest_send_ledger.sql` (one row per interest sent, used for the monthly allowance and the re-send limit; fills itself
+from existing interests once — deploy it **before** the new code).
+
+## Office biodata intake
+
+* Text is read from uploaded biodata in the operator's browser. Always compare the fields marked for checking with the
+  original, especially the mobile number and community.
+* Full-page scans are never attached as profile photos on their own. Use **Crop** or **Add** to choose a portrait.
+* With the second check switched on, the server refuses to create a profile until a different staff member approves the queue
+  item (Super Admin excepted). This covers single and CSV import.
+* A member can send the same person at most 3 interests in 30 days (withdraw and re-send included).
 
 ## Admin portal
 
@@ -59,6 +71,8 @@ Schema is managed with `drizzle-kit push` for development. For an existing produ
 * `npm test` — unit and integration tests (no server needed).
 * `npm run e2e -w apps/web` — end-to-end product flows against a running server.
 * `npm run lint -w apps/web` — ESLint (Next core-web-vitals + TypeScript). Currently 0 errors; the remaining warnings are `<img>` notes and one unescaped apostrophe.
+* `npm run attack:9 -w apps/web` — biodata intake and second-check rules, queue photos, erasure and export of intake
+  records, re-send limit and staff edit rules. Needs the production-mode server.
 * `npm run attack:8 -w apps/web` — Round 2 and 3 audit regressions (guest data exposure, profile-view limit, plan value,
   erasure and export, notifications, photo review, GST invoices, login attempts). Needs a production-mode server started
   with a test `COMPANY_GSTIN` and `ALLOW_SANDBOX_PAYMENTS=true`. Never set the sandbox flag on a real deployment. Run

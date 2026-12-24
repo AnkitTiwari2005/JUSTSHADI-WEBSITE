@@ -1,13 +1,18 @@
 import { and, count, eq, gte, inArray, or, sql } from "drizzle-orm";
 import { istMonthStart } from "./time";
-import { interests } from "@justshadi/db";
+import { interests, interestSends } from "@justshadi/db";
 import type { getDb } from "./db";
 
 type Db = ReturnType<typeof getDb>;
 export type InterestSendOutcome =
   | { kind: "quota"; limit: number }
   | { kind: "exists"; status: string }
+  | { kind: "cooldown" }
   | { kind: "ok"; row: typeof interests.$inferSelect | undefined; resent?: boolean };
+
+/** Requests one member may send another in any 30 days, so "withdraw and send again" cannot be used to pester. */
+export const MAX_SENDS_PER_PERSON = 3;
+const PAIR_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
  * The ONE way an interest is created or re-sent. Serializes per sender (monthly quota) and per member pair so
@@ -38,13 +43,27 @@ export async function createInterestAtomic(
       const blocking = existingRows.find((r) => r.status === "PENDING" || r.status === "ACCEPTED");
       if (blocking) return { kind: "exists", status: blocking.status };
 
+      const [toThisPerson] = await tx
+        .select({ value: count() })
+        .from(interestSends)
+        .where(
+          and(
+            eq(interestSends.senderId, p.senderId),
+            eq(interestSends.receiverId, p.receiverId),
+            gte(interestSends.sentAt, new Date(now.getTime() - PAIR_WINDOW_MS))
+          )
+        );
+      if (Number(toThisPerson?.value ?? 0) >= MAX_SENDS_PER_PERSON) return { kind: "cooldown" };
+
       if (p.monthlyLimit) {
         const [used] = await tx
           .select({ value: count() })
-          .from(interests)
-          .where(and(eq(interests.senderId, p.senderId), gte(interests.createdAt, monthStart)));
+          .from(interestSends)
+          .where(and(eq(interestSends.senderId, p.senderId), gte(interestSends.sentAt, monthStart)));
         if (Number(used?.value ?? 0) >= p.monthlyLimit) return { kind: "quota", limit: p.monthlyLimit };
       }
+
+      await tx.insert(interestSends).values({ senderId: p.senderId, receiverId: p.receiverId, sentAt: now });
 
       const sameDirClosed = existingRows.find(
         (r) => r.senderId === p.senderId && (r.status === "DECLINED" || r.status === "WITHDRAWN")

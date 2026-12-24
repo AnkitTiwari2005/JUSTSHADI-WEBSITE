@@ -12,6 +12,7 @@ type AnyDb = PgDatabase<any, typeof schema>;
 
 const {
   auditLogs,
+  biodataIntakeItems,
   chatThreads,
   cmsJobApplications,
   consultationBookings,
@@ -20,6 +21,7 @@ const {
   familyDelegates,
   gstInvoices,
   interests,
+  interestSends,
   mediaBlobs,
   memberNotes,
   notifications,
@@ -55,6 +57,9 @@ function verifiedPhone10(user: { phoneE164: string; phoneVerifiedAt: Date | null
 
 const samePhone = (column: unknown, phone10: string) => sql`right(regexp_replace(${column}, '[^0-9]', '', 'g'), 10) = ${phone10}`;
 
+const myIntakeItems = (userId: string, phone10: string | null) =>
+  or(eq(biodataIntakeItems.approvedUserId, userId), ...(phone10 ? [samePhone(biodataIntakeItems.mobile, phone10)] : []))!;
+
 export type ErasureResult =
   | { ok: true; mediaDeleted: number }
   | { ok: false; reason: "not_found" | "not_a_member" | "already_erased" };
@@ -64,7 +69,7 @@ export type ErasureResult =
  *
  * Deleted: profile, preferences, photos/ID documents (including the encrypted blobs), prompts, kundlis, swipes,
  * shortlists, interests, chats, photo requests, views, blocks made by/against the member, notifications, push tokens,
- * sessions, OTP rows, family links, job applications, leads and consultation contact details.
+ * sessions, OTP rows, family links, job applications, leads, office biodata records and consultation contact details.
  *
  * Deliberately retained (legal basis: DPDP s.7 / s.8(7) – legal obligation & legitimate use):
  *  - payment orders, subscriptions and GST invoices (GST/Companies Act retention, 6–8 years) – the row keeps no
@@ -95,6 +100,7 @@ export async function eraseMemberAccount(db: AnyDb, userId: string): Promise<Era
     await tx.delete(swipes).where(or(eq(swipes.actorId, userId), eq(swipes.targetId, userId)));
     await tx.delete(shortlists).where(or(eq(shortlists.userId, userId), eq(shortlists.targetId, userId)));
     await tx.delete(interests).where(or(eq(interests.senderId, userId), eq(interests.receiverId, userId)));
+    await tx.delete(interestSends).where(or(eq(interestSends.senderId, userId), eq(interestSends.receiverId, userId)));
     await tx.delete(profileViews).where(or(eq(profileViews.viewerId, userId), eq(profileViews.viewedId, userId)));
     await tx
       .delete(photoAccessRequests)
@@ -140,6 +146,14 @@ export async function eraseMemberAccount(db: AnyDb, userId: string): Promise<Era
 
     if (leadFilters.length) await tx.delete(crmLeads).where(or(...leadFilters));
     if (phone10) await tx.delete(cmsJobApplications).where(samePhone(cmsJobApplications.mobile, phone10));
+
+    // The office's copy of their biodata (uploaded text, typed draft and photos).
+    const intake = await tx
+      .delete(biodataIntakeItems)
+      .where(myIntakeItems(userId, phone10))
+      .returning({ photoKeys: biodataIntakeItems.photoKeys });
+    const intakeKeys = intake.flatMap((i) => i.photoKeys ?? []);
+    if (intakeKeys.length) await tx.delete(mediaBlobs).where(inArray(mediaBlobs.mediaKey, intakeKeys));
 
     await tx
       .update(users)
@@ -251,6 +265,7 @@ export async function buildMemberDataExport(db: AnyDb, userId: string) {
     consultations,
     jobApplications,
     enquiries,
+    intakeItems,
   ] = await Promise.all([
     db.select().from(profilePrompts).where(eq(profilePrompts.userId, userId)),
     db.select().from(profileMedia).where(eq(profileMedia.userId, userId)),
@@ -280,6 +295,7 @@ export async function buildMemberDataExport(db: AnyDb, userId: string) {
       .where(or(eq(consultationBookings.userId, userId), ...(phone10 ? [samePhone(consultationBookings.mobile, phone10)] : []))),
     phone10 ? db.select().from(cmsJobApplications).where(samePhone(cmsJobApplications.mobile, phone10)) : Promise.resolve([]),
     phone10 ? db.select().from(crmLeads).where(samePhone(crmLeads.mobile, phone10)) : Promise.resolve([]),
+    db.select().from(biodataIntakeItems).where(myIntakeItems(userId, phone10)),
   ]);
 
   const threads = await db
@@ -374,6 +390,14 @@ export async function buildMemberDataExport(db: AnyDb, userId: string) {
       topic: l.topic,
       message: l.message,
       createdAt: l.createdAt,
+    })),
+    // What the office holds from the uploaded biodata; internal staff notes are not included.
+    officeBiodata: intakeItems.map((i) => ({
+      filename: i.filename,
+      uploadedText: i.rawText,
+      details: { ...i.draftPayload?.coreForm, ...i.draftPayload?.extendedForm },
+      photosHeld: i.photoKeys?.length ?? 0,
+      createdAt: i.createdAt,
     })),
     consents,
     notifications: notifs,

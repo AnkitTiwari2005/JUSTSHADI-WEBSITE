@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseBiodataText, parseBirthTimeAndPlace, parseDobFlexible, parseHeightToCm } from "./biodata-parser.ts";
+import { mapParsedBiodataToForms } from "./biodata-tab-mapper.ts";
 
 test("Manisha Bansal style: :- delimiters, no Name/Gender labels, 5,4 height, comma multi-phones, duplicate Family Occupation lines", () => {
   const sample = `
@@ -263,4 +264,44 @@ test("Low-level unit helpers for DOB, Height, and BirthTime/City coords", () => 
   assert.equal(b.birthTime, "16:50");
   assert.equal(b.birthPlace, "Gurugram");
   assert.ok(b.birthLat && b.birthLat > 28 && b.birthTz === 5.5);
+});
+
+  const base = "Name: Priya Sharma\nDate of Birth: 14/03/1997\n";
+  const parse = (t: string) => parseBiodataText(base + t);
+
+test("takes the candidate's number even when a parent's is listed first", () => {
+    const p = parse("Father's Name: Rakesh Sharma\nFather's Mobile: 9811100022\nSiblings: 1 brother\nCandidate Mobile: 9876501234\n");
+    assert.equal(p.mobile, "9876501234");
+    assert.equal(p.confidence.mobileNeedsCheck, false);
+    assert.doesNotMatch(p.siblingsSummary, /9876501234/);
+});
+
+test("prefers an unattributed contact number over a relative's", () => {
+    const p = parse("Mother's Mobile: 9811100022\nContact No: 9876501234\n");
+    assert.equal(p.mobile, "9876501234");
+    assert.equal(p.confidence.mobileNeedsCheck, true);
+});
+
+test("flags a number that belongs only to a relative", () => {
+    const p = parse("Father's Mobile: 9811100022\n");
+    assert.equal(p.mobile, "9811100022");
+    assert.ok(mapParsedBiodataToForms(p).checkKeys.includes("mobile"));
+});
+
+test("marks a community guessed from a surname for review", () => {
+    assert.ok(mapParsedBiodataToForms(parse("Contact: 9876501234\n")).checkKeys.includes("communitySlug"));
+    assert.ok(mapParsedBiodataToForms(parse("Caste: Brahmin\n")).autoFilledKeys.includes("communitySlug"));
+});
+
+test("keeps Education/Occupation within DB column caps and ignores programming Languages for Mother Tongue", () => {
+    const resumeStyle = parse(
+      [
+        "Education: Chandigarh University B.E. Computer Science & Engineering, CGPA 7.8 Aug 2023 - 2027 (Expected); USPC Jain Public School Senior Secondary Non-Medical PCM Mar 2023; NPTEL IIT Kharagpur IoT Certification",
+        "Occupation: Senior Principal Distributed Systems Engineer & Cloud Architect leading fintech microservices across AWS and Kubernetes clusters",
+        "Languages: C, C++, Java, Python, JavaScript, TypeScript, SQL",
+      ].join("\n")
+    );
+    assert.ok(resumeStyle.education.length <= 140, `Expected <=140, got ${resumeStyle.education.length}`);
+    assert.ok(resumeStyle.occupation.length <= 120, `Expected <=120, got ${resumeStyle.occupation.length}`);
+    assert.equal(resumeStyle.motherTongue, "hindi");
 });

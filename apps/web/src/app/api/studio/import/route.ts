@@ -1,11 +1,13 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import {
+  biodataIntakeItems,
   crmLeads,
   generateRandomHex,
   memberNotes,
   partnerPreferences,
+  platformSettings,
   profiles,
   sha256Hex,
   subscriptions,
@@ -13,7 +15,7 @@ import {
 } from "@justshadi/db";
 import { COMMUNITY_CANONICAL_MAP, LEGAL_MIN_AGE, computeAgeFromDob } from "@justshadi/shared";
 import { isValidIsoDate } from "@justshadi/shared/utils";
-import { getSessionContext, isBillingOrRmRole, normalizeIndianMobile, readJsonBody, writeAuditLogStrict } from "@/lib/auth";
+import { getSessionContext, isBillingOrRmRole, isSuperAdmin, normalizeIndianMobile, readJsonBody, writeAuditLogStrict } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { isUuid } from "@/lib/guards";
 import { invalidateDirectoryCache } from "@/lib/profile-service";
@@ -102,6 +104,31 @@ function parseCsvLine(line: string): string[] {
 
 const MAX_CSV_ROWS = 250;
 
+const SECOND_CHECK_MESSAGE =
+  "Second check is on: a different operator (or a Super Admin) must approve this from the 'Second check' queue.";
+class QueueItemTaken extends Error {}
+
+function describeImportRowError(err: unknown): string {
+  const e = (err && typeof err === "object" ? err : {}) as {
+    code?: unknown;
+    message?: unknown;
+    cause?: { code?: unknown; message?: unknown; detail?: unknown };
+  };
+  const code = String(e.cause?.code ?? e.code ?? "");
+  const msg = String(e.cause?.message ?? e.message ?? "");
+  if (code === "22001") {
+    const m = msg.match(/varying\((\d+)\)/i);
+    return m
+      ? `text field exceeds ${m[1]} character limit (shorten Education, Occupation, or Family text)`
+      : "text field exceeds maximum allowed length";
+  }
+  if (code === "23505") return "mobile number or member record already exists";
+  if (code === "22007" || code === "22008") return "invalid date of birth format";
+  if (code === "23503") return "missing reference record (check FREE membership plan or city/community)";
+  if (code === "23502") return "a required profile column was empty";
+  return "database rejected this profile entry";
+}
+
 function parseCsvRows(csvText: string): { rows: ImportRow[]; dropped: string[]; truncated: boolean } {
   const lines = csvText
     .split(/\r?\n/)
@@ -162,7 +189,7 @@ async function handlePOST(req: Request) {
     return NextResponse.json({ ok: false, error: "RM or Super Admin access required." }, { status: 403 });
   }
 
-  const body = await readJsonBody<{ mode?: "single" | "csv"; csvText?: string; row?: ImportRow }>(req);
+  const body = await readJsonBody<{ mode?: "single" | "csv"; csvText?: string; row?: ImportRow; queueItemId?: string }>(req);
   if (!body) return NextResponse.json({ ok: false, error: "Invalid request payload." }, { status: 400 });
   const str = (v: unknown, max = 120) => (typeof v === "string" ? v.trim().slice(0, max) : "");
   const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
@@ -174,7 +201,7 @@ async function handlePOST(req: Request) {
     gender: r.gender === "groom" ? "groom" : "bride",
     dob: str(r.dob, 10),
     mobile: str(r.mobile, 20),
-    communitySlug: str(r.communitySlug, 60) || "agarwal",
+    communitySlug: str(r.communitySlug, 48) || "agarwal",
     subCaste: capStr(r.subCaste, 60),
     religion: str(r.religion, 32) || undefined,
     maritalStatus: str(r.maritalStatus, 32) || undefined,
@@ -185,21 +212,21 @@ async function handlePOST(req: Request) {
     stateSlug: str(r.stateSlug, 60) || undefined,
     metroCluster: str(r.metroCluster, 40) || undefined,
     countryCode: str(r.countryCode, 4) || undefined,
-    nriResidencyStatus: capStr(r.nriResidencyStatus, 60),
+    nriResidencyStatus: capStr(r.nriResidencyStatus, 40),
     nativeCity: capStr(r.nativeCity, 80),
     ownHouse: bool(r.ownHouse),
     heightCm: num(r.heightCm) && num(r.heightCm)! >= 120 && num(r.heightCm)! <= 225 ? Math.round(num(r.heightCm)!) : undefined,
     weightKg: num(r.weightKg) && num(r.weightKg)! >= 35 && num(r.weightKg)! <= 160 ? Math.round(num(r.weightKg)!) : undefined,
-    complexion: capStr(r.complexion, 40),
+    complexion: capStr(r.complexion, 24),
     bloodGroup: capStr(r.bloodGroup, 8),
     motherTongue: str(r.motherTongue, 32) || undefined,
     educationTier: str(r.educationTier, 32) || undefined,
-    educationDetail: capStr(r.educationDetail, 240),
+    educationDetail: capStr(r.educationDetail, 140),
     college: capStr(r.college, 120),
     professionSector: str(r.professionSector, 48) || undefined,
-    occupationTitle: capStr(r.occupationTitle, 240),
+    occupationTitle: capStr(r.occupationTitle, 120),
     employerName: capStr(r.employerName, 120),
-    incomeBracketPersonal: capStr(r.incomeBracketPersonal, 60),
+    incomeBracketPersonal: capStr(r.incomeBracketPersonal, 48),
     diet: str(r.diet, 32) || "pure_veg",
     birthTime: str(r.birthTime, 12) || undefined,
     birthTimeUnknown: bool(r.birthTimeUnknown),
@@ -209,9 +236,9 @@ async function handlePOST(req: Request) {
     charan: num(r.charan),
     manglikStatus: str(r.manglikStatus, 32) || undefined,
     familyType: str(r.familyType, 32) || undefined,
-    fatherOccupation: capStr(r.fatherOccupation, 160),
-    motherOccupation: capStr(r.motherOccupation, 160),
-    siblingsSummary: capStr(r.siblingsSummary, 240),
+    fatherOccupation: capStr(r.fatherOccupation, 100),
+    motherOccupation: capStr(r.motherOccupation, 100),
+    siblingsSummary: capStr(r.siblingsSummary, 180),
     hobbies: sanitizeHobbies(r.hobbies),
     bioShort: capStr(r.bioShort, 480),
     staffNotes: capStr(r.staffNotes, 1500),
@@ -237,6 +264,26 @@ async function handlePOST(req: Request) {
   }
 
   const db = getDb();
+
+  // Maker-checker is decided HERE. The screen hiding a button is not a control.
+  const queueItemId = body.mode !== "csv" && typeof body.queueItemId === "string" && isUuid(body.queueItemId) ? body.queueItemId : null;
+  const [settings] = await db.select().from(platformSettings).where(eq(platformSettings.id, 1)).limit(1);
+  const needsSecondCheck = Boolean(settings?.deskConfig?.intakeSecondCheck) && !isSuperAdmin(ctx.user.role);
+  if (needsSecondCheck && !queueItemId) {
+    return NextResponse.json({ ok: false, error: SECOND_CHECK_MESSAGE }, { status: 403 });
+  }
+  if (queueItemId) {
+    const [queued] = await db.select().from(biodataIntakeItems).where(eq(biodataIntakeItems.id, queueItemId)).limit(1);
+    if (!queued) return NextResponse.json({ ok: false, error: "Queue item not found." }, { status: 404 });
+    if (queued.status === "APPROVED" || queued.status === "REJECTED") {
+      return NextResponse.json({ ok: false, error: "This queue item is already approved or rejected." }, { status: 409 });
+    }
+    if (needsSecondCheck && (queued.status !== "SECOND_CHECK" || !queued.firstCheckedById || queued.firstCheckedById === ctx.user.id)) {
+      return NextResponse.json({ ok: false, error: SECOND_CHECK_MESSAGE }, { status: 403 });
+    }
+  }
+  let queueTaken = false;
+
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? (process.env.NODE_ENV === "production" ? "" : "http://localhost:3000");
   if (!baseUrl) {
     // Activation links carry a one-time secret: never build them against a guessed host.
@@ -297,8 +344,18 @@ async function handlePOST(req: Request) {
       if (!u) throw new Error("user insert returned no row");
       createdUserId = u.id;
 
+      // Approve the queue item in the same transaction: it can produce one account, and only if that account exists.
+      if (queueItemId) {
+        const claimed = await tx
+          .update(biodataIntakeItems)
+          .set({ status: "APPROVED", approvedUserId: u.id, reviewedById: ctx.user.id, claimedById: null, approvedAt: new Date(), updatedAt: new Date() })
+          .where(and(eq(biodataIntakeItems.id, queueItemId), inArray(biodataIntakeItems.status, needsSecondCheck ? ["SECOND_CHECK"] : ["TO_CHECK", "IN_PROGRESS", "SECOND_CHECK"])))
+          .returning({ id: biodataIntakeItems.id });
+        if (claimed.length === 0) throw new QueueItemTaken();
+      }
+
       const rawComm = r.communitySlug.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-");
-      const comm = COMMUNITY_CANONICAL_MAP[rawComm] ?? (rawComm || "agarwal");
+      const comm = (COMMUNITY_CANONICAL_MAP[rawComm] ?? (rawComm || "agarwal")).slice(0, 48);
       const citySlug = r.citySlug.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "new-delhi";
       const ext = buildProfileExtensionFields({
         ...r,
@@ -338,10 +395,10 @@ async function handlePOST(req: Request) {
         bloodGroup: ext.bloodGroup,
         motherTongue: ext.motherTongue,
         educationTier: ext.educationTier,
-        educationDetail: r.educationDetail?.trim().slice(0, 240) ?? null,
+        educationDetail: capStr(r.educationDetail, 140) ?? null,
         college: ext.college,
         professionSector: ext.professionSector,
-        occupationTitle: r.occupationTitle?.trim().slice(0, 240) ?? "Verified Family Profile",
+        occupationTitle: capStr(r.occupationTitle, 120) ?? "Verified Family Profile",
         employerName: ext.employerName,
         incomeBracketPersonal: ext.incomeBracketPersonal,
         diet: ext.diet ?? "pure_veg",
@@ -408,8 +465,12 @@ async function handlePOST(req: Request) {
       }
     });
     } catch (err) {
+      if (err instanceof QueueItemTaken) {
+        queueTaken = true;
+        continue;
+      }
       console.error("[studio/import] row failed:", err);
-      skipped.push(`${r.firstName} (could not be created)`);
+      skipped.push(`${r.firstName} (${describeImportRowError(err)})`);
       continue;
     }
 
@@ -422,16 +483,29 @@ async function handlePOST(req: Request) {
     });
   }
 
+  if (queueTaken) {
+    return NextResponse.json({ ok: false, error: "This queue item was just processed by someone else." }, { status: 409 });
+  }
+
   await writeAuditLogStrict(ctx.user.id, "OFFICE_BIODATA_IMPORT", "users", null, {
     importedCount: createdLinks.length,
     skippedCount: skipped.length,
+    ...(queueItemId ? { queueItemId } : {}),
   });
 
   if (createdLinks.length > 0) invalidateDirectoryCache();
 
   // The response carries one-time activation secrets: never cache it.
   return NextResponse.json(
-    { ok: true, importedCount: createdLinks.length, createdLinks, skipped, truncated: parsed.truncated, maxRows: MAX_CSV_ROWS },
+    {
+      ok: createdLinks.length > 0 || skipped.length === 0,
+      importedCount: createdLinks.length,
+      createdLinks,
+      skipped,
+      ...(createdLinks.length === 0 && skipped.length > 0 ? { error: skipped[0] } : {}),
+      truncated: parsed.truncated,
+      maxRows: MAX_CSV_ROWS,
+    },
     { headers: { "Cache-Control": "no-store" } }
   );
 }
