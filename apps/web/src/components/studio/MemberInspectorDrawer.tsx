@@ -53,6 +53,8 @@ export function MemberInspectorDrawer({
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [confirmStatus, setConfirmStatus] = useState<"ACTIVE" | "PAUSED" | "SUSPENDED" | null>(null);
   const [confirmDeleteMediaId, setConfirmDeleteMediaId] = useState<string | null>(null);
+  const [confirmDeleteProfile, setConfirmDeleteProfile] = useState(false);
+  const [deletingProfile, setDeletingProfile] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
 
   const [form, setForm] = useState({
@@ -253,6 +255,31 @@ export function MemberInspectorDrawer({
       toast.success("Fresh 48-hour activation link generated.");
     } catch {
       toast.error("Network error generating activation link.");
+    }
+  };
+
+  const deleteProfile = async () => {
+    if (!memberId || !detail || deletingProfile) return;
+    setDeletingProfile(true);
+    try {
+      const res = await fetch(`/api/studio/members/${memberId}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirmMemberCode: detail.user.memberCode }),
+      });
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!res.ok || !j.ok) {
+        toast.error(j.error ?? "Unable to delete profile.");
+        return;
+      }
+      toast.success(`Profile ${detail.user.memberCode} permanently deleted.`);
+      setConfirmDeleteProfile(false);
+      onMemberChanged();
+      onClose();
+    } catch {
+      toast.error("Network error deleting profile.");
+    } finally {
+      setDeletingProfile(false);
     }
   };
 
@@ -876,6 +903,21 @@ export function MemberInspectorDrawer({
                         </button>
                       )}
                     </div>
+
+                    {staffRole === "SUPER_ADMIN" && (
+                      <div className="pt-3 mt-1 border-t border-red-200/80 flex flex-wrap items-center justify-between gap-2.5">
+                        <div className="text-[11px] text-[#5A444B]">
+                          <strong className="text-red-900">Danger Zone:</strong> Permanently delete this profile, photos, chats &amp; linked intake copy.
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteProfile(true)}
+                          className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-2 rounded-full border border-red-300 bg-red-50 hover:bg-red-100 text-red-900 font-semibold transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" /> Delete Profile
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   {canManageSensitive && (
@@ -884,7 +926,9 @@ export function MemberInspectorDrawer({
                         <KeyRound className="w-4 h-4 text-[#9A6E1C]" /> 48-Hour Family Activation Link
                       </h3>
                       <p className="text-[#5A444B]">
-                        Generate a fresh single-use `/activate/...` link for Rohini office families so they can set their own password.
+                        Generate a fresh single-use{" "}
+                        <code className="font-mono text-[11px] bg-ivory px-1 py-0.5 rounded border border-maroon/15">/activate/...</code>{" "}
+                        link for Rohini office families so they can set their own password.
                       </p>
                       <button
                         type="button"
@@ -1037,6 +1081,20 @@ export function MemberInspectorDrawer({
         onConfirm={() => {
           if (confirmStatus) void handleStatusChange(confirmStatus);
         }}
+      />
+
+      <ConfirmDialog
+        open={confirmDeleteProfile && Boolean(detail)}
+        title="Permanently Delete Member Profile?"
+        description={`This permanently deletes ${detail?.profile?.firstName ? `${detail.profile.firstName} ${detail.profile.lastName ?? ""}`.trim() : "this member"} (${detail?.user.memberCode ?? ""}) along with their profile, encrypted photos, chats, interests, saved Kundlis, and linked biodata intake copy. Statutory invoices and audit logs stay anonymized. This cannot be undone.`}
+        confirmLabel="Delete Profile Permanently"
+        tone="danger"
+        requireConfirmText={detail?.user.memberCode}
+        busy={deletingProfile}
+        onCancel={() => {
+          if (!deletingProfile) setConfirmDeleteProfile(false);
+        }}
+        onConfirm={() => void deleteProfile()}
       />
     </>
   );

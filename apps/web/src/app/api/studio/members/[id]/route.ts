@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { and, desc, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
 import {
   auditLogs,
+  eraseMemberAccount,
   generateRandomHex,
   mediaBlobs,
   memberNotes,
@@ -573,6 +574,64 @@ async function handlePOST(req: Request, context: { params: Promise<{ id: string 
   return NextResponse.json({ ok: false, error: "Invalid member action." }, { status: 400 });
 }
 
+async function handleDELETE(req: Request, context: { params: Promise<{ id: string }> }) {
+  if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
+  const ctx = await getSessionContext(req);
+  if (!ctx || !isSuperAdmin(ctx.user.role)) {
+    return NextResponse.json({ ok: false, error: "Only Super Admin may permanently delete member profiles." }, { status: 403 });
+  }
+
+  const { id } = await context.params;
+  if (!isUuid(id)) return NextResponse.json({ ok: false, error: "Invalid member id." }, { status: 400 });
+
+  const body = await readJsonBody<{ confirmMemberCode?: string }>(req, 4 * 1024);
+  const db = getDb();
+  const [target] = await db
+    .select({
+      id: users.id,
+      role: users.role,
+      memberCode: users.memberCode,
+      phoneE164: users.phoneE164,
+      accountStatus: users.accountStatus,
+    })
+    .from(users)
+    .where(eq(users.id, id))
+    .limit(1);
+
+  if (!target) return NextResponse.json({ ok: false, error: "Member not found." }, { status: 404 });
+  if (target.role !== "MEMBER" && target.role !== "PARENT_DELEGATE") {
+    return NextResponse.json({ ok: false, error: "Only member accounts can be deleted here." }, { status: 403 });
+  }
+
+  const typed = typeof body?.confirmMemberCode === "string" ? body.confirmMemberCode.trim().toUpperCase() : "";
+  if (typed !== target.memberCode.toUpperCase()) {
+    return NextResponse.json(
+      { ok: false, error: `Type ${target.memberCode} to confirm permanent profile deletion.` },
+      { status: 422 }
+    );
+  }
+
+  if (!target.phoneE164.startsWith("del-")) {
+    const erased = await eraseMemberAccount(db, id);
+    if (!erased.ok && erased.reason !== "already_erased") {
+      return NextResponse.json(
+        { ok: false, error: erased.reason === "not_found" ? "Member not found." : "Only member accounts can be deleted here." },
+        { status: erased.reason === "not_found" ? 404 : 403 }
+      );
+    }
+  }
+
+  await writeAuditLogStrict(ctx.user.id, "STUDIO_MEMBER_DELETED", "users", id, {
+    memberCode: target.memberCode,
+    role: target.role,
+    previousStatus: target.accountStatus,
+  });
+  await db.delete(users).where(eq(users.id, id));
+  invalidateDirectoryCache({ hiddenUserId: id });
+  return NextResponse.json({ ok: true, deletedMemberCode: target.memberCode }, { headers: NO_STORE });
+}
+
 export const GET = safeRoute(handleGET);
 export const PATCH = safeRoute(handlePATCH);
 export const POST = safeRoute(handlePOST);
+export const DELETE = safeRoute(handleDELETE);
