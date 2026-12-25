@@ -611,6 +611,8 @@ function normalizeRawLines(rawText: string): string[] {
         /^\[?\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4},\s*\d{1,2}:\d{2}(?:\s*[APap][Mm])?\]?\s*(?:-\s*)?(?:[^:\n]{1,35}:\s+)?/,
         ""
       );
+      // Strip decorative OCR icon-glyph prefixes like "[2] ", "(©) ", "© ", "® " before labels
+      l = l.replace(/^(?:\[\d{1,2}\]|\([©®@]\)|[©®○◆◇])\s+(?=[A-Za-z\u0900-\u097F])/g, "");
       // Strip non-asterisk decorative bullets/emojis first
       l = l.replace(/^[\s•▪▫◦‣⁃❖✦✧◆◇◈➤➔➜★☆✽✳✴❤❥●\-–—\p{Extended_Pictographic}\uFE0F]+(?=\s*[*A-Za-z0-9\u0900-\u097F])/u, "");
       // Unwrap WhatsApp *bold* labels like "*Name* : Rohan", "*Birth:* ...", or "*Marriage Biodata · ...*"
@@ -1012,8 +1014,8 @@ function mapProfessionSector(occRaw: string, eduRaw: string): string {
   return "other";
 }
 
-function mapLocation(rawLoc: string, addressRaw: string, nativeRaw: string, stateRaw: string) {
-  const combined = `${rawLoc} , ${addressRaw} , ${stateRaw} , ${nativeRaw}`.trim();
+function mapLocation(rawLoc: string, addressRaw: string, nativeRaw: string, stateRaw: string, fallbackPlace = "") {
+  const combined = `${rawLoc} , ${addressRaw} , ${stateRaw} , ${nativeRaw} , ${fallbackPlace}`.trim();
   const low = combined.toLowerCase();
 
   let countryCode = "IN";
@@ -1065,11 +1067,20 @@ function mapLocation(rawLoc: string, addressRaw: string, nativeRaw: string, stat
   else if (/\bchennai\b/i.test(low)) citySlug = "chennai";
   else if (/\blucknow\b/i.test(low)) citySlug = "lucknow";
   else if (/\bahmedabad\b/i.test(low)) citySlug = "ahmedabad";
+  else if (/\bgohana\b/i.test(low)) citySlug = "gohana";
+  else if (/\b(sonipat|sonepat)\b/i.test(low)) citySlug = "sonipat";
+  else if (/\bbahadurgarh\b/i.test(low)) citySlug = "bahadurgarh";
   else if (/\brohtak\b/i.test(low)) citySlug = "rohtak";
   else if (/\bhisar\b/i.test(low)) citySlug = "hisar";
   else if (/\bkarnal\b/i.test(low)) citySlug = "karnal";
   else if (/\bpanipat\b/i.test(low)) citySlug = "panipat";
-  else if (rawLoc) {
+  else if (/\b(bhiwani|sirsa|rewari|ambala|kurukshetra)\b/i.test(low)) {
+    citySlug = low.match(/\b(bhiwani|sirsa|rewari|ambala|kurukshetra)\b/i)![1]!.toLowerCase();
+  } else if (/\b(jhalawar|kota|udaipur|jodhpur|bikaner|ajmer|alwar|bharatpur|bhilwara)\b/i.test(low)) {
+    citySlug = low.match(/\b(jhalawar|kota|udaipur|jodhpur|bikaner|ajmer|alwar|bharatpur|bhilwara)\b/i)![1]!.toLowerCase();
+  } else if (/\b(moradabad|bareilly|meerut|agra|kanpur|varanasi|mathura|aligarh)\b/i.test(low)) {
+    citySlug = low.match(/\b(moradabad|bareilly|meerut|agra|kanpur|varanasi|mathura|aligarh)\b/i)![1]!.toLowerCase();
+  } else if (rawLoc) {
     citySlug = rawLoc
       .split(",")[0]!
       .toLowerCase()
@@ -1088,15 +1099,21 @@ function mapLocation(rawLoc: string, addressRaw: string, nativeRaw: string, stat
   if (!stateSlug) {
     if (["rohini", "north-delhi", "west-delhi", "south-delhi", "east-delhi", "new-delhi", "delhi"].includes(citySlug)) {
       stateSlug = "delhi";
-    } else if (["faridabad", "gurugram", "rohtak", "hisar", "karnal", "panipat", "panchkula"].includes(citySlug)) {
+    } else if (
+      ["faridabad", "gurugram", "gohana", "sonipat", "bahadurgarh", "rohtak", "hisar", "karnal", "panipat", "panchkula", "bhiwani", "sirsa", "rewari", "ambala", "kurukshetra"].includes(citySlug)
+    ) {
       stateSlug = "haryana";
-    } else if (["noida", "greater-noida", "ghaziabad", "lucknow", "agra", "kanpur", "meerut", "varanasi"].includes(citySlug)) {
+    } else if (
+      ["noida", "greater-noida", "ghaziabad", "lucknow", "agra", "kanpur", "meerut", "varanasi", "moradabad", "bareilly", "mathura", "aligarh"].includes(citySlug)
+    ) {
       stateSlug = "uttar-pradesh";
     } else if (citySlug === "chandigarh") {
       stateSlug = "chandigarh";
     } else if (citySlug === "mohali" || citySlug === "ludhiana" || citySlug === "amritsar" || citySlug === "jalandhar") {
       stateSlug = "punjab";
-    } else if (citySlug === "jaipur" || citySlug === "udaipur" || citySlug === "jodhpur" || citySlug === "kota") {
+    } else if (
+      ["jaipur", "jhalawar", "udaipur", "jodhpur", "kota", "bikaner", "ajmer", "alwar", "bharatpur", "bhilwara"].includes(citySlug)
+    ) {
       stateSlug = "rajasthan";
     } else if (citySlug === "mumbai" || citySlug === "pune" || citySlug === "nagpur" || citySlug === "nashik") {
       stateSlug = "maharashtra";
@@ -1702,7 +1719,7 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
   const grandmotherGotra = cleanSpace(grandmotherGotraRaw.replace(/\b(?:gotra|dadi)\b/gi, "")).slice(0, 60);
 
   // Geography
-  const loc = mapLocation(
+  let loc = mapLocation(
     cityRaw,
     addressParts.join(", "),
     nativeParts.join(", "),
@@ -1712,6 +1729,11 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
   // Astrology
   const birthCombined = cleanSpace(`${birthTimeStr} ${birthPlaceStr} ${birthRaw}`);
   const birth = parseBirthTimeAndPlace(birthCombined, loc.citySlug);
+
+  // If no explicit living city/address/native/state was provided, fall back to parsed birth place.
+  if (!cityRaw && addressParts.length === 0 && nativeParts.length === 0 && !stateRaw && birth.birthPlace) {
+    loc = mapLocation("", "", "", "", birth.birthPlace);
+  }
 
   // Family synthesis (aligned to Postgres profiles varchar caps: 100 / 100 / 180)
   const fatherOccupation = cleanSpace(

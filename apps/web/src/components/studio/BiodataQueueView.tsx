@@ -76,6 +76,7 @@ export interface QueueResponsePayload {
     myApprovedWeek: number;
     approvedTotal: number;
     rejectedTotal: number;
+    directoryProfilesTotal?: number;
     totalAll: number;
   };
   items: QueueItemRow[];
@@ -128,6 +129,7 @@ export function BiodataQueueView({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
+  const [deleteTargetIds, setDeleteTargetIds] = useState<string[] | null>(null);
   const [dragging, setDragging] = useState(false);
 
   const isSuperAdmin = staffRole === "SUPER_ADMIN";
@@ -150,6 +152,8 @@ export function BiodataQueueView({
           (j.kpis?.toCheck ?? 0) + (j.kpis?.secondCheck ?? 0),
           Boolean(j.secondCheckEnabled)
         );
+      } else {
+        toast.error(j.error ?? "Unable to load Biodata Queue.");
       }
     } catch {
       toast.error("Unable to load Biodata Queue.");
@@ -214,6 +218,31 @@ export function BiodataQueueView({
       setRejectModalOpen(false);
       setRejectReason("");
       await loadQueue();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitDeleteItems = async () => {
+    if (!isSuperAdmin || !deleteTargetIds || deleteTargetIds.length === 0) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/studio/intake-queue", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "delete_item", itemIds: deleteTargetIds }),
+      });
+      const j = (await res.json().catch(() => ({}))) as { deletedCount?: number; error?: string };
+      if (!res.ok) {
+        toast.error(j.error ?? "Failed deleting selected queue row(s).");
+        return;
+      }
+      toast.success(`Deleted ${j.deletedCount ?? deleteTargetIds.length} queue row(s).`);
+      setSelectedIds((prev) => prev.filter((id) => !deleteTargetIds.includes(id)));
+      setDeleteTargetIds(null);
+      await loadQueue();
+    } catch {
+      toast.error("Network error deleting queue row(s).");
     } finally {
       setBusy(false);
     }
@@ -307,10 +336,14 @@ export function BiodataQueueView({
 
         <div className="bg-cream border border-maroon/15 rounded-2xl p-4 space-y-1">
           <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#5A444B] uppercase tracking-wider">
-            <FilePlus2 className="w-3.5 h-3.5 text-[#7A5612]" /> Profiles Created
+            <FilePlus2 className="w-3.5 h-3.5 text-[#7A5612]" /> Queue Approved
           </div>
           <div className="font-serif text-3xl font-bold text-maroon-deep tabular-nums">{k?.approvedTotal ?? 0}</div>
-          <div className="text-[11px] text-[#59464B] tabular-nums">{k?.rejectedTotal ?? 0} rejected</div>
+          <div className="text-[11px] text-[#59464B] tabular-nums">
+            {typeof k?.directoryProfilesTotal === "number"
+              ? `${k.directoryProfilesTotal} in directory · ${k?.rejectedTotal ?? 0} rejected`
+              : `${k?.rejectedTotal ?? 0} rejected`}
+          </div>
         </div>
       </div>
 
@@ -425,6 +458,16 @@ export function BiodataQueueView({
           >
             <XCircle className="w-3.5 h-3.5" aria-hidden="true" /> Reject
           </button>
+          {isSuperAdmin && (
+            <button
+              type="button"
+              disabled={selectedIds.length === 0 || busy}
+              onClick={() => setDeleteTargetIds(selectedIds)}
+              className="min-h-[32px] px-3 rounded-lg border border-maroon/20 bg-cream text-maroon-deep hover:bg-red-50 hover:text-red-900 font-semibold inline-flex items-center gap-1 disabled:opacity-40"
+            >
+              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" /> Delete
+            </button>
+          )}
           {selectedIds.length > 0 && (
             <button
               type="button"
@@ -540,7 +583,21 @@ export function BiodataQueueView({
                         )}
                       </td>
                       <td className="py-2.5 px-3 text-right text-[#5A444B] whitespace-nowrap">
-                        {relativeAgo(r.updatedAt)}
+                        <div className="inline-flex items-center justify-end gap-2">
+                          <span>{relativeAgo(r.updatedAt)}</span>
+                          {isSuperAdmin && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              aria-label={`Delete queue row #${r.queueNumber} ${r.candidateName || "Untitled"}`}
+                              title="Delete queue row"
+                              onClick={() => setDeleteTargetIds([r.id])}
+                              className="p-1.5 rounded-lg text-[#5A444B] hover:text-red-800 hover:bg-red-50 transition-colors disabled:opacity-40"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -548,7 +605,9 @@ export function BiodataQueueView({
                 {rows.length === 0 && (
                   <tr>
                     <td colSpan={9} className="py-8 text-center text-[#59464B]">
-                      No biodata items match this view yet. Drop files above or save tabs from the Workspace.
+                      {statusFilter === "TO_CHECK" && ((k?.approvedTotal ?? 0) > 0 || (k?.rejectedTotal ?? 0) > 0)
+                        ? "No pending biodatas in the queue right now. Switch to Approved, Rejected, or All above to review past items, or drop new files above."
+                        : "No biodata items match this view yet. Drop files above or save tabs from the Workspace."}
                     </td>
                   </tr>
                 )}
@@ -607,7 +666,9 @@ export function BiodataQueueView({
           aria-modal="true"
           aria-label="Reject selected biodata items"
           className="fixed inset-0 z-50 bg-maroon-deep/75 flex items-center justify-center p-4"
-          onClick={() => setRejectModalOpen(false)}
+          onClick={() => {
+            if (!busy) setRejectModalOpen(false);
+          }}
         >
           <div
             className="w-full max-w-md bg-cream border border-maroon/20 rounded-2xl p-5 space-y-3 shadow-2xl text-xs"
@@ -642,8 +703,9 @@ export function BiodataQueueView({
             <div className="flex justify-end gap-2">
               <button
                 type="button"
+                disabled={busy}
                 onClick={() => setRejectModalOpen(false)}
-                className="min-h-[38px] px-4 rounded-full border border-maroon/20 bg-ivory font-semibold text-maroon-deep"
+                className="min-h-[38px] px-4 rounded-full border border-maroon/20 bg-ivory font-semibold text-maroon-deep disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -651,9 +713,53 @@ export function BiodataQueueView({
                 type="button"
                 disabled={busy}
                 onClick={() => void submitRejectSelected()}
-                className="min-h-[38px] px-4 rounded-full bg-red-800 text-white font-semibold inline-flex items-center gap-1"
+                className="min-h-[38px] px-4 rounded-full bg-red-800 text-white font-semibold inline-flex items-center gap-1 disabled:opacity-60"
               >
-                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" /> Mark Rejected
+                {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />}
+                {busy ? "Rejecting..." : "Mark Rejected"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deleteTargetIds && deleteTargetIds.length > 0 && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Delete selected queue items"
+          className="fixed inset-0 z-50 bg-maroon-deep/75 flex items-center justify-center p-4"
+          onClick={() => {
+            if (!busy) setDeleteTargetIds(null);
+          }}
+        >
+          <div
+            className="w-full max-w-sm bg-cream border border-maroon/20 rounded-2xl p-5 space-y-3 shadow-2xl text-xs"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="font-serif text-lg font-bold text-maroon-deep">
+              Delete {deleteTargetIds.length} Queue Row{deleteTargetIds.length === 1 ? "" : "s"}?
+            </h3>
+            <p className="text-[#59464B]">
+              Removes the selected queue log row{deleteTargetIds.length === 1 ? "" : "s"} permanently. Approved member profiles in the Member Directory are not affected.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setDeleteTargetIds(null)}
+                className="min-h-[38px] px-4 rounded-full border border-maroon/20 bg-ivory font-semibold text-maroon-deep disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void submitDeleteItems()}
+                className="min-h-[38px] px-4 rounded-full bg-red-800 text-white font-semibold inline-flex items-center gap-1 disabled:opacity-60"
+              >
+                {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />}
+                {busy ? "Deleting..." : "Delete"}
               </button>
             </div>
           </div>

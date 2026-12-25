@@ -8,6 +8,7 @@ import {
   isEncryptionConfigured,
   mediaBlobs,
   platformSettings,
+  profiles,
   users,
   type DeskConfig,
   type IntakeQueueDraftPayload,
@@ -155,6 +156,7 @@ async function handleGET(req: Request) {
     [withMeRow],
     [myTodayRow],
     [myWeekRow],
+    [dirTotalRow],
     itemsRaw,
     staffUsers,
     teamTodayRows,
@@ -192,6 +194,7 @@ async function handleGET(req: Request) {
           gte(biodataIntakeItems.approvedAt, weekStart)
         )
       ),
+    db.select({ n: count() }).from(profiles),
     db
       .select({
         id: biodataIntakeItems.id,
@@ -273,6 +276,7 @@ async function handleGET(req: Request) {
       myApprovedWeek: Number(myWeekRow?.n ?? 0),
       approvedTotal: approvedCount,
       rejectedTotal: rejectedCount,
+      directoryProfilesTotal: Number(dirTotalRow?.n ?? 0),
       totalAll: toCheckCount + secondCheckCount + approvedCount + rejectedCount,
     },
     items: itemsRaw.map((item) => ({
@@ -540,18 +544,25 @@ async function handlePOST(req: Request) {
     if (!isSuperAdmin(ctx.user.role)) {
       return studioError(403, "Only Super Admin may delete queue items.");
     }
-    const itemId = typeof body.itemId === "string" && isUuid(body.itemId) ? body.itemId : null;
-    if (!itemId) return studioError(400, "Valid itemId required.");
-    const [existing] = await db
+    const rawIds = Array.isArray(body.itemIds)
+      ? body.itemIds.filter((x): x is string => isUuid(x)).slice(0, 25)
+      : typeof body.itemId === "string" && isUuid(body.itemId)
+        ? [body.itemId]
+        : [];
+    if (rawIds.length === 0) return studioError(400, "Valid itemId or itemIds required.");
+    const existing = await db
       .select({ id: biodataIntakeItems.id, photoKeys: biodataIntakeItems.photoKeys })
       .from(biodataIntakeItems)
-      .where(eq(biodataIntakeItems.id, itemId))
-      .limit(1);
-    if (!existing) return studioError(404, "Queue item not found.");
-    await db.delete(biodataIntakeItems).where(eq(biodataIntakeItems.id, itemId));
-    await cleanupIntakeBlobs(db, existing.photoKeys);
-    await writeAuditLogStrict(ctx.user.id, "INTAKE_QUEUE_DELETED", "biodata_intake_items", itemId);
-    return studioJson({ ok: true });
+      .where(inArray(biodataIntakeItems.id, rawIds));
+    if (existing.length === 0) return studioError(404, "Queue item not found.");
+    const idsToDelete = existing.map((e) => e.id);
+    await db.delete(biodataIntakeItems).where(inArray(biodataIntakeItems.id, idsToDelete));
+    const keysToClean = existing.flatMap((e) => e.photoKeys ?? []);
+    await cleanupIntakeBlobs(db, keysToClean);
+    await writeAuditLogStrict(ctx.user.id, "INTAKE_QUEUE_DELETED", "biodata_intake_items", idsToDelete[0]!, {
+      count: idsToDelete.length,
+    });
+    return studioJson({ ok: true, deletedCount: idsToDelete.length });
   }
 
   return studioError(400, "Unsupported intake queue action.");

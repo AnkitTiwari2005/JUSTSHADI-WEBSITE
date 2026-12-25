@@ -189,7 +189,15 @@ async function handlePOST(req: Request) {
     return NextResponse.json({ ok: false, error: "RM or Super Admin access required." }, { status: 403 });
   }
 
-  const body = await readJsonBody<{ mode?: "single" | "csv"; csvText?: string; row?: ImportRow; queueItemId?: string }>(req);
+  const body = await readJsonBody<{
+    mode?: "single" | "csv";
+    csvText?: string;
+    row?: ImportRow;
+    queueItemId?: string;
+    sourceFormat?: string;
+    filename?: string;
+    photoCount?: number;
+  }>(req);
   if (!body) return NextResponse.json({ ok: false, error: "Invalid request payload." }, { status: 400 });
   const str = (v: unknown, max = 120) => (typeof v === "string" ? v.trim().slice(0, max) : "");
   const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
@@ -344,6 +352,10 @@ async function handlePOST(req: Request) {
       if (!u) throw new Error("user insert returned no row");
       createdUserId = u.id;
 
+      const rawComm = r.communitySlug.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-");
+      const comm = (COMMUNITY_CANONICAL_MAP[rawComm] ?? (rawComm || "agarwal")).slice(0, 48);
+      const citySlug = r.citySlug.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "new-delhi";
+
       // Approve the queue item in the same transaction: it can produce one account, and only if that account exists.
       if (queueItemId) {
         const claimed = await tx
@@ -352,11 +364,35 @@ async function handlePOST(req: Request) {
           .where(and(eq(biodataIntakeItems.id, queueItemId), inArray(biodataIntakeItems.status, needsSecondCheck ? ["SECOND_CHECK"] : ["TO_CHECK", "IN_PROGRESS", "SECOND_CHECK"])))
           .returning({ id: biodataIntakeItems.id });
         if (claimed.length === 0) throw new QueueItemTaken();
+      } else if (body.mode !== "csv") {
+        // Record direct single-biodata Workspace creations in the shared queue so KPIs & team progress stay accurate.
+        const now = new Date();
+        const safePhotoCount =
+          typeof body.photoCount === "number" && Number.isFinite(body.photoCount)
+            ? Math.max(0, Math.min(6, Math.floor(body.photoCount)))
+            : 0;
+        await tx.insert(biodataIntakeItems).values({
+          status: "APPROVED",
+          sourceFormat: str(body.sourceFormat, 32) || "Workspace",
+          filename: str(body.filename, 180),
+          candidateName: `${r.firstName} ${r.lastName || "Family"}`.trim().slice(0, 140),
+          gender: r.gender,
+          age: importAge,
+          cityLabel: citySlug,
+          mobile,
+          rawText: "",
+          draftPayload: {},
+          photoKeys: [],
+          photoCount: safePhotoCount,
+          reviewedById: ctx.user.id,
+          createdById: ctx.user.id,
+          approvedUserId: u.id,
+          approvedAt: now,
+          createdAt: now,
+          updatedAt: now,
+        });
       }
 
-      const rawComm = r.communitySlug.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-");
-      const comm = (COMMUNITY_CANONICAL_MAP[rawComm] ?? (rawComm || "agarwal")).slice(0, 48);
-      const citySlug = r.citySlug.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "new-delhi";
       const ext = buildProfileExtensionFields({
         ...r,
         communitySlug: comm,

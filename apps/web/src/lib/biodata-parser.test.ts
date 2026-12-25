@@ -305,3 +305,22 @@ test("keeps Education/Occupation within DB column caps and ignores programming L
     assert.ok(resumeStyle.occupation.length <= 120, `Expected <=120, got ${resumeStyle.occupation.length}`);
     assert.equal(resumeStyle.motherTongue, "hindi");
 });
+
+test("strips OCR icon prefixes ([2], (©), ®) and maps Haryana/Rajasthan regional cities accurately", () => {
+    const achinLike = parseBiodataText(
+      [
+        "[2] Name : Achin Agarwal",
+        "(©) Birth Time : 11:25 AM, Jhalawar (Raj.)",
+        "® Complexion : Fair",
+        "Mobile: 9214063274",
+      ].join("\n")
+    );
+    assert.equal(achinLike.firstName, "Achin");
+    assert.equal(achinLike.lastName, "Agarwal");
+    assert.equal(achinLike.citySlug, "jhalawar");
+    assert.equal(achinLike.stateSlug, "rajasthan");
+
+    const abhishekLike = parseBiodataText("Name: Abhishek Jain\nAddress: Gohana, Haryana\nMobile: 9812202075\n");
+    assert.equal(abhishekLike.citySlug, "gohana");
+    assert.equal(abhishekLike.stateSlug, "haryana");
+});

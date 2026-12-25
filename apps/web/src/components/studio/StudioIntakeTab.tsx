@@ -191,6 +191,8 @@ export function StudioIntakeTab({
   const [savingDraft, setSavingDraft] = useState(false);
   const [rejectReasonInput, setRejectReasonInput] = useState("");
   const [rejectingTabId, setRejectingTabId] = useState<string | null>(null);
+  const [rejectingBusy, setRejectingBusy] = useState(false);
+  const rejectingRef = useRef(false);
 
   const [tabs, setTabs] = useState<BiodataWorkspaceTab[]>(() => [createEmptyTab({ id: "tab-initial" })]);
   const [activeTabId, setActiveTabId] = useState<string>("tab-initial");
@@ -476,6 +478,9 @@ export function StudioIntakeTab({
           body: JSON.stringify({
             mode: "single",
             queueItemId: current.queueItemId || undefined,
+            sourceFormat: current.format || "Workspace",
+            filename: current.filename || "",
+            photoCount: current.photos.length,
             row: {
               ...current.coreForm,
               heightCm: current.coreForm.heightCm ? Number(current.coreForm.heightCm) : undefined,
@@ -565,17 +570,15 @@ export function StudioIntakeTab({
             }add them from the member's page.`
           );
         }
-        if (current.queueItemId) {
+        if (current.queueItemId && failedPhotos === 0) {
           // The server approved the item with the account. Its photo copies are released only once all of them arrived.
-          if (failedPhotos === 0) {
-            await fetch("/api/studio/intake-queue", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ action: "mark_approved", itemId: current.queueItemId }),
-            }).catch(() => null);
-          }
-          setQueueRefreshSignal((n) => n + 1);
+          await fetch("/api/studio/intake-queue", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "mark_approved", itemId: current.queueItemId }),
+          }).catch(() => null);
         }
+        setQueueRefreshSignal((n) => n + 1);
 
         if (current.leadId) {
           void loadPendingLeads();
@@ -978,60 +981,87 @@ export function StudioIntakeTab({
   }
 
   async function confirmRejectActiveTab() {
-    if (!rejectingTabId) return;
+    if (!rejectingTabId || rejectingRef.current) return;
     const target = tabsRef.current.find((t) => t.id === rejectingTabId);
     if (!target) {
       setRejectingTabId(null);
       return;
     }
-    const reason = rejectReasonInput.trim() || "Incomplete or unclear biodata";
-    if (target.queueItemId) {
-      const res = await fetch("/api/studio/intake-queue", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "reject_item", itemId: target.queueItemId, reason }),
-      }).catch(() => null);
-      if (!res?.ok) {
-        const j = (await res?.json().catch(() => null)) as { error?: string } | null;
-        toast.error(j?.error ?? "Could not reject this item.");
-        return;
-      }
-    } else {
-      const name = [target.coreForm.firstName, target.coreForm.lastName].filter(Boolean).join(" ") || target.title;
-      const enq = await fetch("/api/studio/intake-queue", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "enqueue",
-          items: [
-            {
-              filename: target.filename,
-              sourceFormat: target.format,
-              candidateName: name,
-              gender: target.coreForm.gender,
-              age: computeAgeFromDob(target.coreForm.dob),
-              cityLabel: target.coreForm.citySlug,
-              mobile: target.coreForm.mobile,
-              rawText: target.rawText,
-              draftPayload: buildQueueDraftPayload(target),
-            },
-          ],
-        }),
-      }).then((r) => r.json().catch(() => null)) as { created?: { id: string }[] } | null;
-      const newId = enq?.created?.[0]?.id;
-      if (newId) {
-        await fetch("/api/studio/intake-queue", {
+
+    // Do not pollute the shared queue with completely blank unsaved tabs.
+    if (!target.queueItemId && isTabPristine(target)) {
+      toast.info("Closed empty tab without logging a rejection.");
+      setRejectingTabId(null);
+      setRejectReasonInput("");
+      closeTabById(target.id);
+      return;
+    }
+
+    rejectingRef.current = true;
+    setRejectingBusy(true);
+    try {
+      const reason = rejectReasonInput.trim() || "Incomplete or unclear biodata";
+      if (target.queueItemId) {
+        const res = await fetch("/api/studio/intake-queue", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "reject_item", itemId: target.queueItemId, reason }),
+        }).catch(() => null);
+        if (!res?.ok) {
+          const j = (await res?.json().catch(() => null)) as { error?: string } | null;
+          toast.error(j?.error ?? "Could not reject this item.");
+          return;
+        }
+      } else {
+        const name = [target.coreForm.firstName, target.coreForm.lastName].filter(Boolean).join(" ") || target.title;
+        const enqRes = await fetch("/api/studio/intake-queue", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "enqueue",
+            items: [
+              {
+                filename: target.filename,
+                sourceFormat: target.format,
+                candidateName: name,
+                gender: target.coreForm.gender,
+                age: computeAgeFromDob(target.coreForm.dob),
+                cityLabel: target.coreForm.citySlug,
+                mobile: target.coreForm.mobile,
+                rawText: target.rawText,
+                draftPayload: buildQueueDraftPayload(target),
+              },
+            ],
+          }),
+        }).catch(() => null);
+        const enq = (await enqRes?.json().catch(() => null)) as { created?: { id: string }[]; error?: string } | null;
+        const newId = enq?.created?.[0]?.id;
+        if (!enqRes?.ok || !newId) {
+          toast.error(enq?.error ?? "Could not log this rejection in the queue.");
+          return;
+        }
+        const rejRes = await fetch("/api/studio/intake-queue", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "reject_item", itemId: newId, reason }),
         }).catch(() => null);
+        if (!rejRes?.ok) {
+          // Attach the newly created queue item id so retrying rejects that row instead of creating duplicates.
+          patchTab(target.id, (t) => ({ ...t, queueItemId: newId, queueStatus: "TO_CHECK" }));
+          const j = (await rejRes?.json().catch(() => null)) as { error?: string } | null;
+          toast.error(j?.error ?? "Saved to queue, but failed to mark Rejected. Please retry.");
+          return;
+        }
       }
+      toast.info(`Marked "${target.title}" as Rejected.`);
+      setRejectingTabId(null);
+      setRejectReasonInput("");
+      setQueueRefreshSignal((n) => n + 1);
+      closeTabById(target.id);
+    } finally {
+      rejectingRef.current = false;
+      setRejectingBusy(false);
     }
-    toast.info(`Marked "${target.title}" as Rejected.`);
-    setRejectingTabId(null);
-    setRejectReasonInput("");
-    setQueueRefreshSignal((n) => n + 1);
-    closeTabById(target.id);
   }
 
   async function enqueueFilesFromQueueView(fileList: FileList | File[]) {
@@ -1077,9 +1107,13 @@ export function StudioIntakeTab({
           body: JSON.stringify({ action: "enqueue", items: [item] }),
         });
         if (res.ok) queuedCount++;
-        else failed.push(file.name);
-      } catch {
-        failed.push(file.name);
+        else {
+          const j = (await res.json().catch(() => null)) as { error?: string } | null;
+          failed.push(j?.error ? `${file.name} (${j.error})` : file.name);
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "";
+        failed.push(msg ? `${file.name} (${msg})` : file.name);
       }
     }
     if (failed.length) toast.error(`Not added (${failed.length}): ${failed.slice(0, 5).join(", ")}`);
@@ -1911,7 +1945,9 @@ export function StudioIntakeTab({
             aria-modal="true"
             aria-label="Reject biodata reason"
             className="fixed inset-0 z-50 bg-maroon-deep/75 flex items-center justify-center p-4"
-            onClick={() => setRejectingTabId(null)}
+            onClick={() => {
+              if (!rejectingBusy) setRejectingTabId(null);
+            }}
           >
             <div
               className="w-full max-w-md bg-cream border border-maroon/20 rounded-2xl p-5 space-y-3 shadow-2xl text-xs"
@@ -1947,17 +1983,20 @@ export function StudioIntakeTab({
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
+                  disabled={rejectingBusy}
                   onClick={() => setRejectingTabId(null)}
-                  className="min-h-[38px] px-4 rounded-full border border-maroon/20 bg-ivory font-semibold text-maroon-deep"
+                  className="min-h-[38px] px-4 rounded-full border border-maroon/20 bg-ivory font-semibold text-maroon-deep disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
+                  disabled={rejectingBusy}
                   onClick={() => void confirmRejectActiveTab()}
-                  className="min-h-[38px] px-4 rounded-full bg-red-800 text-white font-semibold"
+                  className="min-h-[38px] px-4 rounded-full bg-red-800 text-white font-semibold inline-flex items-center gap-1.5 disabled:opacity-60"
                 >
-                  Confirm Reject
+                  {rejectingBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}
+                  {rejectingBusy ? "Rejecting..." : "Confirm Reject"}
                 </button>
               </div>
             </div>
