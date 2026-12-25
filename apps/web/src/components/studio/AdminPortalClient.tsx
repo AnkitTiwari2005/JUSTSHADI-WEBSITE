@@ -181,9 +181,7 @@ export function AdminPortalClient({
 
           <div className="space-y-4 relative z-10">
             <div className="inline-flex items-center gap-3">
-              <div className="w-14 h-14 rounded-2xl bg-[#3D0D1A] border border-[#E2B45C]/45 flex items-center justify-center shadow-lg shrink-0">
-                <MandapCrestLogo className="w-8 h-8" />
-              </div>
+              <MandapCrestLogo size={54} className="shadow-lg" />
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#E2B45C]">
                   Sector 15 Rohini · Est. 2005

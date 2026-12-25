@@ -121,9 +121,7 @@ export function StudioShell({
           }`}
         >
           <div className={`flex items-center gap-2.5 min-w-0 ${slim ? "justify-center" : ""}`}>
-            <div className="w-9 h-9 rounded-xl bg-[#3D0D1A] border border-[#E2B45C]/35 flex items-center justify-center shrink-0">
-              <MandapCrestLogo className="w-5 h-5" />
-            </div>
+            <MandapCrestLogo size={36} />
             {!slim && (
               <div className="min-w-0">
                 <div className="font-serif text-base font-bold tracking-tight text-[#FAF6EF] truncate">

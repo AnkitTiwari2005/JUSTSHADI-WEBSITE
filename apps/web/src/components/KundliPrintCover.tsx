@@ -41,8 +41,8 @@ export function KundliPrintCover({
         <div className="flex flex-col items-center justify-center gap-2 pt-1">
           <img
             src="/images/justshadi-logo.webp"
-            alt="JustShadi Heritage Seal"
-            className="h-16 w-16 rounded-2xl object-contain border-2 border-[#C8963E] bg-[#FFFDF9] p-1"
+            alt="JustShadi Official Logo"
+            className="h-20 w-20 rounded-full object-contain"
           />
           <div>
             <div className="font-serif text-3xl font-bold tracking-tight text-[#2D0812]">

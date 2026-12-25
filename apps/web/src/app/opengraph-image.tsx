@@ -1,8 +1,19 @@
+import fs from "node:fs";
+import path from "node:path";
 import { ImageResponse } from "next/og";
 
 export const alt = "JustShadi | Trusted Family-First Hindu Matrimony & Kundli";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
+
+const LOGO_DATA_URI = (() => {
+  try {
+    const buf = fs.readFileSync(path.join(process.cwd(), "public/icon-192.png"));
+    return `data:image/png;base64,${buf.toString("base64")}`;
+  } catch {
+    return null;
+  }
+})();
 
 export default function OpenGraphImage() {
   return new ImageResponse(
@@ -21,20 +32,31 @@ export default function OpenGraphImage() {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "14px",
-              padding: "10px 20px",
-              borderRadius: "999px",
-              border: "1px solid rgba(200,150,62,0.5)",
-              background: "rgba(255,255,255,0.06)",
-              fontSize: 20,
-              color: "#F3DDA6",
-            }}
-          >
-            JustShadi · Bhagyodya Matrimonial House (Est. 2005)
+          <div style={{ display: "flex", alignItems: "center", gap: "18px" }}>
+            {LOGO_DATA_URI ? (
+              <img
+                src={LOGO_DATA_URI}
+                width={76}
+                height={76}
+                alt=""
+                style={{ width: 76, height: 76, borderRadius: "999px" }}
+              />
+            ) : null}
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "14px",
+                padding: "10px 20px",
+                borderRadius: "999px",
+                border: "1px solid rgba(200,150,62,0.5)",
+                background: "rgba(255,255,255,0.06)",
+                fontSize: 20,
+                color: "#F3DDA6",
+              }}
+            >
+              JustShadi · Bhagyodya Matrimonial House (Est. 2005)
+            </div>
           </div>
           <div style={{ fontSize: 18, color: "#E7C582" }}>New Delhi · Pan-India · NRI</div>
         </div>

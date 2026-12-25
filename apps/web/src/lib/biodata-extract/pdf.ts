@@ -1,3 +1,4 @@
+import { ensurePdfjsPolyfills } from "../pdfjs-polyfills.ts";
 import { recognizeCanvasesWithOcr } from "./ocr.ts";
 import type { ExtractedImageCandidate, ExtractionProgress, OcrLanguageMode } from "./types.ts";
 
@@ -262,6 +263,7 @@ export async function extractFromPdfBytes(
 }> {
   options.onProgress?.({ phase: "parsing_pdf", message: "Loading PDF text & layout engine...", percent: 8 });
 
+  ensurePdfjsPolyfills();
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   if (typeof window !== "undefined") {
     const origin = window.location.origin;

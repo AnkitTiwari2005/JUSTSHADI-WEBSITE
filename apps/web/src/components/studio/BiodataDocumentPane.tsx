@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import type { ExtractedImageCandidate, OcrLanguageMode } from "@/lib/biodata-extract/types";
+import { ensurePdfjsPolyfills } from "@/lib/pdfjs-polyfills";
 import { preparePortraitFileCandidate } from "@/lib/biodata-extract/index";
 import type { BiodataWorkspaceTab } from "./biodataWorkspaceTypes";
 
@@ -185,6 +186,7 @@ export function BiodataDocumentPane({
     (async () => {
       setRenderingPdf(true);
       try {
+        ensurePdfjsPolyfills();
         const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
         if (typeof window !== "undefined") {
           pdfjs.GlobalWorkerOptions.workerSrc = `${window.location.origin}/workers/pdf.worker.min.mjs`;

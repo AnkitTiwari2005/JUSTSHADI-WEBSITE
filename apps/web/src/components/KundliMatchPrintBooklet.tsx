@@ -770,8 +770,8 @@ export function KundliMatchPrintBooklet({
         </div>
         <img
           src="/images/justshadi-logo.webp"
-          alt="JustShadi Heritage Seal"
-          className="h-16 w-16 rounded-2xl object-contain border border-[#C8963E] bg-white p-1 shrink-0"
+          alt="JustShadi Official Logo"
+          className="h-16 w-16 rounded-full object-contain shrink-0"
         />
       </div>
     </div>

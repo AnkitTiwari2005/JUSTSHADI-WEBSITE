@@ -35,8 +35,8 @@ export function KundliPrintLetterhead({
         <div className="flex items-center gap-3">
           <img
             src="/images/justshadi-logo.webp"
-            alt="JustShadi Heritage Seal"
-            className="h-12 w-12 rounded-xl object-contain border border-[#C8963E]/50"
+            alt="JustShadi Official Logo"
+            className="h-12 w-12 rounded-full object-contain shrink-0"
           />
           <div>
             <p className="text-[10px] font-bold tracking-[0.2em] uppercase text-[#8B1D24]">

@@ -4,14 +4,14 @@ import React, { useId } from "react";
 import { motion } from "motion/react";
 
 /**
- * Official JustShadi Sculpted Mandap Arch, Twin Peacocks, Infinity & Lotus Crest
+ * Official JustShadi JS Monogram & Gathbandhan Circular Crest
  */
 export function MandapCrestLogo({ size = 40, className = "" }: { size?: number; className?: string }) {
   return (
     <span
       style={{ width: size, height: size }}
       aria-hidden="true"
-      className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[13px] border border-gold/70 bg-[#2D0812] shadow-xs transition-transform duration-300 group-hover:scale-[1.04] ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full drop-shadow-xs transition-transform duration-300 group-hover:scale-[1.04] ${className}`}
     >
       <img
         src="/images/justshadi-logo.webp"
