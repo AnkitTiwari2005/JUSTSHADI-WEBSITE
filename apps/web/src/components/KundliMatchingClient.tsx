@@ -33,6 +33,7 @@ import { SampleDataNotice } from "@/components/SampleDataNotice";
 import { ToolsQuickSwitch } from "@/components/ToolsQuickSwitch";
 import { VedicChartCard } from "@/components/VedicChartCard";
 import { VedicReportTabs } from "@/components/VedicReportTabs";
+import type { KundliPersonPrefill } from "@/components/FreeKundliClient";
 
 type MatchTab = "guna" | "porutham" | "charts" | "dosha" | "gochar";
 
@@ -110,12 +111,26 @@ function toEngineInput(
   };
 }
 
-export function KundliMatchingClient() {
+export interface KundliMatchingClientProps {
+  embedded?: boolean;
+  defaultAyanamsa?: AyanamsaSystem;
+  prefillGroom?: KundliPersonPrefill | null;
+  prefillBride?: KundliPersonPrefill | null;
+  externalSavedCharts?: SavedKundliRecord[];
+}
+
+export function KundliMatchingClient({
+  embedded = false,
+  defaultAyanamsa,
+  prefillGroom = null,
+  prefillBride = null,
+  externalSavedCharts,
+}: KundliMatchingClientProps = {}) {
   const { toast } = useToast();
 
   const { lang, setLang } = useLanguage();
   const [mode, setMode] = useState<"birth" | "nakshatra" | "name">("birth");
-  const [ayanamsa, setAyanamsa] = useState<AyanamsaSystem>("lahiri");
+  const [ayanamsa, setAyanamsa] = useState<AyanamsaSystem>(defaultAyanamsa ?? "lahiri");
   const [rahuMode, setRahuMode] = useState<RahuNodeMode>("true");
 
   const [groom, setGroom] = useState<PersonFormState>(DEFAULT_GROOM);
@@ -134,8 +149,58 @@ export function KundliMatchingClient() {
   const [vsPaksha, setVsPaksha] = useState<"Shukla" | "Krishna">("Shukla");
   const [vsTithi, setVsTithi] = useState(5);
 
+  useEffect(() => {
+    if (defaultAyanamsa) setAyanamsa(defaultAyanamsa);
+  }, [defaultAyanamsa]);
+
+  useEffect(() => {
+    if (!prefillGroom || !prefillGroom.nonce) return;
+    setMode("birth");
+    setGroom((prev) => ({
+      ...prev,
+      name: prefillGroom.name || prev.name,
+      dob: prefillGroom.dob || prev.dob,
+      time: prefillGroom.time !== undefined ? prefillGroom.time || "12:00" : prev.time,
+      timeUnknown: prefillGroom.timeUnknown ?? prev.timeUnknown,
+      geo: prefillGroom.place
+        ? {
+            place: prefillGroom.place,
+            lat: prefillGroom.lat ?? 28.6139,
+            lng: prefillGroom.lng ?? 77.209,
+            tzOffsetHours: prefillGroom.tzOffsetHours ?? 5.5,
+          }
+        : prev.geo,
+    }));
+    if (prefillGroom.ayanamsa) setAyanamsa(prefillGroom.ayanamsa);
+  }, [prefillGroom]);
+
+  useEffect(() => {
+    if (!prefillBride || !prefillBride.nonce) return;
+    setMode("birth");
+    setBride((prev) => ({
+      ...prev,
+      name: prefillBride.name || prev.name,
+      dob: prefillBride.dob || prev.dob,
+      time: prefillBride.time !== undefined ? prefillBride.time || "12:00" : prev.time,
+      timeUnknown: prefillBride.timeUnknown ?? prev.timeUnknown,
+      geo: prefillBride.place
+        ? {
+            place: prefillBride.place,
+            lat: prefillBride.lat ?? 28.6139,
+            lng: prefillBride.lng ?? 77.209,
+            tzOffsetHours: prefillBride.tzOffsetHours ?? 5.5,
+          }
+        : prev.geo,
+    }));
+    if (prefillBride.ayanamsa) setAyanamsa(prefillBride.ayanamsa);
+  }, [prefillBride]);
+
   // Sync URL query params if arriving from /free-kundli "Match This Chart"
   useEffect(() => {
+    if (externalSavedCharts) {
+      setSavedCharts(externalSavedCharts);
+    }
+    if (embedded) return;
     const sp = new URLSearchParams(window.location.search);
     const gDob = sp.get("groomDob");
     if (gDob && /^\d{4}-\d{2}-\d{2}$/.test(gDob)) {
@@ -165,7 +230,7 @@ export function KundliMatchingClient() {
         if (d?.ok && Array.isArray(d.items)) setSavedCharts(d.items);
       })
       .catch(() => {});
-  }, []);
+  }, [embedded, externalSavedCharts]);
 
   function applySavedChart(target: "groom" | "bride", id: string) {
     const found = savedCharts.find((x) => x.id === id);
@@ -275,11 +340,13 @@ export function KundliMatchingClient() {
   const report = computation.report;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 print:py-0 print:px-0">
-      <div className="space-y-8 print:hidden">
-        <div>
-          <ToolsQuickSwitch currentPath="/kundli-matching" />
-        </div>
+    <div className={embedded ? "print:py-0 print:px-0" : "mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 print:py-0 print:px-0"}>
+      <div className={embedded ? "space-y-6 print:hidden" : "space-y-8 print:hidden"}>
+        {!embedded && (
+          <div>
+            <ToolsQuickSwitch currentPath="/kundli-matching" />
+          </div>
+        )}
 
       {[{ person: groom, sample: DEFAULT_GROOM }, { person: bride, sample: DEFAULT_BRIDE }].some(
         ({ person, sample }) => person.name === sample.name && (mode !== "birth" || (person.dob === sample.dob && person.time === sample.time))
@@ -288,9 +355,15 @@ export function KundliMatchingClient() {
       {/* Editorial Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-maroon tracking-tight">
-            {lang === "hi" ? "36-गुण अष्टकूट एवं 10 पोरुथम मिलान" : "36-Guna Ashtakoot & 10-Porutham Milan"}
-          </h1>
+          {embedded ? (
+            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-maroon tracking-tight">
+              {lang === "hi" ? "36-गुण अष्टकूट एवं 10 पोरुथम मिलान" : "36-Guna Ashtakoot & 10-Porutham Matchmaking"}
+            </h2>
+          ) : (
+            <h1 className="font-serif text-3xl sm:text-4xl font-bold text-maroon tracking-tight">
+              {lang === "hi" ? "36-गुण अष्टकूट एवं 10 पोरुथम मिलान" : "36-Guna Ashtakoot & 10-Porutham Milan"}
+            </h1>
+          )}
           <p className="mt-2 max-w-2xl text-[15px] text-ink-muted leading-relaxed">
             {lang === "hi"
               ? "निरयण लाहिड़ी व बी.वी. रमण अयनांश, नाड़ी/भकूट परिहार, मांगलिक संतुलन, 9 ग्रह कुंडली चक्र, गोचर व 24-माह विवाह मुहूर्त पूरी तरह निःशुल्क।"
@@ -1053,17 +1126,19 @@ export function KundliMatchingClient() {
             />
           )}
 
-          {/* Direct 15-Min Pandit Ji IST Slot Booking with Attached 36-Guna Context */}
-          <PanditSlotBooking
-            id="km-pandit-slot"
-            source="kundli_matching"
-            overrideLang={lang}
-            attachedKundli={{
-              title: `${report.groom.name} × ${report.bride.name}`,
-              scoreLabel: `${report.baseMatch.totalScore}/36 ${lang === "hi" ? "गुण" : "Guna"}`,
-              summaryLine: `${lang === "hi" ? report.groom.avakahada.nakshatraHi : report.groom.avakahada.nakshatraEn} (${report.groom.dob}) × ${lang === "hi" ? report.bride.avakahada.nakshatraHi : report.bride.avakahada.nakshatraEn} (${report.bride.dob}) · Porutham ${report.porutham.score}/10`,
-            }}
-          />
+          {/* Direct 15-Min Pandit Ji IST Slot Booking (hidden inside the Pandit's own Admin Desk) */}
+          {!embedded && (
+            <PanditSlotBooking
+              id="km-pandit-slot"
+              source="kundli_matching"
+              overrideLang={lang}
+              attachedKundli={{
+                title: `${report.groom.name} × ${report.bride.name}`,
+                scoreLabel: `${report.baseMatch.totalScore}/36 ${lang === "hi" ? "गुण" : "Guna"}`,
+                summaryLine: `${lang === "hi" ? report.groom.avakahada.nakshatraHi : report.groom.avakahada.nakshatraEn} (${report.groom.dob}) × ${lang === "hi" ? report.bride.avakahada.nakshatraHi : report.bride.avakahada.nakshatraEn} (${report.bride.dob}) · Porutham ${report.porutham.score}/10`,
+              }}
+            />
+          )}
           </div>
         </div>
       )}

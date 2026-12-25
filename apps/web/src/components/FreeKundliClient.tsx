@@ -38,7 +38,60 @@ type KundliTab =
   | "sadesati"
   | "gochar";
 
-export function FreeKundliClient() {
+export interface KundliPersonPrefill {
+  name?: string;
+  gender?: "male" | "female";
+  dob?: string;
+  time?: string;
+  timeUnknown?: boolean;
+  place?: string;
+  lat?: number;
+  lng?: number;
+  tzOffsetHours?: number;
+  ayanamsa?: AyanamsaSystem;
+  nonce?: number;
+}
+
+export interface FreeKundliClientProps {
+  embedded?: boolean;
+  defaultAyanamsa?: AyanamsaSystem;
+  prefill?: KundliPersonPrefill | null;
+  externalSavedCharts?: {
+    id: string;
+    label: string;
+    personPayload?: {
+      name?: string;
+      dob?: string;
+      time?: string;
+      timeUnknown?: boolean;
+      place?: string;
+      lat?: number;
+      lng?: number;
+      tz?: number;
+    };
+  }[];
+  onSaveChart?: (payload: {
+    label: string;
+    name: string;
+    dob: string;
+    time?: string;
+    timeUnknown: boolean;
+    place: string;
+    lat: number;
+    lng: number;
+    tz: number;
+  }) => Promise<boolean>;
+  onSendToMatch?: (person: KundliPersonPrefill) => void;
+}
+
+export function FreeKundliClient({
+  embedded = false,
+  defaultAyanamsa,
+  prefill = null,
+  externalSavedCharts,
+  onSaveChart,
+  onSendToMatch,
+}: FreeKundliClientProps = {}) {
   const { toast } = useToast();
 
   const { lang, setLang } = useLanguage();
@@ -58,7 +111,7 @@ export function FreeKundliClient() {
   const [nakshatraIndex, setNakshatraIndex] = useState(11);
   const [charan, setCharan] = useState(2);
 
-  const [ayanamsa, setAyanamsa] = useState<AyanamsaSystem>("lahiri");
+  const [ayanamsa, setAyanamsa] = useState<AyanamsaSystem>(defaultAyanamsa ?? "lahiri");
   const [rahuMode, setRahuMode] = useState<RahuNodeMode>("true");
   const [activeTab, setActiveTab] = useState<KundliTab>("charts");
 
@@ -75,6 +128,34 @@ export function FreeKundliClient() {
   const [vsTithi, setVsTithi] = useState(4);
 
   useEffect(() => {
+    if (defaultAyanamsa) setAyanamsa(defaultAyanamsa);
+  }, [defaultAyanamsa]);
+
+  useEffect(() => {
+    if (!prefill || !prefill.nonce) return;
+    setMode("birth");
+    if (prefill.name) setName(prefill.name);
+    if (prefill.gender) setGender(prefill.gender);
+    if (prefill.dob) setDob(prefill.dob);
+    if (prefill.time !== undefined) setTime(prefill.time || "12:00");
+    if (prefill.timeUnknown !== undefined) setTimeUnknown(prefill.timeUnknown);
+    if (prefill.place) {
+      setGeo({
+        place: prefill.place,
+        lat: prefill.lat ?? 28.6139,
+        lng: prefill.lng ?? 77.209,
+        tzOffsetHours: prefill.tzOffsetHours ?? 5.5,
+      });
+    }
+    if (prefill.ayanamsa) setAyanamsa(prefill.ayanamsa);
+  }, [prefill]);
+
+  useEffect(() => {
+    if (externalSavedCharts) {
+      setSavedItems(externalSavedCharts);
+      return;
+    }
+    if (embedded) return;
     // Ask who is signed in first, so visitors do not get a failed request for saved charts they cannot have.
     fetch("/api/auth/session", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
@@ -83,7 +164,7 @@ export function FreeKundliClient() {
         if (d?.ok && Array.isArray(d.items)) setSavedItems(d.items);
       })
       .catch(() => {});
-  }, []);
+  }, [embedded, externalSavedCharts]);
 
   const computed = useMemo<{ report: FullPersonKundliReport | null; error: string }>(() => {
     try {
@@ -115,6 +196,21 @@ export function FreeKundliClient() {
     setSaving(true);
     setSaveFeedback("");
     try {
+      if (onSaveChart) {
+        const ok = await onSaveChart({
+          label: `${name.trim() || "Horoscope"} (${computed.report.avakahada.rashiEn})`,
+          name: name.trim() || "Member",
+          dob,
+          time: timeUnknown ? undefined : time,
+          timeUnknown,
+          place: geo.place,
+          lat: geo.lat,
+          lng: geo.lng,
+          tz: geo.tzOffsetHours,
+        });
+        if (ok) setSaveFeedback(lang === "hi" ? "ऑफिस डेस्क पर सहेजा गया!" : "Saved to Office Desk!");
+        return;
+      }
       const res = await fetch("/api/kundli/saved", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -163,20 +259,28 @@ export function FreeKundliClient() {
     : "/kundli-matching";
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 print:py-0 print:px-0">
-      <div className="space-y-8 print:hidden">
-        <div>
-          <ToolsQuickSwitch currentPath="/free-kundli" />
-        </div>
+    <div className={embedded ? "print:py-0 print:px-0" : "mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 print:py-0 print:px-0"}>
+      <div className={embedded ? "space-y-6 print:hidden" : "space-y-8 print:hidden"}>
+        {!embedded && (
+          <div>
+            <ToolsQuickSwitch currentPath="/free-kundli" />
+          </div>
+        )}
 
         {name === "Sample Chart" && (mode !== "birth" || (dob === "1993-08-20" && time === "14:15")) && <SampleDataNotice lang={lang} />}
 
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-maroon tracking-tight">
-            {lang === "hi" ? "निःशुल्क जन्म कुंडली एवं ग्रह विश्लेषण" : "Free Janam Kundli & Vedic Patrika"}
-          </h1>
+          {embedded ? (
+            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-maroon tracking-tight">
+              {lang === "hi" ? "जन्म कुंडली एवं वैदिक पत्रिका" : "Janam Kundli & Vedic Patrika Builder"}
+            </h2>
+          ) : (
+            <h1 className="font-serif text-3xl sm:text-4xl font-bold text-maroon tracking-tight">
+              {lang === "hi" ? "निःशुल्क जन्म कुंडली एवं ग्रह विश्लेषण" : "Free Janam Kundli & Vedic Patrika"}
+            </h1>
+          )}
           <p className="mt-2 max-w-2xl text-[15px] text-ink-muted leading-relaxed">
             {lang === "hi"
               ? "लग्न, चंद्र व नवांश (D9) उत्तर/दक्षिण कुंडली, 9 ग्रह अंश, पंचांग व इष्टकाल, विंशोत्तरी/योगिनी/चर दशा, अष्टकवर्ग एवं साढ़ेसाती रिपोर्ट।"
@@ -460,15 +564,46 @@ export function FreeKundliClient() {
                   className="inline-flex items-center gap-2 min-h-[42px] rounded-xl border border-gold/40 bg-white/10 px-4 py-2 text-xs font-semibold text-cream hover:bg-white/20 transition-colors"
                 >
                   <Bookmark className="h-4 w-4 text-gold-soft" />
-                  <span>{saving ? "Saving..." : lang === "hi" ? "कुंडली सहेजें" : "Save to My Horoscopes"}</span>
+                  <span>
+                    {saving
+                      ? "Saving..."
+                      : embedded
+                        ? lang === "hi" ? "डेस्क पर सहेजें" : "Save to Office Desk"
+                        : lang === "hi" ? "कुंडली सहेजें" : "Save to My Horoscopes"}
+                  </span>
                 </button>
-                <Link
-                  href={matchHref}
-                  className="inline-flex items-center gap-2 min-h-[42px] rounded-xl bg-gold-soft px-4 py-2 text-xs font-bold text-maroon-deep hover:bg-gold transition-colors"
-                >
-                  <HeartHandshake className="h-4 w-4" />
-                  <span>{lang === "hi" ? "गुण मिलान करें →" : "Compare in 36-Guna Match →"}</span>
-                </Link>
+                {onSendToMatch ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onSendToMatch({
+                        name: name.trim() || "Member",
+                        gender,
+                        dob,
+                        time,
+                        timeUnknown,
+                        place: geo.place,
+                        lat: geo.lat,
+                        lng: geo.lng,
+                        tzOffsetHours: geo.tzOffsetHours,
+                        ayanamsa,
+                        nonce: Date.now(),
+                      })
+                    }
+                    className="inline-flex items-center gap-2 min-h-[42px] rounded-xl bg-gold-soft px-4 py-2 text-xs font-bold text-maroon-deep hover:bg-gold transition-colors"
+                  >
+                    <HeartHandshake className="h-4 w-4" />
+                    <span>{lang === "hi" ? "गुण मिलान करें →" : "Compare in 36-Guna Match →"}</span>
+                  </button>
+                ) : (
+                  <Link
+                    href={matchHref}
+                    className="inline-flex items-center gap-2 min-h-[42px] rounded-xl bg-gold-soft px-4 py-2 text-xs font-bold text-maroon-deep hover:bg-gold transition-colors"
+                  >
+                    <HeartHandshake className="h-4 w-4" />
+                    <span>{lang === "hi" ? "गुण मिलान करें →" : "Compare in 36-Guna Match →"}</span>
+                  </Link>
+                )}
                 <button
                   type="button"
                   onClick={() => window.print()}

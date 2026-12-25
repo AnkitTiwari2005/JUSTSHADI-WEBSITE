@@ -1,12 +1,48 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Search, SlidersHorizontal } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eye, Search, SlidersHorizontal } from "lucide-react";
 import { COMMUNITY_CANONICAL_MAP } from "@justshadi/shared";
 import { useToast } from "@/components/ToastProvider";
 import { StudioTableSkeleton } from "./StudioSkeletons";
 import { MemberInspectorDrawer } from "./MemberInspectorDrawer";
+import { MemberProfileViewModal } from "./MemberProfileViewModal";
 import { type StaffRole, type StudioMemberRow } from "./studioTypes";
+
+function MemberThumb({
+  src,
+  firstName,
+  lastName,
+  sizeClass = "w-11 h-11",
+}: {
+  src: string | null | undefined;
+  firstName: string;
+  lastName: string;
+  sizeClass?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  const initials = `${firstName?.trim().charAt(0) ?? ""}${lastName?.trim().charAt(0) ?? ""}`.toUpperCase() || "JS";
+
+  if (!src || failed) {
+    return (
+      <div
+        aria-hidden="true"
+        className={`${sizeClass} rounded-xl shrink-0 border border-gold/40 bg-gradient-to-br from-[#3D0D1A] to-[#23060E] text-[#F3DDA6] font-serif text-sm font-bold flex items-center justify-center select-none`}
+      >
+        {initials}
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt=""
+      onError={() => setFailed(true)}
+      className={`${sizeClass} rounded-xl object-cover object-top bg-parchment shrink-0 border border-maroon/15`}
+    />
+  );
+}
 
 interface StudioMembersTabProps {
   staffRole: StaffRole;
@@ -31,6 +67,7 @@ export function StudioMembersTab({ staffRole, initialQuery = "", searchNonce = 0
   const [members, setMembers] = useState<StudioMemberRow[]>([]);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
+  const [viewId, setViewId] = useState<string | null>(null);
   const [inspectId, setInspectId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -92,7 +129,7 @@ export function StudioMembersTab({ staffRole, initialQuery = "", searchNonce = 0
   return (
     <div className="space-y-4">
       {/* Search & Filter Toolbar */}
-      <section className="bg-cream border border-maroon/15 rounded-2xl p-4 space-y-3">
+      <section className="bg-cream border border-maroon/15 rounded-2xl p-4 space-y-3 print:hidden">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative flex-1 min-w-[220px]">
             <Search className="w-4 h-4 text-[#5A444B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -227,7 +264,7 @@ export function StudioMembersTab({ staffRole, initialQuery = "", searchNonce = 0
       {loading ? (
         <StudioTableSkeleton rows={8} />
       ) : (
-        <section className="bg-cream border border-maroon/15 rounded-2xl overflow-hidden">
+        <section className="bg-cream border border-maroon/15 rounded-2xl overflow-hidden print:hidden">
           <div className="px-5 py-3 border-b border-maroon/10 flex items-center justify-between gap-3">
             <h2 id="studio-members-table-title" className="font-serif text-lg font-bold text-maroon-deep">
               Registered Brides, Grooms & Office Families
@@ -241,16 +278,16 @@ export function StudioMembersTab({ staffRole, initialQuery = "", searchNonce = 0
           <div className="md:hidden divide-y divide-maroon/10">
             {members.map((m) => (
               <div key={m.userId} className="p-4 flex items-start gap-3">
-                <img
-                  src={m.primaryPhotoUrl}
-                  alt={`${m.firstName} ${m.lastName}`}
-                  className="w-12 h-12 rounded-xl object-cover object-top bg-parchment shrink-0 border border-maroon/15"
-                />
+                <MemberThumb src={m.primaryPhotoUrl} firstName={m.firstName} lastName={m.lastName} sizeClass="w-12 h-12" />
                 <div className="flex-1 min-w-0 space-y-1 text-xs">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="font-serif text-sm font-bold text-maroon-deep truncate">
+                    <button
+                      type="button"
+                      onClick={() => setViewId(m.userId)}
+                      className="font-serif text-sm font-bold text-maroon-deep hover:underline truncate text-left"
+                    >
                       {m.firstName} {m.lastName}
-                    </div>
+                    </button>
                     <span
                       className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
                         m.accountStatus === "ACTIVE" ? "bg-emerald-100 text-emerald-900" : "bg-red-100 text-red-900"
@@ -266,13 +303,22 @@ export function StudioMembersTab({ staffRole, initialQuery = "", searchNonce = 0
                     <span className="capitalize text-[#4E3B41]">
                       {m.communitySlug} · {m.citySlug.replace(/-/g, " ")} · <strong>{m.activePlanCode}</strong>
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => setInspectId(m.userId)}
-                      className="min-h-[36px] px-3.5 rounded-full bg-maroon-deep text-ivory text-xs font-semibold shrink-0"
-                    >
-                      Inspect / Edit
-                    </button>
+                    <div className="flex flex-wrap gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setViewId(m.userId)}
+                        className="inline-flex items-center gap-1 min-h-[36px] px-3 rounded-full border border-maroon/25 bg-ivory text-maroon-deep text-xs font-semibold"
+                      >
+                        <Eye className="w-3.5 h-3.5" /> View Profile
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setInspectId(m.userId)}
+                        className="min-h-[36px] px-3.5 rounded-full bg-maroon-deep text-ivory text-xs font-semibold"
+                      >
+                        Inspect / Edit
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -298,7 +344,7 @@ export function StudioMembersTab({ staffRole, initialQuery = "", searchNonce = 0
                   <th className="py-3 px-3 font-bold uppercase tracking-wider">City & Career</th>
                   <th className="py-3 px-3 font-bold uppercase tracking-wider">Trust & Plan</th>
                   <th className="py-3 px-3 font-bold uppercase tracking-wider">Status</th>
-                  <th className="py-3 px-4 text-right font-bold uppercase tracking-wider">Inspect</th>
+                  <th className="py-3 px-4 text-right font-bold uppercase tracking-wider">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-maroon/10">
@@ -306,15 +352,11 @@ export function StudioMembersTab({ staffRole, initialQuery = "", searchNonce = 0
                   <tr key={m.userId} className="hover:bg-ivory/80 transition-colors">
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3 min-w-[210px]">
-                        <img
-                          src={m.primaryPhotoUrl}
-                          alt={`${m.firstName} ${m.lastName}`}
-                          className="w-11 h-11 rounded-xl object-cover object-top bg-parchment shrink-0 border border-maroon/15"
-                        />
+                        <MemberThumb src={m.primaryPhotoUrl} firstName={m.firstName} lastName={m.lastName} />
                         <div className="min-w-0">
                           <button
                             type="button"
-                            onClick={() => setInspectId(m.userId)}
+                            onClick={() => setViewId(m.userId)}
                             className="font-serif text-sm font-bold text-maroon-deep hover:underline text-left truncate block"
                           >
                             {m.firstName} {m.lastName}
@@ -373,13 +415,22 @@ export function StudioMembersTab({ staffRole, initialQuery = "", searchNonce = 0
                     </td>
 
                     <td className="py-3 px-4 text-right whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => setInspectId(m.userId)}
-                        className="min-h-[38px] px-3.5 rounded-full bg-maroon-deep text-ivory text-xs font-semibold hover:bg-maroon-deep/90"
-                      >
-                        Inspect / Edit
-                      </button>
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setViewId(m.userId)}
+                          className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-full border border-maroon/25 bg-ivory text-maroon-deep text-xs font-semibold hover:bg-parchment transition-colors"
+                        >
+                          <Eye className="w-3.5 h-3.5" /> View Profile
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setInspectId(m.userId)}
+                          className="min-h-[38px] px-3.5 rounded-full bg-maroon-deep text-ivory text-xs font-semibold hover:bg-maroon-deep/90"
+                        >
+                          Inspect / Edit
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -420,6 +471,12 @@ export function StudioMembersTab({ staffRole, initialQuery = "", searchNonce = 0
           )}
         </section>
       )}
+
+      <MemberProfileViewModal
+        memberId={viewId}
+        onClose={() => setViewId(null)}
+        onEditInInspector={(id) => setInspectId(id)}
+      />
 
       <MemberInspectorDrawer
         memberId={inspectId}

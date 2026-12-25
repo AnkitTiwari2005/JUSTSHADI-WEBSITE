@@ -292,10 +292,10 @@ export function StudioShell({
   );
 
   return (
-    <div className="min-h-screen bg-[#FAF6EF] text-ink flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-[#FAF6EF] text-ink flex flex-col lg:flex-row print:min-h-0 print:bg-white print:block">
       {/* Desktop Left Rail */}
       <aside
-        className={`hidden lg:block shrink-0 lg:sticky lg:top-0 lg:h-screen border-r border-maroon/20 transition-[width] duration-200 ${
+        className={`hidden lg:block print:hidden shrink-0 lg:sticky lg:top-0 lg:h-screen border-r border-maroon/20 transition-[width] duration-200 ${
           railCollapsed ? "w-[72px]" : "w-[256px]"
         }`}
       >
@@ -386,7 +386,7 @@ export function StudioShell({
       {/* Main Editorial Workspace */}
       <div className="flex-1 min-w-0 flex flex-col">
         <header
-          className={`sticky top-0 z-20 bg-[#FAF6EF]/95 backdrop-blur border-b border-maroon/12 px-4 sm:px-6 flex flex-wrap items-center justify-between gap-2 ${
+          className={`sticky top-0 z-20 print:hidden bg-[#FAF6EF]/95 backdrop-blur border-b border-maroon/12 px-4 sm:px-6 flex flex-wrap items-center justify-between gap-2 ${
             isIntakeMode ? "py-2" : "py-3.5 lg:px-8"
           }`}
         >
@@ -443,7 +443,7 @@ export function StudioShell({
         </header>
 
         <main
-          className={`flex-1 w-full mx-auto ${
+          className={`flex-1 w-full mx-auto print:p-0 print:max-w-none ${
             isIntakeMode ? "px-3 sm:px-5 py-2.5 max-w-[1680px]" : "px-4 sm:px-6 lg:px-8 py-6 max-w-[1440px]"
           }`}
         >

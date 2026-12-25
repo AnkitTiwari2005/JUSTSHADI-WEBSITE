@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useId, useMemo, useState } from "react";
+import React, { useEffect, useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { CheckCircle2, Printer, ShieldAlert, ShieldCheck } from "lucide-react";
@@ -16,8 +16,17 @@ import { useLanguage } from "@/components/LanguageContext";
 import { SampleDataNotice } from "@/components/SampleDataNotice";
 import { ToolsQuickSwitch } from "@/components/ToolsQuickSwitch";
 import { VedicChartCard } from "@/components/VedicChartCard";
+import type { KundliPersonPrefill } from "@/components/FreeKundliClient";
 
-export function ManglikDoshaClient() {
+export function ManglikDoshaClient({
+  embedded = false,
+  defaultAyanamsa,
+  prefill = null,
+}: {
+  embedded?: boolean;
+  defaultAyanamsa?: AyanamsaSystem;
+  prefill?: KundliPersonPrefill | null;
+} = {}) {
   const langPillId = useId();
   const { lang, setLang } = useLanguage();
   const [name, setName] = useState("Sample Chart");
@@ -30,8 +39,29 @@ export function ManglikDoshaClient() {
     lng: 77.209,
     tzOffsetHours: 5.5,
   });
-  const [ayanamsa, setAyanamsa] = useState<AyanamsaSystem>("lahiri");
+  const [ayanamsa, setAyanamsa] = useState<AyanamsaSystem>(defaultAyanamsa ?? "lahiri");
   const [rahuMode] = useState<RahuNodeMode>("true");
+
+  useEffect(() => {
+    if (defaultAyanamsa) setAyanamsa(defaultAyanamsa);
+  }, [defaultAyanamsa]);
+
+  useEffect(() => {
+    if (!prefill || !prefill.nonce) return;
+    if (prefill.name) setName(prefill.name);
+    if (prefill.dob) setDob(prefill.dob);
+    if (prefill.time !== undefined) setTime(prefill.time || "12:00");
+    if (prefill.timeUnknown !== undefined) setTimeUnknown(prefill.timeUnknown);
+    if (prefill.place) {
+      setGeo({
+        place: prefill.place,
+        lat: prefill.lat ?? 28.6139,
+        lng: prefill.lng ?? 77.209,
+        tzOffsetHours: prefill.tzOffsetHours ?? 5.5,
+      });
+    }
+    if (prefill.ayanamsa) setAyanamsa(prefill.ayanamsa);
+  }, [prefill]);
 
   const computed = useMemo<{ report: FullPersonKundliReport | null; error: string }>(() => {
     try {
@@ -59,10 +89,12 @@ export function ManglikDoshaClient() {
   const marsGochar = report?.personalGochar.rows[2];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 print:py-0 print:px-0 space-y-8 print:space-y-4">
-      <div className="no-print">
-        <ToolsQuickSwitch currentPath="/manglik-dosha" />
-      </div>
+    <div className={embedded ? "print:py-0 print:px-0 space-y-6 print:space-y-4" : "mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 print:py-0 print:px-0 space-y-8 print:space-y-4"}>
+      {!embedded && (
+        <div className="no-print">
+          <ToolsQuickSwitch currentPath="/manglik-dosha" />
+        </div>
+      )}
 
       {dob === "1995-05-15" && time === "10:30" && <SampleDataNotice lang={lang} />}
 
@@ -72,9 +104,15 @@ export function ManglikDoshaClient() {
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold-dark">
             {lang === "hi" ? "निःशुल्क कुज दोष व परिहार विश्लेषण" : "Lagna, Chandra & Shukra Kuja Review"}
           </p>
-          <h1 className="mt-1 font-serif text-3xl sm:text-4xl font-bold text-maroon tracking-tight">
-            {lang === "hi" ? "मांगलिक दोष व अपवाद (परिहार) जांच" : "Manglik Dosha & Cancellation Checker"}
-          </h1>
+          {embedded ? (
+            <h2 className="mt-1 font-serif text-2xl sm:text-3xl font-bold text-maroon tracking-tight">
+              {lang === "hi" ? "मांगलिक दोष व अपवाद (परिहार) जांच" : "Manglik Dosha & Cancellation Checker"}
+            </h2>
+          ) : (
+            <h1 className="mt-1 font-serif text-3xl sm:text-4xl font-bold text-maroon tracking-tight">
+              {lang === "hi" ? "मांगलिक दोष व अपवाद (परिहार) जांच" : "Manglik Dosha & Cancellation Checker"}
+            </h1>
+          )}
           <p className="mt-2 max-w-2xl text-sm text-maroon/75 leading-relaxed">
             {lang === "hi"
               ? "भाव 1, 2, 4, 7, 8 व 12 में मंगल की स्थिति, चंद्र व शुक्र कुंडली मिलान, गुरु दृष्टि, स्वराशि व 28+ आयु परिहार सहित।"

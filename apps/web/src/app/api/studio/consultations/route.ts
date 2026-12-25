@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { and, desc, eq, ilike, inArray, or } from "drizzle-orm";
 import { consultationBookings, profiles, savedKundlis, users } from "@justshadi/db";
+import { computePersonChart } from "@justshadi/kundli";
+import { isValidIsoDate } from "@justshadi/shared/utils";
 import { getSessionContext, isBillingOrRmRole, readJsonBody, writeAuditLogStrict } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { isUuid } from "@/lib/guards";
@@ -61,7 +63,11 @@ async function handleGET(req: Request) {
         gender: profiles.gender,
         dob: profiles.dob,
         birthTime: profiles.birthTime,
+        birthTimeUnknown: profiles.birthTimeUnknown,
         birthPlace: profiles.birthPlace,
+        birthLat: profiles.birthLat,
+        birthLng: profiles.birthLng,
+        birthTz: profiles.birthTz,
         rashi: profiles.rashi,
         nakshatra: profiles.nakshatra,
         charan: profiles.charan,
@@ -71,7 +77,7 @@ async function handleGET(req: Request) {
       .innerJoin(users, eq(profiles.userId, users.id))
       .where(horoscopeFilter)
       .orderBy(desc(profiles.updatedAt))
-      .limit(40),
+      .limit(120),
     db
       .select({
         id: savedKundlis.id,
@@ -83,7 +89,7 @@ async function handleGET(req: Request) {
       })
       .from(savedKundlis)
       .orderBy(desc(savedKundlis.createdAt))
-      .limit(40),
+      .limit(120),
   ]);
 
   const staffMap = new Map(staffUsers.map((s) => [s.id, s.email ?? s.memberCode]));
@@ -158,5 +164,102 @@ async function handlePATCH(req: Request) {
   return NextResponse.json({ ok: true, booking: updated });
 }
 
+async function handlePOST(req: Request) {
+  if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Unavailable" }, { status: 503 });
+  const ctx = await getSessionContext(req);
+  if (!ctx || !isBillingOrRmRole(ctx.user.role)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
+
+  const body = await readJsonBody<{
+    action?: string;
+    targetUserId?: string | null;
+    label?: string;
+    name?: string;
+    dob?: string;
+    time?: string;
+    timeUnknown?: boolean;
+    place?: string;
+    lat?: number;
+    lng?: number;
+    tz?: number;
+  }>(req, 8 * 1024);
+  if (body?.action !== "save_chart") {
+    return NextResponse.json({ ok: false, error: "Unsupported desk action." }, { status: 400 });
+  }
+  if (!body.name || typeof body.name !== "string" || body.name.trim().length > 80 || !body.dob || !isValidIsoDate(String(body.dob))) {
+    return NextResponse.json({ ok: false, error: "Enter a valid name and real date of birth (YYYY-MM-DD)." }, { status: 422 });
+  }
+  if (body.time !== undefined && body.time !== "" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(body.time))) {
+    return NextResponse.json({ ok: false, error: "Birth time must be HH:MM (24-hour)." }, { status: 422 });
+  }
+
+  const inRange = (v: unknown, lo: number, hi: number, fallback: number) =>
+    typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi ? v : fallback;
+  const lat = inRange(body.lat, -90, 90, 28.6139);
+  const lng = inRange(body.lng, -180, 180, 77.209);
+  const tz = inRange(body.tz, -12, 14, 5.5);
+
+  const db = getDb();
+  let ownerUserId = ctx.user.id;
+  if (typeof body.targetUserId === "string" && body.targetUserId.trim()) {
+    if (!isUuid(body.targetUserId)) {
+      return NextResponse.json({ ok: false, error: "Invalid member reference." }, { status: 400 });
+    }
+    const [member] = await db
+      .select({ id: users.id, role: users.role })
+      .from(users)
+      .where(eq(users.id, body.targetUserId))
+      .limit(1);
+    if (!member || (member.role !== "MEMBER" && member.role !== "PARENT_DELEGATE")) {
+      return NextResponse.json({ ok: false, error: "Selected member was not found." }, { status: 404 });
+    }
+    ownerUserId = member.id;
+  }
+
+  const cleanName = body.name.trim().slice(0, 80);
+  const cleanTime = body.timeUnknown ? undefined : body.time || undefined;
+  const chart = computePersonChart({
+    mode: "birth",
+    name: cleanName,
+    dob: body.dob,
+    time: cleanTime,
+    timeUnknown: Boolean(body.timeUnknown),
+    lat,
+    lng,
+    tzOffsetHours: tz,
+  });
+
+  const [inserted] = await db
+    .insert(savedKundlis)
+    .values({
+      userId: ownerUserId,
+      label: (typeof body.label === "string" && body.label.trim() ? body.label.trim() : `${cleanName} (${chart.rashi.en})`).slice(0, 80),
+      personPayload: {
+        name: cleanName,
+        dob: body.dob,
+        time: cleanTime,
+        timeUnknown: Boolean(body.timeUnknown),
+        place: (typeof body.place === "string" && body.place.trim() ? body.place.trim() : "New Delhi, Delhi").slice(0, 120),
+        lat,
+        lng,
+        tz,
+      },
+      computedSummary: {
+        rashi: chart.rashi.en,
+        nakshatra: chart.nakshatra.en,
+        charan: chart.charan,
+        manglik: chart.isManglik ? "Manglik" : "Non-Manglik",
+      },
+    })
+    .returning();
+
+  await writeAuditLogStrict(ctx.user.id, "STUDIO_KUNDLI_SAVED", "saved_kundlis", inserted?.id ?? null, {
+    ownerUserId,
+    linkedToMember: ownerUserId !== ctx.user.id,
+  });
+
+  return NextResponse.json({ ok: true, item: inserted });
+}
+
 export const GET = safeRoute(handleGET);
+export const POST = safeRoute(handlePOST);
 export const PATCH = safeRoute(handlePATCH);

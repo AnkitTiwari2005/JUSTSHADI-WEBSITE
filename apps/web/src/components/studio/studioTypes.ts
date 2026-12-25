@@ -149,6 +149,13 @@ export interface StudioMemberDetailResponse {
     birthTime?: string | null;
     birthTimeUnknown?: boolean;
     birthPlace?: string | null;
+    charan?: number | null;
+    complexion?: string | null;
+    bloodGroup?: string | null;
+    motherTongue?: string | null;
+    nativeCity?: string | null;
+    stateSlug?: string | null;
+    incomeBracketFamily?: string | null;
     fatherOccupation: string | null;
     motherOccupation: string | null;
     siblingsSummary: string | null;
@@ -284,7 +291,11 @@ export interface StudioConsultationsResponse {
     gender: string;
     dob: string;
     birthTime: string | null;
+    birthTimeUnknown?: boolean;
     birthPlace: string | null;
+    birthLat?: number | null;
+    birthLng?: number | null;
+    birthTz?: number | null;
     rashi: string | null;
     nakshatra: string | null;
     charan: number | null;
@@ -294,7 +305,16 @@ export interface StudioConsultationsResponse {
     id: string;
     userId: string;
     label: string;
-    personPayload: { name?: string; dob?: string; place?: string };
+    personPayload: {
+      name?: string;
+      dob?: string;
+      time?: string;
+      timeUnknown?: boolean;
+      place?: string;
+      lat?: number;
+      lng?: number;
+      tz?: number;
+    };
     computedSummary: { rashi?: string; nakshatra?: string; manglik?: string } | null;
     createdAt: string;
   }[];
@@ -497,7 +517,7 @@ export const STUDIO_NAV_GROUPS: {
   {
     heading: "Advisory & Revenue",
     items: [
-      { id: "consultations", label: "Pandit Ji & Kundli", shortDesc: "Booking triage, horoscopes & rules", minRole: "RM" },
+      { id: "consultations", label: "Pandit Ji & Kundli", shortDesc: "Create Kundli, matching, Manglik & bookings", minRole: "RM" },
       { id: "leads", label: "Leads CRM & HR", shortDesc: "5-stage Kanban & careers desk", minRole: "RM" },
       { id: "billing", label: "Plans, GST & Policy", shortDesc: "Master switches, limits & invoices", minRole: "RM" },
       { id: "cms", label: "Editorial CMS & Team", shortDesc: "Stories, SEO, Analytics & RBAC", minRole: "MODERATOR" },
