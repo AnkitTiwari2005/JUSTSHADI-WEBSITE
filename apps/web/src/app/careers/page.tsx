@@ -21,7 +21,7 @@ export default async function CareersPage() {
           <span className="text-xs font-bold uppercase tracking-widest text-gold-soft">Work With Us</span>
           <h1 className="font-serif text-3xl sm:text-5xl font-bold text-white">Do Work That Unites Families</h1>
           <p className="text-sm text-ivory/85 max-w-2xl">
-            Zero broken counters — live open roles &amp; direct application intake synced cleanly to Studio HR Inbox.
+            See our open roles and apply online. Your application goes straight to our hiring team.
           </p>
         </div>
         <CareersApplyClient jobs={jobs} />

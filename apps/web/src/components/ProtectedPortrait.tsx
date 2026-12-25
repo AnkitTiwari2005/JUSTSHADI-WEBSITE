@@ -4,6 +4,32 @@ import React from "react";
 import Image from "next/image";
 import { Lock } from "lucide-react";
 
+/** "Dr. Rashi M. studio portrait" -> "RM" */
+function initialsOf(label: string): string {
+  const words = label
+    .replace(/\bstudio portrait\b/i, "")
+    .split(/\s+/)
+    .map((w) => w.replace(/[^\p{L}]/gu, ""))
+    .filter((w) => w && !/^(dr|mr|mrs|ms|prof|er|ca|adv|capt|col|maj)$/i.test(w));
+  return ((words[0]?.[0] ?? "") + (words.length > 1 ? (words[words.length - 1]?.[0] ?? "") : "")).toUpperCase();
+}
+
+const MONOGRAM_TONES = ["js-mono-maroon", "js-mono-marigold", "js-mono-plum", "js-mono-sage"] as const;
+
+function Monogram({ label }: { label: string }) {
+  const initials = initialsOf(label);
+  const tone = MONOGRAM_TONES[[...label].reduce((n, c) => n + c.charCodeAt(0), 0) % MONOGRAM_TONES.length];
+  return (
+    <div role="img" aria-label={`${label.replace(/\s*studio portrait$/i, "")} (no photo yet)`} className={`js-monogram ${tone}`}>
+      <div className="js-monogram-arch">
+        <span aria-hidden="true" className="js-monogram-initials">{initials || "JS"}</span>
+        <span aria-hidden="true" className="js-monogram-rule" />
+        <span aria-hidden="true" className="js-monogram-note">Photo coming soon</span>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Protected portrait wrapper combining baked watermarked WebP assets with DOM copy/drag deterrence
  * and a dignified frosted Privacy-Locked Shield when member visibility is gated.
@@ -54,7 +80,9 @@ export function ProtectedPortrait({
   }
 
   const isPlaceholderSvg = src.includes("no-portrait");
-  const skipOptimizer = src.startsWith("/api/") || isPlaceholderSvg;
+  // No photo yet: show the member's initials in a jharokha arch instead of the same grey figure on every card.
+  if (isPlaceholderSvg) return <Monogram label={alt} />;
+  const skipOptimizer = src.startsWith("/api/");
   return (
     <div
       className="absolute inset-0 select-none"
@@ -72,7 +100,7 @@ export function ProtectedPortrait({
         draggable={false}
         className={`${className} select-none`}
       />
-      {showCornerSeal && !isPlaceholderSvg && (
+      {showCornerSeal && (
         <span
           aria-hidden="true"
           className="pointer-events-none absolute top-2.5 left-2.5 z-10 px-2 py-0.5 rounded-md bg-maroon-deep/75 border border-gold/30 text-[10px] font-bold uppercase tracking-[0.14em] text-ivory/95 shadow-xs"

@@ -7,7 +7,7 @@ export const revalidate = 120;
 
 export const metadata = {
   title: "Couple Success Stories",
-  description: "Consented couple celebrations shared transparently from the JustShadi Studio Stories CMS.",
+  description: "Wedding celebrations from JustShadi families, shared only with their written consent.",
   alternates: { canonical: "/success-stories" },
 };
 
@@ -22,7 +22,7 @@ export default async function SuccessStoriesPage() {
             <span className="text-xs font-bold uppercase tracking-widest text-gold-soft">Published Only With Written Consent</span>
             <h1 className="font-serif text-3xl sm:text-5xl font-bold text-white">Real Families, Shared Celebrations</h1>
             <p className="text-sm sm:text-base text-ivory/85 leading-relaxed">
-              Homepage highlights and this gallery read the exact same Studio CMS collection ({site.stories.length} published couple celebration{site.stories.length === 1 ? "" : "s"}) — zero unconsented photographs and zero contradictory counters.
+              {site.stories.length} couple celebration{site.stories.length === 1 ? "" : "s"}, each shared by the families themselves. We never publish a photograph without written consent.
             </p>
             <div className="pt-2">
               <Link href="/contact" className="min-h-[44px] inline-flex items-center px-6 py-2.5 rounded-full bg-gold text-maroon-deep text-xs font-bold hover:bg-gold-soft">

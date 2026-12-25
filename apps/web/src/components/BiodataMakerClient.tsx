@@ -78,7 +78,7 @@ const DEFAULT_FIELDS: BiodataFields = {
   hobbies: "Classical music, badminton & family travel",
   expectations: "Well-educated, warm, family-oriented partner settled in Delhi NCR or metro.",
   contact: "Available on mutual family consent (+91 Rohini Desk)",
-  address: "Sector 9, Rohini, New Delhi (Masked for Privacy)",
+  address: "Sector 15, Rohini, New Delhi (Masked for Privacy)",
 };
 
 const DRAFT_STORAGE_KEY = "js_biodata_draft_v1";

@@ -208,7 +208,8 @@ export function FeaturedProfilesSection({
   useEffect(() => {
     if (!clientSignedIn) return;
     let active = true;
-    fetch("/api/profiles?limit=12", { cache: "no-store" })
+    // This rail has its own Brides / Grooms tabs, so it asks for both.
+    fetch("/api/profiles?g=all&limit=12", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((j: { profiles?: ProfileCardData[] } | null) => {
         if (active && Array.isArray(j?.profiles) && j.profiles.length > 0) {
@@ -378,7 +379,7 @@ export function GotraInteractiveFinder() {
                 {selectedGotra} Matches Hidden
               </motion.div>
             </AnimatePresence>
-            <p className="relative z-10 text-xs text-ink-muted">Enforced server-side across Search, Daily Swipe Stack &amp; Curated Shortlists.</p>
+            <p className="relative z-10 text-xs text-ink-muted">Members who set this as a Must-Have do not see these in Search, Swipe or recommendations.</p>
             <Link
               href={`/search?excludeOwnGotra=true&gotra=${encodeURIComponent(selectedGotra)}`}
               className="relative z-10 btn-shimmer min-h-[44px] w-full py-2.5 px-4 rounded-xl bg-maroon-deep text-ivory text-center text-xs font-bold hover:bg-maroon transition-colors flex items-center justify-center"

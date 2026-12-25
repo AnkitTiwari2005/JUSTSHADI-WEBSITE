@@ -157,8 +157,10 @@ export function KundliMatchingClient() {
     if (ay === "lahiri" || ay === "raman") setAyanamsa(ay);
 
     // Fetch saved member horoscopes quietly if logged in
-    fetch("/api/kundli/saved")
+    // Ask who is signed in first, so visitors do not get a failed request for saved charts they cannot have.
+    fetch("/api/auth/session", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
+      .then((session) => (session?.signedIn ? fetch("/api/kundli/saved").then((r) => (r.ok ? r.json() : null)) : null))
       .then((d) => {
         if (d?.ok && Array.isArray(d.items)) setSavedCharts(d.items);
       })

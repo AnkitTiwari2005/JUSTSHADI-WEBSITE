@@ -76,6 +76,11 @@ export default function MemberDashboardPage() {
   const [me, setMe] = useState<MeResponse | null>(null);
   const [matches, setMatches] = useState<ProfileCardData[]>([]);
   const [tab, setTab] = useState<"matches" | "views" | "kundlis" | "preferences" | "notifications">("matches");
+  // Lets other screens link straight to a section, e.g. /app?tab=preferences.
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("tab");
+    if (wanted === "views" || wanted === "kundlis" || wanted === "preferences" || wanted === "notifications") setTab(wanted);
+  }, []);
   const [stageModalOpen, setStageModalOpen] = useState(false);
   const [confirmDeleteKundliId, setConfirmDeleteKundliId] = useState<string | null>(null);
   const [toast, setToast] = useState("");

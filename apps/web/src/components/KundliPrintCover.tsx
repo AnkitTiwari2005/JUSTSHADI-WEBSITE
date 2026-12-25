@@ -45,9 +45,9 @@ export function KundliPrintCover({
             className="h-16 w-16 rounded-2xl object-contain border-2 border-[#C8963E] bg-[#FFFDF9] p-1"
           />
           <div>
-            <h1 className="font-serif text-3xl font-bold tracking-tight text-[#2D0812]">
+            <div className="font-serif text-3xl font-bold tracking-tight text-[#2D0812]">
               JustShadi
-            </h1>
+            </div>
             <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#85560F] mt-0.5">
               Bhagyodya Matrimonial &amp; Vedic Jyotish House · Est. 2005
             </p>
@@ -92,7 +92,7 @@ export function KundliPrintCover({
             : "Mangalam Bhagavan Vishnu · Shubham Bhavatu Sarvada"}
         </p>
         <p className="text-[10px] font-semibold tracking-[0.14em] uppercase text-[#85560F]">
-          justshadi.in · Sector 9 Rohini, New Delhi · Advisory: Pt. Santosh Kumar Shastri
+          justshadi.in · Sector 15 Rohini, New Delhi · Advisory: Pt. Santosh Kumar Shastri
         </p>
       </div>
     </section>

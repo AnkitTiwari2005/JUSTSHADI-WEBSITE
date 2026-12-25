@@ -69,7 +69,12 @@ const SLIDE_DURATION_MS = 4800;
  * - Bottom frost seal shows current community + Sanskrit/heritage phrase + silk progress indicators
  */
 export function HeroArchShowcase() {
-  const reduceMotion = useReducedMotion();
+  // The server cannot know the visitor's motion setting. Read it only after hydration so the first
+  // client render matches the server HTML, otherwise React keeps the server's styles on the page.
+  const prefersReducedMotion = useReducedMotion();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const reduceMotion = mounted && Boolean(prefersReducedMotion);
   const [activeIdx, setActiveIdx] = useState(0);
   const [paused, setPaused] = useState(false);
   const [pageVisible, setPageVisible] = useState(true);

@@ -512,9 +512,10 @@ export function StudioCmsTeamTab({
                         <button
                           type="button"
                           onClick={() => setDeleteTarget({ entity: "story", id: st.id, label: st.coupleNames })}
+                          aria-label={`Delete story ${st.coupleNames}`}
                           className="px-2.5 py-1 rounded-full bg-red-800 text-white font-semibold"
                         >
-                          <Trash2 className="w-3 h-3 inline" />
+                          <Trash2 className="w-3 h-3 inline" aria-hidden="true" />
                         </button>
                       )}
                     </div>

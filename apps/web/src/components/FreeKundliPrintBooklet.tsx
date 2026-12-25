@@ -1203,7 +1203,7 @@ export function FreeKundliPrintBooklet({
           </h4>
           <p className="text-xs text-[#423035] leading-relaxed">
             For personalized Ashtakoot verification, Lagnasandhi review, or wedding muhurat dates, visit{" "}
-            <strong>justshadi.in/pandit-ji</strong> or our Rohini Sector 9 Heritage Desk (+91-11-41424098).
+            <strong>justshadi.in/pandit-ji</strong> or our Rohini Sector 15 Heritage Desk (+91-11-41424098).
           </p>
         </div>
         <img

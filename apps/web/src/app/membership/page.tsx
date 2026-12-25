@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 const MEMBERSHIP_FAQS = [
   {
     q: "Which payment methods do you accept?",
-    a: "All major UPI apps, Visa/Mastercard/RuPay debit and credit cards, net banking via Razorpay, or direct UPI/cash payment at our Sector 9 Rohini office desk.",
+    a: "All major UPI apps, Visa/Mastercard/RuPay debit and credit cards, net banking via Razorpay, or direct UPI/cash payment at our Sector 15 Rohini office desk.",
   },
   {
     q: "Do plans auto-renew automatically without notice?",

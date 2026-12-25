@@ -2,6 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { EmptyState } from "@/components/EmptyState";
 import { useSearchParams } from "next/navigation";
 import { Send, ShieldAlert, MessageCircle } from "lucide-react";
 import { PortalNav } from "@/components/PortalNav";
@@ -37,6 +38,7 @@ function ChatInner() {
   const [err, setErr] = useState("");
   const [confirmBlockOpen, setConfirmBlockOpen] = useState(false);
   const [unauth, setUnauth] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   const loadChat = useCallback(async (tid?: string | null, pid?: string | null) => {
     const qs = new URLSearchParams();
@@ -57,6 +59,7 @@ function ChatInner() {
       };
       if (j.ok) {
         setThreads(j.threads ?? []);
+        setLoaded(true);
         setMessages(j.messages ?? []);
         if (j.activeThreadId) setActiveId(j.activeThreadId);
       }
@@ -174,6 +177,20 @@ function ChatInner() {
           </aside>
 
           <section className="md:col-span-8 flex flex-col justify-between">
+            {loaded && threads.length === 0 && !peerParam ? (
+              <div className="flex-1 flex items-center justify-center">
+                <EmptyState
+                  framed={false}
+                  icon={<MessageCircle className="w-7 h-7" />}
+                  title="Chat opens after a yes"
+                  body="Private messaging starts once an interest is accepted, so nobody can message you out of the blue."
+                  steps={["Find a profile you like", "Send an interest", "Chat once it is accepted"]}
+                  primary={{ href: "/app/swipe", label: "Discover matches" }}
+                  secondary={{ href: "/app/interests", label: "See your requests" }}
+                />
+              </div>
+            ) : (
+              <>
             <div className="p-4 border-b border-maroon/10 flex items-center justify-between gap-3 bg-white/70">
               <div className="flex items-center gap-2 text-sm font-bold text-maroon-deep">
                 <MessageCircle className="w-4 h-4 text-gold-dark" />
@@ -226,6 +243,8 @@ function ChatInner() {
                 </button>
               </div>
             </form>
+              </>
+            )}
           </section>
         </div>
       </div>

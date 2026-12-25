@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { getSessionContext, isStaffRole } from "@/lib/auth";
 import { getDirectoryProfiles } from "@/lib/profile-service";
+import { defaultLookingFor, failsMustHaves } from "@/lib/looking-for";
 import { toGuestCard, toMemberCard } from "@/lib/profile-cards";
 import { SwipeDeck } from "@/components/SwipeDeck";
 import { PortalNav } from "@/components/PortalNav";
@@ -21,7 +22,11 @@ export default async function SwipePage() {
     seekerGenderView: "groom",
     excludeSwiped: Boolean(ctx && !isStaffViewer),
   });
-  const profiles = ctx && !isStaffViewer ? rawProfiles.slice(0, 48).map(toMemberCard) : rawProfiles.slice(0, 12).map(toGuestCard);
+  const lookingFor = defaultLookingFor(ctx);
+  const deck = lookingFor
+    ? rawProfiles.filter((p) => p.gender === lookingFor && !failsMustHaves(p, lookingFor))
+    : rawProfiles;
+  const profiles = ctx && !isStaffViewer ? deck.slice(0, 48).map(toMemberCard) : deck.slice(0, 12).map(toGuestCard);
 
   return (
     <div className="py-10 sm:py-14 bg-ivory min-h-[80vh]">

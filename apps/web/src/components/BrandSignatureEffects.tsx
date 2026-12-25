@@ -93,6 +93,8 @@ export function BrandSignatureEffects() {
   // Effect F: Archival Wax-Seal Entrance Curtain (plays once per browser session, never blocks SSR)
   useEffect(() => {
     if (typeof window === "undefined" || reducedMotion || isStudioRoute) return;
+    // `reducedMotion` is still false on the very first pass, so ask the browser directly as well.
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     try {
       if (window.sessionStorage.getItem(ARCHIVAL_CURTAIN_SESSION_KEY)) return;
       window.sessionStorage.setItem(ARCHIVAL_CURTAIN_SESSION_KEY, "1");
@@ -101,7 +103,11 @@ export function BrandSignatureEffects() {
     }
     setShowCurtain(true);
     const hideTimer = window.setTimeout(() => setShowCurtain(false), 160);
-    return () => window.clearTimeout(hideTimer);
+    // If this effect is torn down before the timer fires, the curtain must not stay over the page.
+    return () => {
+      window.clearTimeout(hideTimer);
+      setShowCurtain(false);
+    };
   }, [reducedMotion, isStudioRoute]);
 
   // Effect D: Inject crisp lightweight CSS dust motes inside [data-fx-dark="true"] sections safely after hydration

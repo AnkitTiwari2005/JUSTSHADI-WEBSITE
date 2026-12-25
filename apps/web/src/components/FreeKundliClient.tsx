@@ -75,8 +75,10 @@ export function FreeKundliClient() {
   const [vsTithi, setVsTithi] = useState(4);
 
   useEffect(() => {
-    fetch("/api/kundli/saved")
+    // Ask who is signed in first, so visitors do not get a failed request for saved charts they cannot have.
+    fetch("/api/auth/session", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
+      .then((session) => (session?.signedIn ? fetch("/api/kundli/saved").then((r) => (r.ok ? r.json() : null)) : null))
       .then((d) => {
         if (d?.ok && Array.isArray(d.items)) setSavedItems(d.items);
       })

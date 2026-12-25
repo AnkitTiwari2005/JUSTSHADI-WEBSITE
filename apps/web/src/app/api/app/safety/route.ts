@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { and, eq, or } from "drizzle-orm";
-import { notifications, safetyReports, userBlocks, users } from "@justshadi/db";
+import { and, desc, eq, or } from "drizzle-orm";
+import { notifications, profiles, safetyReports, userBlocks, users } from "@justshadi/db";
 import { checkRateLimit, getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
-import { forbidDelegate, forbidStaff } from "@/lib/guards";
+import { forbidDelegate, forbidStaff, isUuid } from "@/lib/guards";
+import { invalidateDirectoryCache } from "@/lib/profile-service";
 import { getDb, hasDatabase } from "@/lib/db";
 import { safeRoute } from "@/lib/api-safe";
 
@@ -84,4 +85,59 @@ async function handlePOST(req: Request) {
   });
 }
 
+/** The member's own block list, so a block made by mistake can be undone. */
+async function handleGET(req: Request) {
+  if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
+  const ctx = await getSessionContext(req);
+  if (!ctx) return NextResponse.json({ ok: false, error: "Sign in to see your blocked list." }, { status: 401 });
+  const denied = forbidDelegate(ctx, "Only the primary member can see the blocked list.");
+  if (denied) return denied;
+
+  const rows = await getDb()
+    .select({
+      id: userBlocks.blockedId,
+      blockedAt: userBlocks.createdAt,
+      firstName: profiles.firstName,
+      lastName: profiles.lastName,
+      citySlug: profiles.citySlug,
+    })
+    .from(userBlocks)
+    .leftJoin(profiles, eq(profiles.userId, userBlocks.blockedId))
+    .where(eq(userBlocks.blockerId, ctx.effectiveUserId))
+    .orderBy(desc(userBlocks.createdAt))
+    .limit(200);
+
+  return NextResponse.json({
+    ok: true,
+    blocked: rows.map((r) => ({
+      id: r.id,
+      blockedAt: r.blockedAt,
+      name: r.firstName ? `${r.firstName}${r.lastName ? ` ${r.lastName.charAt(0)}.` : ""}` : "Member",
+      citySlug: r.citySlug ?? "",
+    })),
+  });
+}
+
+/** Unblock. A safety report filed at the same time stays open for the desk to review. */
+async function handleDELETE(req: Request) {
+  if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
+  const ctx = await getSessionContext(req);
+  if (!ctx) return NextResponse.json({ ok: false, error: "Sign in to manage your blocked list." }, { status: 401 });
+  const denied = forbidDelegate(ctx, "Only the primary member can unblock a profile.");
+  if (denied) return denied;
+
+  const targetId = new URL(req.url).searchParams.get("targetId");
+  if (!isUuid(targetId)) return NextResponse.json({ ok: false, error: "Choose a profile to unblock." }, { status: 400 });
+  const removed = await getDb()
+    .delete(userBlocks)
+    .where(and(eq(userBlocks.blockerId, ctx.effectiveUserId), eq(userBlocks.blockedId, targetId)))
+    .returning({ id: userBlocks.blockedId });
+  if (removed.length === 0) return NextResponse.json({ ok: false, error: "That profile is not on your blocked list." }, { status: 404 });
+  await writeAuditLog(ctx.user.id, "SAFETY_UNBLOCK", "user_blocks", targetId);
+  invalidateDirectoryCache();
+  return NextResponse.json({ ok: true, message: "Unblocked. You can see each other in search again." });
+}
+
+export const GET = safeRoute(handleGET);
 export const POST = safeRoute(handlePOST);
+export const DELETE = safeRoute(handleDELETE);

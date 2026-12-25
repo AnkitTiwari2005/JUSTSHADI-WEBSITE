@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, DM_Sans, Noto_Serif_Devanagari } from "next/font/google";
 import { Navbar } from "@/components/Navbar";
+import { RouteSlot } from "@/components/RouteSlot";
 import { Footer } from "@/components/Footer";
 import { MotionRoot } from "@/components/ReactBitsMotion";
 import { LanguageProvider } from "@/components/LanguageContext";
@@ -172,7 +173,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 </a>
                 <Navbar pricingBanner={site.announcementText} />
                 <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
-                  {children}
+                  <RouteSlot>{children}</RouteSlot>
                 </main>
                 <Footer deskConfig={site.deskConfig} />
                 <BrandSignatureEffects />

@@ -66,11 +66,19 @@ from existing interests once — deploy it **before** the new code).
   worked out from the profile. Credit notes are **not** generated; find refunds that need one in the audit trail
   (`creditNoteRequired`).
 
+## How discovery treats members
+* A signed-in groom is shown brides and a bride is shown grooms in Search, Swipe and recommendations. "All" in Search still
+  shows everyone.
+* Profiles that fail a Must-Have rule (the member's or the other side's, such as a same-gotra exclusion) are left out.
+  Search says how many and offers to show them.
+
 ## Security regression suites
 
 * `npm test` — unit and integration tests (no server needed).
 * `npm run e2e -w apps/web` — end-to-end product flows against a running server.
-* `npm run lint -w apps/web` — ESLint (Next core-web-vitals + TypeScript). Currently 0 errors; the remaining warnings are `<img>` notes and one unescaped apostrophe.
+* `npm run lint -w apps/web` — ESLint (Next core-web-vitals + TypeScript). Currently 0 errors (warnings only).
+* `npm run attack:10 -w apps/web` — signed-in password change, main photo, unblock, and discovery defaults (prospective
+  matches first, Must-Have exclusions hidden). Needs the production-mode server.
 * `npm run attack:9 -w apps/web` — biodata intake and second-check rules, queue photos, erasure and export of intake
   records, re-send limit and staff edit rules. Needs the production-mode server.
 * `npm run attack:8 -w apps/web` — Round 2 and 3 audit regressions (guest data exposure, profile-view limit, plan value,

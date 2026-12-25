@@ -25,7 +25,7 @@ export function KundliPrintLetterhead({
 
   const subLine =
     subtitle ??
-    `Est. 2005 · Sector 9 Rohini, New Delhi · ${ayanamsa === "raman" ? "B.V. Raman" : "N.C. Lahiri"} Ayanamsa · ${
+    `Est. 2005 · Sector 15 Rohini, New Delhi · ${ayanamsa === "raman" ? "B.V. Raman" : "N.C. Lahiri"} Ayanamsa · ${
       rahuMode === "mean" ? "Mean Node" : "True Node"
     }`;
 
@@ -104,7 +104,7 @@ export function KundliPrintShell({
         <tr>
           <td className="pt-3 border-t border-[#C8963E]/60 text-[9.5px] text-[#5C3A21]">
             <div className="flex items-center justify-between gap-4">
-              <span>Bhagyodya Matrimonial &amp; Astrology Centre · Rohini Sec-9, New Delhi</span>
+              <span>Bhagyodya Matrimonial &amp; Astrology Centre · Rohini Sec-15, New Delhi</span>
               <span>{footerRightText ?? "justshadi.in · +91-11-41424098 · Vedic Calculations Unlocked"}</span>
             </div>
           </td>
@@ -168,7 +168,7 @@ export function KundliPrintChapterShell({
         <tr>
           <td className="pt-2.5 border-t border-[#C8963E]/60 text-[9.5px] text-[#5C3A21]">
             <div className="flex items-center justify-between gap-4">
-              <span>Bhagyodya Matrimonial &amp; Astrology Centre · Sector 9 Rohini, New Delhi</span>
+              <span>Bhagyodya Matrimonial &amp; Astrology Centre · Sector 15 Rohini, New Delhi</span>
               <span>{footerRightText ?? "justshadi.in · +91-11-41424098 · Heritage Vedic Janampatri"}</span>
             </div>
           </td>

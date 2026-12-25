@@ -22,7 +22,7 @@ export default async function BlogPage() {
             <BookOpen className="w-4 h-4" /> Family Insights &amp; Vedic Guides
           </span>
           <h1 className="font-serif text-3xl sm:text-5xl font-bold text-white">The JustShadi Journal</h1>
-          <p className="text-sm text-ivory/85 max-w-2xl">Practical guidance edited directly via JustShadi Studio CMS.</p>
+          <p className="text-sm text-ivory/85 max-w-2xl">Practical guidance for families from our matchmaking and Jyotish desk.</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

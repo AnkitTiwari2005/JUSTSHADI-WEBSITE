@@ -2,9 +2,11 @@ import React from "react";
 import Link from "next/link";
 import { COMMUNITY_CANONICAL_MAP, LEGAL_MIN_AGE, METRO_CITY_GROUPS, TOP_GOTRAS } from "@justshadi/shared";
 import { getSessionContext } from "@/lib/auth";
+import { defaultLookingFor, failsMustHaves } from "@/lib/looking-for";
 import { getDirectoryProfiles } from "@/lib/profile-service";
 import { toGuestCard, toMemberCard } from "@/lib/profile-cards";
 import { ProfileCard } from "@/components/ProfileCard";
+import { SearchFilterDisclosure } from "@/components/SearchFilterDisclosure";
 import { SwipeDeckGlyph } from "@/components/BespokeSvgElements";
 import {
   SearchGenderSelect,
@@ -104,7 +106,10 @@ function matchesCity(profileCitySlug: string, profileMetroCluster: string | null
 
 export default async function SearchPage({ searchParams }: { searchParams: SearchParamsPromise }) {
   const sp = await searchParams;
-  const g = firstStr(sp.g) || "all";
+  const ctx = await getSessionContext();
+  const lookingFor = defaultLookingFor(ctx);
+  const g = firstStr(sp.g) || lookingFor || "all";
+  const showHidden = firstStr(sp.showHidden) === "1";
   const religion = firstStr(sp.religion).trim().toLowerCase();
   const communities = allStr(sp.community);
   const cities = allStr(sp.city);
@@ -130,7 +135,6 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
   const sortBy = firstStr(sp.sort) || "fit";
   const currentPage = finiteInt(firstStr(sp.page), 1, 1, 200);
 
-  const ctx = await getSessionContext();
   const isGuest = !ctx;
   const memberOnlyFilterRequested =
     isGuest &&
@@ -157,16 +161,17 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
   });
 
   // Base pool matching gender for clean live facet counters
-  const genderPool = all.filter((p) => {
+  const genderAll = all.filter((p) => {
     if (g === "bride" && p.gender !== "bride") return false;
     if (g === "groom" && p.gender !== "groom") return false;
     return true;
   });
+  // Members do not see profiles that fail a Must-Have rule unless they ask to.
+  const genderPool = showHidden ? genderAll : genderAll.filter((p) => !failsMustHaves(p, lookingFor));
 
   const canonicalComms = communities.map((c) => COMMUNITY_CANONICAL_MAP[c] ?? c);
 
-  const filtered = genderPool
-    .filter((p) => {
+  const matchesFilters = (p: (typeof all)[number]): boolean => {
       if (p.age < ageMin || p.age > ageMax) return false;
       if (religion && p.raw.religion.toLowerCase() !== religion) return false;
       if (canonicalComms.length > 0) {
@@ -198,7 +203,10 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
         if (!hay.includes(q)) return false;
       }
       return true;
-    })
+  };
+  const hiddenCount = showHidden ? 0 : genderAll.filter((p) => failsMustHaves(p, lookingFor) && matchesFilters(p)).length;
+  const filtered = genderPool
+    .filter(matchesFilters)
     .sort((a, b) => {
       if (sortBy === "age_asc") return a.age - b.age;
       if (sortBy === "age_desc") return b.age - a.age;
@@ -247,6 +255,15 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
     q ? `Query: ${q}` : null,
   ].filter(Boolean) as string[];
 
+  function hiddenHref(show: boolean): string {
+    const qs = new URLSearchParams(pageHref(1).split("?")[1]);
+    qs.delete("page");
+    if (show) qs.set("showHidden", "1");
+    else qs.delete("showHidden");
+    const query = qs.toString();
+    return query ? `/search?${query}` : "/search";
+  }
+
   function pageHref(targetPage: number): string {
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(sp)) {
@@ -277,6 +294,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
             </Link>
           </div>
 
+          <SearchFilterDisclosure activeCount={activeChips.length}>
           <search aria-label="Filter matrimony profiles" className="lg:flex lg:flex-col lg:min-h-0 lg:flex-1 mt-3">
             <form method="GET" action="/search" className="text-sm lg:flex lg:flex-col lg:min-h-0 lg:flex-1">
               <div data-filter-scroll="true" className="space-y-3.5 lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-1.5 [scrollbar-gutter:stable] editorial-scroll pb-2">
@@ -530,6 +548,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
               </div>
             </form>
           </search>
+          </SearchFilterDisclosure>
         </aside>
 
         {/* Results Panel */}
@@ -571,6 +590,22 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
               <Link href="/login?next=%2Fsearch" className="px-3.5 py-1.5 rounded-full bg-maroon-deep text-ivory font-bold shrink-0">
                 Sign In Free →
               </Link>
+            </div>
+          )}
+
+          {(hiddenCount > 0 || showHidden) && lookingFor && (
+            <div className="bg-cream border border-gold/50 rounded-2xl px-4 py-3 text-xs text-maroon-deep flex flex-wrap items-center justify-between gap-2">
+              <span>
+                {showHidden
+                  ? "Showing every profile, including ones that fail a Must-Have rule (marked 0% Fit)."
+                  : `${hiddenCount} ${hiddenCount === 1 ? "profile is" : "profiles are"} hidden by a Must-Have rule, yours or theirs, such as a gotra exclusion.`}
+              </span>
+              <span className="flex items-center gap-3 shrink-0">
+                <Link href={hiddenHref(!showHidden)} className="min-h-[32px] inline-flex items-center px-3.5 rounded-full bg-maroon-deep text-ivory font-bold">
+                  {showHidden ? "Hide them again" : "Show them"}
+                </Link>
+                <Link href="/app?tab=preferences" className="font-bold underline">Edit my rules</Link>
+              </span>
             </div>
           )}
 

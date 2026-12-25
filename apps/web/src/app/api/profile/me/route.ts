@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, ne } from "drizzle-orm";
+import { passwordStrengthIssue } from "@justshadi/shared";
 import {
   eraseMemberAccount,
+  hashPasswordAsync,
+  verifyPasswordAsync,
   familyDelegates,
   notifications,
   profileMedia,
@@ -13,7 +16,7 @@ import {
   users,
 } from "@justshadi/db";
 import { checkRateLimit, clearSessionCookies, getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
-import { forbidStaff, jsonError, requireDelegatePermission } from "@/lib/guards";
+import { forbidDelegate, forbidStaff, isUuid, jsonError, requireDelegatePermission } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 import { getMemberQuotaSummary, invalidateDirectoryCache } from "@/lib/profile-service";
 import { safeRoute } from "@/lib/api-safe";
@@ -145,12 +148,15 @@ async function handlePATCH(req: Request) {
 
 
   const body = await readJsonBody<{
-    action?: "update_privacy" | "pause_toggle" | "delete_account" | "mark_notifications_read";
+    action?: "update_privacy" | "pause_toggle" | "change_password" | "set_primary_photo" | "delete_account" | "mark_notifications_read";
     hideEmployerPublicly?: boolean;
     photoVisibility?: "ALL_SIGNED_IN" | "ACCEPTED_ONLY" | "ON_REQUEST";
     isPaused?: boolean;
     bioShort?: string;
     confirmDelete?: string;
+    mediaId?: string;
+    currentPassword?: string;
+    newPassword?: string;
   }>(req);
   if (!body) return NextResponse.json({ ok: false, error: "Invalid request payload." }, { status: 400 });
 
@@ -193,6 +199,49 @@ async function handlePATCH(req: Request) {
     invalidateDirectoryCache({ hiddenUserId: ctx.user.id });
     await clearSessionCookies();
     return NextResponse.json({ ok: true, message: "Your account and personal media have been erased and you have been signed out." });
+  }
+
+  if (body.action === "change_password") {
+    const blocked = forbidDelegate(ctx, "Only the account holder can change the password.") ?? forbidStaff(ctx);
+    if (blocked) return blocked;
+    if (!checkRateLimit(`pwchange:${ctx.user.id}`, 6, 60 * 60 * 1000)) return jsonError(429, "Too many attempts. Please try again later.");
+    const next = typeof body.newPassword === "string" ? body.newPassword : "";
+    const issue = passwordStrengthIssue(next, { mobile: ctx.user.phoneE164?.slice(-10) });
+    if (issue) return jsonError(422, issue);
+    const [row] = await db.select({ passwordHash: users.passwordHash }).from(users).where(eq(users.id, ctx.user.id)).limit(1);
+    if (row?.passwordHash) {
+      const current = typeof body.currentPassword === "string" ? body.currentPassword : "";
+      if (!current || !(await verifyPasswordAsync(current, row.passwordHash))) return jsonError(403, "Your current password is not correct.");
+    } else {
+      // Accounts without a password yet (mobile OTP only) may set one straight after signing in.
+      const [sess] = await db.select({ createdAt: sessions.createdAt }).from(sessions).where(eq(sessions.id, ctx.sessionId)).limit(1);
+      if (!sess || Date.now() - sess.createdAt.getTime() > RECENT_LOGIN_MS) {
+        return jsonError(401, "For your security, please sign in again, then set a password.", { code: "REAUTH_REQUIRED" });
+      }
+    }
+    await db.transaction(async (tx) => {
+      await tx.update(users).set({ passwordHash: await hashPasswordAsync(next) }).where(eq(users.id, ctx.user.id));
+      await tx.delete(sessions).where(and(eq(sessions.userId, ctx.user.id), ne(sessions.id, ctx.sessionId)));
+    });
+    await writeAuditLog(ctx.user.id, "PASSWORD_CHANGED", "users", ctx.user.id);
+    return NextResponse.json({ ok: true, message: "Password changed. Your other devices have been signed out." });
+  }
+
+  if (body.action === "set_primary_photo") {
+    const blocked = forbidDelegate(ctx, "Family delegates cannot change profile photos.") ?? forbidStaff(ctx);
+    if (blocked) return blocked;
+    if (!isUuid(body.mediaId)) return jsonError(400, "Choose a photo.");
+    const mine = and(eq(profileMedia.userId, ctx.effectiveUserId), eq(profileMedia.mediaType, "PHOTO"));
+    const [photo] = await db.select().from(profileMedia).where(and(mine, eq(profileMedia.id, body.mediaId))).limit(1);
+    if (!photo) return jsonError(404, "Photo not found.");
+    // Only an approved photo can lead the profile, otherwise members would see no portrait at all.
+    if (photo.approvalStatus !== "APPROVED") return jsonError(409, "This photo can be your main photo once our team has approved it.");
+    await db.transaction(async (tx) => {
+      await tx.update(profileMedia).set({ isPrimary: false }).where(mine);
+      await tx.update(profileMedia).set({ isPrimary: true }).where(eq(profileMedia.id, photo.id));
+    });
+    invalidateDirectoryCache();
+    return NextResponse.json({ ok: true, message: "Main photo updated." });
   }
 
   // Everything below edits the profile owner's data: a family delegate needs the owner's explicit edit permission.

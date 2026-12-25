@@ -96,7 +96,7 @@ export function CareersApplyClient({
       </div>
 
       <form onSubmit={onSubmit} className="bg-cream border border-gold/40 rounded-3xl p-6 sm:p-8 shadow-card space-y-4 text-sm max-w-3xl">
-        <h3 className="font-serif text-2xl font-bold text-maroon-deep">Apply Directly (Synced to Studio HR Inbox)</h3>
+        <h3 className="font-serif text-2xl font-bold text-maroon-deep">Apply Online</h3>
         <div>
           <label className="block text-xs font-bold uppercase mb-1">Role *</label>
           <select aria-label="Role" name="jobId" value={selectedJobId} onChange={(e) => setSelectedJobId(e.target.value)} required className="w-full min-h-[44px] px-3.5 rounded-xl border border-maroon/20 bg-white">

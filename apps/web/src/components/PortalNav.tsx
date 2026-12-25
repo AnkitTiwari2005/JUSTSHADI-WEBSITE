@@ -8,13 +8,13 @@ import { useToast } from "@/components/ToastProvider";
 import { SwipeDeckGlyph } from "@/components/BespokeSvgElements";
 
 const TABS = [
-  { href: "/app", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/app/swipe", label: "Swipe Deck", icon: SwipeDeckGlyph },
-  { href: "/app/interests", label: "Interests & Shortlist", icon: Heart },
-  { href: "/app/chat", label: "Safe Chat", icon: MessageCircle },
-  { href: "/app/family", label: "Family Mode", icon: Users },
-  { href: "/app/settings", label: "Privacy & ID", icon: Settings },
-  { href: "/app/upgrade", label: "Plans & GST", icon: Crown },
+  { href: "/app", label: "Dashboard", short: "Home", icon: LayoutDashboard },
+  { href: "/app/swipe", label: "Swipe Deck", short: "Swipe", icon: SwipeDeckGlyph },
+  { href: "/app/interests", label: "Interests & Shortlist", short: "Interests", icon: Heart },
+  { href: "/app/chat", label: "Safe Chat", short: "Chat", icon: MessageCircle },
+  { href: "/app/family", label: "Family Mode", short: "Family", icon: Users },
+  { href: "/app/settings", label: "Privacy & ID", short: "Privacy", icon: Settings },
+  { href: "/app/upgrade", label: "Plans & GST", short: "Plans", icon: Crown },
 ];
 
 export function PortalNav({
@@ -93,23 +93,23 @@ export function PortalNav({
         </div>
       )}
 
-      {/* One swipeable row on phones (it used to wrap into six rows and push the swipe card below the fold); wraps on tablets and up. */}
-      <nav aria-label="Member portal sections" className="flex items-center gap-2 md:flex-wrap md:justify-between bg-cream border border-gold/35 rounded-2xl p-2 shadow-sm">
-        {/* The fade on the right edge shows phone users that the row scrolls; the right padding keeps the last tab clear of it. */}
-        <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto max-md:pr-8 max-md:[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] md:flex-wrap md:overflow-visible [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {TABS.map(({ href, label, icon: Icon }) => {
+      {/* Phones get a 4x2 grid so every section (and sign out) is visible; tablets and up get one wrapping row. */}
+      <nav aria-label="Member portal sections" className="grid grid-cols-4 gap-1 md:flex md:flex-wrap md:items-center md:justify-between bg-cream border border-gold/35 rounded-2xl p-1.5 md:p-2 shadow-sm">
+        <div className="contents md:flex md:min-w-0 md:flex-1 md:flex-wrap md:items-center md:gap-1.5">
+          {TABS.map(({ href, label, short, icon: Icon }) => {
             const active = pathname === href;
             return (
               <Link
                 key={href}
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`min-h-[38px] shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors ${
+                className={`min-h-[52px] md:min-h-[38px] whitespace-nowrap px-1 md:px-3.5 py-1.5 rounded-xl text-[11px] md:text-xs font-bold flex flex-col md:flex-row items-center justify-center gap-1 md:gap-1.5 transition-colors ${
                   active ? "bg-maroon-deep text-ivory shadow-sm" : "text-ink-muted hover:text-maroon-deep hover:bg-ivory"
                 }`}
               >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{label}</span>
+                <Icon className="w-4 h-4 md:w-3.5 md:h-3.5" />
+                <span className="md:hidden">{short}</span>
+                <span className="hidden md:inline">{label}</span>
               </Link>
             );
           })}
@@ -118,10 +118,10 @@ export function PortalNav({
         <button
           type="button"
           onClick={logout}
-          aria-label="Sign out"
-          className="min-h-[38px] shrink-0 px-3 md:px-3.5 py-1.5 rounded-xl text-xs font-semibold text-rose-800 hover:bg-rose-50 inline-flex items-center gap-1.5"
+          className="min-h-[52px] md:min-h-[38px] px-1 md:px-3.5 py-1.5 rounded-xl text-[11px] md:text-xs font-semibold text-rose-800 hover:bg-rose-50 flex flex-col md:flex-row items-center justify-center gap-1 md:gap-1.5"
         >
-          <LogOut className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Sign Out</span>
+          <LogOut className="w-4 h-4 md:w-3.5 md:h-3.5" />
+          <span>Sign Out</span>
         </button>
       </nav>
     </div>

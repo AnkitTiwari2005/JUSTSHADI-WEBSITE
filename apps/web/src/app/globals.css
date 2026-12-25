@@ -520,6 +520,11 @@ button.rounded-2xl:not(.sticky):not(.fixed):not(.absolute),
   border-color: rgba(92, 17, 36, 0.08);
 }
 
+/* Inactive steps fade their artwork only, so the text stays readable. */
+[data-fx-step-idx][data-fx-step-active="0"] img {
+  opacity: 0.6;
+}
+
 @keyframes jsSealSweep {
   0%, 38% {
     transform: translateX(-125%) skewX(-18deg);
@@ -602,4 +607,50 @@ button.rounded-2xl:not(.sticky):not(.fixed):not(.absolute),
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+/* Initials portrait for profiles without a photo. Sized from its own width, so it works from 56px thumbnails to full cards. */
+.js-monogram {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  user-select: none;
+  background:
+    radial-gradient(120% 90% at 50% 0%, var(--mono-glow), transparent 70%),
+    linear-gradient(165deg, var(--mono-top), var(--mono-bottom));
+}
+.js-mono-maroon { --mono-top: #5a1830; --mono-bottom: #2b0913; --mono-glow: rgba(228, 193, 120, 0.28); }
+.js-mono-marigold { --mono-top: #8a4b16; --mono-bottom: #3a1608; --mono-glow: rgba(255, 210, 130, 0.3); }
+.js-mono-plum { --mono-top: #46204a; --mono-bottom: #1d0b22; --mono-glow: rgba(232, 180, 190, 0.26); }
+.js-mono-sage { --mono-top: #24463a; --mono-bottom: #0d1f19; --mono-glow: rgba(200, 220, 170, 0.24); }
+.js-monogram-arch {
+  margin-top: 9cqh;
+  width: 62cqw;
+  height: 62cqh;
+  border: 1px solid rgba(228, 193, 120, 0.6);
+  border-radius: 999px 999px 10px 10px;
+  box-shadow: inset 0 0 0 4px rgba(228, 193, 120, 0.1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2.5cqh;
+}
+.js-monogram-initials {
+  font-family: var(--font-serif-display), "Cormorant Garamond", serif;
+  font-size: min(24cqw, 22cqh);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: #f4dfb0;
+}
+.js-monogram-rule { width: 18cqw; height: 1px; background: linear-gradient(90deg, transparent, #e4c178, transparent); }
+.js-monogram-note { font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(250, 246, 239, 0.85); text-align: center; padding: 0 6px; }
+@container (max-width: 170px) {
+  .js-monogram-rule, .js-monogram-note { display: none; }
+  .js-monogram-arch { margin-top: 8cqh; width: 78cqw; height: 84cqh; }
+  .js-monogram-initials { font-size: 34cqw; }
 }

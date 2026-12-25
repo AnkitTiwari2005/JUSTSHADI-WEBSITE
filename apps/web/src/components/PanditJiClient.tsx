@@ -104,7 +104,7 @@ export function PanditJiClient({
           <p className="text-base sm:text-lg text-maroon/80 leading-relaxed max-w-2xl">
             {lang === "hi"
               ? "20 वर्षों से अधिक अनुभव के साथ दिल्ली एनसीआर एवं प्रवासी भारतीय परिवारों के लिए प्रमाणित अष्टकूट कुंडली मिलान, मांगलिक परिहार, शुभ विवाह मुहूर्त एवं वास्तु परामर्श।"
-              : "For over two decades from Sector 9 Rohini, New Delhi, Pt. Santosh Kumar Shastri has guided Indian and NRI families with unhurried, non-fearmongering Jyotish reviews, Muhurat fixing, and Parashari Parihara."}
+              : "For over two decades from Sector 15 Rohini, New Delhi, Pt. Santosh Kumar Shastri has guided Indian and NRI families with unhurried, non-fearmongering Jyotish reviews, Muhurat fixing, and Parashari Parihara."}
           </p>
 
           <div className="flex flex-wrap gap-3 pt-1">
@@ -132,7 +132,7 @@ export function PanditJiClient({
               className="w-full h-72 sm:h-80 rounded-2xl object-cover object-[50%_18%]"
             />
             <div className="px-2 pt-3 pb-1 flex flex-wrap items-center justify-between gap-2 text-xs text-maroon/75">
-              <span>{heroPhoto?.title ?? "Sector 9, Rohini · New Delhi"}</span>
+              <span>{heroPhoto?.title ?? "Sector 15, Rohini · New Delhi"}</span>
               {gallery.length > 1 ? (
                 <div className="flex items-center gap-1.5" role="group" aria-label={lang === "hi" ? "पंडित जी गैलरी चयन" : "Pandit Ji gallery selector"}>
                   {gallery.map((g, idx) => (
@@ -241,8 +241,8 @@ export function PanditJiClient({
           </h2>
           <p className="text-sm text-maroon/75 leading-relaxed">
             {lang === "hi"
-              ? "रोहिणी सेक्टर-9 कार्यालय में व्यक्तिगत भेंट अथवा ज़ूम/फ़ोन द्वारा परिवार के साथ सुरक्षित परामर्श। जन्म तिथि, समय व स्थान की जानकारी भेजें।"
-              : "Meet in person at Sector 9 Rohini, New Delhi, or connect over Video / Phone with both families present. Share birth details for your session request below."}
+              ? "रोहिणी सेक्टर-15 कार्यालय में व्यक्तिगत भेंट अथवा ज़ूम/फ़ोन द्वारा परिवार के साथ सुरक्षित परामर्श। जन्म तिथि, समय व स्थान की जानकारी भेजें।"
+              : "Meet in person at Sector 15 Rohini, New Delhi, or connect over Video / Phone with both families present. Share birth details for your session request below."}
           </p>
           <img
             src="/images/concierge-family.webp"

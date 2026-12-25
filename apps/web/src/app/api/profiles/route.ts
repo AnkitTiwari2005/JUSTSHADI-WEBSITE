@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { COMMUNITY_CANONICAL_MAP, LEGAL_MIN_AGE, METRO_CITY_GROUPS } from "@justshadi/shared";
 import { checkRateLimit, getClientIp, getSessionContext } from "@/lib/auth";
+import { defaultLookingFor, failsMustHaves } from "@/lib/looking-for";
 import { getDirectoryProfiles } from "@/lib/profile-service";
 import { toGuestCard, toMemberCard } from "@/lib/profile-cards";
 import { safeRoute } from "@/lib/api-safe";
@@ -22,7 +23,7 @@ async function handleGET(req: Request) {
     return NextResponse.json({ ok: false, error: "Too many requests. Please slow down." }, { status: 429, headers: { "Retry-After": "60" } });
   }
   const { searchParams } = new URL(req.url);
-  const g = (searchParams.get("g") || searchParams.get("gender") || "all").toLowerCase();
+  const requestedGender = (searchParams.get("g") || searchParams.get("gender") || "").toLowerCase();
   const religion = (searchParams.get("religion") ?? "").trim().toLowerCase();
   const comm = (searchParams.get("community") ?? "").trim().toLowerCase();
   const city = (searchParams.get("city") ?? "").trim().toLowerCase();
@@ -39,6 +40,12 @@ async function handleGET(req: Request) {
   const verifiedOnly = searchParams.get("verifiedOnly") === "true";
   const withPhotoOnly = searchParams.get("withPhoto") === "true";
   const incomeMin = finiteInt(searchParams.get("incomeMin"), 0, 0, 10);
+
+  const ctx = await getSessionContext(req);
+  const isGuest = !ctx;
+  // Without an explicit choice, a signed-in member is shown prospective matches.
+  const lookingFor = defaultLookingFor(ctx);
+  const g = requestedGender || lookingFor || "all";
 
   const minLegalFloor = g === "groom" ? LEGAL_MIN_AGE.GROOM : LEGAL_MIN_AGE.BRIDE;
   const ageMinParam = searchParams.get("ageMin");
@@ -66,8 +73,6 @@ async function handleGET(req: Request) {
   const weightMaxKg = finiteInt(searchParams.get("weightMaxKg"), 160, weightMinKg, 160);
   const sort = searchParams.get("sort") || "fit";
 
-  const ctx = await getSessionContext(req);
-  const isGuest = !ctx;
   const all = await getDirectoryProfiles({
     viewerUserId: ctx?.effectiveUserId ?? null,
     seekerGenderView: g === "groom" ? "bride" : g === "bride" ? "groom" : undefined,
@@ -94,6 +99,8 @@ async function handleGET(req: Request) {
     .filter((p) => {
       if (g === "bride" && p.gender !== "bride") return false;
       if (g === "groom" && p.gender !== "groom") return false;
+      // "g=all" is deliberate browsing; otherwise this is discovery, which respects Must-Have rules.
+      if (requestedGender !== "all" && failsMustHaves(p, lookingFor)) return false;
       if (p.age < rawAgeMin || p.age > rawAgeMax) return false;
       // Guests may only narrow by coarse, already-public attributes (gender, age, religion, community, city, name search).
       // Detailed attribute filters would let an anonymous caller probe hidden fields one query at a time.

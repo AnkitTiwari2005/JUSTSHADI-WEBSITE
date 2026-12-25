@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { EmptyState } from "@/components/EmptyState";
 import { Check, X, MessageCircle, Heart, Phone, RotateCcw } from "lucide-react";
 import { PortalNav } from "@/components/PortalNav";
 import { useToast } from "@/components/ToastProvider";
@@ -15,6 +16,14 @@ interface InterestItem {
   createdAt: string;
   profile: ScoredProfileWithExtras | null;
 }
+
+const EMPTY_COPY = {
+  received: { title: "No requests waiting", body: "When another family sends you an interest, it appears here for you to accept or decline." },
+  sent: { title: "You have not sent an interest yet", body: "Send an interest from any profile. Contact details stay private until it is accepted." },
+  accepted: { title: "No accepted matches yet", body: "Once an interest is accepted on either side, the match appears here and private chat opens." },
+  declined: { title: "Nothing declined", body: "Requests that were declined or withdrawn are kept here." },
+  shortlisted: { title: "Your shortlist is empty", body: "Tap the heart on a profile to keep it here and compare with your family later." },
+} as const;
 
 export default function InterestsHubPage() {
   const { toast } = useToast();
@@ -167,13 +176,12 @@ export default function InterestsHubPage() {
             )}
           </div>
         ) : list.length === 0 ? (
-          <div className="bg-cream border border-maroon/12 rounded-3xl p-8 text-center text-sm text-ink-muted space-y-3">
-            <Heart className="w-7 h-7 text-gold-dark mx-auto" />
-            <p>No records in {tab} right now.</p>
-            <Link href="/app/swipe" className="inline-block px-5 py-2 rounded-full bg-maroon-deep text-ivory text-xs font-bold">
-              Discover New Matches →
-            </Link>
-          </div>
+          <EmptyState
+            icon={<Heart className="w-7 h-7" />}
+            {...EMPTY_COPY[tab]}
+            primary={{ href: "/app/swipe", label: "Discover matches" }}
+            secondary={{ href: "/search", label: "Search with filters" }}
+          />
         ) : (
           <div className="space-y-4">
             {list.map((item) => (

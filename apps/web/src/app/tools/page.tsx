@@ -33,7 +33,7 @@ const TOOLS_FAQS = [
   },
   {
     q: "When should families consult Pt. Santosh Kumar Shastri directly?",
-    a: "If your report highlights low Nadi or Bhakoot points, non-cancelled Manglik Dosha, unclear birth time rectifications, or specific Muhurat auspicious dates, book a direct family consultation with Pt. Santosh Kumar Shastri at our Sector 9, Rohini desk.",
+    a: "If your report highlights low Nadi or Bhakoot points, non-cancelled Manglik Dosha, unclear birth time rectifications, or specific Muhurat auspicious dates, book a direct family consultation with Pt. Santosh Kumar Shastri at our Sector 15, Rohini desk.",
   },
 ];
 

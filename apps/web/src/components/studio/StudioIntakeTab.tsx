@@ -1503,7 +1503,7 @@ export function StudioIntakeTab({
 
           {/* Open Biodata Tab Strip */}
           <div className="flex items-center justify-between gap-2 pt-0.5">
-            <div role="tablist" aria-label="Open biodata tabs" className="flex items-center gap-1.5 overflow-x-auto pb-0.5 flex-1">
+            <div role="group" aria-label="Open biodata tabs" className="flex items-center gap-1.5 overflow-x-auto pb-0.5 flex-1">
               {visibleTabs.map((t, idx) => {
                 const active = activeTab?.id === t.id;
                 const st = getTabStatus(t);
@@ -1530,8 +1530,7 @@ export function StudioIntakeTab({
                   >
                     <button
                       type="button"
-                      role="tab"
-                      aria-selected={active}
+                      aria-pressed={active}
                       onClick={() => setActiveTabId(t.id)}
                       className="flex items-center gap-2 text-left"
                     >

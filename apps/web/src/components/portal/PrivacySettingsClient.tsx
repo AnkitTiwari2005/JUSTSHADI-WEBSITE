@@ -9,6 +9,7 @@ import { StageCompletionModal, type StagePrefillData } from "@/components/StageC
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/ToastProvider";
 import { compressPhotoForUpload } from "@/lib/client-photo";
+import { AccountSecurityCards } from "@/components/portal/AccountSecurityCards";
 
 interface MediaEntry {
   id: string;
@@ -35,6 +36,7 @@ export default function PrivacySettingsPage() {
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [unauth, setUnauth] = useState(false);
+  const [uploading, setUploading] = useState<"PHOTO" | "GOVT_ID" | "VIDEO_60S" | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -128,8 +130,20 @@ export default function PrivacySettingsPage() {
   }
 
   async function uploadMedia(e: React.ChangeEvent<HTMLInputElement>, mediaType: "PHOTO" | "GOVT_ID" | "VIDEO_60S") {
-    const rawFile = e.target.files?.[0];
+    const input = e.target;
+    const rawFile = input.files?.[0];
     if (!rawFile) return;
+    setUploading(mediaType);
+    try {
+      await sendMedia(rawFile, mediaType);
+    } finally {
+      // Clearing the input lets the same file be chosen again after a failure.
+      input.value = "";
+      setUploading(null);
+    }
+  }
+
+  async function sendMedia(rawFile: File, mediaType: "PHOTO" | "GOVT_ID" | "VIDEO_60S") {
     setErr("");
     setMsg("");
 
@@ -230,6 +244,27 @@ export default function PrivacySettingsPage() {
     }
   }
 
+  async function makeMain(mediaId: string) {
+    try {
+      const res = await fetch("/api/profile/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "set_primary_photo", mediaId }),
+      });
+      const j = (await res.json()) as { message?: string; error?: string };
+      if (!res.ok) toast.error(j.error ?? "Could not change your main photo.");
+      else {
+        toast.success(j.message ?? "Main photo updated.");
+        void load();
+      }
+    } catch {
+      toast.error("Network error changing your main photo.");
+    }
+  }
+
+  const photos = mediaItems.filter((m) => m.mediaType === "PHOTO");
+  const otherMedia = mediaItems.filter((m) => m.mediaType !== "PHOTO");
+
   if (unauth) {
     return (
       <div className="py-16 text-center">
@@ -307,63 +342,83 @@ export default function PrivacySettingsPage() {
               <ShieldCheck className="w-5 h-5 text-emerald-700" /> Media &amp; Blue-Shield ID
             </h2>
 
-            <div className="space-y-3 text-xs">
-              <label className="block p-4 rounded-2xl border border-dashed border-maroon/30 bg-white cursor-pointer hover:border-gold">
-                <div className="font-bold text-maroon-deep flex items-center gap-2"><Upload className="w-4 h-4 text-gold-dark" /> Upload Protected Portrait (EXIF-stripped)</div>
-                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => uploadMedia(e, "PHOTO")} className="mt-2 block text-[11px]" />
-              </label>
-
-              <label className="block p-4 rounded-2xl border border-dashed border-maroon/30 bg-white cursor-pointer hover:border-gold">
-                <div className="font-bold text-maroon-deep flex items-center gap-2">
-                  <Video className="w-4 h-4 text-gold-dark" /> Upload 60-Second Video Intro (MP4/WebM)
-                </div>
-                <span className="text-ink-muted block mt-0.5">Optional calm introduction for verified families (max 3.5 MB).</span>
-                <input type="file" accept="video/mp4,video/webm" onChange={(e) => uploadMedia(e, "VIDEO_60S")} className="mt-2 block text-[11px]" />
-              </label>
-
-              <label className="block p-4 rounded-2xl border border-dashed border-maroon/30 bg-white cursor-pointer hover:border-gold">
-                <div className="font-bold text-maroon-deep flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-emerald-700" /> Upload Govt ID (Masked Aadhaar / Passport){blueShield ? " · Verified ✓" : ""}
-                </div>
-                <span className="text-ink-muted block mt-0.5">Never visible to other members; inspected strictly by Rohini moderators.</span>
-                <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => uploadMedia(e, "GOVT_ID")} className="mt-2 block text-[11px]" />
-              </label>
+            <div className="grid grid-cols-1 gap-2.5 text-xs">
+              <UploadTile
+                icon={<Upload className="w-5 h-5" />}
+                title="Add a photo"
+                note="JPG, PNG or WebP. Location data is removed and a watermark added."
+                accept="image/jpeg,image/png,image/webp"
+                busy={uploading === "PHOTO"}
+                onChange={(e) => uploadMedia(e, "PHOTO")}
+              />
+              <UploadTile
+                icon={<Video className="w-5 h-5" />}
+                title="Add a 60-second video intro"
+                note="Optional. MP4 or WebM, up to 3.5 MB."
+                accept="video/mp4,video/webm"
+                busy={uploading === "VIDEO_60S"}
+                onChange={(e) => uploadMedia(e, "VIDEO_60S")}
+              />
+              <UploadTile
+                icon={<ShieldCheck className="w-5 h-5" />}
+                title={blueShield ? "Government ID verified" : "Verify with a government ID"}
+                note="Masked Aadhaar or passport. Never shown to other members."
+                accept="image/jpeg,image/png,image/webp,application/pdf"
+                busy={uploading === "GOVT_ID"}
+                onChange={(e) => uploadMedia(e, "GOVT_ID")}
+              />
             </div>
 
-            {mediaItems.length > 0 && (
+            {photos.length > 0 && (
               <div className="pt-3 border-t border-maroon/10 space-y-2 text-xs">
-                <strong className="text-maroon-deep">Your Uploaded Media ({mediaItems.length})</strong>
-                <div className="divide-y divide-maroon/10">
-                  {mediaItems.map((m) => (
-                    <div key={m.id} className="py-2.5 flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0">
-                        {m.mediaType === "PHOTO" && (
-                          <img
-                            src={m.url.startsWith("/images/") ? m.url : `/api/media/${m.id}?variant=wm`}
-                            alt="Watermarked member portrait preview"
-                            className="w-11 h-14 rounded-lg object-cover border border-gold/45 shrink-0"
-                          />
+                <strong className="text-maroon-deep">Your photos ({photos.length})</strong>
+                <ul className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {photos.map((m) => (
+                    <li key={m.id} className={`rounded-2xl overflow-hidden border bg-white ${m.isPrimary ? "border-gold ring-2 ring-gold/60" : "border-maroon/10"}`}>
+                      <div className="relative aspect-[4/5] bg-ivory">
+                        <img
+                          src={m.url.startsWith("/images/") ? m.url : `/api/media/${m.id}?variant=wm`}
+                          alt="Your uploaded photo"
+                          className="absolute inset-0 w-full h-full object-cover object-top"
+                        />
+                        {m.isPrimary && (
+                          <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-gold text-maroon-deep text-[10px] font-bold">Main photo</span>
                         )}
-                        <div className="min-w-0">
-                          <div className="font-bold text-maroon-deep">
-                            {m.mediaType} ·{" "}
-                            {m.approvalStatus === "APPROVED" ? "Approved" : m.approvalStatus === "REJECTED" ? "Not approved" : "Under review"}
-                          </div>
-                          {m.mediaType === "PHOTO" && (
-                            <div className="text-[11px] text-ink-muted">EXIF scrubbed · Watermark active</div>
+                      </div>
+                      <div className="p-2 space-y-1.5">
+                        <div className={`text-[11px] font-bold ${m.approvalStatus === "APPROVED" ? "text-emerald-800" : m.approvalStatus === "REJECTED" ? "text-rose-800" : "text-amber-800"}`}>
+                          {m.approvalStatus === "APPROVED" ? "Approved" : m.approvalStatus === "REJECTED" ? "Not approved" : "Under review"}
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          {!m.isPrimary && m.approvalStatus === "APPROVED" && (
+                            <button type="button" onClick={() => makeMain(m.id)} className="min-h-[32px] font-bold text-maroon-deep underline">
+                              Make main
+                            </button>
                           )}
+                          <button type="button" onClick={() => removeMedia(m.id)} className="min-h-[32px] ml-auto text-rose-700 inline-flex items-center gap-1">
+                            <Trash2 className="w-3.5 h-3.5" /> Remove
+                          </button>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => removeMedia(m.id)}
-                        className="text-rose-700 hover:underline inline-flex items-center gap-1 shrink-0"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" /> Remove
-                      </button>
-                    </div>
+                    </li>
                   ))}
-                </div>
+                </ul>
+              </div>
+            )}
+
+            {otherMedia.length > 0 && (
+              <div className="pt-3 border-t border-maroon/10 text-xs divide-y divide-maroon/10">
+                {otherMedia.map((m) => (
+                  <div key={m.id} className="py-2.5 flex items-center justify-between gap-3">
+                    <span className="font-bold text-maroon-deep">
+                      {m.mediaType === "GOVT_ID" ? "Government ID" : "Video intro"} ·{" "}
+                      {m.approvalStatus === "APPROVED" ? "Approved" : m.approvalStatus === "REJECTED" ? "Not approved" : "Under review"}
+                    </span>
+                    <button type="button" onClick={() => removeMedia(m.id)} className="min-h-[32px] text-rose-700 inline-flex items-center gap-1">
+                      <Trash2 className="w-3.5 h-3.5" /> Remove
+                    </button>
+                  </div>
+                ))}
               </div>
             )}
 
@@ -389,6 +444,8 @@ export default function PrivacySettingsPage() {
             )}
           </div>
         </div>
+
+        <AccountSecurityCards />
 
         {/* DPDP right of access */}
         <div className="bg-white border border-maroon/10 rounded-3xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
@@ -440,5 +497,34 @@ export default function PrivacySettingsPage() {
         onConfirm={deleteAccount}
       />
     </div>
+  );
+}
+
+function UploadTile({
+  icon,
+  title,
+  note,
+  accept,
+  busy,
+  onChange,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  note: string;
+  accept: string;
+  busy: boolean;
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+}) {
+  return (
+    <label className="group flex items-center gap-3 p-3.5 rounded-2xl border border-dashed border-maroon/30 bg-white cursor-pointer transition-colors hover:border-gold hover:bg-ivory focus-within:ring-2 focus-within:ring-gold">
+      <span className="shrink-0 w-11 h-11 rounded-full bg-ivory border border-gold/45 text-gold-dark flex items-center justify-center transition-transform group-hover:scale-105">
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-bold text-maroon-deep">{busy ? "Uploading…" : title}</span>
+        <span className="block text-ink-muted">{note}</span>
+      </span>
+      <input type="file" accept={accept} disabled={busy} onChange={onChange} className="sr-only" />
+    </label>
   );
 }
