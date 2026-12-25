@@ -327,7 +327,11 @@ export function KundliMatchingClient({
           ].join("\n");
     try {
       if (navigator.share) {
-        await navigator.share({ title: "JustShadi Kundli Milan", text: summaryText, url: window.location.href });
+        await navigator.share({
+          title: "JustShadi Kundli Milan",
+          text: summaryText,
+          url: embedded ? "https://justshadi.in/kundli-matching" : window.location.href,
+        });
       } else {
         await navigator.clipboard.writeText(summaryText);
         toast.success(lang === "hi" ? "विस्तृत मिलान सारांश कॉपी हो गया!" : "Formatted family compatibility summary copied!");

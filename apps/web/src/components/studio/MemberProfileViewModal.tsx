@@ -9,32 +9,38 @@ import {
   Download,
   Edit3,
   Heart,
+  Loader2,
   Mail,
   MapPin,
   Phone,
   Printer,
+  Save,
+  Share2,
   ShieldCheck,
   Sparkles,
   User,
   Users,
   X,
 } from "lucide-react";
-import { computeAgeFromDob } from "@justshadi/shared";
+import { COMMUNITY_CANONICAL_MAP, computeAgeFromDob } from "@justshadi/shared";
 import { useToast } from "@/components/ToastProvider";
-import { formatIstDateTime, type StudioMemberDetailResponse } from "./studioTypes";
+import { generateBiodataPdfBytes, getBiodataPdfFileName } from "@/lib/biodata-pdf";
+import { shareFormattedSummary } from "@/lib/share-summary";
+import { formatIstDateTime, type StaffRole, type StudioMemberDetailResponse } from "./studioTypes";
 
 interface MemberProfileViewModalProps {
   memberId: string | null;
+  staffRole: StaffRole;
   onClose: () => void;
-  onEditInInspector: (memberId: string) => void;
+  onMemberChanged: () => void;
 }
+
+const COMMUNITY_OPTIONS = Array.from(new Set(Object.values(COMMUNITY_CANONICAL_MAP))).sort();
 
 function fmtHeight(cm: number | null | undefined): string {
   if (!cm || cm <= 0) return "—";
   const totalIn = Math.round(cm / 2.54);
-  const ft = Math.floor(totalIn / 12);
-  const inch = totalIn % 12;
-  return `${ft}'${inch}" (${cm} cm)`;
+  return `${Math.floor(totalIn / 12)}'${totalIn % 12}" (${cm} cm)`;
 }
 
 function fmtLabel(raw: string | null | undefined): string {
@@ -44,19 +50,6 @@ function fmtLabel(raw: string | null | undefined): string {
 
 function initialsOf(firstName: string, lastName: string): string {
   return `${firstName?.trim().charAt(0) ?? ""}${lastName?.trim().charAt(0) ?? ""}`.toUpperCase() || "JS";
-}
-
-function escapeHtml(raw: string): string {
-  return raw
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-function safeFileSlug(raw: string): string {
-  return raw.replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "profile";
 }
 
 function InfoRow({ label, value }: { label: string; value: string | null | undefined }) {
@@ -71,10 +64,45 @@ function InfoRow({ label, value }: { label: string; value: string | null | undef
   );
 }
 
+const EMPTY_FORM = {
+  firstName: "",
+  lastName: "",
+  gender: "bride",
+  dob: "",
+  birthTime: "",
+  birthPlace: "",
+  communitySlug: "",
+  subCaste: "",
+  citySlug: "",
+  ownGotra: "",
+  maternalGotra: "",
+  grandmotherGotra: "",
+  heightCm: "",
+  weightKg: "",
+  educationDetail: "",
+  college: "",
+  occupationTitle: "",
+  employerName: "",
+  incomeBracketPersonal: "",
+  diet: "pure_veg",
+  manglikStatus: "dont_know",
+  maritalStatus: "never_married",
+  rashi: "",
+  nakshatra: "",
+  fatherOccupation: "",
+  motherOccupation: "",
+  siblingsSummary: "",
+  bioShort: "",
+  blueShieldVerified: false,
+  officeBiodataVerified: false,
+  isElite: false,
+};
+
 export function MemberProfileViewModal({
   memberId,
+  staffRole,
   onClose,
-  onEditInInspector,
+  onMemberChanged,
 }: MemberProfileViewModalProps) {
   const { toast } = useToast();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -85,6 +113,49 @@ export function MemberProfileViewModal({
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState(EMPTY_FORM);
+
+  const canManageSensitive = staffRole === "SUPER_ADMIN" || staffRole === "RM";
+
+  const populateForm = (data: StudioMemberDetailResponse) => {
+    const p = data.profile;
+    if (!p) return;
+    setForm({
+      firstName: p.firstName ?? "",
+      lastName: p.lastName ?? "",
+      gender: p.gender ?? "bride",
+      dob: p.dob ?? "",
+      birthTime: p.birthTime ?? "",
+      birthPlace: p.birthPlace ?? "",
+      communitySlug: p.communitySlug ?? "",
+      subCaste: p.subCaste ?? "",
+      citySlug: p.citySlug ?? "",
+      ownGotra: p.ownGotra ?? "",
+      maternalGotra: p.maternalGotra ?? "",
+      grandmotherGotra: p.grandmotherGotra ?? "",
+      heightCm: p.heightCm ? String(p.heightCm) : "",
+      weightKg: p.weightKg ? String(p.weightKg) : "",
+      educationDetail: p.educationDetail ?? "",
+      college: p.college ?? "",
+      occupationTitle: p.occupationTitle ?? "",
+      employerName: p.employerName ?? "",
+      incomeBracketPersonal: p.incomeBracketPersonal ?? "",
+      diet: p.diet ?? "pure_veg",
+      manglikStatus: p.manglikStatus ?? "dont_know",
+      maritalStatus: p.maritalStatus ?? "never_married",
+      rashi: p.rashi ?? "",
+      nakshatra: p.nakshatra ?? "",
+      fatherOccupation: p.fatherOccupation ?? "",
+      motherOccupation: p.motherOccupation ?? "",
+      siblingsSummary: p.siblingsSummary ?? "",
+      bioShort: p.bioShort ?? "",
+      blueShieldVerified: Boolean(p.blueShieldVerified),
+      officeBiodataVerified: Boolean(p.officeBiodataVerified),
+      isElite: Boolean(p.isElite),
+    });
+  };
 
   const loadDetail = useCallback(async (id: string) => {
     setLoading(true);
@@ -100,6 +171,7 @@ export function MemberProfileViewModal({
         return;
       }
       setDetail(data);
+      populateForm(data);
     } catch {
       toast.error("Network error loading profile.");
       setDetail(null);
@@ -112,11 +184,13 @@ export function MemberProfileViewModal({
     const el = dialogRef.current;
     if (!el) return;
     if (memberId) {
+      setEditing(false);
       if (!el.open && typeof el.showModal === "function") el.showModal();
       void loadDetail(memberId);
     } else {
       if (el.open) el.close();
       setDetail(null);
+      setEditing(false);
       setLightboxUrl(null);
     }
   }, [memberId, loadDetail]);
@@ -125,16 +199,15 @@ export function MemberProfileViewModal({
     () => (detail?.media ?? []).filter((m) => m.mediaType === "PHOTO"),
     [detail?.media]
   );
-
   const activePhoto = photos[activePhotoIdx] ?? photos[0] ?? null;
   const activePhotoOk = Boolean(activePhoto && !brokenUrls[activePhoto.previewUrl]);
   const p = detail?.profile ?? null;
   const age = p?.dob ? computeAgeFromDob(p.dob) : null;
   const fullName = p ? `${p.firstName} ${p.lastName}`.trim() : detail?.user.memberCode ?? "Member Profile";
 
-  const copyWhatsAppSummary = async () => {
-    if (!detail || !p) return;
-    const lines = [
+  const buildWhatsAppSummary = () => {
+    if (!detail || !p) return "";
+    return [
       `*JustShadi Verified Profile · ${detail.user.memberCode}*`,
       `${p.gender === "bride" ? "Bride" : "Groom"}${age ? ` · ${age} yrs` : ""}${p.heightCm ? ` · ${fmtHeight(p.heightCm)}` : ""}`,
       `Community: ${fmtLabel(p.communitySlug)}${p.ownGotra ? ` (Gotra: ${p.ownGotra})` : ""}`,
@@ -144,9 +217,16 @@ export function MemberProfileViewModal({
       p.manglikStatus ? `Manglik: ${fmtLabel(p.manglikStatus)}` : "",
       p.diet ? `Diet: ${fmtLabel(p.diet)}` : "",
       `Contact via JustShadi Rohini Desk: 011-41424098`,
-    ].filter(Boolean);
+    ]
+      .filter(Boolean)
+      .join("\n");
+  };
+
+  const copyWhatsAppSummary = async () => {
+    const text = buildWhatsAppSummary();
+    if (!text) return;
     try {
-      await navigator.clipboard.writeText(lines.join("\n"));
+      await navigator.clipboard.writeText(text);
       setCopied(true);
       toast.success("Privacy-safe WhatsApp summary copied.");
       setTimeout(() => setCopied(false), 2000);
@@ -155,157 +235,138 @@ export function MemberProfileViewModal({
     }
   };
 
-  const downloadBiodata = async () => {
+  const downloadPdf = async () => {
     if (!detail || !p || downloading) return;
     setDownloading(true);
     try {
-      let photoDataUrl: string | null = null;
-      if (activePhotoOk && activePhoto) {
-        try {
-          const resp = await fetch(activePhoto.previewUrl, { cache: "no-store" });
-          if (resp.ok) {
-            const blob = await resp.blob();
-            const rawDataUrl = await new Promise<string>((resolve, reject) => {
-              const reader = new FileReader();
-              reader.onloadend = () => resolve(String(reader.result ?? ""));
-              reader.onerror = () => reject(new Error("read failed"));
-              reader.readAsDataURL(blob);
-            });
-            photoDataUrl = rawDataUrl.startsWith("data:image/") ? rawDataUrl : null;
-          }
-        } catch {
-          photoDataUrl = null;
-        }
-      }
-
-      const row = (label: string, val: string | null | undefined) => {
-        const clean = (val ?? "").trim();
-        return `<tr><th>${escapeHtml(label)}</th><td>${escapeHtml(clean && clean !== "—" ? clean : "—")}</td></tr>`;
-      };
-      const photoHtml = photoDataUrl
-        ? `<img src="${photoDataUrl}" alt="${escapeHtml(fullName)}" class="portrait"/>`
-        : `<div class="monogram">${escapeHtml(initialsOf(p.firstName, p.lastName))}</div>`;
-
-      const html = `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>${escapeHtml(fullName)} — JustShadi Biodata (${escapeHtml(detail.user.memberCode)})</title>
-<style>
-  @page { size: A4 portrait; margin: 12mm; }
-  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  body { margin: 0; padding: 24px; background: #FAF6EF; color: #261419; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; line-height: 1.45; }
-  .sheet { max-width: 820px; margin: 0 auto; background: #FFFDF9; border: 2px solid #C8963E; border-radius: 18px; overflow: hidden; box-shadow: 0 12px 32px rgba(45,8,18,0.12); }
-  .bar { padding: 12px 24px; text-align: right; background: #FAF6EF; border-bottom: 1px solid #E5D6BC; }
-  .bar button { background: #2D0812; color: #F3D283; border: none; padding: 8px 16px; border-radius: 999px; font-weight: 700; cursor: pointer; }
-  .hero { display: flex; gap: 24px; align-items: center; padding: 26px; background: linear-gradient(135deg,#2D0812,#410F1D); color: #FAF6EF; }
-  .portrait { width: 150px; height: 200px; object-fit: cover; object-position: top; border-radius: 14px; border: 2px solid #E2B45C; flex-shrink: 0; }
-  .monogram { width: 150px; height: 200px; border-radius: 14px; border: 2px solid #E2B45C; background: #521526; color: #F3DDA6; display: flex; align-items: center; justify-content: center; font: 700 44px Georgia, serif; flex-shrink: 0; }
-  .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: #E2B45C; margin: 0 0 6px; }
-  h1 { font: 700 30px/1.15 Georgia, serif; margin: 0 0 8px; color: #fff; }
-  .sub { font-size: 14px; color: #F3E5AB; margin: 0 0 10px; }
-  .badges { display: flex; flex-wrap: wrap; gap: 6px; }
-  .badge { font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.22); }
-  .contact { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.15); font-size: 12px; color: #FAF6EF; }
-  .body { padding: 22px 26px; }
-  .bio { background: #FAF6EF; border: 1px solid #E5D6BC; border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; font-size: 13px; white-space: pre-wrap; }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  .card { background: #FFFDF9; border: 1px solid #E5D6BC; border-radius: 12px; padding: 14px 16px; break-inside: avoid; }
-  .card h2 { font: 700 15px Georgia, serif; color: #2D0812; margin: 0 0 8px; padding-bottom: 6px; border-bottom: 1px solid #EDE1CB; }
-  table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  th { text-align: left; color: #5A444B; font-weight: 500; padding: 4px 8px 4px 0; width: 42%; vertical-align: top; }
-  td { text-align: right; color: #2D0812; font-weight: 600; padding: 4px 0; vertical-align: top; word-break: break-word; }
-  .footer { padding: 14px 26px; background: #FAF6EF; border-top: 1px solid #E5D6BC; display: flex; justify-content: space-between; font-size: 11px; color: #5A444B; }
-  @media (max-width: 640px) { .hero { flex-direction: column; text-align: center; } .grid { grid-template-columns: 1fr; } }
-  @media print { body { padding: 0; background: #fff; } .bar { display: none; } .sheet { box-shadow: none; border-radius: 0; max-width: none; } }
-</style>
-</head>
-<body>
-  <div class="sheet">
-    <div class="bar"><button onclick="window.print()">Print / Save as PDF</button></div>
-    <div class="hero">
-      ${photoHtml}
-      <div>
-        <p class="eyebrow">JustShadi Family Biodata · ${escapeHtml(detail.user.memberCode)}</p>
-        <h1>${escapeHtml(fullName)}</h1>
-        <p class="sub">${escapeHtml(p.gender === "bride" ? "Bride" : "Groom")}${age ? ` · ${age} yrs` : ""}${p.heightCm ? ` · ${escapeHtml(fmtHeight(p.heightCm))}` : ""} · ${escapeHtml(fmtLabel(p.citySlug))}</p>
-        <div class="badges">
-          ${p.blueShieldVerified ? `<span class="badge">Blue-Shield ID Verified</span>` : ""}
-          ${p.officeBiodataVerified ? `<span class="badge">Office Verified</span>` : ""}
-          ${p.isElite ? `<span class="badge">Elite Advisory</span>` : ""}
-          <span class="badge">${escapeHtml(fmtLabel(p.communitySlug))}</span>
-        </div>
-        <div class="contact">Phone: ${escapeHtml(detail.user.phoneE164)} &nbsp;·&nbsp; Email: ${escapeHtml(detail.user.email ?? "—")}</div>
-      </div>
-    </div>
-    <div class="body">
-      ${p.bioShort ? `<div class="bio">${escapeHtml(p.bioShort)}</div>` : ""}
-      <div class="grid">
-        <div class="card"><h2>Personal &amp; Lifestyle</h2><table>
-          ${row("Date of Birth", p.dob)}
-          ${row("Marital Status", fmtLabel(p.maritalStatus))}
-          ${row("Height", fmtHeight(p.heightCm))}
-          ${row("Weight", p.weightKg ? `${p.weightKg} kg` : "—")}
-          ${row("Diet", fmtLabel(p.diet))}
-          ${row("Complexion", p.complexion)}
-          ${row("Blood Group", p.bloodGroup)}
-          ${row("Mother Tongue", p.motherTongue)}
-        </table></div>
-        <div class="card"><h2>Heritage, Gotra &amp; Kundli</h2><table>
-          ${row("Religion", fmtLabel(p.religion))}
-          ${row("Community", fmtLabel(p.communitySlug))}
-          ${row("Sub-Caste", p.subCaste)}
-          ${row("Own / Maternal Gotra", `${p.ownGotra ?? "—"} / ${p.maternalGotra ?? "—"}`)}
-          ${row("Grandmother Gotra", p.grandmotherGotra)}
-          ${row("Birth Time / Place", `${p.birthTimeUnknown ? "Unknown" : p.birthTime ?? "—"} · ${p.birthPlace ?? "—"}`)}
-          ${row("Rashi / Nakshatra", `${p.rashi ?? "—"} / ${p.nakshatra ?? "—"}${p.charan ? ` P${p.charan}` : ""}`)}
-          ${row("Manglik Status", fmtLabel(p.manglikStatus))}
-        </table></div>
-        <div class="card"><h2>Education &amp; Career</h2><table>
-          ${row("Education", p.educationDetail)}
-          ${row("College / University", p.college)}
-          ${row("Occupation", p.occupationTitle)}
-          ${row("Employer / Business", p.employerName)}
-          ${row("Personal Income", p.incomeBracketPersonal)}
-          ${row("Family Income", p.incomeBracketFamily)}
-        </table></div>
-        <div class="card"><h2>Family Background</h2><table>
-          ${row("Father's Occupation", p.fatherOccupation)}
-          ${row("Mother's Occupation", p.motherOccupation)}
-          ${row("Siblings", p.siblingsSummary)}
-          ${row("Current City", fmtLabel(p.citySlug))}
-          ${row("Native Place", p.nativeCity)}
-          ${row("State / Region", fmtLabel(p.stateSlug))}
-        </table></div>
-      </div>
-    </div>
-    <div class="footer">
-      <span>JustShadi · Bhagyodya Matrimonial &amp; Astrology Centre</span>
-      <span>Office A7/14, Sector 15, Rohini, Delhi 110089 · 011-41424098</span>
-    </div>
-  </div>
-</body>
-</html>`;
-
-      const fileBlob = new Blob([html], { type: "text/html;charset=utf-8" });
-      const url = URL.createObjectURL(fileBlob);
+      const pdfBytes = await generateBiodataPdfBytes(
+        detail,
+        activePhotoOk && activePhoto ? activePhoto.previewUrl : null
+      );
+      const copy = new Uint8Array(pdfBytes.byteLength);
+      copy.set(pdfBytes);
+      const blob = new Blob([copy], { type: "application/pdf" });
+      const url = URL.createObjectURL(blob);
+      const fileName = getBiodataPdfFileName(detail.user.memberCode, fullName);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `JustShadi-${safeFileSlug(detail.user.memberCode)}-${safeFileSlug(fullName)}.html`;
+      a.download = fileName;
       document.body.appendChild(a);
       a.click();
       a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      toast.success(`Downloaded biodata card for ${fullName}.`);
-    } catch {
-      toast.error("Could not generate download.");
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      toast.success(`Downloaded ${fileName}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not generate PDF.");
     } finally {
       setDownloading(false);
     }
   };
 
+  const shareProfile = async () => {
+    if (!detail || !p) return;
+    const text = buildWhatsAppSummary();
+    // Try sharing the actual formatted PDF file directly on supported browsers/phones (WhatsApp/Mail/etc.)
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function" && typeof navigator.canShare === "function") {
+      try {
+        const pdfBytes = await generateBiodataPdfBytes(
+          detail,
+          activePhotoOk && activePhoto ? activePhoto.previewUrl : null
+        );
+        const copy = new Uint8Array(pdfBytes.byteLength);
+        copy.set(pdfBytes);
+        const pdfFile = new File([copy], getBiodataPdfFileName(detail.user.memberCode, fullName), {
+          type: "application/pdf",
+        });
+        if (navigator.canShare({ files: [pdfFile] })) {
+          await navigator.share({
+            title: `JustShadi Biodata — ${fullName}`,
+            text,
+            files: [pdfFile],
+          });
+          return;
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+      }
+    }
+    const outcome = await shareFormattedSummary({
+      title: `JustShadi Profile — ${detail.user.memberCode}`,
+      text,
+    });
+    if (outcome === "copied") {
+      toast.success("Profile summary copied — ready to share!");
+    } else if (outcome === "failed") {
+      toast.error("Could not share profile.");
+    }
+  };
+
+  const saveEdits = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!memberId || !detail || saving) return;
+    setSaving(true);
+    try {
+      const payload: Record<string, unknown> = {
+        firstName: form.firstName,
+        lastName: form.lastName,
+        birthTime: form.birthTime,
+        birthPlace: form.birthPlace,
+        communitySlug: form.communitySlug,
+        subCaste: form.subCaste,
+        citySlug: form.citySlug,
+        ownGotra: form.ownGotra,
+        maternalGotra: form.maternalGotra,
+        grandmotherGotra: form.grandmotherGotra,
+        heightCm: form.heightCm ? Number(form.heightCm) : undefined,
+        weightKg: form.weightKg ? Number(form.weightKg) : undefined,
+        educationDetail: form.educationDetail,
+        college: form.college,
+        occupationTitle: form.occupationTitle,
+        employerName: form.employerName,
+        incomeBracketPersonal: form.incomeBracketPersonal,
+        diet: form.diet,
+        manglikStatus: form.manglikStatus,
+        maritalStatus: form.maritalStatus,
+        rashi: form.rashi,
+        nakshatra: form.nakshatra,
+        fatherOccupation: form.fatherOccupation,
+        motherOccupation: form.motherOccupation,
+        siblingsSummary: form.siblingsSummary,
+        bioShort: form.bioShort,
+      };
+      if (canManageSensitive) {
+        payload.gender = form.gender;
+        payload.dob = form.dob;
+        payload.blueShieldVerified = form.blueShieldVerified;
+        payload.officeBiodataVerified = form.officeBiodataVerified;
+        payload.isElite = form.isElite;
+      }
+
+      const res = await fetch(`/api/studio/members/${memberId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!res.ok || !j.ok) {
+        toast.error(j.error ?? "Could not save profile changes.");
+        return;
+      }
+      toast.success("Profile updated successfully.");
+      await loadDetail(memberId);
+      setEditing(false);
+      onMemberChanged();
+    } catch {
+      toast.error("Network error saving changes.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   if (!memberId) return null;
+
+  const inputCls =
+    "w-full min-h-[38px] px-3 py-1.5 rounded-xl border border-maroon/20 bg-ivory text-sm text-ink focus:outline-none focus:ring-2 focus:ring-gold/50";
 
   return (
     <>
@@ -314,10 +375,16 @@ export function MemberProfileViewModal({
         aria-labelledby="view-profile-title"
         onCancel={(e) => {
           e.preventDefault();
-          onClose();
+          if (saving) return;
+          if (editing) {
+            if (detail) populateForm(detail);
+            setEditing(false);
+          } else {
+            onClose();
+          }
         }}
         onClick={(e) => {
-          if (e.target === dialogRef.current) onClose();
+          if (e.target === dialogRef.current && !saving) onClose();
         }}
         className="m-auto w-[min(96vw,58rem)] max-h-[92vh] rounded-3xl border border-gold/45 bg-[#FAF6EF] p-0 text-ink shadow-2xl overflow-hidden backdrop:bg-[#1E050C]/70 backdrop:backdrop-blur-sm print:w-full print:max-w-none print:max-h-none print:rounded-none print:border-0 print:shadow-none print:bg-white"
       >
@@ -326,69 +393,111 @@ export function MemberProfileViewModal({
           <div className="sticky top-0 z-20 px-5 sm:px-7 py-3 bg-[#2D0812] text-[#FAF6EF] border-b border-[#E2B45C]/30 flex flex-wrap items-center justify-between gap-2 print:hidden">
             <div className="flex items-center gap-2 text-xs">
               <span className="font-mono font-bold text-[#F3D283]">{detail?.user.memberCode ?? "Loading..."}</span>
-              {detail?.user.accountStatus && (
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                    detail.user.accountStatus === "ACTIVE"
-                      ? "bg-emerald-500/20 text-emerald-100 border border-emerald-400/35"
-                      : "bg-red-500/20 text-red-100 border border-red-400/35"
-                  }`}
-                >
-                  {detail.user.accountStatus}
+              {editing ? (
+                <span className="px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-100 border border-amber-300/40 text-[10px] font-bold">
+                  EDITING
                 </span>
-              )}
-              {detail?.subscriptions[0]?.planCode && (
-                <span className="px-2 py-0.5 rounded-full bg-[#E2B45C]/20 text-[#F6E2B3] border border-[#E2B45C]/35 text-[10px] font-bold">
-                  {detail.subscriptions[0].planCode}
-                </span>
+              ) : (
+                <>
+                  {detail?.user.accountStatus && (
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        detail.user.accountStatus === "ACTIVE"
+                          ? "bg-emerald-500/20 text-emerald-100 border border-emerald-400/35"
+                          : "bg-red-500/20 text-red-100 border border-red-400/35"
+                      }`}
+                    >
+                      {detail.user.accountStatus}
+                    </span>
+                  )}
+                  {detail?.subscriptions[0]?.planCode && (
+                    <span className="px-2 py-0.5 rounded-full bg-[#E2B45C]/20 text-[#F6E2B3] border border-[#E2B45C]/35 text-[10px] font-bold">
+                      {detail.subscriptions[0].planCode}
+                    </span>
+                  )}
+                </>
               )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {p && (
+              {editing ? (
                 <>
                   <button
                     type="button"
-                    onClick={() => void copyWhatsAppSummary()}
-                    className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold border border-white/15"
+                    disabled={saving}
+                    onClick={() => {
+                      if (detail) populateForm(detail);
+                      setEditing(false);
+                    }}
+                    className="inline-flex items-center gap-1.5 min-h-[34px] px-3.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold border border-white/15 disabled:opacity-50"
                   >
-                    {copied ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copied ? "Copied" : "WhatsApp Summary"}</span>
+                    Cancel
                   </button>
                   <button
                     type="button"
-                    disabled={downloading}
-                    onClick={() => void downloadBiodata()}
-                    className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold border border-white/15 disabled:opacity-50"
+                    disabled={saving}
+                    onClick={() => void saveEdits()}
+                    className="inline-flex items-center gap-1.5 min-h-[34px] px-4 rounded-full bg-[#E2B45C] hover:bg-[#D4A446] text-[#2D0812] text-[11px] font-bold disabled:opacity-50"
                   >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>{downloading ? "Preparing..." : "Download"}</span>
+                    {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                    <span>{saving ? "Saving..." : "Save Changes"}</span>
                   </button>
+                </>
+              ) : (
+                <>
+                  {p && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => void copyWhatsAppSummary()}
+                        className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold border border-white/15"
+                      >
+                        {copied ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
+                        <span>{copied ? "Copied" : "Copy"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={downloading}
+                        onClick={() => void downloadPdf()}
+                        className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold border border-white/15 disabled:opacity-50"
+                      >
+                        {downloading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                        <span>{downloading ? "Building PDF..." : "Download PDF"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void shareProfile()}
+                        className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold border border-white/15"
+                      >
+                        <Share2 className="w-3.5 h-3.5" /> Share
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => window.print()}
+                        className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold border border-white/15"
+                      >
+                        <Printer className="w-3.5 h-3.5" /> Print
+                      </button>
+                    </>
+                  )}
                   <button
                     type="button"
-                    onClick={() => window.print()}
-                    className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold border border-white/15"
+                    onClick={() => {
+                      if (detail) populateForm(detail);
+                      setEditing(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 min-h-[34px] px-3.5 rounded-full bg-[#E2B45C] hover:bg-[#D4A446] text-[#2D0812] text-[11px] font-bold"
                   >
-                    <Printer className="w-3.5 h-3.5" /> Print / PDF
+                    <Edit3 className="w-3.5 h-3.5" /> Edit Profile
                   </button>
                 </>
               )}
               <button
                 type="button"
-                onClick={() => {
-                  const id = memberId;
-                  onClose();
-                  onEditInInspector(id);
-                }}
-                className="inline-flex items-center gap-1.5 min-h-[34px] px-3.5 rounded-full bg-[#E2B45C] hover:bg-[#D4A446] text-[#2D0812] text-[11px] font-bold"
-              >
-                <Edit3 className="w-3.5 h-3.5" /> Edit Profile
-              </button>
-              <button
-                type="button"
+                disabled={saving}
                 onClick={onClose}
                 aria-label="Close profile preview"
-                className="min-h-[34px] min-w-[34px] rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center"
+                className="min-h-[34px] min-w-[34px] rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center disabled:opacity-50"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -407,12 +516,256 @@ export function MemberProfileViewModal({
             <div className="p-10 text-center text-sm text-[#5A444B]">
               Could not load this member&apos;s profile details.
             </div>
+          ) : editing ? (
+            /* INLINE EDIT MODE RIGHT INSIDE THE SAME MODAL */
+            <form onSubmit={saveEdits} className="p-5 sm:p-7 space-y-5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-maroon/12">
+                <div>
+                  <h2 id="view-profile-title" className="font-serif text-2xl font-bold text-maroon-deep">
+                    Edit Profile · {fullName}
+                  </h2>
+                  <p className="text-xs text-[#5A444B]">
+                    All edits save straight to {detail.user.memberCode} and reflect immediately across the directory.
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-cream border border-maroon/15 rounded-2xl p-4 sm:p-5 space-y-4">
+                <h3 className="font-serif text-base font-bold text-maroon-deep">Identity &amp; Birth Details</h3>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <label className="space-y-1">
+                    <span className="font-semibold text-maroon-deep">First Name</span>
+                    <input value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} className={inputCls} />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-semibold text-maroon-deep">Last Name</span>
+                    <input value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} className={inputCls} />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-semibold text-maroon-deep">Gender</span>
+                    <select
+                      disabled={!canManageSensitive}
+                      value={form.gender}
+                      onChange={(e) => setForm({ ...form, gender: e.target.value })}
+                      className={`${inputCls} disabled:opacity-60`}
+                    >
+                      <option value="bride">Bride</option>
+                      <option value="groom">Groom</option>
+                    </select>
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-semibold text-maroon-deep">Date of Birth</span>
+                    <input
+                      type="date"
+                      disabled={!canManageSensitive}
+                      value={form.dob}
+                      onChange={(e) => setForm({ ...form, dob: e.target.value })}
+                      className={`${inputCls} tabular-nums disabled:opacity-60`}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-semibold text-maroon-deep">Birth Time (HH:MM)</span>
+                    <input
+                      value={form.birthTime}
+                      placeholder="e.g. 10:22"
+                      onChange={(e) => setForm({ ...form, birthTime: e.target.value })}
+                      className={`${inputCls} tabular-nums`}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-semibold text-maroon-deep">Birth Place</span>
+                    <input
+                      value={form.birthPlace}
+                      placeholder="e.g. New Delhi"
+                      onChange={(e) => setForm({ ...form, birthPlace: e.target.value })}
+                      className={inputCls}
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div className="bg-cream border border-maroon/15 rounded-2xl p-4 sm:p-5 space-y-4">
+                <h3 className="font-serif text-base font-bold text-maroon-deep">Community, Gotra &amp; Kundli</h3>
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  <label className="space-y-1">
+                    <span className="font-semibold text-maroon-deep">Community</span>
+                    <input
+                      list="vp-communities"
+                      value={form.communitySlug}
+                      onChange={(e) => setForm({ ...form, communitySlug: e.target.value })}
+                      className={inputCls}
+                    />
+                    <datalist id="vp-communities">
+                      {COMMUNITY_OPTIONS.map((c) => (
+                        <option key={c} value={c} />
+                      ))}
+                    </datalist>
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-semibold text-maroon-deep">Sub-Caste</span>
+                    <input value={form.subCaste} onChange={(e) => setForm({ ...form, subCaste: e.target.value })} className={inputCls} />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-semibold text-maroon-deep">Living City</span>
+                    <input value={form.citySlug} onChange={(e) => setForm({ ...form, citySlug: e.target.value })} className={inputCls} />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-semibold text-maroon-deep">Own Gotra</span>
+                    <input value={form.ownGotra} onChange={(e) => setForm({ ...form, ownGotra: e.target.value })} className={inputCls} />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-semibold text-maroon-deep">Maternal Gotra</span>
+                    <input value={form.maternalGotra} onChange={(e) => setForm({ ...form, maternalGotra: e.target.value })} className={inputCls} />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-semibold text-maroon-deep">Grandmother Gotra</span>
+                    <input value={form.grandmotherGotra} onChange={(e) => setForm({ ...form, grandmotherGotra: e.target.value })} className={inputCls} />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-semibold text-maroon-deep">Rashi</span>
+                    <input value={form.rashi} onChange={(e) => setForm({ ...form, rashi: e.target.value })} className={inputCls} />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-semibold text-maroon-deep">Nakshatra</span>
+                    <input value={form.nakshatra} onChange={(e) => setForm({ ...form, nakshatra: e.target.value })} className={inputCls} />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-semibold text-maroon-deep">Manglik Status</span>
+                    <select value={form.manglikStatus} onChange={(e) => setForm({ ...form, manglikStatus: e.target.value })} className={inputCls}>
+                      <option value="dont_know">Don&apos;t Know</option>
+                      <option value="non_manglik">Non-Manglik</option>
+                      <option value="manglik">Manglik</option>
+                      <option value="anshik_manglik">Anshik Manglik</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+
+              <div className="bg-cream border border-maroon/15 rounded-2xl p-4 sm:p-5 space-y-4">
+                <h3 className="font-serif text-base font-bold text-maroon-deep">Physical, Lifestyle &amp; Career</h3>
+                <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <label className="space-y-1">
+                    <span className="font-semibold text-maroon-deep">Height (cm)</span>
+                    <input type="number" min={120} max={225} value={form.heightCm} onChange={(e) => setForm({ ...form, heightCm: e.target.value })} className={`${inputCls} tabular-nums`} />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-semibold text-maroon-deep">Weight (kg)</span>
+                    <input type="number" min={35} max={160} value={form.weightKg} onChange={(e) => setForm({ ...form, weightKg: e.target.value })} className={`${inputCls} tabular-nums`} />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-semibold text-maroon-deep">Diet</span>
+                    <select value={form.diet} onChange={(e) => setForm({ ...form, diet: e.target.value })} className={inputCls}>
+                      <option value="pure_veg">Pure Veg</option>
+                      <option value="no_onion_garlic">No Onion / Garlic</option>
+                      <option value="jain">Jain</option>
+                      <option value="eggetarian">Eggetarian</option>
+                      <option value="non_veg">Non-Veg</option>
+                    </select>
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-semibold text-maroon-deep">Marital Status</span>
+                    <select value={form.maritalStatus} onChange={(e) => setForm({ ...form, maritalStatus: e.target.value })} className={inputCls}>
+                      <option value="never_married">Never Married</option>
+                      <option value="divorced">Divorced</option>
+                      <option value="awaiting_divorce">Awaiting Divorce</option>
+                      <option value="widow_widower">Widow / Widower</option>
+                      <option value="annulled">Annulled</option>
+                    </select>
+                  </label>
+                  <label className="space-y-1 sm:col-span-2">
+                    <span className="font-semibold text-maroon-deep">Education</span>
+                    <input value={form.educationDetail} onChange={(e) => setForm({ ...form, educationDetail: e.target.value })} className={inputCls} />
+                  </label>
+                  <label className="space-y-1 sm:col-span-2">
+                    <span className="font-semibold text-maroon-deep">College / University</span>
+                    <input value={form.college} onChange={(e) => setForm({ ...form, college: e.target.value })} className={inputCls} />
+                  </label>
+                  <label className="space-y-1 sm:col-span-2">
+                    <span className="font-semibold text-maroon-deep">Occupation / Role</span>
+                    <input value={form.occupationTitle} onChange={(e) => setForm({ ...form, occupationTitle: e.target.value })} className={inputCls} />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-semibold text-maroon-deep">Employer</span>
+                    <input value={form.employerName} onChange={(e) => setForm({ ...form, employerName: e.target.value })} className={inputCls} />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-semibold text-maroon-deep">Income</span>
+                    <input value={form.incomeBracketPersonal} onChange={(e) => setForm({ ...form, incomeBracketPersonal: e.target.value })} className={inputCls} />
+                  </label>
+                </div>
+              </div>
+
+              <div className="bg-cream border border-maroon/15 rounded-2xl p-4 sm:p-5 space-y-4">
+                <h3 className="font-serif text-base font-bold text-maroon-deep">Family &amp; About</h3>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <label className="space-y-1">
+                    <span className="font-semibold text-maroon-deep">Father&apos;s Occupation</span>
+                    <input value={form.fatherOccupation} onChange={(e) => setForm({ ...form, fatherOccupation: e.target.value })} className={inputCls} />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-semibold text-maroon-deep">Mother&apos;s Occupation</span>
+                    <input value={form.motherOccupation} onChange={(e) => setForm({ ...form, motherOccupation: e.target.value })} className={inputCls} />
+                  </label>
+                  <label className="space-y-1 sm:col-span-2">
+                    <span className="font-semibold text-maroon-deep">Siblings Summary</span>
+                    <input value={form.siblingsSummary} onChange={(e) => setForm({ ...form, siblingsSummary: e.target.value })} className={inputCls} />
+                  </label>
+                  <label className="space-y-1 sm:col-span-2">
+                    <span className="font-semibold text-maroon-deep">About / Family Note &amp; Address</span>
+                    <textarea
+                      rows={3}
+                      value={form.bioShort}
+                      onChange={(e) => setForm({ ...form, bioShort: e.target.value })}
+                      className={inputCls}
+                    />
+                  </label>
+                </div>
+
+                {canManageSensitive && (
+                  <div className="flex flex-wrap gap-4 pt-2 border-t border-maroon/10">
+                    <label className="inline-flex items-center gap-2 font-semibold text-maroon-deep">
+                      <input type="checkbox" checked={form.blueShieldVerified} onChange={(e) => setForm({ ...form, blueShieldVerified: e.target.checked })} />
+                      Blue-Shield ID Verified
+                    </label>
+                    <label className="inline-flex items-center gap-2 font-semibold text-maroon-deep">
+                      <input type="checkbox" checked={form.officeBiodataVerified} onChange={(e) => setForm({ ...form, officeBiodataVerified: e.target.checked })} />
+                      Office Biodata Verified
+                    </label>
+                    <label className="inline-flex items-center gap-2 font-semibold text-maroon-deep">
+                      <input type="checkbox" checked={form.isElite} onChange={(e) => setForm({ ...form, isElite: e.target.checked })} />
+                      Elite Advisory
+                    </label>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-1">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => {
+                    if (detail) populateForm(detail);
+                    setEditing(false);
+                  }}
+                  className="min-h-[42px] px-5 rounded-full border border-maroon/25 bg-cream text-maroon-deep font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex items-center gap-2 min-h-[42px] px-6 rounded-full bg-maroon-deep text-ivory font-semibold hover:bg-maroon disabled:opacity-50"
+                >
+                  {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                  <span>{saving ? "Saving..." : "Save Changes"}</span>
+                </button>
+              </div>
+            </form>
           ) : (
+            /* ROYAL READ-ONLY BIODATA VIEW */
             <div className="p-5 sm:p-7 space-y-6 print:p-6">
-              {/* Royal Editorial Hero Masthead */}
               <div className="rounded-3xl bg-gradient-to-br from-[#2D0812] via-[#3F0E1B] to-[#26060F] text-[#FAF6EF] p-5 sm:p-7 border border-[#C8963E]/45 shadow-lg">
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-                  {/* Clean Portrait Frame (zero overlays over face!) */}
                   <div className="md:col-span-4 flex flex-col items-center gap-3">
                     {activePhotoOk && activePhoto ? (
                       <button
@@ -473,7 +826,6 @@ export function MemberProfileViewModal({
                     )}
                   </div>
 
-                  {/* Identity & Trust Highlights */}
                   <div className="md:col-span-8 space-y-4">
                     <div className="space-y-1.5">
                       <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#E2B45C]">
@@ -513,7 +865,6 @@ export function MemberProfileViewModal({
                       </span>
                     </div>
 
-                    {/* Key Glance Tiles */}
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
                       <div className="rounded-xl bg-white/8 border border-white/12 px-3 py-2">
                         <div className="text-[10px] uppercase tracking-wider text-[#F3DDA6]/75">Community</div>
@@ -529,7 +880,6 @@ export function MemberProfileViewModal({
                       </div>
                     </div>
 
-                    {/* Staff Contact Strip (Private Desk Info) */}
                     <div className="pt-2 border-t border-white/12 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-[#FAF6EF]/90">
                       <span className="inline-flex items-center gap-1.5 tabular-nums">
                         <Phone className="w-3.5 h-3.5 text-[#E2B45C]" /> {detail.user.phoneE164}
@@ -542,7 +892,6 @@ export function MemberProfileViewModal({
                 </div>
               </div>
 
-              {/* Bio / Family Introduction */}
               {p.bioShort && (
                 <section className="bg-cream border border-gold/30 rounded-2xl p-5 space-y-1.5">
                   <h3 className="font-serif text-base font-bold text-maroon-deep">About &amp; Family Note</h3>
@@ -550,7 +899,6 @@ export function MemberProfileViewModal({
                 </section>
               )}
 
-              {/* 2-Column Structured Biodata Details */}
               <div className="grid md:grid-cols-2 gap-4">
                 <section className="bg-cream border border-maroon/15 rounded-2xl p-5 space-y-2">
                   <h3 className="font-serif text-base font-bold text-maroon-deep flex items-center gap-2 pb-1 border-b border-maroon/10">
@@ -605,7 +953,6 @@ export function MemberProfileViewModal({
                 </section>
               </div>
 
-              {/* Partner Preferences & Account Meta */}
               {detail.preferences && (
                 <section className="bg-cream border border-maroon/15 rounded-2xl p-5 space-y-2">
                   <h3 className="font-serif text-base font-bold text-maroon-deep flex items-center gap-2 pb-1 border-b border-maroon/10">
@@ -636,7 +983,6 @@ export function MemberProfileViewModal({
         </div>
       </dialog>
 
-      {/* Click-to-Enlarge Portrait Lightbox */}
       {lightboxUrl && (
         <div
           role="dialog"

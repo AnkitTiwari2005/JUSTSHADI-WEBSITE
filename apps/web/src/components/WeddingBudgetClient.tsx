@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { Printer, RotateCcw } from "lucide-react";
+import { Printer, RotateCcw, Share2 } from "lucide-react";
+import { shareFormattedSummary } from "@/lib/share-summary";
 import { useToast } from "@/components/ToastProvider";
 import { KundliPrintShell } from "@/components/KundliPrintLetterhead";
 import { ToolsQuickSwitch } from "@/components/ToolsQuickSwitch";
@@ -125,16 +126,40 @@ export function WeddingBudgetClient() {
               {Math.round((groomTotal / Math.max(1, totalBudget)) * 100)}% of total
             </p>
           </div>
-          <div className="flex sm:items-center sm:justify-end no-print">
+          <div className="flex flex-wrap sm:items-center sm:justify-end gap-2 no-print">
             <button
               type="button"
               onClick={() => {
                 toast.info("Opening print / A4 PDF preview...");
                 window.print();
               }}
-              className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-full bg-gold-soft text-maroon-deep font-bold text-xs inline-flex items-center justify-center gap-2 hover:bg-gold transition-colors"
+              className="flex-1 sm:flex-initial min-h-[44px] px-5 py-2.5 rounded-full bg-gold-soft text-maroon-deep font-bold text-xs inline-flex items-center justify-center gap-2 hover:bg-gold transition-colors"
             >
               <Printer className="w-4 h-4" /> Save / Print PDF
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                const text = [
+                  `*JustShadi Wedding Budget Plan*`,
+                  `• *Total Budget:* ₹${totalBudget.toLocaleString("en-IN")}`,
+                  `• *Guests:* ${guests}`,
+                  `• *Bride Family Share:* ₹${brideTotal.toLocaleString("en-IN")} (${Math.round((brideTotal / Math.max(1, totalBudget)) * 100)}%)`,
+                  `• *Groom Family Share:* ₹${groomTotal.toLocaleString("en-IN")} (${Math.round((groomTotal / Math.max(1, totalBudget)) * 100)}%)`,
+                  ``,
+                  `Plan yours free: https://justshadi.in/wedding-budget`,
+                ].join("\n");
+                const outcome = await shareFormattedSummary({
+                  title: "JustShadi Wedding Budget Plan",
+                  text,
+                  url: "https://justshadi.in/wedding-budget",
+                });
+                if (outcome === "copied") toast.success("Budget summary copied — ready to share!");
+                else if (outcome === "failed") toast.error("Could not share summary.");
+              }}
+              className="flex-1 sm:flex-initial min-h-[44px] px-4 py-2.5 rounded-full border border-gold/40 text-gold-soft font-bold text-xs inline-flex items-center justify-center gap-2 hover:bg-white/10 transition-colors"
+            >
+              <Share2 className="w-4 h-4" /> Share
             </button>
           </div>
         </div>

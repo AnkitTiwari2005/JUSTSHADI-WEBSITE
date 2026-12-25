@@ -1,3 +1,34 @@
+/**
+ * Identifies actual file type from leading magic bytes so misnamed WhatsApp/email biodatas
+ * (e.g. a PDF saved as `.doc`, an RTF saved as `.doc`, or an image without extension) still parse cleanly.
+ */
+export function detectMagicFormat(bytes: Uint8Array): "pdf" | "zip" | "ole2" | "rtf" | "image" | null {
+  if (bytes.byteLength < 8) return null;
+  if (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46 && bytes[4] === 0x2d) {
+    return "pdf"; // %PDF-
+  }
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b && (bytes[2] === 0x03 || bytes[2] === 0x05)) {
+    return "zip"; // PK.. (.docx / .odt)
+  }
+  if (bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0) {
+    return "ole2"; // Legacy Word .doc CFB
+  }
+  if (bytes[0] === 0x7b && bytes[1] === 0x5c && bytes[2] === 0x72 && bytes[3] === 0x74 && bytes[4] === 0x66) {
+    return "rtf"; // {\rtf
+  }
+  if (
+    (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) ||
+    (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) ||
+    (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38) ||
+    (bytes.byteLength >= 12 &&
+      bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+      bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50)
+  ) {
+    return "image";
+  }
+  return null;
+}
+
 /** Decodes common XML/HTML named and numeric entities into UTF-8 text. */
 export function decodeXmlEntities(text: string): string {
   return text
@@ -174,7 +205,8 @@ export function extractTextFromDocXml(xmlText: string): string {
   // Remove Word alternate fallback duplicate nodes so modern drawing textboxes aren't duplicated twice
   const cleaned = xmlText
     .replace(/<mc:Fallback[\s\S]*?<\/mc:Fallback>/gi, "")
-    .replace(/<w:fldInstrText[\s\S]*?<\/w:fldInstrText>/gi, "");
+    .replace(/<w:fldInstrText[\s\S]*?<\/w:fldInstrText>/gi, "")
+    .replace(/<w:instrText[\s\S]*?<\/w:instrText>/gi, "");
 
   // Fast recursive/token scanner walking paragraphs & table cells
   const tokens = cleaned.match(/<[^>]+>|[^<]+/g) ?? [];
@@ -201,6 +233,8 @@ export function extractTextFromDocXml(xmlText: string): string {
       out.push("\t");
     } else if (/^<w:(?:br|cr)(?:\s|\/|>)/i.test(tok)) {
       out.push("\n");
+    } else if (/^<w:noBreakHyphen(?:\s|\/|>)/i.test(tok)) {
+      out.push("-");
     } else if (/^<w:tc(?:\s|>)/i.test(tok)) {
       inTableCell = true;
       cellHasText = false;

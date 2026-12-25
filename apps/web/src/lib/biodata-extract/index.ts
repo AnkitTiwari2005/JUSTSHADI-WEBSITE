@@ -2,7 +2,8 @@ import { compressPhotoForUpload } from "@/lib/client-photo";
 import { extractFromDocx, extractFromLegacyDoc, extractFromOdt } from "./office.ts";
 import { recognizeCanvasesWithOcr } from "./ocr.ts";
 import { extractFromPdfBytes, inspectCanvasQuality } from "./pdf.ts";
-import { extractTextFromHtml, extractTextFromRtf } from "./text-formats.ts";
+import { detectMagicFormat, extractTextFromHtml, extractTextFromRtf } from "./text-formats.ts";
+export { detectMagicFormat };
 import type {
   BiodataExtractionResult,
   ExtractedImageCandidate,
@@ -163,7 +164,10 @@ export async function extractBiodataFromFile(
 
   options.onProgress?.({ phase: "reading", message: `Reading ${file.name}...`, percent: 5 });
 
-  if (ext === "pdf" || mime === "application/pdf") {
+  const headerBytes = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  const magic = detectMagicFormat(headerBytes);
+
+  if (magic === "pdf" || ext === "pdf" || mime === "application/pdf") {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const pdfRes = await extractFromPdfBytes(bytes, options);
     options.onProgress?.({ phase: "done", message: "PDF extraction complete", percent: 100 });
@@ -173,33 +177,7 @@ export async function extractBiodataFromFile(
     };
   }
 
-  if (ext === "docx" || mime.includes("wordprocessingml")) {
-    options.onProgress?.({ phase: "parsing_office", message: "Reading .docx paragraphs, tables & photos...", percent: 40 });
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const docxRes = await extractFromDocx(bytes, compressRawBytesToCandidate);
-    options.onProgress?.({ phase: "done", message: ".docx extraction complete", percent: 100 });
-    return {
-      text: docxRes.text,
-      images: docxRes.images,
-      format: "Word (.docx)",
-      usedOcr: false,
-    };
-  }
-
-  if (ext === "odt" || mime.includes("opendocument.text")) {
-    options.onProgress?.({ phase: "parsing_office", message: "Reading .odt document...", percent: 40 });
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const odtRes = await extractFromOdt(bytes, compressRawBytesToCandidate);
-    options.onProgress?.({ phase: "done", message: ".odt extraction complete", percent: 100 });
-    return {
-      text: odtRes.text,
-      images: odtRes.images,
-      format: "OpenDocument (.odt)",
-      usedOcr: false,
-    };
-  }
-
-  if (ext === "doc" || mime === "application/msword") {
+  if (magic === "ole2" || (magic !== "zip" && magic !== "rtf" && magic !== "image" && (ext === "doc" || mime === "application/msword"))) {
     options.onProgress?.({ phase: "parsing_office", message: "Reading legacy .doc OLE2 container...", percent: 40 });
     const bytes = new Uint8Array(await file.arrayBuffer());
     const docRes = extractFromLegacyDoc(bytes);
@@ -213,13 +191,57 @@ export async function extractBiodataFromFile(
     };
   }
 
-  if (ext === "rtf" || mime.includes("rtf")) {
+  if (magic === "rtf" || ext === "rtf" || mime.includes("rtf")) {
     const raw = await file.text();
     options.onProgress?.({ phase: "done", message: "RTF extraction complete", percent: 100 });
     return {
       text: extractTextFromRtf(raw),
       images: [],
       format: "Rich Text (.rtf)",
+      usedOcr: false,
+    };
+  }
+
+  if (
+    magic === "zip" && ext !== "odt" && !mime.includes("opendocument.text") ||
+    (magic === null && (ext === "docx" || mime.includes("wordprocessingml")))
+  ) {
+    options.onProgress?.({ phase: "parsing_office", message: "Reading .docx paragraphs, tables & photos...", percent: 40 });
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    try {
+      const docxRes = await extractFromDocx(bytes, compressRawBytesToCandidate);
+      options.onProgress?.({ phase: "done", message: ".docx extraction complete", percent: 100 });
+      return {
+        text: docxRes.text,
+        images: docxRes.images,
+        format: "Word (.docx)",
+        usedOcr: false,
+      };
+    } catch (docxErr) {
+      // Misnamed .odt archive inside a generic ZIP container
+      if (magic === "zip" && ext !== "docx") {
+        const odtRes = await extractFromOdt(bytes, compressRawBytesToCandidate);
+        options.onProgress?.({ phase: "done", message: ".odt extraction complete", percent: 100 });
+        return {
+          text: odtRes.text,
+          images: odtRes.images,
+          format: "OpenDocument (.odt)",
+          usedOcr: false,
+        };
+      }
+      throw docxErr;
+    }
+  }
+
+  if (ext === "odt" || mime.includes("opendocument.text")) {
+    options.onProgress?.({ phase: "parsing_office", message: "Reading .odt document...", percent: 40 });
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const odtRes = await extractFromOdt(bytes, compressRawBytesToCandidate);
+    options.onProgress?.({ phase: "done", message: ".odt extraction complete", percent: 100 });
+    return {
+      text: odtRes.text,
+      images: odtRes.images,
+      format: "OpenDocument (.odt)",
       usedOcr: false,
     };
   }
@@ -236,6 +258,7 @@ export async function extractBiodataFromFile(
   }
 
   if (
+    magic === "image" ||
     mime.startsWith("image/") ||
     ["jpg", "jpeg", "png", "webp", "bmp", "heic", "heif"].includes(ext)
   ) {

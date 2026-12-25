@@ -474,8 +474,9 @@ export function StudioMembersTab({ staffRole, initialQuery = "", searchNonce = 0
 
       <MemberProfileViewModal
         memberId={viewId}
+        staffRole={staffRole}
         onClose={() => setViewId(null)}
-        onEditInInspector={(id) => setInspectId(id)}
+        onMemberChanged={() => void loadMembers()}
       />
 
       <MemberInspectorDrawer

@@ -7,6 +7,26 @@ export interface PdfTextLikeItem {
   transform?: number[];
   width?: number;
   height?: number;
+  hasEOL?: boolean;
+}
+
+const SCANNER_NOISE_RE =
+  /\b(scanned\s+(?:with|by)\s+(?:camscanner|adobe\s*scan|microsoft\s*lens|tapscanner|kaagaz|vflat)|created\s+(?:with|by)\s+canva|powered\s+by\s+[a-z]+|page\s+\d+\s+of\s+\d+)\b/gi;
+const BIODATA_CUE_RE =
+  /\b(name|dob|birth|age|height|weight|gotra|caste|community|religion|father|mother|sibling|brother|sister|mobile|phone|contact|education|qualification|occupation|income|salary|address|complexion|manglik|rashi|nakshatra|जन्म|नाम|गोत्र|पिता|माता|मोबाइल|शिक्षा)\b|\b[6-9]\d{9}\b/i;
+
+/**
+ * Decides whether a PDF's text layer is actually a scan (including CamScanner/Canva watermarks
+ * that contain >50 junk characters but no real biodata content).
+ */
+export function shouldRunPdfOcr(combinedText: string, hasImageObjects = false): boolean {
+  const cleaned = combinedText.replace(SCANNER_NOISE_RE, " ").trim();
+  const alnumCount = (cleaned.match(/[A-Za-z0-9\u0900-\u097F]/g) ?? []).length;
+  if (alnumCount < 50) return true;
+  const hasCue = BIODATA_CUE_RE.test(cleaned);
+  if (!hasCue && alnumCount < 160) return true;
+  if (hasImageObjects && !hasCue && alnumCount < 220) return true;
+  return false;
 }
 
 const OPS_PAINT_IMAGE_MASK_XOBJECT = 83;
@@ -27,18 +47,19 @@ export function reconstructPdfTextItems(items: PdfTextLikeItem[]): string {
     y: number;
     w: number;
     h: number;
+    hasEOL?: boolean;
   }
 
   const boxes: BoxItem[] = [];
   for (const it of items) {
-    const raw = it.str ?? "";
+    const raw = (it.str ?? "").replace(/：/g, ":");
     if (!raw.trim()) continue;
     const tr = Array.isArray(it.transform) ? it.transform : [1, 0, 0, 10, 0, 0];
     const x = Number(tr[4] ?? 0);
     const y = Number(tr[5] ?? 0);
     const h = Math.max(8, Math.abs(Number(tr[3] ?? 0)) || Number(it.height ?? 0) || 10);
     const w = Math.max(1, Number(it.width ?? 0) || raw.length * h * 0.48);
-    boxes.push({ text: raw, x, y, w, h });
+    boxes.push({ text: raw, x, y, w, h, hasEOL: it.hasEOL });
   }
 
   if (boxes.length === 0) return "";
@@ -87,7 +108,10 @@ export function reconstructPdfTextItems(items: PdfTextLikeItem[]): string {
       prevEndX = Math.max(prevEndX, box.x + box.w);
       prevAvgChar = cleaned.trim().length > 0 ? Math.max(3, box.w / cleaned.length) : medianH * 0.48;
     }
-    const trimmed = line.replace(/\t+/g, "\t").trim();
+    const trimmed = line
+      .replace(/^[\u2022\u25AA\u25CF\u25E6\u25C6\u2756\u27A2\u27A4\u2023\u2043]+\s*/, "")
+      .replace(/\t+/g, "\t")
+      .trim();
     if (trimmed) lines.push(trimmed);
   }
 
@@ -339,9 +363,8 @@ export async function extractFromPdfBytes(
   let usedOcr = false;
   let confidenceNote: string | undefined;
 
-  const alnumCount = (combinedText.match(/[A-Za-z0-9\u0900-\u097F]/g) ?? []).length;
-  if ((options.forceOcr || alnumCount < 50) && typeof document !== "undefined") {
-    const ocrPageLimit = Math.min(doc.numPages, 4);
+  if ((options.forceOcr || shouldRunPdfOcr(combinedText, rawImages.length > 0)) && typeof document !== "undefined") {
+    const ocrPageLimit = Math.min(doc.numPages, 6);
     const canvases: HTMLCanvasElement[] = [];
     for (let p = 1; p <= ocrPageLimit; p++) {
       options.onProgress?.({
@@ -350,12 +373,17 @@ export async function extractFromPdfBytes(
         percent: Math.round(58 + (p / ocrPageLimit) * 10),
       });
       const page = await doc.getPage(p);
-      const viewport = page.getViewport({ scale: 2.0 });
+      const baseVp = page.getViewport({ scale: 1 });
+      // Target ~2000px long side for crisp Devanagari/English glyph recognition without OOM
+      const ocrScale = Math.min(2.8, Math.max(1.8, 2000 / Math.max(1, Math.max(baseVp.width, baseVp.height))));
+      const viewport = page.getViewport({ scale: ocrScale });
       const canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(viewport.width));
       canvas.height = Math.max(1, Math.round(viewport.height));
       const ctx = canvas.getContext("2d");
       if (ctx) {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
         await page.render({ canvas, canvasContext: ctx, viewport }).promise;
         canvases.push(canvas);
       }
@@ -365,9 +393,14 @@ export async function extractFromPdfBytes(
       onProgress: options.onProgress,
     });
     if (ocrText) {
-      combinedText = ocrText;
+      // Preserve real digital text if present on mixed PDFs (e.g. typed page 1 + scanned page 2)
+      const cleanedDigital = combinedText.replace(SCANNER_NOISE_RE, "").trim();
+      const digitalHasCue = BIODATA_CUE_RE.test(cleanedDigital);
+      combinedText = !options.forceOcr && digitalHasCue && cleanedDigital.length >= 60
+        ? `${cleanedDigital}\n\n${ocrText}`.trim()
+        : ocrText;
       usedOcr = true;
-      confidenceNote = "Extracted via in-browser OCR on scanned PDF pages — review spelling before saving.";
+      confidenceNote = "Extracted via enhanced in-browser OCR on scanned PDF pages — review spelling before saving.";
     }
   }
 

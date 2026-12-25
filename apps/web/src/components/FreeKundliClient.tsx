@@ -2,7 +2,8 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Bookmark, Calendar, CheckCircle2, HeartHandshake, Printer } from "lucide-react";
+import { Bookmark, Calendar, CheckCircle2, HeartHandshake, Printer, Share2 } from "lucide-react";
+import { shareFormattedSummary } from "@/lib/share-summary";
 import {
   computeCompletePersonReport,
   convertVikramSamvatToGregorian,
@@ -253,6 +254,46 @@ export function FreeKundliClient({
   }
 
   const report = computed.report;
+
+  async function handleShare() {
+    if (!report) return;
+    const summaryText =
+      lang === "hi"
+        ? [
+            `॥ शुभ विवाह · *JustShadi जन्म कुंडली सारांश* ॥`,
+            "",
+            `*नाम:* ${report.name}`,
+            `• *जन्म:* ${report.dob}${report.timeUnknown ? " (समय अज्ञात)" : ` · ${report.time}`} · ${report.place}`,
+            `• *लग्न:* ${report.lagnaSignHi} | *राशि:* ${report.avakahada.rashiHi}`,
+            `• *नक्षत्र:* ${report.avakahada.nakshatraHi} (चरण ${report.avakahada.pada})`,
+            `• *मांगलिक:* ${report.manglik.isManglik ? "मांगलिक" : "अमांगलिक"}${report.manglik.cancelled ? " (परिहार सहित)" : ""}`,
+            "",
+            `निःशुल्क पूर्ण वैदिक जन्म पत्रिका देखें:`,
+            `https://justshadi.in/free-kundli`,
+          ].join("\n")
+        : [
+            `॥ शुभ विवाह · *JustShadi Janam Kundli Summary* ॥`,
+            "",
+            `*Name:* ${report.name}`,
+            `• *Birth:* ${report.dob}${report.timeUnknown ? " (Time unknown)" : ` · ${report.time}`} · ${report.place}`,
+            `• *Lagna:* ${report.lagnaSignEn} | *Moon Sign:* ${report.avakahada.rashiEn}`,
+            `• *Nakshatra:* ${report.avakahada.nakshatraEn} (Pada ${report.avakahada.pada})`,
+            `• *Manglik:* ${report.manglik.isManglik ? "Manglik" : "Non-Manglik"}${report.manglik.cancelled ? " (Cancelled / Parihara)" : ""}`,
+            "",
+            `Generate full bilingual Janam Patrika free:`,
+            `https://justshadi.in/free-kundli`,
+          ].join("\n");
+    const outcome = await shareFormattedSummary({
+      title: `JustShadi Kundli — ${report.name}`,
+      text: summaryText,
+      url: "https://justshadi.in/free-kundli",
+    });
+    if (outcome === "copied") {
+      toast.success(lang === "hi" ? "कुंडली सारांश कॉपी हो गया — व्हाट्सऐप पर भेजें!" : "Kundli summary copied — ready to share on WhatsApp!");
+    } else if (outcome === "failed") {
+      toast.error(lang === "hi" ? "सारांश साझा नहीं हो सका।" : "Could not share summary.");
+    }
+  }
   const d9Chart = report?.vargas.find((v) => v.code === "D9");
   const matchHref = report
     ? `/kundli-matching?groomName=${encodeURIComponent(name)}&groomDob=${encodeURIComponent(dob)}&groomTime=${encodeURIComponent(time)}&groomPlace=${encodeURIComponent(geo.place)}&groomLat=${geo.lat}&groomLng=${geo.lng}&groomTz=${geo.tzOffsetHours}&groomTimeUnknown=${timeUnknown}&ayanamsa=${ayanamsa}`
@@ -611,6 +652,14 @@ export function FreeKundliClient({
                 >
                   <Printer className="h-4 w-4" />
                   <span>{lang === "hi" ? "प्रिंट / PDF" : "PDF"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleShare()}
+                  className="inline-flex items-center gap-2 min-h-[42px] rounded-xl border border-gold/30 px-4 py-2 text-xs font-semibold text-gold-soft hover:bg-white/10"
+                >
+                  <Share2 className="h-4 w-4" />
+                  <span>{lang === "hi" ? "साझा करें" : "Share"}</span>
                 </button>
               </div>
             </div>

@@ -52,7 +52,7 @@ export async function extractFromDocx(
   const files = unzipSafeArchive(bytes);
 
   const xmlNames = Object.keys(files).filter((name) =>
-    /^word\/(header\d*|document|footer\d*)\.xml$/i.test(name)
+    /^word\/(header\d*|document|footer\d*|footnotes|endnotes)\.xml$/i.test(name)
   );
   if (xmlNames.length === 0) {
     throw new Error("Invalid .docx file: word/document.xml not found.");

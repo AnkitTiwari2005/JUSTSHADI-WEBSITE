@@ -3,7 +3,9 @@
 import React, { useEffect, useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { CheckCircle2, Printer, ShieldAlert, ShieldCheck } from "lucide-react";
+import { CheckCircle2, Printer, Share2, ShieldAlert, ShieldCheck } from "lucide-react";
+import { shareFormattedSummary } from "@/lib/share-summary";
+import { useToast } from "@/components/ToastProvider";
 import {
   computeCompletePersonReport,
   type AyanamsaSystem,
@@ -28,6 +30,7 @@ export function ManglikDoshaClient({
   prefill?: KundliPersonPrefill | null;
 } = {}) {
   const langPillId = useId();
+  const { toast } = useToast();
   const { lang, setLang } = useLanguage();
   const [name, setName] = useState("Sample Chart");
   const [dob, setDob] = useState("1995-05-15");
@@ -87,6 +90,42 @@ export function ManglikDoshaClient({
   const report = computed.report;
   const m = report?.manglik;
   const marsGochar = report?.personalGochar.rows[2];
+
+  async function handleShare() {
+    if (!report || !m) return;
+    const summaryText =
+      lang === "hi"
+        ? [
+            `॥ शुभ विवाह · *JustShadi मांगलिक दोष जांच* ॥`,
+            "",
+            `*नाम:* ${report.name} (${report.dob}${report.timeUnknown ? "" : ` · ${report.time}`})`,
+            `• *स्थिति:* ${m.isManglik ? "मांगलिक" : "अमांगलिक"}${m.cancelled ? " (परिहार सहित)" : ""}`,
+            `• *राशि:* ${report.avakahada.rashiHi} | *लग्न:* ${report.lagnaSignHi}`,
+            "",
+            `निःशुल्क विस्तृत जांच:`,
+            `https://justshadi.in/manglik-dosha`,
+          ].join("\n")
+        : [
+            `॥ शुभ विवाह · *JustShadi Manglik Dosha Check* ॥`,
+            "",
+            `*Name:* ${report.name} (${report.dob}${report.timeUnknown ? "" : ` · ${report.time}`})`,
+            `• *Status:* ${m.isManglik ? "Manglik" : "Non-Manglik"}${m.cancelled ? " (Cancelled / Parihara)" : ""}`,
+            `• *Moon Sign:* ${report.avakahada.rashiEn} | *Lagna:* ${report.lagnaSignEn}`,
+            "",
+            `Check full Lagna, Chandra & Shukra analysis:`,
+            `https://justshadi.in/manglik-dosha`,
+          ].join("\n");
+    const outcome = await shareFormattedSummary({
+      title: `JustShadi Manglik Check — ${report.name}`,
+      text: summaryText,
+      url: "https://justshadi.in/manglik-dosha",
+    });
+    if (outcome === "copied") {
+      toast.success(lang === "hi" ? "मांगलिक सारांश कॉपी हो गया!" : "Manglik summary copied — ready to share!");
+    } else if (outcome === "failed") {
+      toast.error(lang === "hi" ? "साझा नहीं हो सका।" : "Could not share summary.");
+    }
+  }
 
   return (
     <div className={embedded ? "print:py-0 print:px-0 space-y-6 print:space-y-4" : "mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 print:py-0 print:px-0 space-y-8 print:space-y-4"}>
@@ -227,14 +266,26 @@ export function ManglikDoshaClient({
               </span>
             </label>
 
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 min-h-[40px] rounded-xl border border-gold/30 bg-ivory px-3.5 py-2 text-xs font-semibold text-maroon hover:bg-gold-soft/20"
-            >
-              <Printer className="h-3.5 w-3.5" />
-              <span>{lang === "hi" ? "PDF प्रिंट" : "Print / PDF"}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 min-h-[40px] rounded-xl border border-gold/30 bg-ivory px-3.5 py-2 text-xs font-semibold text-maroon hover:bg-gold-soft/20"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                <span>{lang === "hi" ? "PDF प्रिंट" : "Print / PDF"}</span>
+              </button>
+              {report && m && (
+                <button
+                  type="button"
+                  onClick={() => void handleShare()}
+                  className="inline-flex items-center gap-1.5 min-h-[40px] rounded-xl border border-gold/30 bg-ivory px-3.5 py-2 text-xs font-semibold text-maroon hover:bg-gold-soft/20"
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                  <span>{lang === "hi" ? "साझा करें" : "Share"}</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
 

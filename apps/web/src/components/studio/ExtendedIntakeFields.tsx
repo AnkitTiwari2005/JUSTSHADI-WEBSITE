@@ -255,38 +255,6 @@ export function ExtendedIntakeFields({
             <div className={twoColGrid}>
               <label className="block text-xs font-semibold text-maroon-deep">
                 <span className="inline-flex items-center">
-                  Birth Time (24h HH:MM) {badge("birthTime")}
-                </span>
-                <input
-                  value={value.birthTime}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    onChange((prev) => ({
-                      ...prev,
-                      birthTime: val,
-                      birthTimeUnknown: !val.trim(),
-                    }));
-                    onFieldTouched?.("birthTime");
-                  }}
-                  placeholder="e.g. 10:22"
-                  className={`${fieldClass("birthTime")} tabular-nums`}
-                />
-              </label>
-
-              <label className="block text-xs font-semibold text-maroon-deep">
-                <span className="inline-flex items-center">
-                  Birth Place {badge("birthPlace")}
-                </span>
-                <input
-                  value={value.birthPlace}
-                  onChange={(e) => patch("birthPlace", e.target.value)}
-                  placeholder="e.g. New Delhi"
-                  className={fieldClass("birthPlace")}
-                />
-              </label>
-
-              <label className="block text-xs font-semibold text-maroon-deep">
-                <span className="inline-flex items-center">
                   Manglik Status {badge("manglikStatus")}
                 </span>
                 <select

@@ -6,8 +6,10 @@ import { strToU8, zipSync } from "fflate";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import { parseBiodataText } from "./biodata-parser.ts";
 import { extractFromDocx, extractFromLegacyDoc, extractFromOdt } from "./biodata-extract/office.ts";
-import { reconstructPdfTextItems, type PdfTextLikeItem } from "./biodata-extract/pdf.ts";
+import { reconstructPdfTextItems, shouldRunPdfOcr, type PdfTextLikeItem } from "./biodata-extract/pdf.ts";
+import { enhanceOcrImageData } from "./biodata-extract/ocr.ts";
 import {
+  detectMagicFormat,
   extractTextFromDocXml,
   extractTextFromHtml,
   extractTextFromRtf,
@@ -206,6 +208,42 @@ test("Real candidate files (when present locally on disk) extract accurately end
 
   // 5. WhatsApp scanned PDF has <50 alphanumeric chars -> triggers browser OCR fallback cleanly
   const scPdf = await extractPdfTextInNode(scanPath);
-  const scAlnum = (scPdf.text.match(/[A-Za-z0-9]/g) ?? []).length;
-  assert.ok(scAlnum < 50, `Expected <50 text chars on scanned PDF so OCR triggers, got ${scAlnum}`);
+  assert.equal(shouldRunPdfOcr(scPdf.text, true), true, "Scanned PDF should trigger OCR fallback");
+});
+
+test("shouldRunPdfOcr catches CamScanner/Canva watermark text layers while skipping real digital biodatas", () => {
+  assert.equal(shouldRunPdfOcr("Scanned with CamScanner Page 1 of 2 Created with Canva Powered by TapScanner", true), true);
+  assert.equal(shouldRunPdfOcr("Name: Priya Jain\nDate of Birth: 14-05-1996\nGotra: Jain\nMobile: 9811223344", true), false);
+});
+
+test("enhanceOcrImageData stretches pastel low-contrast scans, auto-inverts dark cards, and binarizes cleanly", () => {
+  // Low-contrast pastel card (pixels 180..220) -> stretches near 0..255
+  const pastel = new Uint8ClampedArray([180, 180, 180, 255, 200, 200, 200, 255, 220, 220, 220, 255, 220, 220, 220, 255]);
+  const stretched = enhanceOcrImageData(pastel, 2, 2);
+  assert.ok(stretched[0]! < stretched[8]!, "Dark ink should stay darker than background");
+  assert.ok(stretched[8]! - stretched[0]! > 150, `Expected strong contrast stretch, got ${stretched[8]! - stretched[0]!}`);
+
+  // Dark card with white text -> auto-inverted so text becomes dark on white
+  const darkCard = new Uint8ClampedArray([
+    15, 15, 15, 255, 15, 15, 15, 255,
+    15, 15, 15, 255, 230, 230, 230, 255,
+  ]);
+  const inverted = enhanceOcrImageData(darkCard, 2, 2, { binarize: true });
+  assert.equal(inverted[0], 255, "Dark background should invert to white (255)");
+  assert.equal(inverted[12], 0, "Bright text should invert to black (0)");
+});
+
+test("detectMagicFormat identifies misnamed PDF, DOCX/ZIP, OLE2 DOC, RTF, and image headers", () => {
+  assert.equal(detectMagicFormat(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37])), "pdf");
+  assert.equal(detectMagicFormat(new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00])), "zip");
+  assert.equal(detectMagicFormat(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])), "ole2");
+  assert.equal(detectMagicFormat(new Uint8Array([0x7b, 0x5c, 0x72, 0x74, 0x66, 0x31, 0x5c, 0x61])), "rtf");
+  assert.equal(detectMagicFormat(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), "image");
+});
+
+test("WordprocessingML extractor strips w:instrText hyperlinks and preserves w:noBreakHyphen", () => {
+  const xml = `<w:document><w:body><w:p><w:r><w:instrText>HYPERLINK mailto:x@y.com</w:instrText><w:t>DOB: 14</w:t><w:noBreakHyphen/><w:t>05</w:t><w:noBreakHyphen/><w:t>1996</w:t></w:r></w:p></w:body></w:document>`;
+  const text = extractTextFromDocXml(xml);
+  assert.doesNotMatch(text, /HYPERLINK/);
+  assert.match(text, /DOB:\s*14-05-1996/);
 });

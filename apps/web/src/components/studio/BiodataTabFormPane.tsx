@@ -496,6 +496,45 @@ export function BiodataTabFormPane({
 
               <label className="space-y-1 block">
                 <span className="font-semibold text-maroon-deep inline-flex items-center">
+                  Birth Time (24h HH:MM) <ProvenanceBadge field="birthTime" />
+                </span>
+                <input
+                  data-field-key="birthTime"
+                  placeholder="e.g. 10:22"
+                  value={tab.extendedForm.birthTime}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    onSetExtended((prev) => ({
+                      ...prev,
+                      birthTime: val,
+                      birthTimeUnknown: !val.trim(),
+                    }));
+                    onMarkFieldVerified("birthTime");
+                  }}
+                  className={`${inputBoxClass("birthTime")} tabular-nums`}
+                />
+              </label>
+
+              <label className="space-y-1 block">
+                <span className="font-semibold text-maroon-deep inline-flex items-center">
+                  Birth Place <ProvenanceBadge field="birthPlace" />
+                </span>
+                <input
+                  data-field-key="birthPlace"
+                  placeholder="e.g. New Delhi"
+                  value={tab.extendedForm.birthPlace}
+                  onKeyDown={checkDevanagariAccident}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    onSetExtended((prev) => ({ ...prev, birthPlace: val }));
+                    onMarkFieldVerified("birthPlace");
+                  }}
+                  className={inputBoxClass("birthPlace")}
+                />
+              </label>
+
+              <label className="space-y-1 block">
+                <span className="font-semibold text-maroon-deep inline-flex items-center">
                   Living City <ProvenanceBadge field="citySlug" />
                 </span>
                 <input
