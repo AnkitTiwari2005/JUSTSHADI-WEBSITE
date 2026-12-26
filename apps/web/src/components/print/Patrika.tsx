@@ -57,7 +57,7 @@ function CornerMotif({ position }: { position: "tl" | "tr" | "bl" | "br" }) {
     br: { bottom: 3, right: 3 },
   }[position];
   return (
-    <svg aria-hidden="true" width="34" height="34" viewBox="0 0 34 34" style={{ position: "absolute", ...place, transform: `rotate(${rotate}deg)` }}>
+    <svg aria-hidden="true" className="js-ornament" width="34" height="34" viewBox="0 0 34 34" style={{ position: "absolute", ...place, transform: `rotate(${rotate}deg)` }}>
       <path d="M2 32V2h30" fill="none" stroke={RED} strokeWidth="2.5" />
       <path d="M7 24C7 14 14 7 24 7C20 12 20 15 24 18C18 17 17 18 18 24C15 20 12 20 7 24Z" fill="#E8890C" stroke={RED} strokeWidth="1" />
       <circle cx="10" cy="10" r="3" fill={RED} />
@@ -68,7 +68,7 @@ function CornerMotif({ position }: { position: "tl" | "tr" | "bl" | "br" }) {
 /** Mango-leaf and marigold toran, the garland hung over a doorway on auspicious days. */
 export function Toran() {
   return (
-    <svg aria-hidden="true" width="100%" height="20" viewBox="0 0 680 20" preserveAspectRatio="none" style={{ display: "block" }}>
+    <svg aria-hidden="true" className="js-ornament" width="100%" height="20" viewBox="0 0 680 20" preserveAspectRatio="none" style={{ display: "block" }}>
       <path d="M0 3H680" stroke={GOLD} strokeWidth="2" />
       {Array.from({ length: 24 }, (_, i) => {
         const x = 14 + i * 28.3;
@@ -190,6 +190,7 @@ export function PatrikaCover({
       </div>
       <div style={{ textAlign: "center", marginTop: 18, padding: "0 28px" }}>
         <p
+          data-ink="pill"
           className="font-serif"
           style={{ display: "inline-block", background: RED, color: "#FFF4D6", borderRadius: 999, padding: "6px 30px", fontSize: 26, fontWeight: 700 }}
         >
@@ -273,7 +274,7 @@ export function PTable({
       </thead>
       <tbody>
         {rows.map((row, r) => (
-          <tr key={r} style={{ background: highlight?.(r) ? "#FFE08A" : r % 2 ? "#FFF3DA" : "#FFFCF4" }}>
+          <tr key={r} data-ink={highlight?.(r) ? "mark" : undefined} style={{ background: highlight?.(r) ? "#FFE08A" : r % 2 ? "#FFF3DA" : "#FFFCF4" }}>
             {row.map((cell, c) => (
               <td key={c} style={{ textAlign: c === 0 ? "left" : align, fontWeight: c === 0 || highlight?.(r) ? 700 : 500 }}>
                 {cell}

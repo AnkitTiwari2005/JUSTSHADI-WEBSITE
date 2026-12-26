@@ -52,7 +52,7 @@ function ScoreSeal({ score, label }: { score: number; label: string }) {
   return (
     <svg width="230" height="230" viewBox="0 0 200 200" role="img" aria-label={`${score} / 36`} style={{ display: "block", margin: "0 auto" }}>
       <circle cx="100" cy="100" r="96" fill="#FFF3C9" stroke="#B8860B" strokeWidth="3" />
-      <circle cx="100" cy="100" r={r} fill="none" stroke="#F1DDB0" strokeWidth="13" />
+      <circle data-ink="ring-track" cx="100" cy="100" r={r} fill="none" stroke="#F1DDB0" strokeWidth="13" />
       <circle
         cx="100"
         cy="100"
@@ -211,7 +211,7 @@ export function KundliMatchPrintBooklet({ report, lang = "en", ayanamsa = "lahir
 
   const personCard = ({ person, role, color }: (typeof both)[number]) => (
     <div key={role} style={{ border: `2px solid ${color}`, borderRadius: 10, overflow: "hidden", background: "#FFFCF4" }}>
-      <p style={{ background: color, color: "#FFF8E7", padding: "3px 10px", fontSize: 19, fontWeight: 800, textAlign: "center", lineHeight: 1.35, overflowWrap: "anywhere" }}>
+      <p data-ink="band" style={{ background: color, color: "#FFF8E7", padding: "3px 10px", fontSize: 19, fontWeight: 800, textAlign: "center", lineHeight: 1.35, overflowWrap: "anywhere" }}>
         {role}: {person.name}
       </p>
       <div style={{ padding: "4px 10px 6px", fontSize: 15, lineHeight: 1.45, textAlign: "center" }}>
@@ -340,8 +340,8 @@ export function KundliMatchPrintBooklet({ report, lang = "en", ayanamsa = "lahir
                 <span>{label}</span>
                 <span>{value}%</span>
               </p>
-              <div style={{ height: 14, borderRadius: 99, background: "#F6E7C1", overflow: "hidden" }}>
-                <div style={{ height: "100%", width: `${value}%`, background: color }} />
+              <div data-ink="track" style={{ height: 14, borderRadius: 99, background: "#F6E7C1", overflow: "hidden" }}>
+                <div data-ink="fill" style={{ height: "100%", width: `${value}%`, background: color }} />
               </div>
             </div>
           ))}
@@ -393,8 +393,8 @@ export function KundliMatchPrintBooklet({ report, lang = "en", ayanamsa = "lahir
           {reading.kootas.map((k) => (
             <div key={k.key} style={{ display: "grid", gridTemplateColumns: "150px 1fr 74px", alignItems: "center", gap: 10, fontSize: 17, fontWeight: 700 }}>
               <span>{k.title[lang]}</span>
-              <span style={{ height: 15, borderRadius: 99, background: "#F6E7C1", overflow: "hidden", display: "block" }}>
-                <span style={{ display: "block", height: "100%", width: `${(k.score / k.max) * 100}%`, background: LEVEL_COLOR[k.level] }} />
+              <span data-ink="track" style={{ height: 15, borderRadius: 99, background: "#F6E7C1", overflow: "hidden", display: "block" }}>
+                <span data-ink="fill" style={{ display: "block", height: "100%", width: `${(k.score / k.max) * 100}%`, background: LEVEL_COLOR[k.level] }} />
               </span>
               <span style={{ textAlign: "right" }}>
                 {k.score} / {k.max}

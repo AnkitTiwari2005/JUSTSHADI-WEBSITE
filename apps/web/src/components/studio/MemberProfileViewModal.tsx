@@ -26,6 +26,7 @@ import { COMMUNITY_CANONICAL_MAP, computeAgeFromDob } from "@justshadi/shared";
 import { useToast } from "@/components/ToastProvider";
 import { generateBiodataPdfBytes, getBiodataPdfFileName } from "@/lib/biodata-pdf";
 import { shareFormattedSummary } from "@/lib/share-summary";
+import { printBlackAndWhite } from "@/lib/print-ink";
 import { formatIstDateTime, type StaffRole, type StudioMemberDetailResponse } from "./studioTypes";
 
 interface MemberProfileViewModalProps {
@@ -235,19 +236,21 @@ export function MemberProfileViewModal({
     }
   };
 
-  const downloadPdf = async () => {
+  const downloadPdf = async (ink: "colour" | "bw" = "colour") => {
     if (!detail || !p || downloading) return;
     setDownloading(true);
     try {
       const pdfBytes = await generateBiodataPdfBytes(
         detail,
-        activePhotoOk && activePhoto ? activePhoto.previewUrl : null
+        activePhotoOk && activePhoto ? activePhoto.previewUrl : null,
+        { ink }
       );
       const copy = new Uint8Array(pdfBytes.byteLength);
       copy.set(pdfBytes);
       const blob = new Blob([copy], { type: "application/pdf" });
       const url = URL.createObjectURL(blob);
-      const fileName = getBiodataPdfFileName(detail.user.memberCode, fullName);
+      const baseName = getBiodataPdfFileName(detail.user.memberCode, fullName);
+      const fileName = ink === "bw" ? baseName.replace(/\.pdf$/, "-black-and-white.pdf") : baseName;
       const a = document.createElement("a");
       a.href = url;
       a.download = fileName;
@@ -466,6 +469,14 @@ export function MemberProfileViewModal({
                       </button>
                       <button
                         type="button"
+                        disabled={downloading}
+                        onClick={() => void downloadPdf("bw")}
+                        className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold border border-white/15 disabled:opacity-50"
+                      >
+                        <Download className="w-3.5 h-3.5" /> B&amp;W PDF
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => void shareProfile()}
                         className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold border border-white/15"
                       >
@@ -477,6 +488,13 @@ export function MemberProfileViewModal({
                         className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold border border-white/15"
                       >
                         <Printer className="w-3.5 h-3.5" /> Print
+                      </button>
+                      <button
+                        type="button"
+                        onClick={printBlackAndWhite}
+                        className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold border border-white/15"
+                      >
+                        <Printer className="w-3.5 h-3.5" /> B&amp;W Print
                       </button>
                     </>
                   )}

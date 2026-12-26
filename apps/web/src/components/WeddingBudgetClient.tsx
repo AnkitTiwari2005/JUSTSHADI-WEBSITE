@@ -5,6 +5,7 @@ import { Printer, RotateCcw, Share2 } from "lucide-react";
 import { shareFormattedSummary } from "@/lib/share-summary";
 import { useToast } from "@/components/ToastProvider";
 import { KundliPrintShell } from "@/components/KundliPrintLetterhead";
+import { printBlackAndWhite } from "@/lib/print-ink";
 import { ToolsQuickSwitch } from "@/components/ToolsQuickSwitch";
 
 interface BudgetCategory {
@@ -136,6 +137,14 @@ export function WeddingBudgetClient() {
               className="flex-1 sm:flex-initial min-h-[44px] px-5 py-2.5 rounded-full bg-gold-soft text-maroon-deep font-bold text-xs inline-flex items-center justify-center gap-2 hover:bg-gold transition-colors"
             >
               <Printer className="w-4 h-4" /> Save / Print PDF
+            </button>
+            <button
+              type="button"
+              onClick={printBlackAndWhite}
+              className="order-last basis-full sm:order-none sm:basis-auto min-h-[44px] px-5 py-2.5 rounded-full border border-gold-soft/50 text-gold-soft font-bold text-xs inline-flex items-center justify-center gap-2 hover:bg-white/10 transition-colors"
+            >
+              <Printer className="w-4 h-4" />
+              <span>Black &amp; White Print</span>
             </button>
             <button
               type="button"

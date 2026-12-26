@@ -6,17 +6,43 @@ const PAGE_W = 595.28; // A4 width (pt)
 const PAGE_H = 841.89; // A4 height (pt)
 const MARGIN = 24;
 
-// Royal JustShadi Heritage Palette
-const C_IVORY = rgb(250 / 255, 246 / 255, 239 / 255);
-const C_CREAM = rgb(1, 253 / 255, 249 / 255);
-const C_MAROON = rgb(45 / 255, 8 / 255, 18 / 255);
-const C_MAROON_MID = rgb(72 / 255, 17 / 255, 32 / 255);
-const C_GOLD = rgb(200 / 255, 150 / 255, 62 / 255);
-const C_GOLD_SOFT = rgb(243 / 255, 210 / 255, 131 / 255);
-const C_BORDER = rgb(226 / 255, 211 / 255, 184 / 255);
-const C_LABEL = rgb(90 / 255, 68 / 255, 75 / 255);
-const C_BODY = rgb(52 / 255, 35 / 255, 40 / 255);
-const C_WHITE = rgb(1, 1, 1);
+// Royal JustShadi Heritage Palette, and a black-on-white set for mono printers. Same layout for both.
+const grey = (v: number) => rgb(v, v, v);
+const COLOUR = {
+  paper: rgb(250 / 255, 246 / 255, 239 / 255),
+  card: rgb(1, 253 / 255, 249 / 255),
+  heading: rgb(45 / 255, 8 / 255, 18 / 255),
+  hero: rgb(45 / 255, 8 / 255, 18 / 255),
+  heroInset: rgb(72 / 255, 17 / 255, 32 / 255),
+  accent: rgb(200 / 255, 150 / 255, 62 / 255),
+  heroText: rgb(243 / 255, 210 / 255, 131 / 255),
+  heroAccent: rgb(243 / 255, 210 / 255, 131 / 255),
+  border: rgb(226 / 255, 211 / 255, 184 / 255),
+  label: rgb(90 / 255, 68 / 255, 75 / 255),
+  body: rgb(52 / 255, 35 / 255, 40 / 255),
+  heroName: rgb(1, 1, 1),
+  heroContact: rgb(250 / 255, 246 / 255, 239 / 255),
+  tile: rgb(62 / 255, 16 / 255, 29 / 255),
+  tileBorder: rgb(156 / 255, 120 / 255, 65 / 255),
+};
+type Palette = typeof COLOUR;
+const BLACK_AND_WHITE: Palette = {
+  paper: grey(1),
+  card: grey(1),
+  heading: grey(0),
+  hero: grey(1),
+  heroInset: grey(1),
+  accent: grey(0),
+  heroText: grey(0),
+  heroAccent: grey(0),
+  border: grey(0.3),
+  label: grey(0),
+  body: grey(0),
+  heroName: grey(0),
+  heroContact: grey(0),
+  tile: grey(1),
+  tileBorder: grey(0.3),
+};
 
 function winAnsiSafe(raw: string | null | undefined): string {
   if (!raw) return "";
@@ -154,16 +180,16 @@ async function fetchPngBytes(url: string): Promise<Uint8Array | null> {
   }
 }
 
-function drawPageFrame(page: PDFPage, pageNum: number, footerFont: PDFFont) {
+function drawPageFrame(page: PDFPage, pageNum: number, footerFont: PDFFont, ink: Palette) {
   // Warm ivory parchment background
-  page.drawRectangle({ x: 0, y: 0, width: PAGE_W, height: PAGE_H, color: C_IVORY });
+  page.drawRectangle({ x: 0, y: 0, width: PAGE_W, height: PAGE_H, color: ink.paper });
   // Outer gilded border + subtle hairline inner frame
   page.drawRectangle({
     x: MARGIN - 8,
     y: MARGIN - 8,
     width: PAGE_W - (MARGIN - 8) * 2,
     height: PAGE_H - (MARGIN - 8) * 2,
-    borderColor: C_GOLD,
+    borderColor: ink.accent,
     borderWidth: 1.5,
   });
   page.drawRectangle({
@@ -171,7 +197,7 @@ function drawPageFrame(page: PDFPage, pageNum: number, footerFont: PDFFont) {
     y: MARGIN - 4,
     width: PAGE_W - (MARGIN - 4) * 2,
     height: PAGE_H - (MARGIN - 4) * 2,
-    borderColor: C_BORDER,
+    borderColor: ink.border,
     borderWidth: 0.75,
   });
 
@@ -181,7 +207,7 @@ function drawPageFrame(page: PDFPage, pageNum: number, footerFont: PDFFont) {
     start: { x: MARGIN + 10, y: footY + 12 },
     end: { x: PAGE_W - MARGIN - 10, y: footY + 12 },
     thickness: 0.75,
-    color: C_GOLD,
+    color: ink.accent,
     opacity: 0.65,
   });
   const leftText = "Bhagyodya Matrimonial & Astrology Centre · Office A7/14, Sector 15, Rohini, Delhi 110089";
@@ -191,7 +217,7 @@ function drawPageFrame(page: PDFPage, pageNum: number, footerFont: PDFFont) {
     y: footY,
     size: 9,
     font: footerFont,
-    color: C_LABEL,
+    color: ink.label,
   });
   const rw = footerFont.widthOfTextAtSize(winAnsiSafe(rightText), 9);
   page.drawText(winAnsiSafe(rightText), {
@@ -199,7 +225,7 @@ function drawPageFrame(page: PDFPage, pageNum: number, footerFont: PDFFont) {
     y: footY,
     size: 9,
     font: footerFont,
-    color: C_LABEL,
+    color: ink.label,
   });
 }
 
@@ -229,6 +255,7 @@ function drawCard(
   fontSerifBold: PDFFont,
   fontRegular: PDFFont,
   fontBold: PDFFont,
+  ink: Palette,
   forcedHeight?: number
 ): number {
   const measured = measureCardHeight(rows, w, fontRegular, fontBold);
@@ -240,8 +267,8 @@ function drawCard(
     y,
     width: w,
     height: h,
-    color: C_CREAM,
-    borderColor: C_BORDER,
+    color: ink.card,
+    borderColor: ink.border,
     borderWidth: 0.9,
   });
 
@@ -251,7 +278,7 @@ function drawCard(
     y: topY - 2.2,
     width: w,
     height: 2.2,
-    color: C_GOLD,
+    color: ink.accent,
   });
 
   page.drawText(winAnsiSafe(title), {
@@ -259,13 +286,13 @@ function drawCard(
     y: topY - 20,
     size: 13.5,
     font: fontSerifBold,
-    color: C_MAROON,
+    color: ink.heading,
   });
   page.drawLine({
     start: { x: x + 12, y: topY - 26 },
     end: { x: x + w - 12, y: topY - 26 },
     thickness: 0.6,
-    color: C_BORDER,
+    color: ink.border,
   });
 
   const innerW = w - 24;
@@ -282,7 +309,7 @@ function drawCard(
       y: cy,
       size: 10.2,
       font: fontRegular,
-      color: C_LABEL,
+      color: ink.label,
     });
 
     for (let li = 0; li < drawLines.length; li++) {
@@ -293,7 +320,7 @@ function drawCard(
         y: cy - li * 13.5,
         size: 11.3,
         font: fontBold,
-        color: C_MAROON,
+        color: ink.heading,
       });
     }
 
@@ -303,7 +330,7 @@ function drawCard(
         start: { x: x + 12, y: rowBottom + 1.2 },
         end: { x: x + w - 12, y: rowBottom + 1.2 },
         thickness: 0.35,
-        color: C_BORDER,
+        color: ink.border,
         opacity: 0.7,
       });
     }
@@ -325,8 +352,10 @@ export function getBiodataPdfFileName(memberCode: string, fullName: string): str
  */
 export async function generateBiodataPdfBytes(
   detail: StudioMemberDetailResponse,
-  portraitUrl: string | null
+  portraitUrl: string | null,
+  options: { ink?: "colour" | "bw" } = {}
 ): Promise<Uint8Array> {
+  const ink = options.ink === "bw" ? BLACK_AND_WHITE : COLOUR;
   const p = detail.profile;
   if (!p) throw new Error("Member profile missing.");
 
@@ -343,7 +372,7 @@ export async function generateBiodataPdfBytes(
 
   let pageNum = 1;
   let page = doc.addPage([PAGE_W, PAGE_H]);
-  drawPageFrame(page, pageNum, fontRegular);
+  drawPageFrame(page, pageNum, fontRegular, ink);
 
   const contentX = MARGIN + 12;
   const contentW = PAGE_W - contentX * 2;
@@ -357,8 +386,8 @@ export async function generateBiodataPdfBytes(
     y: heroY,
     width: contentW,
     height: heroH,
-    color: C_MAROON,
-    borderColor: C_GOLD,
+    color: ink.hero,
+    borderColor: ink.accent,
     borderWidth: 1.5,
   });
   // Bottom decorative gold band
@@ -367,7 +396,7 @@ export async function generateBiodataPdfBytes(
     y: heroY,
     width: contentW,
     height: 4,
-    color: C_GOLD,
+    color: ink.accent,
   });
 
   // Portrait Frame (left side of hero)
@@ -380,9 +409,9 @@ export async function generateBiodataPdfBytes(
     y: portY - 2,
     width: portW + 4,
     height: portH + 4,
-    borderColor: C_GOLD_SOFT,
+    borderColor: ink.heroAccent,
     borderWidth: 1.4,
-    color: C_MAROON_MID,
+    color: ink.heroInset,
   });
 
   let drewPortrait = false;
@@ -403,7 +432,7 @@ export async function generateBiodataPdfBytes(
       y: portY + portH / 2 - 10,
       size: 34,
       font: fontSerifBold,
-      color: C_GOLD_SOFT,
+      color: ink.heroText,
     });
   }
 
@@ -426,7 +455,7 @@ export async function generateBiodataPdfBytes(
     y: cursorY - 29,
     size: 9.6,
     font: fontBold,
-    color: C_GOLD_SOFT,
+    color: ink.heroText,
   });
 
   const fullName = winAnsiSafe(`${p.firstName} ${p.lastName}`) || detail.user.memberCode;
@@ -434,7 +463,7 @@ export async function generateBiodataPdfBytes(
   const nameLines = wrapLines(fullName, fontSerifBold, nameSize, tw).slice(0, 2);
   let ny = cursorY - 58;
   for (const nl of nameLines) {
-    page.drawText(nl, { x: tx, y: ny, size: nameSize, font: fontSerifBold, color: C_WHITE });
+    page.drawText(nl, { x: tx, y: ny, size: nameSize, font: fontSerifBold, color: ink.heroName });
     ny -= nameSize + 2;
   }
 
@@ -450,7 +479,7 @@ export async function generateBiodataPdfBytes(
     y: ny - 1,
     size: 12,
     font: fontSerif,
-    color: C_GOLD_SOFT,
+    color: ink.heroText,
   });
 
   // Trust badge pills
@@ -471,11 +500,11 @@ export async function generateBiodataPdfBytes(
       y: by - 4,
       width: pw,
       height: 15.5,
-      color: C_MAROON_MID,
-      borderColor: C_GOLD_SOFT,
+      color: ink.heroInset,
+      borderColor: ink.heroAccent,
       borderWidth: 0.5,
     });
-    page.drawText(label, { x: bx + 5.5, y: by, size: 8.6, font: fontBold, color: C_GOLD_SOFT });
+    page.drawText(label, { x: bx + 5.5, y: by, size: 8.6, font: fontBold, color: ink.heroText });
     bx += pw + 5.5;
   }
 
@@ -495,13 +524,13 @@ export async function generateBiodataPdfBytes(
       y: tileY,
       width: tileW,
       height: 34,
-      color: rgb(62 / 255, 16 / 255, 29 / 255),
-      borderColor: rgb(156 / 255, 120 / 255, 65 / 255),
+      color: ink.tile,
+      borderColor: ink.tileBorder,
       borderWidth: 0.5,
     });
-    page.drawText(k, { x: gx + 7, y: tileY + 23, size: 7.8, font: fontBold, color: C_GOLD_SOFT });
+    page.drawText(k, { x: gx + 7, y: tileY + 23, size: 7.8, font: fontBold, color: ink.heroText });
     const truncated = fitTextWithEllipsis(v, fontBold, 10.4, tileW - 14);
-    page.drawText(truncated, { x: gx + 7, y: tileY + 8, size: 10.4, font: fontBold, color: C_WHITE });
+    page.drawText(truncated, { x: gx + 7, y: tileY + 8, size: 10.4, font: fontBold, color: ink.heroName });
   });
 
   // Contact strip inside hero bottom
@@ -511,7 +540,7 @@ export async function generateBiodataPdfBytes(
     y: heroY + 12,
     size: 9.6,
     font: fontRegular,
-    color: C_IVORY,
+    color: ink.heroContact,
   });
 
   cursorY = heroY - 10;
@@ -526,8 +555,8 @@ export async function generateBiodataPdfBytes(
       y: bioY,
       width: contentW,
       height: bioH,
-      color: C_CREAM,
-      borderColor: C_BORDER,
+      color: ink.card,
+      borderColor: ink.border,
       borderWidth: 0.9,
     });
     page.drawRectangle({
@@ -535,14 +564,14 @@ export async function generateBiodataPdfBytes(
       y: cursorY - 2.2,
       width: contentW,
       height: 2.2,
-      color: C_GOLD,
+      color: ink.accent,
     });
     page.drawText("About & Family Note", {
       x: contentX + 13,
       y: cursorY - 19,
       size: 13.5,
       font: fontSerifBold,
-      color: C_MAROON,
+      color: ink.heading,
     });
     bioLines.forEach((line, idx) => {
       page.drawText(line, {
@@ -550,7 +579,7 @@ export async function generateBiodataPdfBytes(
         y: cursorY - 37 - idx * 15,
         size: 11.5,
         font: fontRegular,
-        color: C_BODY,
+        color: ink.body,
       });
     });
     cursorY = bioY - 10;
@@ -591,11 +620,11 @@ export async function generateBiodataPdfBytes(
   if (cursorY - row1H < MARGIN + 48) {
     pageNum += 1;
     page = doc.addPage([PAGE_W, PAGE_H]);
-    drawPageFrame(page, pageNum, fontRegular);
+    drawPageFrame(page, pageNum, fontRegular, ink);
     cursorY = PAGE_H - MARGIN - 16;
   }
-  drawCard(page, leftX, cursorY, colW, "Personal & Lifestyle", personalRows, fontSerifBold, fontRegular, fontBold, row1H);
-  drawCard(page, rightX, cursorY, colW, "Heritage, Gotra & Kundli", heritageRows, fontSerifBold, fontRegular, fontBold, row1H);
+  drawCard(page, leftX, cursorY, colW, "Personal & Lifestyle", personalRows, fontSerifBold, fontRegular, fontBold, ink, row1H);
+  drawCard(page, rightX, cursorY, colW, "Heritage, Gotra & Kundli", heritageRows, fontSerifBold, fontRegular, fontBold, ink, row1H);
   cursorY -= row1H + 10;
 
   const careerRows: [string, string][] = [
@@ -622,11 +651,11 @@ export async function generateBiodataPdfBytes(
   if (cursorY - row2H < MARGIN + 48) {
     pageNum += 1;
     page = doc.addPage([PAGE_W, PAGE_H]);
-    drawPageFrame(page, pageNum, fontRegular);
+    drawPageFrame(page, pageNum, fontRegular, ink);
     cursorY = PAGE_H - MARGIN - 16;
   }
-  drawCard(page, leftX, cursorY, colW, "Education & Career", careerRows, fontSerifBold, fontRegular, fontBold, row2H);
-  drawCard(page, rightX, cursorY, colW, "Family Background", familyRows, fontSerifBold, fontRegular, fontBold, row2H);
+  drawCard(page, leftX, cursorY, colW, "Education & Career", careerRows, fontSerifBold, fontRegular, fontBold, ink, row2H);
+  drawCard(page, rightX, cursorY, colW, "Family Background", familyRows, fontSerifBold, fontRegular, fontBold, ink, row2H);
   cursorY -= row2H + 10;
 
   // --- PARTNER PREFERENCES ---
@@ -641,10 +670,10 @@ export async function generateBiodataPdfBytes(
     if (cursorY - prefH < MARGIN + 48) {
       pageNum += 1;
       page = doc.addPage([PAGE_W, PAGE_H]);
-      drawPageFrame(page, pageNum, fontRegular);
+      drawPageFrame(page, pageNum, fontRegular, ink);
       cursorY = PAGE_H - MARGIN - 16;
     }
-    drawCard(page, leftX, cursorY, contentW, "Partner Preferences", prefRows, fontSerifBold, fontRegular, fontBold);
+    drawCard(page, leftX, cursorY, contentW, "Partner Preferences", prefRows, fontSerifBold, fontRegular, fontBold, ink);
     cursorY -= prefH + 10;
   }
 
@@ -655,7 +684,7 @@ export async function generateBiodataPdfBytes(
     y: Math.max(MARGIN + 38, cursorY - 4),
     size: 8.8,
     font: fontRegular,
-    color: C_LABEL,
+    color: ink.label,
   });
 
   return doc.save();

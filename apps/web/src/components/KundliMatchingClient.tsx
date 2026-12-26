@@ -22,6 +22,7 @@ import {
   type RahuNodeMode,
 } from "@justshadi/kundli";
 import { CompatibilityFitArc } from "@/components/BespokeSvgElements";
+import { printBlackAndWhite } from "@/lib/print-ink";
 import { GocharAndVivahPanel } from "@/components/GocharAndVivahPanel";
 import { KundliLocationField, type KundliGeoValue } from "@/components/KundliLocationField";
 import dynamic from "next/dynamic";
@@ -39,10 +40,10 @@ const loadBooklet = () => import("@/components/KundliMatchPrintBooklet");
 const KundliMatchPrintBooklet = dynamic(() => loadBooklet().then((m) => m.KundliMatchPrintBooklet), { ssr: false });
 
 /** Waits for the printed pages to be laid out before opening the print dialog. */
-async function printBooklet() {
+async function printBooklet(ink: "colour" | "bw" = "colour") {
   await loadBooklet();
   await document.fonts?.ready;
-  requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
+  requestAnimationFrame(() => requestAnimationFrame(() => (ink === "bw" ? printBlackAndWhite() : window.print())));
 }
 
 type MatchTab = "guna" | "porutham" | "charts" | "dosha" | "gochar";
@@ -790,6 +791,14 @@ export function KundliMatchingClient({
                 >
                   <Printer className="h-4 w-4" />
                   <span>{lang === "hi" ? "रिपोर्ट प्रिंट / PDF" : "Print / Save PDF"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void printBooklet("bw")}
+                  className="inline-flex items-center justify-center gap-2 min-h-[42px] rounded-xl border border-gold/40 bg-white/10 px-4 py-2 text-xs font-semibold text-cream hover:bg-white/20 transition-colors"
+                >
+                  <Printer className="h-4 w-4" />
+                  <span>{lang === "hi" ? "ब्लैक एंड व्हाइट प्रिंट" : "Black & White Print"}</span>
                 </button>
                 <button
                   type="button"

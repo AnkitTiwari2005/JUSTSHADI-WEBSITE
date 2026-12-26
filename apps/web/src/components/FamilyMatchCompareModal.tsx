@@ -2,12 +2,13 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, Download, Lock, Share2, ShieldAlert, ShieldCheck, X } from "lucide-react";
+import { Check, Download, Lock, Share2, ShieldAlert, ShieldCheck, X, Printer } from "lucide-react";
 import { NAKSHATRAS, RASHIS, calculateAshtakootMatch } from "@justshadi/kundli";
 import type { ShortlistedProfileSnap } from "@/components/ShortlistContext";
 import { useLanguage } from "@/components/LanguageContext";
 import { useToast } from "@/components/ToastProvider";
 import { BlueShieldHeritageBadge } from "@/components/BespokeSvgElements";
+import { printBlackAndWhite } from "@/lib/print-ink";
 
 export function FamilyMatchCompareModal({
   open,
@@ -120,7 +121,7 @@ export function FamilyMatchCompareModal({
     };
   }
 
-  function handlePrintComparePdf() {
+  function handlePrintComparePdf(ink: "colour" | "bw" = "colour") {
     toast.info(
       lang === "hi"
         ? "प्रिंट डायलॉग में 'Save as PDF' (A4) चुनें।"
@@ -133,7 +134,8 @@ export function FamilyMatchCompareModal({
     };
     window.addEventListener("afterprint", cleanup);
     window.setTimeout(() => {
-      window.print();
+      if (ink === "bw") printBlackAndWhite();
+      else window.print();
       window.setTimeout(cleanup, 1200);
     }, 80);
   }
@@ -430,11 +432,19 @@ export function FamilyMatchCompareModal({
               </a>
               <button
                 type="button"
-                onClick={handlePrintComparePdf}
+                onClick={() => handlePrintComparePdf()}
                 className="min-h-[40px] px-4 py-2 rounded-xl bg-maroon-deep text-ivory text-xs font-bold inline-flex items-center gap-1.5 hover:bg-maroon shadow-xs"
               >
                 <Download className="w-3.5 h-3.5 text-gold-soft" />
                 {hi ? "1-पृष्ठ A4 PDF प्रिंट करें" : "Download / Print 1-Page A4 PDF"}
+              </button>
+              <button
+                type="button"
+                onClick={() => handlePrintComparePdf("bw")}
+                className="min-h-[40px] px-4 py-2 rounded-xl border border-maroon/30 bg-white text-maroon-deep text-xs font-bold inline-flex items-center gap-1.5 hover:bg-cream"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>{hi ? "ब्लैक एंड व्हाइट प्रिंट" : "Black & White Print"}</span>
               </button>
             </div>
           </div>

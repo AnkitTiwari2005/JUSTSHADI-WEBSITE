@@ -15,6 +15,7 @@ import {
   type RahuNodeMode,
 } from "@justshadi/kundli";
 import { GocharAndVivahPanel } from "@/components/GocharAndVivahPanel";
+import { printBlackAndWhite } from "@/lib/print-ink";
 import { KundliLocationField, type KundliGeoValue } from "@/components/KundliLocationField";
 import { PlanetaryTable } from "@/components/PlanetaryTable";
 import { SudarshanChakraSvg } from "@/components/SudarshanChakraSvg";
@@ -32,10 +33,10 @@ const loadBooklet = () => import("@/components/FreeKundliPrintBooklet");
 const FreeKundliPrintBooklet = dynamic(() => loadBooklet().then((m) => m.FreeKundliPrintBooklet), { ssr: false });
 
 /** Waits for the printed pages to be laid out before opening the print dialog. */
-async function printBooklet() {
+async function printBooklet(ink: "colour" | "bw" = "colour") {
   await loadBooklet();
   await document.fonts?.ready;
-  requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
+  requestAnimationFrame(() => requestAnimationFrame(() => (ink === "bw" ? printBlackAndWhite() : window.print())));
 }
 
 type KundliTab =
@@ -625,7 +626,7 @@ export function FreeKundliClient({
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-2 shrink-0 no-print">
+              <div className="flex flex-wrap gap-2 shrink-0 lg:max-w-[560px] lg:justify-end no-print">
                 {full && (
                 <button
                   type="button"
@@ -682,6 +683,14 @@ export function FreeKundliClient({
                 >
                   <Printer className="h-4 w-4" />
                   <span>{lang === "hi" ? "प्रिंट / PDF" : "Print / PDF"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void printBooklet("bw")}
+                  className="inline-flex items-center gap-2 min-h-[42px] rounded-xl border border-gold/30 px-4 py-2 text-xs font-semibold text-gold-soft hover:bg-white/10"
+                >
+                  <Printer className="h-4 w-4" />
+                  <span>{lang === "hi" ? "ब्लैक एंड व्हाइट प्रिंट" : "Black & White Print"}</span>
                 </button>
                 <button
                   type="button"

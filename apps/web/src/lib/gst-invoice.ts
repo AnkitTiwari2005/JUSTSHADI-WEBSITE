@@ -151,11 +151,17 @@ export function renderGstInvoiceHtml(params: {
   .right { text-align: right; font-variant-numeric: tabular-nums; }
   .total { font-weight: bold; background: #f6eedf; }
   @media print { .no-print { display: none; } body { margin: 0; max-width: none; } .card { border: 2px solid #c8963e; border-radius: 8px; padding: 24px; } }
+  /* Black & white printers: pure black on white. */
+  @media print {
+    body.bw, body.bw * { color: #000 !important; background: #fff !important; border-color: #000 !important; box-shadow: none !important; }
+    body.bw th { border-bottom-width: 2.5px; }
+  }
 </style>
 </head>
 <body>
   <div class="no-print" style="margin-bottom:16px; text-align:right;">
-    <button onclick="window.print()" style="background:#3d0814;color:#fff;border:none;padding:10px 18px;border-radius:999px;cursor:pointer;font-weight:bold;">Print / Save as PDF</button>
+    <button onclick="document.body.classList.remove('bw');window.print()" style="background:#3d0814;color:#fff;border:none;padding:10px 18px;border-radius:999px;cursor:pointer;font-weight:bold;">Print / Save as PDF</button>
+    <button onclick="document.body.classList.add('bw');window.print()" style="background:#fff;color:#000;border:1.5px solid #000;padding:9px 18px;border-radius:999px;cursor:pointer;font-weight:bold;margin-left:8px;">Black &amp; White Print</button>
   </div>
   <div class="card">
     <div class="head">

@@ -6,6 +6,7 @@ import { motion } from "motion/react";
 import { CheckCircle2, Printer, Share2, ShieldAlert, ShieldCheck } from "lucide-react";
 import { shareFormattedSummary } from "@/lib/share-summary";
 import { useToast } from "@/components/ToastProvider";
+import { printBlackAndWhite } from "@/lib/print-ink";
 import {
   computeCompletePersonReport,
   type AyanamsaSystem,
@@ -24,10 +25,10 @@ const loadBooklet = () => import("@/components/ManglikPrintBooklet");
 const ManglikPrintBooklet = dynamic(() => loadBooklet().then((m) => m.ManglikPrintBooklet), { ssr: false });
 
 /** Waits for the printed pages to be laid out before opening the print dialog. */
-async function printBooklet() {
+async function printBooklet(ink: "colour" | "bw" = "colour") {
   await loadBooklet();
   await document.fonts?.ready;
-  requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
+  requestAnimationFrame(() => requestAnimationFrame(() => (ink === "bw" ? printBlackAndWhite() : window.print())));
 }
 
 export function ManglikDoshaClient({
@@ -285,6 +286,14 @@ export function ManglikDoshaClient({
               >
                 <Printer className="h-3.5 w-3.5" />
                 <span>{lang === "hi" ? "PDF प्रिंट" : "Print / PDF"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void printBooklet("bw")}
+                className="inline-flex items-center gap-1.5 min-h-[40px] rounded-xl border border-gold/30 bg-ivory px-3.5 py-2 text-xs font-semibold text-maroon hover:bg-gold-soft/20"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                <span>{lang === "hi" ? "ब्लैक एंड व्हाइट प्रिंट" : "Black & White Print"}</span>
               </button>
               {report && m && (
                 <button

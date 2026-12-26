@@ -9,6 +9,7 @@ import { SITE_DICTIONARY } from "@/lib/i18n";
 import { ToolsQuickSwitch } from "@/components/ToolsQuickSwitch";
 import { SacredWeddingRingsEmblem } from "@/components/BespokeSvgElements";
 import { compressPhotoForUpload } from "@/lib/client-photo";
+import { printBlackAndWhite } from "@/lib/print-ink";
 
 const THEMES = {
   ivory: {
@@ -420,9 +421,17 @@ export function BiodataMakerClient() {
               <button
                 type="button"
                 onClick={shareOnWhatsApp}
-                className="min-h-[46px] py-3 px-4 rounded-xl bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 hover:bg-emerald-800 transition-colors"
+                className="order-last sm:order-none min-h-[46px] py-3 px-4 rounded-xl bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 hover:bg-emerald-800 transition-colors"
               >
                 <Share2 className="w-4 h-4" /> {tb.whatsappShare}
+              </button>
+              <button
+                type="button"
+                onClick={printBlackAndWhite}
+                className="sm:col-span-2 min-h-[46px] py-3 px-4 rounded-xl border border-maroon/30 bg-white text-maroon-deep font-bold text-xs flex items-center justify-center gap-2 hover:bg-cream transition-colors"
+              >
+                <Printer className="w-4 h-4" />
+                <span>{lang === "hi" ? "ब्लैक एंड व्हाइट प्रिंट" : "Black & White Print"}</span>
               </button>
             </div>
           </div>

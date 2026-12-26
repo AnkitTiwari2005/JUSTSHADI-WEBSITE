@@ -94,7 +94,7 @@ export function PatrikaNorthChart({
   return (
     <svg viewBox="0 0 360 360" width={width} height={width} role="img" aria-label={label} style={{ display: "block", margin: "0 auto" }}>
       <rect x="2" y="2" width="356" height="356" fill="#FFF3C9" stroke={RED} strokeWidth="4" />
-      <polygon points="180,8 266,94 180,180 94,94" fill="#FFD98A" />
+      <polygon data-ink="house1" points="180,8 266,94 180,180 94,94" fill="#FFD98A" />
       <polygon points="94,94 180,180 94,266 8,180" fill="#FFE9B5" />
       <polygon points="180,180 266,266 180,352 94,266" fill="#FFE9B5" />
       <polygon points="266,94 352,180 266,266 180,180" fill="#FFE9B5" />
