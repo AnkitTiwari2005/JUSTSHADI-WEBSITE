@@ -1260,28 +1260,45 @@ async function fetchDirectoryProfilesCore(options?: {
     let catalog: UnpackedCatalog;
 
     if (viewerId) {
-      const [
-        viewerProfs,
-        viewerUsers,
-        viewerPrefsRows,
-        blocks,
-        sl,
-        accepted,
-        pReqs,
-        userSwipes,
-        fetchedCatalog,
-      ] = await Promise.all([
-        db.select().from(profiles).where(eq(profiles.userId, viewerId)).limit(1),
-        db.select().from(users).where(eq(users.id, viewerId)).limit(1),
-        db.select().from(partnerPreferences).where(eq(partnerPreferences.userId, viewerId)).limit(1),
+      // Everything about the viewer in four statements, sent together: the member's own rows, their links to other
+      // members, accepted matches (with contact details) and swipes. Fewer round trips means a faster page.
+      const [viewerRows, links, partnerRows, userSwipes, fetchedCatalog] = await Promise.all([
         db
-          .select()
+          .select({ user: users, profile: profiles, prefs: partnerPreferences })
+          .from(users)
+          .leftJoin(profiles, eq(profiles.userId, users.id))
+          .leftJoin(partnerPreferences, eq(partnerPreferences.userId, users.id))
+          .where(eq(users.id, viewerId))
+          .limit(1),
+        db
+          .select({ kind: sql<string>`'block'`, a: userBlocks.blockerId, b: userBlocks.blockedId })
           .from(userBlocks)
-          .where(or(eq(userBlocks.blockerId, viewerId), eq(userBlocks.blockedId, viewerId))),
-        db.select().from(shortlists).where(eq(shortlists.userId, viewerId)),
+          .where(or(eq(userBlocks.blockerId, viewerId), eq(userBlocks.blockedId, viewerId)))
+          .unionAll(
+            db
+              .select({ kind: sql<string>`'short'`, a: shortlists.userId, b: shortlists.targetId })
+              .from(shortlists)
+              .where(eq(shortlists.userId, viewerId))
+          )
+          .unionAll(
+            db
+              .select({ kind: sql<string>`'photo'`, a: photoAccessRequests.requesterId, b: photoAccessRequests.ownerId })
+              .from(photoAccessRequests)
+              .where(and(eq(photoAccessRequests.requesterId, viewerId), eq(photoAccessRequests.status, "APPROVED")))
+          ),
         db
-          .select()
+          .select({
+            id: users.id,
+            phoneE164: users.phoneE164,
+            memberCode: users.memberCode,
+            employerName: profiles.employerName,
+          })
           .from(interests)
+          .innerJoin(
+            users,
+            sql`${users.id} = case when ${interests.senderId} = ${viewerId} then ${interests.receiverId} else ${interests.senderId} end`
+          )
+          .leftJoin(profiles, eq(profiles.userId, users.id))
           .where(
             and(
               eq(interests.status, "ACCEPTED"),
@@ -1290,19 +1307,15 @@ async function fetchDirectoryProfilesCore(options?: {
           ),
         db
           .select()
-          .from(photoAccessRequests)
-          .where(and(eq(photoAccessRequests.requesterId, viewerId), eq(photoAccessRequests.status, "APPROVED"))),
-        db
-          .select()
           .from(swipes)
           .where(and(eq(swipes.actorId, viewerId), eq(swipes.isUndone, false))),
         getDiscoverableCatalog(),
       ]);
 
       catalog = fetchedCatalog;
-      const viewerProf = viewerProfs[0];
-      const viewerUser = viewerUsers[0];
-      const viewerPrefsRow = viewerPrefsRows[0];
+      const viewerProf = viewerRows[0]?.profile;
+      const viewerUser = viewerRows[0]?.user;
+      const viewerPrefsRow = viewerRows[0]?.prefs;
 
       if (viewerProf) {
         seekerMember = dbProfileToMatchMember(viewerProf, viewerUser?.lastLoginAt ?? null);
@@ -1310,37 +1323,22 @@ async function fetchDirectoryProfilesCore(options?: {
         seekerPrefs = dbPrefsToEnginePrefs(viewerPrefsRow ?? null, opposite);
       }
 
-      for (const b of blocks) {
-        blockedIds.add(b.blockerId === viewerId ? b.blockedId : b.blockerId);
+      for (const link of links) {
+        if (link.kind === "block") blockedIds.add(link.a === viewerId ? link.b : link.a);
+        else if (link.kind === "short") shortlistedIds.add(link.b);
+        else grantedPhotoOwnerIds.add(link.b);
       }
-      for (const s of sl) shortlistedIds.add(s.targetId);
-      for (const i of accepted) {
-        acceptedPartnerIds.add(i.senderId === viewerId ? i.receiverId : i.senderId);
+      for (const pr of partnerRows) {
+        acceptedPartnerIds.add(pr.id);
+        acceptedMetaByUser.set(pr.id, {
+          phoneE164: pr.phoneE164,
+          memberCode: pr.memberCode,
+          employerName: pr.employerName ?? null,
+        });
       }
-      for (const pr of pReqs) grantedPhotoOwnerIds.add(pr.ownerId);
       for (const sw of userSwipes) {
         if (sw.action === "LEFT_PASS") swipedLeftIds.add(sw.targetId);
         if (sw.action === "RIGHT_LIKE") swipedRightIds.add(sw.targetId);
-      }
-
-      if (acceptedPartnerIds.size > 0) {
-        const partnerRows = await db
-          .select({
-            id: users.id,
-            phoneE164: users.phoneE164,
-            memberCode: users.memberCode,
-            employerName: profiles.employerName,
-          })
-          .from(users)
-          .leftJoin(profiles, eq(profiles.userId, users.id))
-          .where(inArray(users.id, [...acceptedPartnerIds]));
-        for (const pr of partnerRows) {
-          acceptedMetaByUser.set(pr.id, {
-            phoneE164: pr.phoneE164,
-            memberCode: pr.memberCode,
-            employerName: pr.employerName ?? null,
-          });
-        }
       }
     } else {
       catalog = await getDiscoverableCatalog();
@@ -1719,17 +1717,22 @@ export const getSiteRuntimeData = cache(async () => {
   };
 });
 
+const fetchSeoDirectoryOverrides = unstable_cache(
+  async () =>
+    getDb()
+      .select({ path: cmsSeoDirectories.path, seoTitle: cmsSeoDirectories.seoTitle, seoDescription: cmsSeoDirectories.seoDescription })
+      .from(cmsSeoDirectories),
+  ["seo-directory-overrides"],
+  { revalidate: 120, tags: ["site-runtime"] }
+);
+
+/** Cached: it was read from the database on every visit to a directory page. Saving in the CMS clears it. */
 export async function getSeoDirectoryOverride(path: string): Promise<{ seoTitle: string; seoDescription: string } | null> {
   if (!hasDatabase()) return null;
   try {
-    const db = getDb();
-    const [row] = await db
-      .select({ seoTitle: cmsSeoDirectories.seoTitle, seoDescription: cmsSeoDirectories.seoDescription })
-      .from(cmsSeoDirectories)
-      .where(eq(cmsSeoDirectories.path, path))
-      .limit(1);
+    const row = (await fetchSeoDirectoryOverrides()).find((r) => r.path === path);
     if (!row || (!row.seoTitle && !row.seoDescription)) return null;
-    return row;
+    return { seoTitle: row.seoTitle, seoDescription: row.seoDescription };
   } catch {
     return null;
   }

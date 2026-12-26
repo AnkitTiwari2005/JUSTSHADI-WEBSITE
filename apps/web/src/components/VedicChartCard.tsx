@@ -6,9 +6,10 @@ import { VedicNorthChartSvg, VedicSouthChartSvg, type ChartPlanetToken } from ".
 export function VedicChartCard({
   title,
   subtitle,
-  lagnaIndex,
-  planets,
-  showAsc = true,
+  lagnaIndex: givenLagna,
+  planets: givenPlanets,
+  showAsc: givenShowAsc = true,
+  moonSignIndex,
   highlightHouses = [],
   highlightMars = false,
   centerDateLabel,
@@ -20,6 +21,8 @@ export function VedicChartCard({
   lagnaIndex: number;
   planets: ChartPlanetToken[];
   showAsc?: boolean;
+  /** Set when the birth time is unknown: the chart is then read from the Moon sign, without an ascendant. */
+  moonSignIndex?: number;
   highlightHouses?: number[];
   highlightMars?: boolean;
   centerDateLabel?: string;
@@ -27,6 +30,12 @@ export function VedicChartCard({
   defaultStyle?: "north" | "south";
 }) {
   const [style, setStyle] = useState<"north" | "south">(defaultStyle);
+  const fromMoon = moonSignIndex !== undefined;
+  const lagnaIndex = fromMoon ? moonSignIndex : givenLagna;
+  const showAsc = givenShowAsc && !fromMoon;
+  const planets = fromMoon
+    ? givenPlanets.map((p) => ({ ...p, house: ((p.signIndex - moonSignIndex + 12) % 12) + 1 }))
+    : givenPlanets;
 
   return (
     <div className="rounded-3xl print:rounded-xl border border-gold/30 bg-cream print:bg-white p-5 print:p-3 shadow-card print:shadow-none flex flex-col print-avoid">

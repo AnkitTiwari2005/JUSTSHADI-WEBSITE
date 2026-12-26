@@ -1,10 +1,10 @@
 "use client";
 
+import { peekPortal, rememberPortal, clearPortalCache } from "@/lib/portal-cache";
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { EmptyState } from "@/components/EmptyState";
 import { Check, X, MessageCircle, Heart, Phone, RotateCcw } from "lucide-react";
-import { PortalNav } from "@/components/PortalNav";
 import { useToast } from "@/components/ToastProvider";
 import type { ScoredProfileWithExtras } from "@/lib/profile-service";
 
@@ -39,32 +39,40 @@ export default function InterestsHubPage() {
   const [unauth, setUnauth] = useState(false);
   const [resendingId, setResendingId] = useState<string | null>(null);
 
+  const show = useCallback((j: typeof data) => {
+    setData({
+      received: j.received ?? [],
+      sent: j.sent ?? [],
+      accepted: j.accepted ?? [],
+      declined: j.declined ?? [],
+      shortlisted: j.shortlisted ?? [],
+    });
+    setLoading(false);
+  }, []);
+
   const load = useCallback(async () => {
-    setLoading(true);
     try {
       const res = await fetch("/api/app/interests", { cache: "no-store" });
       if (res.status === 401) {
+        clearPortalCache();
         setUnauth(true);
         return;
       }
       const j = (await res.json()) as typeof data & { ok: boolean };
       if (j.ok) {
-        setData({
-          received: j.received ?? [],
-          sent: j.sent ?? [],
-          accepted: j.accepted ?? [],
-          declined: j.declined ?? [],
-          shortlisted: j.shortlisted ?? [],
-        });
+        rememberPortal("/api/app/interests", j);
+        show(j);
       }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [show]);
 
   useEffect(() => {
+    const seen = peekPortal<typeof data>("/api/app/interests");
+    if (seen) show(seen);
     load();
-  }, [load]);
+  }, [load, show]);
 
   async function respond(interestId: string, status: "ACCEPTED" | "DECLINED" | "WITHDRAWN") {
     try {
@@ -122,9 +130,8 @@ export default function InterestsHubPage() {
   const list = tab === "shortlisted" ? [] : data[tab];
 
   return (
-    <div className="py-10 bg-ivory min-h-[84vh]">
+    <div className="pb-10 bg-ivory min-h-[84vh]">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
-        <PortalNav />
 
         <div>
           <h1 className="font-serif text-3xl sm:text-4xl font-bold text-maroon-deep">Interests &amp; Shortlist Hub</h1>

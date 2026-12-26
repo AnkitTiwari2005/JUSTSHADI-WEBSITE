@@ -607,7 +607,14 @@ export default async function HomePage() {
                                 : "btn-shimmer bg-gradient-to-b from-maroon to-maroon-deep text-ivory hover:brightness-110"
                           }`}
                         >
-                          {isFree ? "Join Free" : `Choose ${plan.name}`}
+                          {isFree ? (
+                            <>
+                              <span data-guest-only>Join Free</span>
+                              <span data-member-only>Included for You</span>
+                            </>
+                          ) : (
+                            `Choose ${plan.name}`
+                          )}
                         </Link>
                       </div>
                     </TiltedCard>
@@ -654,11 +661,14 @@ export default async function HomePage() {
                 >
                   Explore Verified Couple Stories →
                 </Link>
-                <Link
+                <Link data-guest-only
                   href="/register"
                   className="active:scale-[0.98] min-h-[44px] px-5 py-2.5 rounded-full bg-ivory border border-gold/45 text-maroon-deep text-[13px] font-bold inline-flex items-center shadow-sm hover:border-gold transition-all"
                 >
                   Begin Your Family Story
+                </Link>
+                <Link data-member-only href="/app" className="active:scale-[0.98] min-h-[44px] px-5 py-2.5 rounded-full bg-ivory border border-gold/45 text-maroon-deep text-[13px] font-bold inline-flex items-center shadow-sm hover:border-gold transition-all">
+                  Open Your Matches →
                 </Link>
               </div>
             </div>

@@ -1,10 +1,10 @@
 "use client";
 
+import { peekPortal, rememberPortal } from "@/lib/portal-cache";
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ShieldCheck, Upload, Lock, Trash2, PauseCircle, Check, Video } from "lucide-react";
-import { PortalNav } from "@/components/PortalNav";
 import { StageCompletionModal, type StagePrefillData } from "@/components/StageCompletionModal";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/ToastProvider";
@@ -19,6 +19,12 @@ interface MediaEntry {
   isPrimary: boolean;
   url: string;
 }
+
+type MeForSettings = {
+        profile?: StagePrefillData & { hideEmployerPublicly: boolean; isPaused: boolean; blueShieldVerified: boolean };
+        prompts?: { promptQuestion?: string; promptAnswer?: string; q?: string; a?: string }[];
+        media?: MediaEntry[];
+      };
 
 export default function PrivacySettingsPage() {
   const router = useRouter();
@@ -38,6 +44,26 @@ export default function PrivacySettingsPage() {
   const [unauth, setUnauth] = useState(false);
   const [uploading, setUploading] = useState<"PHOTO" | "GOVT_ID" | "VIDEO_60S" | null>(null);
 
+  const showMe = useCallback((j: MeForSettings) => {
+    if (j.profile) {
+      setHideEmployer(j.profile.hideEmployerPublicly);
+      setIsPaused(j.profile.isPaused);
+      setBlueShield(j.profile.blueShieldVerified);
+      setProfilePrefill({
+        ...j.profile,
+        prompts: (j.prompts ?? []).map((pr) => ({
+          q: pr.promptQuestion ?? pr.q ?? "",
+          a: pr.promptAnswer ?? pr.a ?? "",
+        })),
+      });
+    }
+    if (j.media) {
+      setMediaItems(j.media);
+      const firstPhoto = j.media.find((m) => m.mediaType === "PHOTO");
+      if (firstPhoto) setPhotoVis(firstPhoto.visibility);
+    }
+  }, []);
+
   const load = useCallback(async () => {
     try {
       const res = await fetch("/api/profile/me", { cache: "no-store" });
@@ -45,29 +71,9 @@ export default function PrivacySettingsPage() {
         setUnauth(true);
         return;
       }
-      const j = (await res.json()) as {
-        profile?: StagePrefillData & { hideEmployerPublicly: boolean; isPaused: boolean; blueShieldVerified: boolean };
-        prompts?: { promptQuestion?: string; promptAnswer?: string; q?: string; a?: string }[];
-        media?: MediaEntry[];
-      };
-      if (j.profile) {
-        setHideEmployer(j.profile.hideEmployerPublicly);
-        setIsPaused(j.profile.isPaused);
-        setBlueShield(j.profile.blueShieldVerified);
-        setProfilePrefill({
-          ...j.profile,
-          prompts: (j.prompts ?? []).map((pr) => ({
-            q: pr.promptQuestion ?? pr.q ?? "",
-            a: pr.promptAnswer ?? pr.a ?? "",
-          })),
-        });
-      }
-      if (j.media) {
-        setMediaItems(j.media);
-        const firstPhoto = j.media.find((m) => m.mediaType === "PHOTO");
-        if (firstPhoto) setPhotoVis(firstPhoto.visibility);
-      }
-
+      const j = (await res.json()) as MeForSettings;
+      if (res.ok) rememberPortal("/api/profile/me", j);
+      showMe(j);
       const pRes = await fetch("/api/app/photo-access", { cache: "no-store" });
       if (pRes.ok) {
         const pJson = (await pRes.json()) as { incoming?: typeof photoReqs };
@@ -79,8 +85,10 @@ export default function PrivacySettingsPage() {
   }, [toast]);
 
   useEffect(() => {
+    const seen = peekPortal<MeForSettings>("/api/profile/me");
+    if (seen) showMe(seen);
     void load();
-  }, [load]);
+  }, [load, showMe]);
 
   async function savePrivacy() {
     setErr("");
@@ -276,9 +284,8 @@ export default function PrivacySettingsPage() {
   }
 
   return (
-    <div className="py-10 bg-ivory min-h-[84vh]">
+    <div className="pb-10 bg-ivory min-h-[84vh]">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 space-y-6">
-        <PortalNav />
 
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>

@@ -30,6 +30,7 @@ export interface StagePrefillData {
   ownGotra?: string | null;
   maternalGotra?: string | null;
   maritalStatus?: string | null;
+  childrenStatus?: string | null;
   educationTier?: string | null;
   educationDetail?: string | null;
   professionSector?: string | null;
@@ -202,7 +203,7 @@ export function StageCompletionModal({
                   ownGotra: fd.get("ownGotra"),
                   maternalGotra: fd.get("maternalGotra"),
                   maritalStatus: fd.get("maritalStatus"),
-                  childrenStatus: "none",
+                  childrenStatus: initialData?.childrenStatus ?? "none",
                 });
               }}
             >
@@ -268,7 +269,8 @@ export function StageCompletionModal({
                   professionSector: fd.get("professionSector"),
                   occupationTitle: fd.get("occupationTitle"),
                   employerName: fd.get("employerName"),
-                  bioShort: fd.get("bioShort"),
+                  // An empty note is left out: sending "" failed the 10-character rule and blocked the whole step.
+                  bioShort: (fd.get("bioShort") as string)?.trim() || undefined,
                 });
               }}
             >
@@ -431,7 +433,7 @@ export function StageCompletionModal({
                 <select aria-label="Working after marriage" name="workingAfterMarriage" defaultValue={initialData?.workingAfterMarriage ?? "flexible"} className="min-h-[42px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs">
                   <option value="flexible">Career Flexible</option>
                   <option value="yes">Continue Working</option>
-                  <option value="homemaker">Homemaker</option>
+                  <option value="homemaker_preferred">Homemaker</option>
                 </select>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">

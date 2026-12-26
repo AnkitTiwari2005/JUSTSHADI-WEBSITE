@@ -1,11 +1,11 @@
 "use client";
 
+import { peekPortal, rememberPortal } from "@/lib/portal-cache";
 import { GST_STATES } from "@/lib/gst-states";
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Crown, FileText, ShieldCheck, CheckCircle2 } from "lucide-react";
-import { PortalNav } from "@/components/PortalNav";
 import { useToast } from "@/components/ToastProvider";
 import { BRAND_INFO, MEMBERSHIP_PLANS } from "@justshadi/shared";
 
@@ -43,6 +43,13 @@ function loadRazorpayCheckoutScript(): Promise<boolean> {
   });
 }
 
+type BillingStatus = {
+        pricingMode: "FREE_PROMO" | "PAID_ACTIVE";
+        plans?: { code: string; name?: string; monthlyInr: number; annualInr: number; features?: string[] }[];
+        activeSubscription: { planCode: string; endsAt: string } | null;
+        invoices: InvoiceRow[];
+      };
+
 function UpgradeInner() {
   const sp = useSearchParams();
   const { toast } = useToast();
@@ -63,6 +70,28 @@ function UpgradeInner() {
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
 
+  const showBilling = useCallback((j: BillingStatus) => {
+    setPricingMode(j.pricingMode);
+    if (Array.isArray(j.plans) && j.plans.length > 0) {
+      const byCode = new Map(j.plans.map((p) => [p.code, p]));
+      setLivePlans(
+        MEMBERSHIP_PLANS.map((base) => {
+          const dbPlan = byCode.get(base.code);
+          if (!dbPlan) return base;
+          return {
+            ...base,
+            name: dbPlan.name || base.name,
+            monthlyInr: Number.isFinite(dbPlan.monthlyInr) ? dbPlan.monthlyInr : base.monthlyInr,
+            annualInr: Number.isFinite(dbPlan.annualInr) ? dbPlan.annualInr : base.annualInr,
+            features: Array.isArray(dbPlan.features) && dbPlan.features.length > 0 ? dbPlan.features : base.features,
+          };
+        })
+      );
+    }
+    setActiveSub(j.activeSubscription);
+    setInvoices(j.invoices ?? []);
+  }, []);
+
   const loadBilling = useCallback(async () => {
     try {
       const res = await fetch("/api/billing/status", { cache: "no-store" });
@@ -71,39 +100,19 @@ function UpgradeInner() {
         return;
       }
       if (!res.ok) return;
-      const j = (await res.json()) as {
-        pricingMode: "FREE_PROMO" | "PAID_ACTIVE";
-        plans?: { code: string; name?: string; monthlyInr: number; annualInr: number; features?: string[] }[];
-        activeSubscription: { planCode: string; endsAt: string } | null;
-        invoices: InvoiceRow[];
-      };
-      setPricingMode(j.pricingMode);
-      if (Array.isArray(j.plans) && j.plans.length > 0) {
-        const byCode = new Map(j.plans.map((p) => [p.code, p]));
-        setLivePlans(
-          MEMBERSHIP_PLANS.map((base) => {
-            const dbPlan = byCode.get(base.code);
-            if (!dbPlan) return base;
-            return {
-              ...base,
-              name: dbPlan.name || base.name,
-              monthlyInr: Number.isFinite(dbPlan.monthlyInr) ? dbPlan.monthlyInr : base.monthlyInr,
-              annualInr: Number.isFinite(dbPlan.annualInr) ? dbPlan.annualInr : base.annualInr,
-              features: Array.isArray(dbPlan.features) && dbPlan.features.length > 0 ? dbPlan.features : base.features,
-            };
-          })
-        );
-      }
-      setActiveSub(j.activeSubscription);
-      setInvoices(j.invoices ?? []);
+      const j = (await res.json()) as BillingStatus;
+      rememberPortal("/api/billing/status", j);
+      showBilling(j);
     } catch {
       toast.error("Failed to load membership billing status.");
     }
   }, [toast]);
 
   useEffect(() => {
+    const seen = peekPortal<BillingStatus>("/api/billing/status");
+    if (seen) showBilling(seen);
     void loadBilling();
-  }, [loadBilling]);
+  }, [loadBilling, showBilling]);
 
   async function verifyAndActivate(payload: {
     razorpayOrderId: string;
@@ -229,9 +238,8 @@ function UpgradeInner() {
   const priceInr = cycle === "annual" ? currentPlanObj.annualInr : currentPlanObj.monthlyInr;
 
   return (
-    <div className="py-10 bg-ivory min-h-[84vh]">
+    <div className="pb-10 bg-ivory min-h-[84vh]">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 space-y-6">
-        <PortalNav />
 
         <div className="bg-maroon-deep jali text-ivory rounded-3xl p-7 shadow-lift space-y-2">
           <div className="text-xs font-bold uppercase tracking-widest text-gold-soft inline-flex items-center gap-1.5">
@@ -355,7 +363,7 @@ export default function UpgradePage() {
   return (
     <Suspense
       fallback={
-        <div className="py-10 bg-ivory min-h-[84vh]" aria-busy="true" aria-label="Loading plans and invoices">
+        <div className="pb-10 bg-ivory min-h-[84vh]" aria-busy="true" aria-label="Loading plans and invoices">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
             <div className="h-[58px] rounded-2xl bg-cream border border-gold/35 animate-pulse" />
             <div className="h-44 rounded-3xl bg-cream border border-gold/35 animate-pulse" />

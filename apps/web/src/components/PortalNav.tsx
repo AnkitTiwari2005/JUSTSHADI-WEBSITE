@@ -1,14 +1,16 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LayoutDashboard, Heart, MessageCircle, Users, Settings, Crown, LogOut } from "lucide-react";
+import { LayoutDashboard, Heart, MessageCircle, Users, Settings, Crown, LogOut, UserRound, Loader2 } from "lucide-react";
+import { clearPortalCache } from "@/lib/portal-cache";
 import { useToast } from "@/components/ToastProvider";
 import { SwipeDeckGlyph } from "@/components/BespokeSvgElements";
 
 const TABS = [
   { href: "/app", label: "Dashboard", short: "Home", icon: LayoutDashboard },
+  { href: "/app/profile", label: "My Profile", short: "My Profile", icon: UserRound },
   { href: "/app/swipe", label: "Swipe Deck", short: "Swipe", icon: SwipeDeckGlyph },
   { href: "/app/interests", label: "Interests & Shortlist", short: "Interests", icon: Heart },
   { href: "/app/chat", label: "Safe Chat", short: "Chat", icon: MessageCircle },
@@ -16,6 +18,16 @@ const TABS = [
   { href: "/app/settings", label: "Privacy & ID", short: "Privacy", icon: Settings },
   { href: "/app/upgrade", label: "Plans & GST", short: "Plans", icon: Crown },
 ];
+
+/** The tab's icon turns into a spinner from the tap until the section arrives. */
+function TabIcon({ icon: Icon }: { icon: (typeof TABS)[number]["icon"] }) {
+  const { pending } = useLinkStatus();
+  return pending ? (
+    <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" aria-label="Opening" />
+  ) : (
+    <Icon className="w-4 h-4" />
+  );
+}
 
 export function PortalNav({
   actingAsName,
@@ -49,6 +61,11 @@ export function PortalNav({
     };
   }, [actingAsName, pathname]);
 
+  // Highlight the tapped tab immediately, not when the server answers.
+  const [tapped, setTapped] = useState<string | null>(null);
+  useEffect(() => setTapped(null), [pathname]);
+  const current = tapped ?? pathname;
+
   const effectiveActingAs = actingAsName !== undefined ? actingAsName : detectedDelegateName;
 
   async function handleClear() {
@@ -62,9 +79,9 @@ export function PortalNav({
       body: JSON.stringify({ action: "switch_profile", primaryUserId: null }),
     });
     if (res.ok) {
-      setDetectedDelegateName(null);
-      toast.info("Switched back to your own account.");
-      router.refresh();
+      // Every section on screen belongs to the other account: start them all afresh.
+      clearPortalCache();
+      window.location.reload();
     } else {
       toast.error("Could not switch back right now.");
     }
@@ -93,23 +110,26 @@ export function PortalNav({
         </div>
       )}
 
-      {/* Phones get a 4x2 grid so every section (and sign out) is visible; tablets and up get one wrapping row. */}
-      <nav aria-label="Member portal sections" className="grid grid-cols-4 gap-1 md:flex md:flex-wrap md:items-center md:justify-between bg-cream border border-gold/35 rounded-2xl p-1.5 md:p-2 shadow-sm">
-        <div className="contents md:flex md:min-w-0 md:flex-1 md:flex-wrap md:items-center md:gap-1.5">
-          {TABS.map(({ href, label, short, icon: Icon }) => {
-            const active = pathname === href;
+      {/* Phones get a 3x3 grid so every section (and sign out) is visible; wider screens get one row. */}
+      <nav aria-label="Member portal sections" className="grid grid-cols-3 gap-1 lg:flex lg:items-center lg:justify-between bg-cream border border-gold/35 rounded-2xl p-1.5 lg:p-2 shadow-sm">
+        <div className="contents lg:flex lg:min-w-0 lg:flex-1 lg:items-center lg:gap-0.5">
+          {TABS.map(({ href, label, short, icon }) => {
+            const active = current === href;
             return (
               <Link
                 key={href}
                 href={href}
-                aria-current={active ? "page" : undefined}
-                className={`min-h-[52px] md:min-h-[38px] whitespace-nowrap px-1 md:px-3.5 py-1.5 rounded-xl text-[11px] md:text-xs font-bold flex flex-col md:flex-row items-center justify-center gap-1 md:gap-1.5 transition-colors ${
+                onClick={(e) => {
+                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) setTapped(href);
+                }}
+                aria-current={pathname === href ? "page" : undefined}
+                className={`min-h-[50px] lg:min-h-[40px] whitespace-nowrap px-1 lg:px-2.5 py-1.5 rounded-xl text-[12px] lg:text-xs font-bold flex flex-col lg:flex-row items-center justify-center gap-1 lg:gap-1.5 transition-colors active:scale-[0.97] ${
                   active ? "bg-maroon-deep text-ivory shadow-sm" : "text-ink-muted hover:text-maroon-deep hover:bg-ivory"
                 }`}
               >
-                <Icon className="w-4 h-4 md:w-3.5 md:h-3.5" />
-                <span className="md:hidden">{short}</span>
-                <span className="hidden md:inline">{label}</span>
+                <TabIcon icon={icon} />
+                <span className="xl:hidden">{short}</span>
+                <span className="hidden xl:inline">{label}</span>
               </Link>
             );
           })}
@@ -118,9 +138,9 @@ export function PortalNav({
         <button
           type="button"
           onClick={logout}
-          className="min-h-[52px] md:min-h-[38px] px-1 md:px-3.5 py-1.5 rounded-xl text-[11px] md:text-xs font-semibold text-rose-800 hover:bg-rose-50 flex flex-col md:flex-row items-center justify-center gap-1 md:gap-1.5"
+          className="min-h-[50px] lg:min-h-[40px] whitespace-nowrap px-1 lg:px-2.5 py-1.5 rounded-xl text-[12px] lg:text-xs font-semibold text-rose-800 hover:bg-rose-50 flex flex-col lg:flex-row items-center justify-center gap-1 lg:gap-1.5"
         >
-          <LogOut className="w-4 h-4 md:w-3.5 md:h-3.5" />
+          <LogOut className="w-4 h-4" />
           <span>Sign Out</span>
         </button>
       </nav>

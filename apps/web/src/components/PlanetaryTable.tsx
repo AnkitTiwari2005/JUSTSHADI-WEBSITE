@@ -11,6 +11,7 @@ export function PlanetaryTable({
   lagnaSignEn,
   lagnaSignHi,
   lagnaDms,
+  timeUnknown = false,
   lang = "en",
 }: {
   caption: string;
@@ -18,6 +19,8 @@ export function PlanetaryTable({
   lagnaSignEn: string;
   lagnaSignHi: string;
   lagnaDms: string;
+  /** Without a birth time there is no ascendant and no houses. */
+  timeUnknown?: boolean;
   lang?: "en" | "hi";
 }) {
   return (
@@ -58,6 +61,7 @@ export function PlanetaryTable({
           </tr>
         </thead>
         <tbody className="divide-y divide-gold/15">
+          {!timeUnknown && (
           <tr className="bg-gold-soft/15">
             <th scope="row" className="sticky left-0 z-10 bg-[#FBF4E5] px-4 py-2.5 font-bold text-maroon border-b border-gold/10">
               {lang === "hi" ? "लग्न" : "Lagna (Asc)"}
@@ -74,6 +78,7 @@ export function PlanetaryTable({
             </td>
             <td className="px-3 py-2.5 text-maroon/70 border-b border-gold/10">—</td>
           </tr>
+          )}
 
           {planets.map((p) => {
             const pCol = getPlanetColor(p.key);
@@ -117,10 +122,12 @@ export function PlanetaryTable({
                   <span className="font-semibold text-maroon tabular-nums">P-{p.pada}</span>
                 </td>
                 <td className="px-3 py-2.5 font-semibold tabular-nums text-maroon border-b border-gold/10">
-                  {p.house}
+                  {timeUnknown ? "—" : p.house}
                 </td>
                 <td className="px-3 py-2.5 tabular-nums text-maroon/75 border-b border-gold/10">
-                  {p.chalitHouse !== p.house ? (
+                  {timeUnknown ? (
+                    "—"
+                  ) : p.chalitHouse !== p.house ? (
                     <span className="font-semibold text-amber-800">{p.chalitHouse}</span>
                   ) : (
                     p.chalitHouse

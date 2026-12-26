@@ -80,8 +80,11 @@ export default function AboutPage() {
         </section>
 
         <div className="flex flex-wrap gap-3">
-          <Link href="/register" className="min-h-[44px] px-6 rounded-full bg-maroon-deep text-ivory text-xs font-bold inline-flex items-center">
+          <Link data-guest-only href="/register" className="min-h-[44px] px-6 rounded-full bg-maroon-deep text-ivory text-xs font-bold inline-flex items-center">
             Register Free in 45s →
+          </Link>
+          <Link data-member-only href="/app" className="min-h-[44px] px-6 rounded-full bg-maroon-deep text-ivory text-xs font-bold inline-flex items-center">
+            Open Your Matches →
           </Link>
           <Link href="/pandit-ji" className="min-h-[44px] px-6 rounded-full border border-maroon/20 bg-cream text-maroon-deep text-xs font-bold inline-flex items-center">
             Meet {BRAND_INFO.advisorName}

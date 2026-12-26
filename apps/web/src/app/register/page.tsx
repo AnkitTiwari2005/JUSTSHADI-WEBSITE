@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { getSessionContext } from "@/lib/auth";
 import { safeRedirectPath } from "@justshadi/shared/utils";
 import { RegisterClient } from "@/components/RegisterClient";
 
@@ -15,5 +17,8 @@ export default async function RegisterPage({
 }) {
   const sp = await searchParams;
   const rawNext = safeRedirectPath(sp.next, "/app");
+  // Someone part-way through sign-up (account made, mobile not yet confirmed) must stay here to enter the code.
+  const ctx = await getSessionContext();
+  if (ctx?.phoneVerified) redirect(rawNext);
   return <RegisterClient nextPath={rawNext} />;
 }

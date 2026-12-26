@@ -433,7 +433,7 @@ export function BiodataMakerClient() {
               className={`border-4 print:border-[3px] border-double rounded-3xl print:rounded-xl p-6 sm:p-10 print:px-7 print:py-5 shadow-lift space-y-6 print:space-y-3 print-avoid ${activeTheme.shell}`}
             >
               {fields.invocation && (
-                <div className="font-dev text-center text-base print:text-sm font-bold text-gold-dark print:mb-0">
+                <div className="font-dev text-center text-base print:text-lg font-bold text-gold-dark print:mb-0">
                   {fields.invocation}
                 </div>
               )}
@@ -452,13 +452,13 @@ export function BiodataMakerClient() {
                   />
                 ) : null}
                 <div className="min-w-0">
-                  <h2 className={`font-serif text-3xl sm:text-4xl print:text-2xl font-bold leading-tight ${activeTheme.accent}`}>
+                  <h2 className={`font-serif text-3xl sm:text-4xl print:text-[32px] font-bold leading-tight ${activeTheme.accent}`}>
                     {fields.fullName || "Your Name"}
                   </h2>
-                  <div className="text-xs uppercase tracking-[0.22em] text-gold-dark mt-1 inline-flex items-center gap-1.5">
+                  <div className="text-xs print:text-sm uppercase tracking-[0.22em] text-gold-dark mt-1 inline-flex items-center gap-1.5">
                     <SacredWeddingRingsEmblem size={18} /> Marriage Biodata
                   </div>
-                  <p className="hidden print:block text-[10px] text-ink-muted mt-0.5">
+                  <p className="hidden print:block text-[14px] text-ink-muted mt-0.5">
                     {fields.dob} · {fields.height} · {fields.community}
                   </p>
                 </div>
@@ -470,13 +470,13 @@ export function BiodataMakerClient() {
                   if (!visible.length) return null;
                   return (
                     <div key={sec.title} className="space-y-2.5 print:space-y-1 print-avoid">
-                      <h3 className={`font-serif text-base print:text-sm font-bold border-b pb-1 print:pb-0.5 ${activeTheme.accent} ${activeTheme.divider}`}>
+                      <h3 className={`font-serif text-base print:text-[19px] font-bold border-b pb-1 print:pb-0.5 ${activeTheme.accent} ${activeTheme.divider}`}>
                         {sec.title}
                       </h3>
-                      <dl className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-x-6 print:gap-x-5 gap-y-2 print:gap-y-1 text-xs sm:text-sm print:text-[10.5px] print:leading-tight">
+                      <dl className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-x-6 print:gap-x-5 gap-y-2 print:gap-y-1.5 text-xs sm:text-sm print:text-[15px] print:leading-snug">
                         {visible.map(([k, v]) => (
                           <div key={k}>
-                            <dt className="text-[10px] print:text-[8.5px] font-bold uppercase tracking-wider text-ink-muted">{k}</dt>
+                            <dt className="text-[10px] print:text-[11.5px] font-bold uppercase tracking-wider text-ink-muted">{k}</dt>
                             <dd className="font-medium mt-0.5 print:mt-0 text-ink">{v}</dd>
                           </div>
                         ))}
@@ -486,7 +486,7 @@ export function BiodataMakerClient() {
                 })}
               </div>
 
-              <div className="pt-2 print:pt-2 print:border-t print:border-gold/30 text-center text-[11px] print:text-[9.5px] text-ink-muted flex print:flex-row flex-col items-center justify-between gap-1">
+              <div className="pt-2 print:pt-2 print:border-t print:border-gold/30 text-center text-[11px] print:text-[12px] text-ink-muted flex print:flex-row flex-col items-center justify-between gap-1">
                 <span>Prepared cleanly with JustShadi · Bhagyodya Matrimonial &amp; Astrology Centre</span>
                 <span className="hidden print:inline font-semibold text-maroon-deep">justshadi.in · 011-41424098</span>
               </div>

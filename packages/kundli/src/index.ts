@@ -6,3 +6,5 @@ export * from "./cities.ts";
 export * from "./ephemeris.ts";
 export * from "./advanced.ts";
 export * from "./tier2.ts";
+export * from "./faladesh.ts";
+export * from "./milan-faladesh.ts";

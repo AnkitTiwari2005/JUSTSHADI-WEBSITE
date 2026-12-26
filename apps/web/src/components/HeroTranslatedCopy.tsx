@@ -50,6 +50,18 @@ export function HeroTranslatedCopy() {
       </p>
 
       <div className="flex flex-wrap items-center gap-3.5 !mt-3">
+        <span data-member-only>
+          <MagnetWrapper strength={5}>
+            <Link
+              href="/app"
+              className="btn-3d btn-shimmer min-h-[48px] px-8 py-3 rounded-full bg-gradient-to-b from-maroon to-maroon-deep text-ivory font-semibold text-sm sm:text-[15px] inline-flex items-center gap-2.5 border border-gold/55"
+            >
+              <span>{lang === "hi" ? "अपने रिश्ते देखें" : "See Your Matches"}</span>
+              <ArrowRight className="w-4 h-4 text-gold-soft" />
+            </Link>
+          </MagnetWrapper>
+        </span>
+        <span data-guest-only>
         <MagnetWrapper strength={5}>
           <Link
             href="/register"
@@ -59,6 +71,7 @@ export function HeroTranslatedCopy() {
             <ArrowRight className="w-4 h-4 text-gold-soft" />
           </Link>
         </MagnetWrapper>
+        </span>
       </div>
     </div>
   );

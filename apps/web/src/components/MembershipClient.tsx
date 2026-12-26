@@ -222,7 +222,14 @@ export function MembershipClient({
                         : "btn-shimmer bg-gradient-to-b from-maroon to-maroon-deep text-ivory hover:brightness-110"
                   }`}
                 >
-                  {price === 0 ? "Register Free" : `Select ${plan.name}`}
+                  {price === 0 ? (
+                    <>
+                      <span data-guest-only>Register Free</span>
+                      <span data-member-only>Included for You</span>
+                    </>
+                  ) : (
+                    `Select ${plan.name}`
+                  )}
                 </Link>
               </SpotlightCard>
             );

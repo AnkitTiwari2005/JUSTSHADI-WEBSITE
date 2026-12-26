@@ -216,3 +216,16 @@ export const LeadEnquirySchema = z
       });
     }
   });
+
+/** The parts of a biodata a member can edit from "My Profile" that the onboarding steps do not cover. Every field is optional: only what is sent changes. */
+export const MemberBasicsSchema = z.object({
+  city: z.string().trim().min(2, "Enter your city").max(80).optional(),
+  community: z.string().trim().min(2, "Enter your community").max(48).optional(),
+  subCaste: z.string().trim().max(60).optional(),
+  nativeCity: z.string().trim().max(80).optional(),
+  motherTongue: z.string().trim().max(40).optional(),
+  college: z.string().trim().max(120).optional(),
+  complexion: z.enum(["", "very_fair", "fair", "wheatish", "dusky"]).optional(),
+  hobbies: z.array(z.string().trim().min(1).max(40)).max(12, "List up to 12 interests").optional(),
+  bioShort: z.string().trim().max(500, "Keep the note under 500 characters").optional(),
+});

@@ -133,7 +133,7 @@ export function HeroArchShowcase() {
         <div className="js-hero-arch-rim absolute -inset-2.5 arch border-2 border-gold/55 pointer-events-none" aria-hidden="true" />
 
         <div
-          className="js-vt-hero-arch arch relative aspect-[4/5] overflow-hidden shadow-lift border-4 border-cream bg-ivory-deep"
+          className="arch relative aspect-[4/5] overflow-hidden shadow-lift border-4 border-cream bg-ivory-deep"
           role="region"
           aria-roledescription="carousel"
           aria-label="Indian wedding traditions showcase"

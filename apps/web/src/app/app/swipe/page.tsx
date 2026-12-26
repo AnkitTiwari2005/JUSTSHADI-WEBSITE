@@ -5,7 +5,6 @@ import { getDirectoryProfiles } from "@/lib/profile-service";
 import { defaultLookingFor, failsMustHaves } from "@/lib/looking-for";
 import { toGuestCard, toMemberCard } from "@/lib/profile-cards";
 import { SwipeDeck } from "@/components/SwipeDeck";
-import { PortalNav } from "@/components/PortalNav";
 
 export const dynamic = "force-dynamic";
 
@@ -29,9 +28,8 @@ export default async function SwipePage() {
   const profiles = ctx && !isStaffViewer ? deck.slice(0, 48).map(toMemberCard) : deck.slice(0, 12).map(toGuestCard);
 
   return (
-    <div className="py-10 sm:py-14 bg-ivory min-h-[80vh]">
+    <div className="pb-10 sm:pb-14 bg-ivory min-h-[80vh]">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 space-y-6">
-        {ctx && !isStaffViewer && <PortalNav actingAsName={ctx.actingAsDelegate?.primaryName} />}
         {isStaffViewer && (
           <div className="rounded-2xl bg-cream border border-gold/45 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-maroon-deep">
             <span><strong>Staff Preview Mode:</strong> Browsing curated discovery stack cleanly without member shortlist state.</span>

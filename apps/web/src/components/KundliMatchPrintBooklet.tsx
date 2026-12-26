@@ -1,805 +1,574 @@
 "use client";
 
-import React from "react";
-import { RASHIS, type AyanamsaSystem, type FullKundliMatchReport, type RahuNodeMode } from "@justshadi/kundli";
-import { KundliPrintCover } from "./KundliPrintCover";
-import { KundliPrintChapterShell } from "./KundliPrintLetterhead";
-import { PlanetaryTable } from "./PlanetaryTable";
-import { SudarshanChakraSvg } from "./SudarshanChakraSvg";
-import { VedicNorthChartSvg, VedicSouthChartSvg } from "./VedicChartsSvg";
-import { getPlanetColor } from "./planetColors";
+/**
+ * The printed Kundli Milan Patrika: A4 sheets in large type, with North Indian charts and a three-page
+ * Milan Falādesh. Matches made from a Nakshatra or a name omit every page that needs a birth chart.
+ */
+import React, { useMemo } from "react";
 import {
-  ManglikHouseWheel,
-  PanchangSkyGraphic,
-  PlanetGlyphIcon,
-  ShubhVivahBannerOrnament,
-} from "./VedicPrintGraphics";
+  buildMilanPhaladesh,
+  PLANET_NAMES,
+  RASHIS,
+  type AyanamsaSystem,
+  type FullKundliMatchReport,
+  type FullPersonKundliReport,
+  type MilanKootaReading,
+  type PlanetKey,
+  type RahuNodeMode,
+} from "@justshadi/kundli";
+import {
+  FactGrid,
+  Heading,
+  INK,
+  Note,
+  Passage,
+  PatrikaCover,
+  PatrikaDocument,
+  PatrikaPage,
+  PTable,
+  RED,
+  SAFFRON,
+  Stack,
+  type PatrikaLang,
+} from "./print/Patrika";
+import { bodies, PatrikaNorthChart } from "./print/PatrikaCharts";
+import { date, HINDI, SIGN_SHORT } from "./print/words";
+import { getPlanetColor } from "./planetColors";
 
-function MatchBanner({
-  num,
-  titleEn,
-  titleHi,
-  lang,
-  subtitle,
-}: {
-  num: string;
-  titleEn: string;
-  titleHi: string;
-  lang: "en" | "hi";
-  subtitle?: string;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3 rounded-2xl border-2 border-[#C8963E] bg-gradient-to-r from-[#8B1D24] via-[#6D1323] to-[#2D0812] px-5 py-3 text-white">
-      <div className="flex items-center gap-3">
-        <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#FDE68A] to-[#C8963E] text-xs font-extrabold text-[#2D0812] shrink-0">
-          {num}
-        </span>
-        <h3 className="font-serif text-base font-bold tracking-wide">
-          {lang === "hi" ? titleHi : titleEn}
-        </h3>
-      </div>
-      {subtitle && <span className="text-xs font-semibold text-[#F5D692] shrink-0">{subtitle}</span>}
-    </div>
-  );
+const GROOM = "#1E3A8A";
+const BRIDE = "#9D174D";
+const LEVEL_COLOR = { good: "#166534", middle: "#9A5B00", low: "#9B1420" } as const;
+
+interface Props {
+  report: FullKundliMatchReport;
+  lang?: PatrikaLang;
+  ayanamsa?: AyanamsaSystem;
+  rahuMode?: RahuNodeMode;
 }
 
-function StaticScoreGauge({ score, max }: { score: number; max: number }) {
-  const pct = Math.max(0, Math.min(1, score / max));
-  const r = 46;
-  const circ = 2 * Math.PI * r;
-  const dash = circ * pct;
+function ScoreSeal({ score, label }: { score: number; label: string }) {
+  const r = 84;
+  const circumference = 2 * Math.PI * r;
   return (
-    <svg width="122" height="122" viewBox="0 0 116 116" role="img" aria-label={`${score} out of ${max}`}>
-      <circle cx="58" cy="58" r={r} fill="#FFFDF9" stroke="#E5D8C0" strokeWidth="10" />
+    <svg width="230" height="230" viewBox="0 0 200 200" role="img" aria-label={`${score} / 36`} style={{ display: "block", margin: "0 auto" }}>
+      <circle cx="100" cy="100" r="96" fill="#FFF3C9" stroke="#B8860B" strokeWidth="3" />
+      <circle cx="100" cy="100" r={r} fill="none" stroke="#F1DDB0" strokeWidth="13" />
       <circle
-        cx="58"
-        cy="58"
+        cx="100"
+        cy="100"
         r={r}
         fill="none"
-        stroke={score >= 24 ? "#047857" : score >= 18 ? "#B45309" : "#9E1B32"}
-        strokeWidth="10"
+        stroke={score >= 24 ? "#166534" : score >= 18 ? "#B45309" : RED}
+        strokeWidth="13"
         strokeLinecap="round"
-        strokeDasharray={`${dash.toFixed(1)} ${circ.toFixed(1)}`}
-        transform="rotate(-90 58 58)"
+        strokeDasharray={`${((Math.min(36, score) / 36) * circumference).toFixed(1)} ${circumference.toFixed(1)}`}
+        transform="rotate(-90 100 100)"
       />
-      <text x="58" y="54" textAnchor="middle" fontSize="24" fontWeight="800" fill="#2D0812" fontFamily="serif">
+      <text x="100" y="92" textAnchor="middle" fontSize="54" fontWeight="800" fill={INK}>
         {score}
       </text>
-      <text x="58" y="72" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#85560F">
-        / {max}
+      <text x="100" y="122" textAnchor="middle" fontSize="19" fontWeight="800" fill={RED}>
+        / 36
+      </text>
+      <text x="100" y="146" textAnchor="middle" fontSize="15" fontWeight="700" fill={INK}>
+        {label}
       </text>
     </svg>
   );
 }
 
-export function KundliMatchPrintBooklet({
-  report,
-  lang = "en",
-  ayanamsa = "lahiri",
-  rahuMode = "true",
-}: {
-  report: FullKundliMatchReport;
-  lang?: "en" | "hi";
-  ayanamsa?: AyanamsaSystem;
-  rahuMode?: RahuNodeMode;
-}) {
+export function KundliMatchPrintBooklet({ report, lang = "en", ayanamsa = "lahiri", rahuMode = "true" }: Props) {
+  const reading = useMemo(() => buildMilanPhaladesh(report), [report]);
   const hi = lang === "hi";
-  const gD9 = report.groom.vargas.find((v) => v.code === "D9");
-  const bD9 = report.bride.vargas.find((v) => v.code === "D9");
+  const t = (en: string, hindi: string) => (hi ? hindi : en);
+  const word = (value: string) => (hi ? HINDI[value] ?? value : value);
+  const sign = (i: number) => (hi ? RASHIS[i]!.hi : RASHIS[i]!.en.split(" ")[0]!);
+  const planetName = (key: PlanetKey) => (hi ? PLANET_NAMES[key].hi : PLANET_NAMES[key].en);
+  const lordName = (name: string) => (hi ? PLANET_NAMES[name as PlanetKey]?.hi ?? HINDI[name] ?? name : name);
 
-  // Page 2: Chapter 01 — Match Verdict Hero & 4 Harmony Meters
-  const ch01 = (
-    <div className="space-y-5">
-      <MatchBanner
-        num="01"
-        titleEn="36-Guna Ashtakoot Match Verdict & Four Harmony Pillars"
-        titleHi="36-गुण अष्टकूट मिलान निष्कर्ष एवं सामंजस्य स्तंभ"
+  const { groom, bride, baseMatch, porutham } = report;
+  const full = groom.mode === "birth";
+  const both = [
+    { person: groom, role: t("Groom", "वर"), color: GROOM },
+    { person: bride, role: t("Bride", "वधू"), color: BRIDE },
+  ];
+  const verdict = hi ? baseMatch.verdict.titleHi : baseMatch.verdict.titleEn;
+  const fitKey = `${lang}|${ayanamsa}|${rahuMode}|${[groom, bride].map((p) => `${p.name}|${p.mode}|${p.dob}|${p.time}|${p.timeUnknown}|${p.avakahada.nakshatraIndex}|${p.avakahada.pada}`).join("|")}`;
+  const coverTitle = t("Kundli Milan Patrika", "कुंडली मिलान पत्रिका");
+  const total = full ? 14 : 11;
+
+  const starLine = (p: FullPersonKundliReport) => `${hi ? p.avakahada.rashiHi : p.avakahada.rashiEn} · ${hi ? p.avakahada.nakshatraHi : p.avakahada.nakshatraEn} (${p.avakahada.pada})`;
+
+  const attributes: [string, (p: FullPersonKundliReport) => React.ReactNode][] = [
+    ...(full
+      ? ([
+          [t("Date of birth", "जन्म तिथि"), (p) => date(p.dob)],
+          [t("Time of birth", "जन्म समय"), (p) => (p.timeUnknown ? t("Not known", "अज्ञात") : p.time)],
+          [t("Place of birth", "जन्म स्थान"), (p) => p.place],
+          [t("Lagna (ascendant)", "लग्न"), (p) => (p.timeUnknown ? "—" : `${sign(p.lagnaSignIndex)} ${p.lagnaDms}`)],
+        ] as [string, (p: FullPersonKundliReport) => React.ReactNode][])
+      : []),
+    [t("Moon sign", "चंद्र राशि"), (p) => (hi ? p.avakahada.rashiHi : p.avakahada.rashiEn)],
+    [t("Sign lord", "राशि स्वामी"), (p) => (hi ? p.avakahada.rashiLordHi : p.avakahada.rashiLordEn)],
+    [t("Nakshatra and pada", "नक्षत्र व चरण"), (p) => `${hi ? p.avakahada.nakshatraHi : p.avakahada.nakshatraEn} (${p.avakahada.pada})`],
+    [t("Varna", "वर्ण"), (p) => (hi ? p.avakahada.varnaHi : p.avakahada.varnaEn)],
+    [t("Vashya", "वश्य"), (p) => (hi ? p.avakahada.vashyaHi : p.avakahada.vashyaEn)],
+    [t("Gana", "गण"), (p) => word(p.avakahada.ganaEn)],
+    [t("Yoni", "योनि"), (p) => word(p.avakahada.yoniEn)],
+    [t("Nadi", "नाड़ी"), (p) => word(p.avakahada.nadiEn)],
+    [t("Rajju", "रज्जु"), (p) => (hi ? p.avakahada.rajjuHi : p.avakahada.rajjuEn)],
+    [t("Element", "तत्व"), (p) => (hi ? p.avakahada.tatvaHi : p.avakahada.tatvaEn)],
+    [t("Name letters", "नामाक्षर"), (p) => p.avakahada.syllables.join(", ")],
+    ...(full
+      ? ([[t("Manglik", "मांगलिक"), (p) => `${hi ? p.manglik.labelHi : p.manglik.labelEn}${p.manglik.cancelled ? t(" (cancelled)", " (निरस्त)") : ""}`]] as [string, (p: FullPersonKundliReport) => React.ReactNode][])
+      : []),
+  ];
+
+  const doshaState = (card: (typeof report.doshaCards)[number]) =>
+    !card.assessed
+      ? t("Not checked", "जांच शेष")
+      : !card.present
+        ? t("No dosha", "दोष नहीं")
+        : card.cancelled
+          ? t("Cancelled", "निरस्त")
+          : t("Present", "उपस्थित");
+
+  const harmony: [string, number, string][] = [
+    [t("Love and warmth", "प्रेम व आकर्षण"), baseMatch.strengths.loveRomancePct, "#9B1420"],
+    [t("Mind and speech", "वैचारिक तालमेल"), baseMatch.strengths.mindCommunicationPct, "#0F6B5C"],
+    [t("Daily temperament", "स्वभाव सामंजस्य"), baseMatch.strengths.temperamentPct, "#B45309"],
+    [t("Health and family", "स्वास्थ्य व परिवार"), baseMatch.strengths.healthFamilyPct, "#1D4ED8"],
+  ];
+
+  const kootaPassages = (kootas: MilanKootaReading[]) =>
+    kootas.map((k) => (
+      <Passage key={k.key} size={22} color={LEVEL_COLOR[k.level]} title={`${k.title[lang]} · ${k.score} / ${k.max}`}>
+        {k.text[lang]}
+      </Passage>
+    ));
+
+  const rowTitle = (text: string) => (
+    <p
+      style={{
+        margin: "0 auto",
+        padding: "3px 22px",
+        borderRadius: 99,
+        border: "2px solid #B8860B",
+        background: "#9B1420",
+        color: "#FFF4D6",
+        fontSize: 16.5,
+        fontWeight: 800,
+        lineHeight: 1.35,
+        width: "fit-content",
+      }}
+    >
+      {text}
+    </p>
+  );
+
+  /** The same chart for groom and bride, next to each other. */
+  const chartPair = (kind: "lagna" | "chandra" | "navamsa") => (
+    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+      {both.map(({ person, role, color }) => {
+        const unknown = person.timeUnknown;
+        const moon = person.avakahada.rashiIndex;
+        const d9 = person.vargas.find((v) => v.code === "D9")!;
+        const signs = kind === "navamsa" ? d9.planetSignIndices : person.planets.map((x) => x.signIndex);
+        const ascendant =
+          kind === "chandra"
+            ? moon
+            : kind === "navamsa"
+              ? unknown
+                ? d9.planetSignIndices[1]!
+                : d9.lagnaSignIndex
+              : unknown
+                ? moon
+                : person.lagnaSignIndex;
+        const caption =
+          kind === "chandra"
+            ? t("from the Moon", "चंद्र से")
+            : unknown
+              ? t("from the Moon (time not known)", "चंद्र से (समय अज्ञात)")
+              : `${t("Lagna", "लग्न")}: ${sign(ascendant)}`;
+        return (
+          <div key={role}>
+            <p style={{ textAlign: "center", fontSize: 15.5, fontWeight: 800, color, lineHeight: 1.5 }}>
+              {role} · {caption}
+            </p>
+            <PatrikaNorthChart
+              items={bodies(person.planets, lang)}
+              signIndexes={signs}
+              ascendant={ascendant}
+              ascLabel={kind !== "chandra" && !unknown ? t("Asc", "लग्न") : undefined}
+              label={`${person.name} ${kind}`}
+              width={332}
+            />
+          </div>
+        );
+      })}
+    </div>
+  );
+
+  const personCard = ({ person, role, color }: (typeof both)[number]) => (
+    <div key={role} style={{ border: `2px solid ${color}`, borderRadius: 10, overflow: "hidden", background: "#FFFCF4" }}>
+      <p style={{ background: color, color: "#FFF8E7", padding: "3px 10px", fontSize: 19, fontWeight: 800, textAlign: "center", lineHeight: 1.35, overflowWrap: "anywhere" }}>
+        {role}: {person.name}
+      </p>
+      <div style={{ padding: "4px 10px 6px", fontSize: 15, lineHeight: 1.45, textAlign: "center" }}>
+        <p style={{ fontWeight: 800 }}>
+          {date(person.dob)} · {person.timeUnknown ? t("time not known", "समय अज्ञात") : person.time}
+        </p>
+        <p>{person.place}</p>
+        <p style={{ fontWeight: 700, color }}>{starLine(person)}</p>
+      </div>
+    </div>
+  );
+
+  /** Sign, degree and star of one planet (or the Lagna) for the comparison table. */
+  const placed = (signName: string, degree: string, star?: string) => (
+    <span style={{ display: "block", lineHeight: 1.3, textAlign: "center" }}>
+      <b>
+        {signName} {degree}
+      </b>
+      {star && <span style={{ display: "block", fontSize: 13.5 }}>{star}</span>}
+    </span>
+  );
+  const planetCell = (x: FullPersonKundliReport["planets"][number]) =>
+    placed(
+      `${hi ? x.signNameHi : x.signNameEn}${x.retrograde && x.key !== "Rahu" && x.key !== "Ketu" ? " *" : ""}`,
+      x.dms,
+      `${hi ? x.nakshatraNameHi : x.nakshatraNameEn} (${x.pada})`,
+    );
+  const house = (person: FullPersonKundliReport, value: number | string) => (
+    <b style={{ fontSize: 18 }}>{person.timeUnknown ? "—" : value}</b>
+  );
+  const lagnaCell = (person: FullPersonKundliReport) =>
+    person.timeUnknown ? "—" : placed(sign(person.lagnaSignIndex), person.lagnaDms);
+
+  const personHeading = (p: (typeof both)[number]) => (
+    <Heading>
+      <span style={{ color: p.color }}>
+        {p.role}: {p.person.name}
+      </span>
+    </Heading>
+  );
+
+  const vivah = report.vivahWindows.filter((w) => w.verdict === "shubh" || w.verdict === "madhyam").slice(0, 9);
+  const GRADE: Record<string, string> = { shubh: t("Auspicious", "शुभ"), madhyam: t("Fair", "मध्यम") };
+  const EFFECT: Record<string, string> = {
+    good: t("Good", "शुभ"),
+    eased: t("Eased", "सामान्य"),
+    blocked: t("Mixed", "मिश्रित"),
+    hard: t("Care", "सावधानी"),
+  };
+
+  let page = 1;
+  const next = () => ({ lang, page: ++page, total, fitKey });
+
+  return (
+    <PatrikaDocument label={coverTitle}>
+      <PatrikaCover
         lang={lang}
-        subtitle={`${report.baseMatch.totalScore} / 36 Gunas`}
+        title={coverTitle}
+        name={`${groom.name} & ${bride.name}`}
+        lines={[
+          `${baseMatch.totalScore} / 36 ${t("Gunas", "गुण")} · ${verdict}`,
+          `${t("Groom", "वर")}: ${full ? date(groom.dob) : starLine(groom)}`,
+          `${t("Bride", "वधू")}: ${full ? date(bride.dob) : starLine(bride)}`,
+        ]}
       />
 
-      <div className="rounded-2xl border-2 border-[#C8963E] bg-gradient-to-br from-[#FFFDF9] to-[#FAF1DE] p-6 space-y-5">
-        <div className="flex items-center gap-6">
-          <StaticScoreGauge score={report.baseMatch.totalScore} max={36} />
-          <div className="space-y-2 flex-1">
-            <p className="text-xs font-bold uppercase tracking-widest text-[#9E1B32]">
-              {report.groom.name} &amp; {report.bride.name}
-            </p>
-            <h2 className="font-serif text-3xl font-bold text-[#2D0812]">
-              {hi ? report.baseMatch.verdict.titleHi : report.baseMatch.verdict.titleEn}
-            </h2>
-            <p className="text-sm text-[#423035] leading-relaxed">
-              {hi ? report.baseMatch.verdict.summaryHi : report.baseMatch.verdict.summaryEn}
-            </p>
-          </div>
-        </div>
+      {full && (
+        <PatrikaPage {...next()} title={t("Both Kundlis Side by Side", "वर-वधू की कुंडली")} subtitle={`${groom.name} & ${bride.name}`}>
+          <Stack gap={8}>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>{both.map(personCard)}</div>
+            {rowTitle(t("Lagna Kundli (D1)", "लग्न कुंडली (D1)"))}
+            {chartPair("lagna")}
+            {rowTitle(t("Chandra Kundli (Moon chart)", "चंद्र कुंडली"))}
+            {chartPair("chandra")}
+          </Stack>
+        </PatrikaPage>
+      )}
 
-        <div className="grid grid-cols-2 gap-3.5 pt-3 border-t border-[#C8963E]/45 text-xs">
-          {[
-            { label: hi ? "प्रेम व आकर्षण" : "Love & Warmth Alignment", val: report.baseMatch.strengths.loveRomancePct, bar: "#9E1B32", bg: "#FFF1F2" },
-            { label: hi ? "वैचारिक तालमेल" : "Mind & Speech Rhythm", val: report.baseMatch.strengths.mindCommunicationPct, bar: "#0F6B5C", bg: "#F0FDF9" },
-            { label: hi ? "स्वभाव सामंजस्य" : "Daily Temperament Balance", val: report.baseMatch.strengths.temperamentPct, bar: "#C96A10", bg: "#FFF7ED" },
-            { label: hi ? "स्वास्थ्य व वंश" : "Health & Family Lineage", val: report.baseMatch.strengths.healthFamilyPct, bar: "#1D4ED8", bg: "#EFF6FF" },
-          ].map((st) => (
-            <div key={st.label} style={{ backgroundColor: st.bg }} className="rounded-xl border border-[#E5D8C0] p-3.5 space-y-2">
-              <div className="flex justify-between text-sm font-bold text-[#2D0812]">
-                <span>{st.label}</span>
-                <span className="tabular-nums">{st.val}%</span>
-              </div>
-              <div className="h-2.5 rounded-full bg-white border border-[#E5D8C0] overflow-hidden">
-                <div className="h-full rounded-full" style={{ width: `${st.val}%`, backgroundColor: st.bar }} />
+      {full && (
+        <PatrikaPage {...next()} title={t("Navamsa and Planets Compared", "नवांश व ग्रह तुलना")} subtitle={`${groom.name} & ${bride.name}`}>
+          <Stack gap={8}>
+            {rowTitle(t("Navamsa Kundli (D9): the marriage chart", "नवांश कुंडली (D9): विवाह कुंडली"))}
+            {chartPair("navamsa")}
+            {rowTitle(t("Planet by planet", "ग्रह अनुसार तुलना"))}
+            <PTable
+              size={15.5}
+              head={[
+                <span key="g" style={{ display: "block", textAlign: "center" }}>{t("Groom: sign", "वर: राशि")}</span>,
+                t("House", "भाव"),
+                t("Planet", "ग्रह"),
+                t("House", "भाव"),
+                t("Bride: sign", "वधू: राशि"),
+              ]}
+              rows={[
+                [lagnaCell(groom), house(groom, 1), <b key="l" style={{ color: RED, fontSize: 17 }}>{t("Lagna", "लग्न")}</b>, house(bride, 1), lagnaCell(bride)],
+                ...groom.planets.map((x, index) => {
+                  const other = bride.planets[index]!;
+                  return [
+                    planetCell(x),
+                    house(groom, x.house),
+                    <b key="n" style={{ color: getPlanetColor(x.key).ink, fontSize: 17 }}>{planetName(x.key)}</b>,
+                    house(bride, other.house),
+                    planetCell(other),
+                  ];
+                }),
+              ]}
+            />
+            <p style={{ fontSize: 14, textAlign: "center" }}>
+              {t("Numbers inside the charts are signs (1 = Aries … 12 = Pisces). * marks a retrograde planet.", "कुंडली के अंक राशि के हैं (1 = मेष … 12 = मीन)। * वक्री ग्रह का चिह्न है।")}
+            </p>
+          </Stack>
+        </PatrikaPage>
+      )}
+
+      <PatrikaPage {...next()} title={t("Result of the Match", "मिलान का परिणाम")} subtitle={`${groom.name} & ${bride.name}`}>
+        <Stack gap={10}>
+          <ScoreSeal score={baseMatch.totalScore} label={t("Gunas", "गुण")} />
+          <p className="font-serif" style={{ textAlign: "center", fontSize: 34, fontWeight: 700, color: RED, lineHeight: 1.2 }}>
+            {verdict}
+          </p>
+          <p style={{ textAlign: "center", fontSize: 19, fontWeight: 600 }}>{hi ? baseMatch.verdict.summaryHi : baseMatch.verdict.summaryEn}</p>
+          <Heading>{t("Four sides of harmony", "सामंजस्य के चार पक्ष")}</Heading>
+          {harmony.map(([label, value, color]) => (
+            <div key={label}>
+              <p style={{ display: "flex", justifyContent: "space-between", fontSize: 18, fontWeight: 700 }}>
+                <span>{label}</span>
+                <span>{value}%</span>
+              </p>
+              <div style={{ height: 14, borderRadius: 99, background: "#F6E7C1", overflow: "hidden" }}>
+                <div style={{ height: "100%", width: `${value}%`, background: color }} />
               </div>
             </div>
           ))}
-        </div>
-      </div>
+          <Heading>{t("At a glance", "एक दृष्टि में")}</Heading>
+          <FactGrid
+            columns={2}
+            size={19}
+            items={[
+              [t("Ashtakoot", "अष्टकूट"), `${baseMatch.totalScore} / 36`],
+              [t("Porutham", "पोरुथम"), `${porutham.score} / 10`],
+              ...report.doshaCards.map((card): [string, React.ReactNode] => [hi ? card.nameHi : card.nameEn, doshaState(card)]),
+              [t("Ayanamsa", "अयनांश"), ayanamsa === "raman" ? t("Raman", "रमन") : t("Lahiri", "लाहिरी")],
+            ]}
+          />
+        </Stack>
+      </PatrikaPage>
 
-      <ShubhVivahBannerOrnament />
-
-      <div className="rounded-2xl border border-[#C8963E]/65 bg-white p-4 flex items-center justify-between gap-4">
-        <div className="space-y-1 text-xs text-[#423035]">
-          <strong className="font-serif text-base text-[#8B1D24]">Dual System Calculation Standard</strong>
-          <p>
-            Evaluates both North-Indian 8-Koota Ashtakoot ({report.baseMatch.totalScore}/36) &amp; South-Indian
-            10-Porutham ({report.porutham.score}/10) using {ayanamsa === "raman" ? "B.V. Raman" : "N.C. Lahiri"} Ayanamsa.
-          </p>
-        </div>
-        <PanchangSkyGraphic className="w-20 h-20 shrink-0" />
-      </div>
-    </div>
-  );
-
-  // Page 3: Chapter 02 — Side-by-Side Native Particulars & Avakahada Table
-  const ch02 = (
-    <div className="space-y-4">
-      <MatchBanner
-        num="02"
-        titleEn="Groom & Bride Birth Details + Side-by-Side Avakahada"
-        titleHi="वर-वधू जन्म विवरण एवं अवकहड़ा तुलना"
-        lang={lang}
-      />
-
-      <div className="rounded-2xl border-2 border-[#C8963E]/70 bg-white overflow-hidden">
-        <table className="w-full border-collapse text-xs text-left">
-          <thead>
-            <tr className="bg-[#FAF6EF] border-b-2 border-[#C8963E] text-[#2D0812]">
-              <th className="px-4 py-3 font-bold">Attribute</th>
-              <th className="px-4 py-3 font-bold text-[#1E3A8A]">Groom ({report.groom.name})</th>
-              <th className="px-4 py-3 font-bold text-[#9D174D]">Bride ({report.bride.name})</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#E5D8C0]">
-            {[
-              ["Birth Date & Time", `${report.groom.dob} · ${report.groom.timeUnknown ? "Time Unknown" : report.groom.time}`, `${report.bride.dob} · ${report.bride.timeUnknown ? "Time Unknown" : report.bride.time}`],
-              ["Birth City", report.groom.place, report.bride.place],
-              ["Lagna (Ascendant)", `${report.groom.lagnaSignEn} (${report.groom.lagnaDms})`, `${report.bride.lagnaSignEn} (${report.bride.lagnaDms})`],
-              ["Moon Sign (Rashi)", `${report.groom.avakahada.rashiEn} (Lord: ${report.groom.avakahada.rashiLordEn})`, `${report.bride.avakahada.rashiEn} (Lord: ${report.bride.avakahada.rashiLordEn})`],
-              ["Nakshatra & Pada", `${report.groom.avakahada.nakshatraEn} · P-${report.groom.avakahada.pada}`, `${report.bride.avakahada.nakshatraEn} · P-${report.bride.avakahada.pada}`],
-              ["Varna & Vashya", `${report.groom.avakahada.varnaEn} · ${report.groom.avakahada.vashyaEn}`, `${report.bride.avakahada.varnaEn} · ${report.bride.avakahada.vashyaEn}`],
-              ["Gana & Yoni", `${report.groom.avakahada.ganaEn} · ${report.groom.avakahada.yoniEn}`, `${report.bride.avakahada.ganaEn} · ${report.bride.avakahada.yoniEn}`],
-              ["Nadi & Rajju", `${report.groom.avakahada.nadiEn} · ${report.groom.avakahada.rajjuEn}`, `${report.bride.avakahada.nadiEn} · ${report.bride.avakahada.rajjuEn}`],
-              ["Kuja / Manglik", report.groom.manglik.labelEn, report.bride.manglik.labelEn],
-              ["Lucky Ratna", report.groom.avakahada.luckyGemEn, report.bride.avakahada.luckyGemEn],
-              ["Ishta Devata", report.groom.avakahada.ishtaDevataEn, report.bride.avakahada.ishtaDevataEn],
-            ].map(([label, gVal, bVal]) => (
-              <tr key={label}>
-                <th scope="row" className="px-4 py-2.5 font-bold text-[#85560F] bg-[#FFFDF9]">{label}</th>
-                <td className="px-4 py-2.5 font-semibold text-[#2D0812]">{gVal}</td>
-                <td className="px-4 py-2.5 font-semibold text-[#2D0812]">{bVal}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-
-  // Page 4: Chapter 03 — Complete 8-Koota Ashtakoot Scorecard
-  const ch03 = (
-    <div className="space-y-4">
-      <MatchBanner
-        num="03"
-        titleEn="8-Koota Ashtakoot Scorecard & Relationship Foundations"
-        titleHi="अष्टकूट विस्तृत गुण तालिका एवं पारिवारिक संवाद"
-        lang={lang}
-        subtitle={`${report.baseMatch.totalScore} / 36 Points`}
-      />
-
-      <div className="rounded-2xl border-2 border-[#C8963E]/70 bg-white overflow-hidden">
-        <table className="w-full border-collapse text-left text-xs">
-          <thead>
-            <tr className="bg-[#FAF6EF] border-b-2 border-[#C8963E] text-[#2D0812]">
-              <th className="px-3.5 py-2.5 font-bold">Koota</th>
-              <th className="px-3.5 py-2.5 font-bold">Classical Meaning</th>
-              <th className="px-3.5 py-2.5 font-bold w-36">Score Bar</th>
-              <th className="px-3.5 py-2.5 font-bold text-right">Points</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#E5D8C0]">
-            {report.baseMatch.kootas.map((k) => {
-              const ratio = k.max > 0 ? k.score / k.max : 0;
-              return (
-                <tr key={k.key}>
-                  <th scope="row" className="px-3.5 py-2.5 font-bold text-[#8B1D24]">{hi ? k.labelHi : k.labelEn}</th>
-                  <td className="px-3.5 py-2.5 text-[#423035]">{hi ? k.noteHi ?? k.note : k.note}</td>
-                  <td className="px-3.5 py-2.5">
-                    <div className="h-2.5 rounded-full bg-[#FAF6EF] overflow-hidden border border-[#E5D8C0]">
-                      <div
-                        className="h-full rounded-full"
-                        style={{
-                          width: `${Math.round(ratio * 100)}%`,
-                          backgroundColor: ratio >= 0.7 ? "#047857" : ratio >= 0.4 ? "#B45309" : "#B91C1C",
-                        }}
-                      />
-                    </div>
-                  </td>
-                  <td className="px-3.5 py-2.5 text-right font-serif text-sm font-bold text-[#2D0812] tabular-nums">
-                    {k.score} / {k.max}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-          <tfoot>
-            <tr className="bg-[#FAF6EF] border-t-2 border-[#C8963E] font-bold text-[#2D0812]">
-              <td colSpan={3} className="px-3.5 py-2.5 text-sm">Aggregate Ashtakoot Score</td>
-              <td className="px-3.5 py-2.5 text-right font-serif text-base tabular-nums">{report.baseMatch.totalScore} / 36</td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3.5 text-xs">
-        <div className="rounded-2xl border border-emerald-300 bg-emerald-50/55 p-4 space-y-2">
-          <h4 className="font-serif text-base font-bold text-emerald-950">Strong Foundations</h4>
-          <ul className="space-y-1.5 text-emerald-950 leading-relaxed">
-            {(hi ? report.strengthsNarrativeHi : report.strengthsNarrativeEn).map((item, idx) => (
-              <li key={idx}>• <strong>{item.title}:</strong> {item.body}</li>
-            ))}
-          </ul>
-        </div>
-        <div className="rounded-2xl border border-amber-300 bg-amber-50/55 p-4 space-y-2">
-          <h4 className="font-serif text-base font-bold text-amber-950">Thoughtful Topics</h4>
-          {(hi ? report.watchoutsNarrativeHi : report.watchoutsNarrativeEn).length > 0 ? (
-            <ul className="space-y-1.5 text-amber-950 leading-relaxed">
-              {(hi ? report.watchoutsNarrativeHi : report.watchoutsNarrativeEn).map((item, idx) => (
-                <li key={idx}>• <strong>{item.title}:</strong> {item.body}</li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-emerald-900 font-semibold">Balanced harmony across all 8 Kootas.</p>
+      <PatrikaPage {...next()} title={full ? t("Birth Details and Avakahada", "जन्म विवरण व अवकहड़ा") : t("Rashi and Nakshatra of Both", "वर-वधू की राशि व नक्षत्र")}>
+        <Stack>
+          <PTable
+            size={19.5}
+            align="left"
+            head={[t("Detail", "विवरण"), `${t("Groom", "वर")}: ${groom.name}`, `${t("Bride", "वधू")}: ${bride.name}`]}
+            rows={attributes.map(([label, get]) => [label, get(groom), get(bride)])}
+          />
+          {!full && (
+            <Note tone="warn">
+              {t(
+                "This match is made from the birth star or name only. Charts, Manglik, dashas and Lagna need the birth date, time and place of both.",
+                "यह मिलान केवल नक्षत्र या नाम से बना है। कुंडली, मांगलिक, दशा और लग्न के लिए दोनों की जन्म तिथि, समय व स्थान आवश्यक हैं।",
+              )}
+            </Note>
           )}
-        </div>
-      </div>
-    </div>
-  );
+        </Stack>
+      </PatrikaPage>
 
-  // Page 5: Chapter 04 — South Indian 10-Porutham Matrix
-  const ch04 = (
-    <div className="space-y-4">
-      <MatchBanner
-        num="04"
-        titleEn="South Indian 10-Porutham Compatibility Matrix"
-        titleHi="दक्षिण भारतीय दश पोरुथम मिलान तालिका"
-        lang={lang}
-        subtitle={`${report.porutham.score} / ${report.porutham.maxScore} · Critical Trio ${report.porutham.criticalOk ? "Clear" : "Review"}`}
-      />
-
-      <div className="grid grid-cols-2 gap-3">
-        {report.porutham.items.map((item) => (
-          <div
-            key={item.key}
-            className={`rounded-2xl border p-3.5 space-y-1.5 text-xs ${
-              item.ok ? "border-emerald-300 bg-emerald-50/50" : item.critical ? "border-rose-300 bg-rose-50/60" : "border-amber-200 bg-amber-50/45"
-            }`}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <strong className="font-serif text-sm text-[#2D0812]">{hi ? item.nameHi : item.nameEn}</strong>
-              <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${item.ok ? "bg-emerald-100 text-emerald-900" : item.critical ? "bg-rose-100 text-rose-900" : "bg-amber-100 text-amber-900"}`}>
-                {item.ok ? "✓ Match" : item.critical ? "✕ Key" : "• Neutral"}
+      <PatrikaPage {...next()} title={t("Ashtakoot Guna Milan (36 Points)", "अष्टकूट गुण मिलान (36 गुण)")}>
+        <Stack>
+          <PTable
+            size={18}
+            head={[t("Koota", "कूट"), t("What it compares", "किसका मिलान"), t("Points", "अंक"), t("Out of", "पूर्णांक")]}
+            highlight={(r) => r === baseMatch.kootas.length}
+            rows={[
+              ...baseMatch.kootas.map((k) => [hi ? k.labelHi : k.labelEn, hi ? k.noteHi ?? k.note : k.note, <b key="s" style={{ fontSize: 22 }}>{k.score}</b>, String(k.max)]),
+              [t("Total", "कुल"), verdict, <b key="s" style={{ fontSize: 24 }}>{baseMatch.totalScore}</b>, "36"],
+            ]}
+          />
+          <Heading>{t("Each koota at a glance", "कूट अनुसार अंक")}</Heading>
+          {reading.kootas.map((k) => (
+            <div key={k.key} style={{ display: "grid", gridTemplateColumns: "150px 1fr 74px", alignItems: "center", gap: 10, fontSize: 17, fontWeight: 700 }}>
+              <span>{k.title[lang]}</span>
+              <span style={{ height: 15, borderRadius: 99, background: "#F6E7C1", overflow: "hidden", display: "block" }}>
+                <span style={{ display: "block", height: "100%", width: `${(k.score / k.max) * 100}%`, background: LEVEL_COLOR[k.level] }} />
+              </span>
+              <span style={{ textAlign: "right" }}>
+                {k.score} / {k.max}
               </span>
             </div>
-            <p className="text-[#423035] leading-relaxed">{hi ? item.summaryHi : item.summaryEn}</p>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
+          ))}
+          <Note>{t("18 or more out of 36 is the traditional minimum for marriage.", "विवाह के लिए 36 में से कम से कम 18 गुण पारंपरिक रूप से आवश्यक माने जाते हैं।")}</Note>
+        </Stack>
+      </PatrikaPage>
 
-  // Pages 6 & 7: Dedicated Groom Charts (Page 6 = D1 North & South; Page 7 = Chandra & D9)
-  const ch05 = (
-    <div className="space-y-4">
-      <MatchBanner
-        num="05"
-        titleEn={`Groom Birth Chart D1 (${report.groom.name}) — North & South Views`}
-        titleHi={`वर लग्न कुंडली (D1) — ${report.groom.name}`}
-        lang={lang}
-        subtitle={`${report.groom.lagnaSignEn} Lagna (${report.groom.lagnaDms})`}
-      />
-      <div className="grid grid-cols-2 gap-4">
-        <div className="rounded-2xl border-2 border-[#1E3A8A]/40 bg-[#F8FAFF] p-4 text-center space-y-2">
-          <div className="font-serif text-base font-bold text-[#1E3A8A]">Groom Lagna D1 (North Diamond)</div>
-          <VedicNorthChartSvg
-            title={`${report.groom.name} D1 North`}
-            lagnaIndex={report.groom.lagnaSignIndex}
-            planets={report.groom.planets}
-            highlightMars={report.groom.manglik.isManglik}
-            lang={lang}
-            className="w-full max-w-[300px] mx-auto aspect-square"
+      <PatrikaPage {...next()} title={t("Milan Falādesh 1", "मिलान फलादेश 1")} subtitle={t("Values, attraction, fortune and closeness", "मूल्य, आकर्षण, भाग्य व निकटता")}>
+        <Stack gap={20}>{kootaPassages(reading.kootas.slice(0, 4))}</Stack>
+      </PatrikaPage>
+
+      <PatrikaPage {...next()} title={t("Milan Falādesh 2", "मिलान फलादेश 2")} subtitle={t("Mind, temperament, family and constitution", "मन, स्वभाव, परिवार व प्रकृति")}>
+        <Stack gap={20}>{kootaPassages(reading.kootas.slice(4))}</Stack>
+      </PatrikaPage>
+
+      <PatrikaPage {...next()} title={t("Milan Falādesh 3: Guidance", "मिलान फलादेश 3: मार्गदर्शन")}>
+        <Stack gap={16}>
+          {reading.summary.map((block) => (
+            <Passage key={block.title.en} size={21} title={block.title[lang]}>
+              {block.text[lang]}
+            </Passage>
+          ))}
+        </Stack>
+      </PatrikaPage>
+
+      <PatrikaPage {...next()} title={t("Dasha Porutham (10 Checks)", "दश पोरुथम मिलान")} subtitle={`${porutham.score} / ${porutham.maxScore} · ${hi ? porutham.verdictHi : porutham.verdictEn}`}>
+        <Stack>
+          <PTable
+            size={20}
+            align="left"
+            head={[t("Porutham", "पोरुथम"), t("Result", "परिणाम"), t("Meaning", "अर्थ")]}
+            rows={porutham.items.map((item) => [
+              `${hi ? item.nameHi : item.nameEn}${item.critical ? " ★" : ""}`,
+              <b key="r" style={{ color: item.ok ? "#166534" : item.critical ? RED : SAFFRON, whiteSpace: "nowrap" }}>
+                {item.ok ? t("✔ Match", "✔ मिलता है") : t("✖ No", "✖ नहीं")}
+              </b>,
+              hi ? item.summaryHi : item.summaryEn,
+            ])}
           />
-        </div>
-        <div className="rounded-2xl border-2 border-[#1E3A8A]/40 bg-[#F8FAFF] p-4 text-center space-y-2">
-          <div className="font-serif text-base font-bold text-[#1E3A8A]">Groom Lagna D1 (South Square)</div>
-          <VedicSouthChartSvg
-            title={`${report.groom.name} D1 South`}
-            centerTitle={report.groom.name}
-            centerSubtitle={report.groom.dob}
-            lagnaIndex={report.groom.lagnaSignIndex}
-            planets={report.groom.planets}
-            highlightMars={report.groom.manglik.isManglik}
-            lang={lang}
-            className="w-full max-w-[300px] mx-auto aspect-square"
+          <Note>{t("★ marks the checks tradition treats as most important.", "★ वे मिलान हैं जिन्हें परंपरा में सबसे महत्वपूर्ण माना जाता है।")}</Note>
+        </Stack>
+      </PatrikaPage>
+
+      <PatrikaPage {...next()} title={full ? t("Doshas, Remedies and Sade Sati", "दोष, उपाय व साढ़ेसाती") : t("Doshas and Remedies", "दोष व उपाय")}>
+        <Stack gap={10}>
+          {report.doshaCards.map((card) => {
+            const parihara = hi ? card.pariharaHi : card.pariharaEn;
+            const remedies = hi ? card.remediesHi : card.remediesEn;
+            const color = !card.assessed ? SAFFRON : !card.present || card.cancelled ? "#166534" : RED;
+            return (
+              <Passage key={card.key} size={21} color={color} title={`${hi ? card.nameHi : card.nameEn}: ${doshaState(card)}`}>
+                {hi ? card.summaryHi : card.summaryEn}
+                {card.present && parihara.length > 0 && (
+                  <span style={{ display: "block" }}>
+                    <b>{t("Exception", "परिहार")}: </b>
+                    {[...new Set(parihara)].join(" ")}
+                  </span>
+                )}
+                {remedies.length > 0 && (
+                  <span style={{ display: "block" }}>
+                    <b>{t("Remedies", "उपाय")}: </b>
+                    {remedies.join(" · ")}
+                  </span>
+                )}
+              </Passage>
+            );
+          })}
+          <Heading>{t("Shani Sade Sati today", "वर्तमान शनि साढ़ेसाती")}</Heading>
+          <FactGrid
+            columns={2}
+            size={21}
+            items={both.map((b) => [`${b.role}: ${b.person.name}`, hi ? b.person.sadeSati.currentStatusHi : b.person.sadeSati.currentStatusEn])}
           />
-        </div>
-      </div>
-      <div className="rounded-2xl border border-[#C8963E]/65 bg-white p-4 grid grid-cols-3 gap-2 text-xs">
-        {report.groom.planets.map((p) => {
-          const col = getPlanetColor(p.key);
-          return (
-            <div key={p.key} style={{ backgroundColor: col.bg, borderColor: col.border }} className="rounded-xl border px-3 py-2 flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 font-bold" style={{ color: col.ink }}>
-                <PlanetGlyphIcon planetKey={p.key} size={14} /> {p.nameEn}
-              </span>
-              <span className="font-bold text-[#2D0812]">H{p.house}</span>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
+        </Stack>
+      </PatrikaPage>
 
-  const ch06 = (
-    <div className="space-y-4">
-      <MatchBanner
-        num="06"
-        titleEn={`Groom Chandra (Moon) & Navamsa (D9 Marriage) Charts — ${report.groom.name}`}
-        titleHi={`वर चंद्र व नवांश (D9) कुंडली — ${report.groom.name}`}
-        lang={lang}
-      />
-      <div className="grid grid-cols-2 gap-4">
-        <div className="rounded-2xl border-2 border-[#0F6B5C]/40 bg-[#F0FDF9] p-4 text-center space-y-2">
-          <div className="font-serif text-base font-bold text-[#0F6B5C]">Groom Chandra (Moon Sign)</div>
-          <p className="text-xs text-[#5C3A21]">{report.groom.avakahada.rashiEn} ({report.groom.avakahada.nakshatraEn})</p>
-          <VedicNorthChartSvg
-            title={`${report.groom.name} Chandra`}
-            lagnaIndex={report.groom.avakahada.rashiIndex}
-            planets={report.groom.planets.map((p) => ({
-              ...p,
-              house: ((p.signIndex - report.groom.avakahada.rashiIndex + 12) % 12) + 1,
-            }))}
-            showAsc={false}
-            lang={lang}
-            className="w-full max-w-[300px] mx-auto aspect-square"
-          />
-        </div>
-        {gD9 && (
-          <div className="rounded-2xl border-2 border-[#9E1B32]/40 bg-[#FFF5F7] p-4 text-center space-y-2">
-            <div className="font-serif text-base font-bold text-[#9E1B32]">Groom Navamsa (D9)</div>
-            <p className="text-xs text-[#5C3A21]">D9 Lagna: {RASHIS[gD9.lagnaSignIndex]!.en}</p>
-            <VedicNorthChartSvg
-              title={`${report.groom.name} D9`}
-              lagnaIndex={gD9.lagnaSignIndex}
-              planets={report.groom.planets.map((p, idx) => {
-                const s = gD9.planetSignIndices[idx]!;
-                return { ...p, signIndex: s, house: ((s - gD9.lagnaSignIndex + 12) % 12) + 1 };
-              })}
-              lang={lang}
-              className="w-full max-w-[300px] mx-auto aspect-square"
-            />
-          </div>
-        )}
-      </div>
-    </div>
-  );
-
-  // Pages 8 & 9: Dedicated Bride Charts (Page 8 = D1 North & South; Page 9 = Chandra & D9)
-  const ch07 = (
-    <div className="space-y-4">
-      <MatchBanner
-        num="07"
-        titleEn={`Bride Birth Chart D1 (${report.bride.name}) — North & South Views`}
-        titleHi={`वधू लग्न कुंडली (D1) — ${report.bride.name}`}
-        lang={lang}
-        subtitle={`${report.bride.lagnaSignEn} Lagna (${report.bride.lagnaDms})`}
-      />
-      <div className="grid grid-cols-2 gap-4">
-        <div className="rounded-2xl border-2 border-[#9D174D]/40 bg-[#FFF5F7] p-4 text-center space-y-2">
-          <div className="font-serif text-base font-bold text-[#9D174D]">Bride Lagna D1 (North Diamond)</div>
-          <VedicNorthChartSvg
-            title={`${report.bride.name} D1 North`}
-            lagnaIndex={report.bride.lagnaSignIndex}
-            planets={report.bride.planets}
-            highlightMars={report.bride.manglik.isManglik}
-            lang={lang}
-            className="w-full max-w-[300px] mx-auto aspect-square"
-          />
-        </div>
-        <div className="rounded-2xl border-2 border-[#9D174D]/40 bg-[#FFF5F7] p-4 text-center space-y-2">
-          <div className="font-serif text-base font-bold text-[#9D174D]">Bride Lagna D1 (South Square)</div>
-          <VedicSouthChartSvg
-            title={`${report.bride.name} D1 South`}
-            centerTitle={report.bride.name}
-            centerSubtitle={report.bride.dob}
-            lagnaIndex={report.bride.lagnaSignIndex}
-            planets={report.bride.planets}
-            highlightMars={report.bride.manglik.isManglik}
-            lang={lang}
-            className="w-full max-w-[300px] mx-auto aspect-square"
-          />
-        </div>
-      </div>
-      <div className="rounded-2xl border border-[#C8963E]/65 bg-white p-4 grid grid-cols-3 gap-2 text-xs">
-        {report.bride.planets.map((p) => {
-          const col = getPlanetColor(p.key);
-          return (
-            <div key={p.key} style={{ backgroundColor: col.bg, borderColor: col.border }} className="rounded-xl border px-3 py-2 flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 font-bold" style={{ color: col.ink }}>
-                <PlanetGlyphIcon planetKey={p.key} size={14} /> {p.nameEn}
-              </span>
-              <span className="font-bold text-[#2D0812]">H{p.house}</span>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-
-  const ch08 = (
-    <div className="space-y-4">
-      <MatchBanner
-        num="08"
-        titleEn={`Bride Chandra (Moon) & Navamsa (D9 Marriage) Charts — ${report.bride.name}`}
-        titleHi={`वधू चंद्र व नवांश (D9) कुंडली — ${report.bride.name}`}
-        lang={lang}
-      />
-      <div className="grid grid-cols-2 gap-4">
-        <div className="rounded-2xl border-2 border-[#0F6B5C]/40 bg-[#F0FDF9] p-4 text-center space-y-2">
-          <div className="font-serif text-base font-bold text-[#0F6B5C]">Bride Chandra (Moon Sign)</div>
-          <p className="text-xs text-[#5C3A21]">{report.bride.avakahada.rashiEn} ({report.bride.avakahada.nakshatraEn})</p>
-          <VedicNorthChartSvg
-            title={`${report.bride.name} Chandra`}
-            lagnaIndex={report.bride.avakahada.rashiIndex}
-            planets={report.bride.planets.map((p) => ({
-              ...p,
-              house: ((p.signIndex - report.bride.avakahada.rashiIndex + 12) % 12) + 1,
-            }))}
-            showAsc={false}
-            lang={lang}
-            className="w-full max-w-[300px] mx-auto aspect-square"
-          />
-        </div>
-        {bD9 && (
-          <div className="rounded-2xl border-2 border-[#9E1B32]/40 bg-[#FFF5F7] p-4 text-center space-y-2">
-            <div className="font-serif text-base font-bold text-[#9E1B32]">Bride Navamsa (D9)</div>
-            <p className="text-xs text-[#5C3A21]">D9 Lagna: {RASHIS[bD9.lagnaSignIndex]!.en}</p>
-            <VedicNorthChartSvg
-              title={`${report.bride.name} D9`}
-              lagnaIndex={bD9.lagnaSignIndex}
-              planets={report.bride.planets.map((p, idx) => {
-                const s = bD9.planetSignIndices[idx]!;
-                return { ...p, signIndex: s, house: ((s - bD9.lagnaSignIndex + 12) % 12) + 1 };
-              })}
-              lang={lang}
-              className="w-full max-w-[300px] mx-auto aspect-square"
-            />
-          </div>
-        )}
-      </div>
-    </div>
-  );
-
-  // Page 10 & 11: Groom & Bride Full Planetary Tables + Yogas
-  const ch09 = (
-    <div className="space-y-4">
-      <MatchBanner
-        num="09"
-        titleEn={`Groom (${report.groom.name}) — 9-Planet Degrees & Active Yogas`}
-        titleHi={`वर (${report.groom.name}) — नवग्रह स्पष्ट व राजयोग`}
-        lang={lang}
-      />
-      <PlanetaryTable
-        caption={`${report.groom.name} Planetary Degrees`}
-        planets={report.groom.planets}
-        lagnaSignEn={report.groom.lagnaSignEn}
-        lagnaSignHi={report.groom.lagnaSignHi}
-        lagnaDms={report.groom.lagnaDms}
-        lang={lang}
-      />
-      <div className="grid grid-cols-2 gap-3 text-xs">
-        {report.groom.yogas.filter((y) => y.present).slice(0, 4).map((y, idx) => (
-          <div key={idx} className="rounded-xl bg-[#FAF6EF] border border-[#C8963E]/60 p-3">
-            <strong className="text-[#8B1D24]">{y.nameEn}:</strong> {y.summaryEn}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-
-  const ch10 = (
-    <div className="space-y-4">
-      <MatchBanner
-        num="10"
-        titleEn={`Bride (${report.bride.name}) — 9-Planet Degrees & Active Yogas`}
-        titleHi={`वधू (${report.bride.name}) — नवग्रह स्पष्ट व राजयोग`}
-        lang={lang}
-      />
-      <PlanetaryTable
-        caption={`${report.bride.name} Planetary Degrees`}
-        planets={report.bride.planets}
-        lagnaSignEn={report.bride.lagnaSignEn}
-        lagnaSignHi={report.bride.lagnaSignHi}
-        lagnaDms={report.bride.lagnaDms}
-        lang={lang}
-      />
-      <div className="grid grid-cols-2 gap-3 text-xs">
-        {report.bride.yogas.filter((y) => y.present).slice(0, 4).map((y, idx) => (
-          <div key={idx} className="rounded-xl bg-[#FAF6EF] border border-[#C8963E]/60 p-3">
-            <strong className="text-[#9D174D]">{y.nameEn}:</strong> {y.summaryEn}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-
-  // Page 12: Triple Dosha Audit + Dual Kuja Wheel Graphics + Remedies
-  const ch11 = (
-    <div className="space-y-4">
-      <MatchBanner
-        num="11"
-        titleEn="Manglik, Nadi & Bhakoot Dosha Evaluation + Classical Remedies"
-        titleHi="मंगल, नाड़ी व भकूट दोष विचार एवं शास्त्रीय उपाय"
-        lang={lang}
-      />
-
-      <div className="grid grid-cols-2 gap-4">
-        <div className="rounded-2xl border border-[#1E3A8A]/40 bg-[#F8FAFF] p-3.5 flex items-center gap-3 text-xs">
-          <ManglikHouseWheel marsHouseLagna={report.groom.manglik.marsHouseLagna} isManglik={report.groom.manglik.isManglik} />
-          <div className="space-y-1">
-            <strong className="text-sm text-[#1E3A8A]">Groom Kuja Placement</strong>
-            <p className="font-bold text-[#2D0812]">{report.groom.manglik.labelEn}</p>
-            <p className="text-[#423035]">{report.groom.sadeSati.currentStatusEn}</p>
-          </div>
-        </div>
-        <div className="rounded-2xl border border-[#9D174D]/40 bg-[#FFF5F7] p-3.5 flex items-center gap-3 text-xs">
-          <ManglikHouseWheel marsHouseLagna={report.bride.manglik.marsHouseLagna} isManglik={report.bride.manglik.isManglik} />
-          <div className="space-y-1">
-            <strong className="text-sm text-[#9D174D]">Bride Kuja Placement</strong>
-            <p className="font-bold text-[#2D0812]">{report.bride.manglik.labelEn}</p>
-            <p className="text-[#423035]">{report.bride.sadeSati.currentStatusEn}</p>
-          </div>
-        </div>
-      </div>
-
-      <div className="space-y-3">
-        {report.doshaCards.map((dc) => {
-          const isClear = !dc.present || dc.cancelled;
-          const parihara = hi ? dc.pariharaHi : dc.pariharaEn;
-          const remedies = hi ? dc.remediesHi : dc.remediesEn;
-          return (
-            <div key={dc.key} className={`rounded-2xl border p-4 space-y-1.5 text-xs ${isClear ? "border-emerald-300 bg-emerald-50/45" : "border-rose-300 bg-rose-50/55"}`}>
-              <div className="flex items-center justify-between">
-                <h4 className="font-serif text-base font-bold text-[#2D0812]">{hi ? dc.nameHi : dc.nameEn}</h4>
-                <span className="rounded-full bg-white border border-[#C8963E] px-2.5 py-0.5 text-[10.5px] font-bold uppercase text-[#8B1D24]">
-                  {!dc.present ? "No Dosha" : dc.cancelled ? "Cancelled (Parihara)" : "Needs Attention"}
-                </span>
-              </div>
-              <p className="text-[13px] text-[#2D0812]">{hi ? dc.summaryHi : dc.summaryEn}</p>
-              {parihara.length > 0 && <p className="text-[#5C3A21]"><strong>Parihara: </strong>{parihara.join(" · ")}</p>}
-              {remedies.length > 0 && <p className="text-emerald-950"><strong>Remedies: </strong>{remedies.join(" · ")}</p>}
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-
-  // Page 13: Couple Vimshottari Mahadasha Synastry
-  const ch12 = (
-    <div className="space-y-4">
-      <MatchBanner
-        num="12"
-        titleEn="Couple Vimshottari Dasha & Planetary Timing Synastry"
-        titleHi="वर-वधू विंशोत्तरी महादशा व समय समन्वय"
-        lang={lang}
-      />
-      <div className="grid grid-cols-2 gap-4 text-xs">
-        {[
-          { label: `Groom · ${report.groom.name}`, color: "#1E3A8A", data: report.groom.vimshottari },
-          { label: `Bride · ${report.bride.name}`, color: "#9D174D", data: report.bride.vimshottari },
-        ].map((person) => (
-          <div key={person.label} className="rounded-2xl border-2 border-[#C8963E]/70 bg-white p-4 space-y-2.5">
-            <h4 className="font-serif text-base font-bold border-b border-[#E5D8C0] pb-1.5" style={{ color: person.color }}>
-              {person.label}
-            </h4>
-            {person.data.periods.map((md) => {
-              const activeAd = md.antardashas.find((a) => a.isCurrent);
-              return (
-                <div key={md.lord} className={`rounded-xl border px-3 py-2 ${md.isCurrent ? "border-[#8B1D24] bg-[#FFFBEB]" : "border-[#E5D8C0] bg-[#FAF6EF]/50"}`}>
-                  <div className="flex justify-between font-bold text-[#2D0812]">
-                    <span>{md.lord} ({md.years}y) {md.isCurrent ? "★" : ""}</span>
-                    <span className="font-mono">{md.startDate} – {md.endDate}</span>
+      {full && (
+        <PatrikaPage {...next()} title={t("Dasha and Yogas of Both", "वर-वधू की दशा व योग")} subtitle={t("Shaded row: running now", "रंगीन पंक्ति: वर्तमान")}>
+          <Stack>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+              {both.map((b) => {
+                const periods = b.person.vimshottari.periods;
+                return (
+                  <div key={b.role}>
+                    {personHeading(b)}
+                    <PTable
+                      size={17}
+                      head={[t("Mahadasha", "महादशा"), t("From", "से"), t("To", "तक")]}
+                      highlight={(r) => Boolean(periods[r]?.isCurrent)}
+                      rows={periods.map((m) => [lordName(m.lord), m.startDate.slice(0, 7).split("-").reverse().join("-"), m.endDate.slice(0, 7).split("-").reverse().join("-")])}
+                    />
                   </div>
-                  {activeAd && <div className="text-[11px] font-semibold text-[#8B1D24] mt-0.5">Active: {md.lord}/{activeAd.lord}</div>}
+                );
+              })}
+            </div>
+            {both.map((b) => {
+              const present = b.person.yogas.filter((y) => y.present);
+              return (
+                <div key={b.role}>
+                  {personHeading(b)}
+                  {present.length === 0 && <p style={{ fontSize: 16 }}>{t("None of the checked yogas is formed.", "जांचे गए योगों में से कोई नहीं बनता।")}</p>}
+                  {present.map((y) => (
+                    <p key={y.nameEn} style={{ fontSize: 18.5, lineHeight: 1.45 }}>
+                      <b style={{ color: y.category === "dosha" ? SAFFRON : "#166534" }}>✔ {hi ? y.nameHi : y.nameEn}:</b> {hi ? y.summaryHi : y.summaryEn}
+                    </p>
+                  ))}
                 </div>
               );
             })}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
+          </Stack>
+        </PatrikaPage>
+      )}
 
-  // Page 14: Sudarshan Wheel + Dual Current Gochar Transits
-  const ch13 = (
-    <div className="space-y-4">
-      <MatchBanner
-        num="13"
-        titleEn="Sudarshan Chakra Marriage Axis & Dual SAV Strength"
-        titleHi="सुदर्शन चक्र विवाह भाव एवं सर्वाष्टकवर्ग बल तुलना"
-        lang={lang}
-      />
-      <div className="rounded-2xl border-2 border-[#C8963E]/70 bg-white p-4">
-        <SudarshanChakraSvg report={report.groom.sudarshan} timeUnknown={report.groom.timeUnknown} lang={lang} />
-      </div>
-      <div className="rounded-2xl border border-[#C8963E]/70 bg-white overflow-hidden">
-        <table className="w-full border-collapse text-[11px] text-center">
-          <thead>
-            <tr className="bg-[#FAF6EF] border-b border-[#C8963E] text-[#2D0812]">
-              <th className="px-2.5 py-2 text-left font-bold">SAV Total</th>
-              {RASHIS.map((r) => (<th key={r.index} className="px-1 py-2 font-bold">{r.en.slice(0, 3)}</th>))}
-              <th className="px-2 py-2 font-bold">Sum</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#E5D8C0]">
-            <tr>
-              <th scope="row" className="px-2.5 py-2 text-left font-bold text-[#1E3A8A]">Groom</th>
-              {report.groom.ashtakavarga.savTotals.map((s, i) => (<td key={i} className={`px-1 py-2 ${s >= 30 ? "bg-emerald-50 font-bold" : ""}`}>{s}</td>))}
-              <td className="px-2 py-2 font-bold">{report.groom.ashtakavarga.grandTotal}</td>
-            </tr>
-            <tr>
-              <th scope="row" className="px-2.5 py-2 text-left font-bold text-[#9D174D]">Bride</th>
-              {report.bride.ashtakavarga.savTotals.map((s, i) => (<td key={i} className={`px-1 py-2 ${s >= 30 ? "bg-emerald-50 font-bold" : ""}`}>{s}</td>))}
-              <td className="px-2 py-2 font-bold">{report.bride.ashtakavarga.grandTotal}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-
-  const ch14 = (
-    <div className="space-y-4">
-      <MatchBanner
-        num="14"
-        titleEn="Current Planetary Gochar Transits — Groom vs Bride"
-        titleHi="वर्तमान ग्रह गोचर तुलना — वर बनाम वधू"
-        lang={lang}
-        subtitle={`Sky Date: ${report.gocharSky.date}`}
-      />
-      <div className="rounded-2xl border-2 border-[#C8963E]/70 bg-white overflow-hidden">
-        <table className="w-full border-collapse text-xs text-left">
-          <thead>
-            <tr className="bg-[#FAF6EF] border-b-2 border-[#C8963E] text-[#2D0812]">
-              <th className="px-3 py-2.5 font-bold">Planet</th>
-              <th className="px-2.5 py-2.5 font-bold">Sky Sign</th>
-              <th className="px-3 py-2.5 font-bold text-[#1E3A8A]">Groom Transit</th>
-              <th className="px-3 py-2.5 font-bold text-[#9D174D]">Bride Transit</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#E5D8C0]">
-            {report.groomGochar.rows.map((gr, idx) => {
-              const br = report.brideGochar.rows[idx]!;
-              return (
-                <tr key={gr.planetKey}>
-                  <th scope="row" className="px-3 py-2 font-bold" style={{ color: getPlanetColor(gr.planetKey).ink }}>{gr.planetNameEn}</th>
-                  <td className="px-2.5 py-2 font-mono text-[#5C3A21]">{gr.signNameEn.split(" ")[0]} ({gr.dms})</td>
-                  <td className="px-3 py-2 text-[#2D0812]">Moon H{gr.fromMoonHouse} ({gr.verdict})</td>
-                  <td className="px-3 py-2 text-[#2D0812]">Moon H{br.fromMoonHouse} ({br.verdict})</td>
-                </tr>
-              );
+      <PatrikaPage {...next()} title={t("Planets in the Sky Today", "वर्तमान ग्रह गोचर")} subtitle={date(report.gocharSky.date)}>
+        <Stack>
+          <PTable
+            size={20}
+            head={[t("Planet", "ग्रह"), t("Now in", "वर्तमान राशि"), t("Groom: house, effect", "वर: भाव, फल"), t("Bride: house, effect", "वधू: भाव, फल")]}
+            rows={report.groomGochar.rows.map((row, i) => {
+              const other = report.brideGochar.rows[i]!;
+              return [
+                <b key="p" style={{ color: getPlanetColor(row.planetKey).ink }}>{planetName(row.planetKey)}</b>,
+                hi ? row.signNameHi : row.signNameEn,
+                `${row.fromMoonHouse} · ${EFFECT[row.verdict]}`,
+                `${other.fromMoonHouse} · ${EFFECT[other.verdict]}`,
+              ];
             })}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
+          />
+          <Note>{t("Houses are counted from each partner's Moon sign.", "भाव दोनों की चंद्र राशि से गिने गए हैं।")}</Note>
+          {full && (
+            <>
+              <Heading>{t("Ashtakavarga totals (28 or more is supportive)", "सर्वाष्टकवर्ग (28 या अधिक अनुकूल)")}</Heading>
+              <PTable
+                size={16}
+                head={["", ...SIGN_SHORT[lang]]}
+                rows={both.map((b) => [b.role, ...b.person.ashtakavarga.savTotals.map(String)])}
+              />
+            </>
+          )}
+        </Stack>
+      </PatrikaPage>
 
-  // Page 16: Joint 24-Month Vivah Muhurat Calendar + Closing Blessing
-  const ch15 = (
-    <div className="space-y-4">
-      <MatchBanner
-        num="15"
-        titleEn="Joint 24-Month Shubh Vivah Muhurat Calendar & Heritage Seal"
-        titleHi="संयुक्त 24-माह विवाह मुहूर्त सारिणी एवं समापन"
-        lang={lang}
-      />
-
-      <div className="rounded-2xl border border-[#C8963E]/70 bg-white overflow-hidden">
-        <table className="w-full border-collapse text-xs text-left">
-          <thead>
-            <tr className="bg-[#FAF6EF] border-b-2 border-[#C8963E] text-[#2D0812]">
-              <th className="px-3 py-2 font-bold">Date Window</th>
-              <th className="px-2.5 py-2 font-bold">Sun / Guru Rashi</th>
-              <th className="px-2.5 py-2 font-bold">Astronomical Purity</th>
-              <th className="px-3 py-2 font-bold text-right">Verdict</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#E5D8C0]">
-            {report.vivahWindows.slice(0, 15).map((w, idx) => (
-              <tr key={idx} className={w.verdict === "shubh" ? "bg-emerald-50/45" : ""}>
-                <th scope="row" className="px-3 py-1.5 font-mono font-bold text-[#2D0812] whitespace-nowrap">
-                  {w.startDate} → {w.endDate}
-                </th>
-                <td className="px-2.5 py-1.5 text-[#423035]">Sun: {w.sunSignEn.split(" ")[0]} · Guru: {w.jupSignEn.split(" ")[0]}</td>
-                <td className="px-2.5 py-1.5 text-[#5C3A21]">{w.restrictionsEn.length > 0 ? w.restrictionsEn.join(", ") : "Clear Vedic sky"}</td>
-                <td className="px-3 py-1.5 text-right font-bold uppercase">
-                  <span className={`rounded-full px-2.5 py-0.5 text-[10.5px] ${w.verdict === "shubh" ? "bg-emerald-100 text-emerald-900" : w.verdict === "madhyam" ? "bg-amber-100 text-amber-900" : "bg-rose-100 text-rose-900"}`}>
-                    {w.verdict}
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <ShubhVivahBannerOrnament />
-
-      <div className="rounded-2xl border-2 border-[#C8963E] bg-gradient-to-br from-[#FAF6EF] to-[#F5E8CD] p-5 flex items-center justify-between gap-4">
-        <div className="space-y-1.5">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#8B1D24]">
-            Bhagyodya Matrimonial &amp; Vedic Jyotish House · Est. 2005
+      <PatrikaPage {...next()} title={t("Vivah Muhurat and Blessing", "विवाह मुहूर्त व आशीर्वाद")}>
+        <Stack>
+          <Heading>{t("Coming periods favourable for this couple", "इस जोड़ी के लिए आगामी अनुकूल समय")}</Heading>
+          {vivah.length > 0 ? (
+            <PTable
+              size={19}
+              head={[t("From", "से"), t("To", "तक"), t("Sun in", "सूर्य"), t("Jupiter in", "गुरु"), t("Grade", "श्रेणी")]}
+              rows={vivah.map((w) => [date(w.startDate), date(w.endDate), hi ? w.sunSignHi : w.sunSignEn, hi ? w.jupSignHi : w.jupSignEn, GRADE[w.verdict]])}
+            />
+          ) : (
+            <Note tone="warn">{t("No favourable window was found in the next 24 months. Please ask Pandit Ji.", "अगले 24 महीनों में अनुकूल समय नहीं मिला। कृपया पंडित जी से पूछें।")}</Note>
+          )}
+          <Note>{t("These are broad periods. Pandit Ji fixes the exact date and Lagna.", "ये व्यापक अवधियां हैं। सटीक तिथि और लग्न पंडित जी निश्चित करते हैं।")}</Note>
+          <p className="font-serif" style={{ textAlign: "center", fontSize: 26, fontWeight: 700, color: RED, marginTop: 24 }}>
+            ॥ {t("May the couple be blessed", "वर-वधू को शुभ आशीर्वाद")} ॥
           </p>
-          <h4 className="font-serif text-lg font-bold text-[#2D0812]">
-            Final Family Blessing — Pt. Santosh Kumar Shastri ({report.baseMatch.totalScore}/36 Gunas)
-          </h4>
-          <p className="text-xs text-[#423035] leading-relaxed">
-            Confirm final wedding Muhurat lagna and Lagnasandhi verification with our Rohini Heritage Desk at{" "}
-            <strong>justshadi.in/pandit-ji</strong>.
+          <p className="font-serif" style={{ textAlign: "center", fontSize: 19, lineHeight: 1.6 }}>
+            मङ्गलं भगवान् विष्णुः मङ्गलं गरुडध्वजः।
+            <br />
+            मङ्गलं पुण्डरीकाक्षो मङ्गलाय तनो हरिः॥
           </p>
-        </div>
-        <img
-          src="/images/justshadi-logo.webp"
-          alt="JustShadi Official Logo"
-          className="h-16 w-16 rounded-full object-contain shrink-0"
-        />
-      </div>
-    </div>
-  );
-
-  return (
-    <>
-      <KundliPrintCover
-        reportTitle={hi ? "36-गुण वैदिक विवाह मिलान पत्रिका" : "36-Guna Vivah Milan Patrika"}
-        recipientTitle={`${report.groom.name}  &  ${report.bride.name}`}
-        subtitle={hi ? "शास्त्रीय अष्टकूट व पोरुथम संस्करण" : "Sacred Ashtakoot & Porutham Edition"}
-        lang={lang}
-      />
-
-      <KundliPrintChapterShell
-        reportTitle={
-          hi
-            ? `अष्टकूट व पोरुथम गुण मिलान — ${report.groom.name} एवं ${report.bride.name}`
-            : `Ashtakoot & Porutham Milan — ${report.groom.name} & ${report.bride.name}`
-        }
-        lang={lang}
-        ayanamsa={ayanamsa}
-        rahuMode={rahuMode}
-        chapters={[
-          ch01, ch02, ch03, ch04, ch05, ch06, ch07, ch08, ch09, ch10,
-          ch11, ch12, ch13, ch14, ch15,
-        ]}
-      />
-    </>
+          <Note>
+            {t(
+              "This report is a traditional reading, not a certainty. Please have Pandit Ji confirm it before the families decide.",
+              "यह रिपोर्ट पारंपरिक पठन है, निश्चित भविष्यवाणी नहीं। परिवार के निर्णय से पहले पंडित जी से पुष्टि अवश्य करें।",
+            )}
+          </Note>
+        </Stack>
+      </PatrikaPage>
+    </PatrikaDocument>
   );
 }

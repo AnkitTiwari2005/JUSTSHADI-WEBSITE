@@ -307,6 +307,8 @@ export interface ExtendedDoshaAnalysisCard {
   key: string;
   nameEn: string;
   nameHi: string;
+  /** False when the birth details needed for this check were not given; `present` is then not a finding. */
+  assessed: boolean;
   present: boolean;
   cancelled: boolean;
   severity: "high" | "moderate" | "clear";
@@ -808,25 +810,34 @@ function computeSadeSatiAndDhaiya(
   }));
 
   let curCycle: SadeSatiCycle | null = null;
-  let cycleCounter = 0;
+  let cycleEndMs = 0;
+  // Saturn steps back and forward across sign edges, so one 7½-year Sade Sati arrives in several stretches.
+  // They belong to the same cycle unless years pass between them (the next one is about 22 years later).
+  const SAME_CYCLE_GAP_MS = 4 * 365.25 * 86400000;
 
   for (const sg of segs) {
     const h = sg.houseFromMoon;
     const isNow = nowMs >= sg.startMs && nowMs < sg.endMs;
     if (h === 12 || h === 1 || h === 2) {
-      if (!curCycle || curCycle.phases.some((p) => p.signIndex === sg.sign)) {
-        cycleCounter += 1;
+      if (!curCycle || sg.startMs - cycleEndMs > SAME_CYCLE_GAP_MS) {
         curCycle = {
-          cycleNumber: cycleCounter,
+          cycleNumber: cycles.length + 1,
           startDate: sg.startDate,
           endDate: sg.endDate,
-          isCurrent: isNow,
+          isCurrent: false,
           phases: [],
         };
         cycles.push(curCycle);
       }
       curCycle.endDate = sg.endDate;
+      cycleEndMs = sg.endMs;
       if (isNow) curCycle.isCurrent = true;
+      const earlier = curCycle.phases.find((p) => p.signIndex === sg.sign);
+      if (earlier) {
+        earlier.endDate = sg.endDate;
+        if (isNow) earlier.isCurrent = true;
+        continue;
+      }
       const pName =
         h === 12
           ? ["Rising Phase (12th)", "प्रथम चरण (उदय — 12वाँ)"]
@@ -844,7 +855,6 @@ function computeSadeSatiAndDhaiya(
         isCurrent: isNow,
       });
     } else if (h === 4 || h === 8) {
-      curCycle = null;
       dhaiya.push({
         phaseEn: h === 4 ? "Kantak Dhaiya (4th from Moon)" : "Ashtama Dhaiya (8th from Moon)",
         phaseHi: h === 4 ? "कंटक ढैय्या (चंद्र से 4था)" : "अष्टम ढैय्या (चंद्र से 8वाँ)",
@@ -854,8 +864,6 @@ function computeSadeSatiAndDhaiya(
         endDate: sg.endDate,
         isCurrent: isNow,
       });
-    } else {
-      curCycle = null;
     }
   }
 
@@ -975,19 +983,27 @@ function evaluateDetailedManglik(params: {
       ? "आंशिक / मध्यम मांगलिक"
       : "हल्का चंद्र/शुक्र मांगलिक";
 
+  // Without a birth time the Lagna is unknown, so the summary counts from the Moon and Venus only.
+  const whereEn = timeUnknown
+    ? `House ${marsHouseMoon} from Moon and House ${marsHouseVenus} from Venus`
+    : `House ${marsHouseLagna} from Lagna and House ${marsHouseMoon} from Moon`;
+  const whereHi = timeUnknown
+    ? `चंद्र से भाव ${marsHouseMoon} और शुक्र से भाव ${marsHouseVenus}`
+    : `लग्न से भाव ${marsHouseLagna} और चंद्र से भाव ${marsHouseMoon}`;
+
   const summaryEn =
     level === "none"
-      ? `Mars sits in House ${marsHouseLagna} (${rashiShortEn(marsSign)}) from Lagna and House ${marsHouseMoon} from Moon — clear of standard Kuja houses.`
+      ? `Mars (${rashiShortEn(marsSign)}) sits in ${whereEn} — clear of the standard Kuja count.`
       : cancelled
-      ? `${labelEn} detected in House ${marsHouseLagna} (Lagna) / House ${marsHouseMoon} (Moon), cleanly neutralized by Parashari exceptions.`
-      : `Mars occupies House ${marsHouseLagna} from Lagna and House ${marsHouseMoon} from Moon, indicating ${labelEn.toLowerCase()} alignment. Prefer matching with a fellow Manglik partner or performing Manglik Parihara.`;
+      ? `${labelEn}: Mars is in ${whereEn}, neutralised by Parashari exceptions.`
+      : `Mars occupies ${whereEn}, indicating ${labelEn.toLowerCase()} alignment. Prefer matching with a fellow Manglik partner or performing Manglik Parihara.`;
 
   const summaryHi =
     level === "none"
-      ? `लग्न से भाव ${marsHouseLagna} और चंद्र से भाव ${marsHouseMoon} में मंगल स्थित है — मांगलिक दोष नहीं है।`
+      ? `${whereHi} में मंगल स्थित है — मांगलिक दोष नहीं है।`
       : cancelled
-      ? `लग्न से भाव ${marsHouseLagna} में मंगल है, परंतु शास्त्रीय अपवादों के कारण दोष निरस्त माना जाता है।`
-      : `लग्न से भाव ${marsHouseLagna} व चंद्र से भाव ${marsHouseMoon} में मंगल के कारण ${labelHi} स्थिति है।`;
+      ? `${whereHi} में मंगल है, परंतु शास्त्रीय अपवादों के कारण दोष निरस्त माना जाता है।`
+      : `${whereHi} में मंगल के कारण ${labelHi} स्थिति है।`;
 
   return {
     level,
@@ -1019,6 +1035,11 @@ function evaluateDetailedManglik(params: {
 // ==========================================
 // 10 PORUTHAM (SOUTH INDIAN COMPATIBILITY)
 // ==========================================
+const YONI_HI: Record<string, string> = {
+  Horse: "अश्व", Elephant: "गज", Sheep: "मेष", Serpent: "सर्प", Dog: "श्वान", Cat: "मार्जार", Rat: "मूषक",
+  Cow: "गौ", Buffalo: "महिष", Tiger: "व्याघ्र", Deer: "मृग", Monkey: "वानर", Mongoose: "नकुल", Lion: "सिंह",
+};
+
 export function compute10Porutham(
   groomNak: number,
   groomSign: number,
@@ -1117,7 +1138,7 @@ export function compute10Porutham(
       ok: yoniOk,
       critical: false,
       summaryEn: `${bYoni} × ${gYoni} (${yoniOk ? "Compatible" : "Contrasting"}).`,
-      summaryHi: `${bYoni} × ${gYoni} (${yoniOk ? "अनुकूल" : "सामान्य"})।`,
+      summaryHi: `${YONI_HI[bYoni] ?? bYoni} × ${YONI_HI[gYoni] ?? gYoni} (${yoniOk ? "अनुकूल" : "सामान्य"})।`,
     },
     {
       key: "rashi",
@@ -1534,7 +1555,7 @@ export function computeCompletePersonReport(
   const rahuP = ephem.planets[7]!;
   const ketuP = ephem.planets[8]!;
 
-  const manglik = evaluateDetailedManglik({
+  const detailedManglik = evaluateDetailedManglik({
     dob,
     timeUnknown,
     lagnaSign: ephem.lagnaSignIndex,
@@ -1544,6 +1565,24 @@ export function computeCompletePersonReport(
     jupiterSign: jupP.signIndex,
     marsHouseLagna: marsP.house,
   });
+  // With only a star or a name, Mars sits on a placeholder date: say the check was not made.
+  const manglik: ManglikDetailed =
+    input.mode === "birth"
+      ? detailedManglik
+      : {
+          ...detailedManglik,
+          level: "none",
+          labelEn: "Needs birth date & time",
+          labelHi: "जन्म तिथि व समय आवश्यक",
+          isManglik: false,
+          cancelled: false,
+          summaryEn: "Manglik status is read from Mars in the birth chart, which needs the birth date, time and place.",
+          summaryHi: "मांगलिक स्थिति जन्म कुंडली के मंगल से देखी जाती है, जिसके लिए जन्म तिथि, समय व स्थान चाहिए।",
+          exceptionsEn: [],
+          exceptionsHi: [],
+          remediesEn: [],
+          remediesHi: [],
+        };
 
   const jupFromMoon = ((jupP.signIndex - moonSignIndex + 12) % 12) + 1;
   const gajakesari = [1, 4, 7, 10].includes(jupFromMoon);
@@ -1653,7 +1692,8 @@ export function computeCompletePersonReport(
     moonSignIndex,
     moonNakshatraIndex: moonNakIndex,
     lagnaSignIndex: timeUnknown ? null : ephem.lagnaSignIndex,
-    ashtakavarga,
+    // Bindus need a real birth chart; with only a Nakshatra or a name the planets here are placeholders.
+    ashtakavarga: input.mode === "birth" ? ashtakavarga : undefined,
     sky,
   });
 
@@ -1766,16 +1806,17 @@ export function calculateCompleteMatchReport(
       key: "nadi",
       nameEn: "Nadi Dosha",
       nameHi: "नाड़ी दोष",
+      assessed: true,
       present: baseMatch.doshaSummary.nadiDosha,
       cancelled: baseMatch.doshaSummary.nadiCancelled,
       severity: baseMatch.doshaSummary.nadiDosha && !baseMatch.doshaSummary.nadiCancelled ? "high" : "clear",
       summaryEn: !baseMatch.doshaSummary.nadiDosha
-        ? "Distinct Adi/Madhya/Antya Nadi — strong genetic vitality & family wellness."
+        ? "Distinct Adi/Madhya/Antya Nadi — traditionally very auspicious for the marriage."
         : baseMatch.doshaSummary.nadiCancelled
         ? "Same Nadi detected, but cancelled due to different Nakshatra/Rashi lordship or high aggregate Gunas."
         : "Same Nadi (0/8 points). Traditionally consult elders for Nadi Nivaran puja & health alignment.",
       summaryHi: !baseMatch.doshaSummary.nadiDosha
-        ? "भिन्न नाड़ी — उत्तम स्वास्थ्य और वंश वृद्धि के शुभ संकेत।"
+        ? "भिन्न नाड़ी — परंपरा में विवाह के लिए अत्यंत शुभ।"
         : baseMatch.doshaSummary.nadiCancelled
         ? "समान नाड़ी होते हुए भी राशि/नक्षत्र भेद से परिहार प्राप्त।"
         : "समान नाड़ी दोष उपस्थित — स्वास्थ्य जांच व महामृत्युंजय/नाड़ी निवारण पूजा लाभकारी।",
@@ -1794,6 +1835,7 @@ export function calculateCompleteMatchReport(
       key: "bhakoot",
       nameEn: "Bhakoot Dosha (Rashi Axis)",
       nameHi: "भकूट दोष",
+      assessed: true,
       present: baseMatch.doshaSummary.bhakootDosha,
       cancelled: baseMatch.doshaSummary.bhakootCancelled,
       severity: baseMatch.doshaSummary.bhakootDosha && !baseMatch.doshaSummary.bhakootCancelled ? "moderate" : "clear",
@@ -1822,27 +1864,32 @@ export function calculateCompleteMatchReport(
       key: "manglik",
       nameEn: "Manglik (Kuja) Parity",
       nameHi: "मांगलिक संतुलन",
-      present: groom.manglik.isManglik || bride.manglik.isManglik,
-      cancelled: manglikMatchOk,
+      assessed: !bothUnknownTime,
+      present: !bothUnknownTime && (groom.manglik.isManglik || bride.manglik.isManglik),
+      cancelled: !bothUnknownTime && manglikMatchOk,
       severity: manglikMatchOk ? "clear" : "high",
       summaryEn: bothUnknownTime
-        ? "Birth time not entered on one/both sides — Lagna Mars check skipped; check exact time for definitive Manglik parity."
+        ? "Manglik parity was not checked: it needs the birth date, exact time and place of both partners."
         : mutualManglik
         ? "Both Bride & Groom carry active Manglik energy — mutual cancellation applies cleanly!"
         : manglikMatchOk
         ? "Both charts align on Non-Manglik / Parashari-cancelled footing."
         : `One partner shows uncancelled ${groom.manglik.isManglik ? "Groom" : "Bride"} Manglik energy while the other does not.`,
       summaryHi: bothUnknownTime
-        ? "जन्म समय अज्ञात होने से लग्न मांगलिक जांच अपूर्ण है।"
+        ? "मांगलिक संतुलन नहीं जांचा गया: इसके लिए दोनों की जन्म तिथि, सही समय व स्थान चाहिए।"
         : mutualManglik
         ? "दोनों कुंडलियां मांगलिक हैं — दोष स्वतः निरस्त!"
         : manglikMatchOk
         ? "दोनों कुंडलियां मांगलिक दृष्टि से पूर्ण अनुकूल हैं।"
         : "एक पक्ष मांगलिक और दूसरा अमांगलिक है — परिहार उपाय देखें।",
-      pariharaEn: mutualManglik
+      pariharaEn: bothUnknownTime
+        ? []
+        : mutualManglik
         ? ["Mutual Manglik alignment nullifies Mars friction completely."]
         : [...groom.manglik.exceptionsEn, ...bride.manglik.exceptionsEn],
-      pariharaHi: mutualManglik
+      pariharaHi: bothUnknownTime
+        ? []
+        : mutualManglik
         ? ["उभय मांगलिक होने से दोष स्वतः समाप्त।"]
         : [...groom.manglik.exceptionsHi, ...bride.manglik.exceptionsHi],
       remediesEn: !manglikMatchOk ? groom.manglik.remediesEn : [],

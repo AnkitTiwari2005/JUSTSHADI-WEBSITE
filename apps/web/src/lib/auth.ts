@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { and, desc, eq, gt, gte, isNull, sql } from "drizzle-orm";
 import {
@@ -465,7 +466,14 @@ export interface SessionContext {
   phoneVerified: boolean;
 }
 
-export async function getSessionContext(req?: Request): Promise<SessionContext | null> {
+/** Server components ask once per page render, however many of them need to know who is signed in. */
+const getRenderSessionContext = cache(() => loadSessionContext());
+
+export function getSessionContext(req?: Request): Promise<SessionContext | null> {
+  return req ? loadSessionContext(req) : getRenderSessionContext();
+}
+
+async function loadSessionContext(req?: Request): Promise<SessionContext | null> {
   if (!hasDatabase()) return null;
   const db = getDb();
 
@@ -499,10 +507,24 @@ export async function getSessionContext(req?: Request): Promise<SessionContext |
   if (!rawToken) return null;
 
   const tokenHash = hashSessionToken(rawToken);
+  // One round trip for the signed-in member's own data. This runs on every page and API call, so each extra
+  // query here is felt as a pause everywhere in the portal.
   const found = await db
-    .select({ session: sessions, user: users })
+    .select({
+      session: sessions,
+      user: users,
+      profile: profiles,
+      preferences: partnerPreferences,
+      planCode: sql<string | null>`(
+        select ${subscriptions.planCode} from ${subscriptions}
+        where ${subscriptions.userId} = ${users.id} and ${subscriptions.status} = 'ACTIVE' and ${subscriptions.endsAt} > now()
+        order by ${subscriptions.endsAt} desc limit 1
+      )`,
+    })
     .from(sessions)
     .innerJoin(users, eq(sessions.userId, users.id))
+    .leftJoin(profiles, eq(profiles.userId, users.id))
+    .leftJoin(partnerPreferences, eq(partnerPreferences.userId, users.id))
     .where(and(eq(sessions.tokenHash, tokenHash), isNull(sessions.revokedAt), gt(sessions.expiresAt, new Date())))
     .limit(1);
 
@@ -513,6 +535,9 @@ export async function getSessionContext(req?: Request): Promise<SessionContext |
 
   let effectiveUserId = row.user.id;
   let actingAsDelegate: SessionContext["actingAsDelegate"] = null;
+  let profile = row.profile;
+  let preferences = row.preferences;
+  let planCode = row.planCode;
 
   if (actingAsCandidate && actingAsCandidate !== row.user.id) {
     const delRows = await db
@@ -522,10 +547,23 @@ export async function getSessionContext(req?: Request): Promise<SessionContext |
       .limit(1);
     const del = delRows[0];
     if (del) {
-      const [primaryUser] = await db.select().from(users).where(eq(users.id, del.primaryUserId)).limit(1);
+      // Independent lookups for the member being managed: run them together.
+      const [[primaryUser], [primaryProf], [primaryPrefs], [primarySub]] = await Promise.all([
+        db.select().from(users).where(eq(users.id, del.primaryUserId)).limit(1),
+        db.select().from(profiles).where(eq(profiles.userId, del.primaryUserId)).limit(1),
+        db.select().from(partnerPreferences).where(eq(partnerPreferences.userId, del.primaryUserId)).limit(1),
+        db
+          .select()
+          .from(subscriptions)
+          .where(and(eq(subscriptions.userId, del.primaryUserId), eq(subscriptions.status, "ACTIVE"), gt(subscriptions.endsAt, new Date())))
+          .orderBy(desc(subscriptions.endsAt))
+          .limit(1),
+      ]);
       if (primaryUser && primaryUser.accountStatus !== "SUSPENDED" && primaryUser.accountStatus !== "DELETION_PENDING") {
-        const [primaryProf] = await db.select().from(profiles).where(eq(profiles.userId, del.primaryUserId)).limit(1);
         effectiveUserId = del.primaryUserId;
+        profile = primaryProf ?? null;
+        preferences = primaryPrefs ?? null;
+        planCode = primarySub?.planCode ?? null;
         actingAsDelegate = {
           relationship: del.relationship,
           permissions: del.permissions,
@@ -535,26 +573,14 @@ export async function getSessionContext(req?: Request): Promise<SessionContext |
     }
   }
 
-  // Independent lookups: run them concurrently (this runs on every authenticated request).
-  const [[prof], [prefs], [sub]] = await Promise.all([
-    db.select().from(profiles).where(eq(profiles.userId, effectiveUserId)).limit(1),
-    db.select().from(partnerPreferences).where(eq(partnerPreferences.userId, effectiveUserId)).limit(1),
-    db
-      .select()
-      .from(subscriptions)
-      .where(and(eq(subscriptions.userId, effectiveUserId), eq(subscriptions.status, "ACTIVE"), gt(subscriptions.endsAt, new Date())))
-      .orderBy(desc(subscriptions.endsAt))
-      .limit(1),
-  ]);
-
   return {
     sessionId: row.session.id,
     user: row.user,
     effectiveUserId,
     actingAsDelegate,
-    profile: prof ?? null,
-    preferences: prefs ?? null,
-    activePlanCode: sub?.planCode ?? "FREE",
+    profile: profile ?? null,
+    preferences: preferences ?? null,
+    activePlanCode: planCode ?? "FREE",
     phoneVerified: Boolean(row.user.phoneVerifiedAt),
   };
 }

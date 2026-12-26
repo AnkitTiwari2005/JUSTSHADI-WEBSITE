@@ -13,12 +13,22 @@ import {
   type RahuNodeMode,
 } from "@justshadi/kundli";
 import { KundliLocationField, type KundliGeoValue } from "@/components/KundliLocationField";
-import { KundliPrintShell } from "@/components/KundliPrintLetterhead";
+import dynamic from "next/dynamic";
 import { useLanguage } from "@/components/LanguageContext";
 import { SampleDataNotice } from "@/components/SampleDataNotice";
 import { ToolsQuickSwitch } from "@/components/ToolsQuickSwitch";
 import { VedicChartCard } from "@/components/VedicChartCard";
 import type { KundliPersonPrefill } from "@/components/FreeKundliClient";
+
+const loadBooklet = () => import("@/components/ManglikPrintBooklet");
+const ManglikPrintBooklet = dynamic(() => loadBooklet().then((m) => m.ManglikPrintBooklet), { ssr: false });
+
+/** Waits for the printed pages to be laid out before opening the print dialog. */
+async function printBooklet() {
+  await loadBooklet();
+  await document.fonts?.ready;
+  requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
+}
 
 export function ManglikDoshaClient({
   embedded = false,
@@ -100,7 +110,7 @@ export function ManglikDoshaClient({
             "",
             `*नाम:* ${report.name} (${report.dob}${report.timeUnknown ? "" : ` · ${report.time}`})`,
             `• *स्थिति:* ${m.isManglik ? "मांगलिक" : "अमांगलिक"}${m.cancelled ? " (परिहार सहित)" : ""}`,
-            `• *राशि:* ${report.avakahada.rashiHi} | *लग्न:* ${report.lagnaSignHi}`,
+            `• *राशि:* ${report.avakahada.rashiHi} | *लग्न:* ${report.timeUnknown ? "—" : report.lagnaSignHi}`,
             "",
             `निःशुल्क विस्तृत जांच:`,
             `https://justshadi.in/manglik-dosha`,
@@ -110,7 +120,7 @@ export function ManglikDoshaClient({
             "",
             `*Name:* ${report.name} (${report.dob}${report.timeUnknown ? "" : ` · ${report.time}`})`,
             `• *Status:* ${m.isManglik ? "Manglik" : "Non-Manglik"}${m.cancelled ? " (Cancelled / Parihara)" : ""}`,
-            `• *Moon Sign:* ${report.avakahada.rashiEn} | *Lagna:* ${report.lagnaSignEn}`,
+            `• *Moon Sign:* ${report.avakahada.rashiEn} | *Lagna:* ${report.timeUnknown ? "—" : report.lagnaSignEn}`,
             "",
             `Check full Lagna, Chandra & Shukra analysis:`,
             `https://justshadi.in/manglik-dosha`,
@@ -128,7 +138,8 @@ export function ManglikDoshaClient({
   }
 
   return (
-    <div className={embedded ? "print:py-0 print:px-0 space-y-6 print:space-y-4" : "mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 print:py-0 print:px-0 space-y-8 print:space-y-4"}>
+    <div className={embedded ? "print:py-0 print:px-0" : "mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 print:py-0 print:px-0"}>
+      <div className={embedded ? "space-y-6 print:hidden" : "space-y-8 print:hidden"}>
       {!embedded && (
         <div className="no-print">
           <ToolsQuickSwitch currentPath="/manglik-dosha" />
@@ -269,7 +280,7 @@ export function ManglikDoshaClient({
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => window.print()}
+                onClick={() => void printBooklet()}
                 className="inline-flex items-center gap-1.5 min-h-[40px] rounded-xl border border-gold/30 bg-ivory px-3.5 py-2 text-xs font-semibold text-maroon hover:bg-gold-soft/20"
               >
                 <Printer className="h-3.5 w-3.5" />
@@ -294,11 +305,6 @@ export function ManglikDoshaClient({
 
       {/* Results Grid (Locks crisp 1-Page Side-by-Side A4 Print) */}
       {report && m && (
-        <KundliPrintShell
-          reportTitle={`${lang === "hi" ? "मांगलिक दोष एवं परिहार विश्लेषण" : "Manglik Dosha & Exception Analysis"} — ${report.name}`}
-          lang={lang}
-          ayanamsa={ayanamsa}
-        >
         <div className="grid grid-cols-1 lg:grid-cols-12 print:grid-cols-12 gap-6 print:gap-4 items-start print-avoid">
           <div className="lg:col-span-5 print:col-span-5">
             <VedicChartCard
@@ -308,6 +314,7 @@ export function ManglikDoshaClient({
               planets={report.planets}
               highlightHouses={[1, 2, 4, 7, 8, 12]}
               highlightMars
+              moonSignIndex={report.timeUnknown ? report.avakahada.rashiIndex : undefined}
               centerDateLabel={report.dob}
               lang={lang}
             />
@@ -435,8 +442,9 @@ export function ManglikDoshaClient({
             </div>
           </div>
         </div>
-        </KundliPrintShell>
       )}
+      </div>
+      {report && <ManglikPrintBooklet report={report} lang={lang} />}
     </div>
   );
 }

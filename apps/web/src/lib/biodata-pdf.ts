@@ -189,15 +189,15 @@ function drawPageFrame(page: PDFPage, pageNum: number, footerFont: PDFFont) {
   page.drawText(winAnsiSafe(leftText), {
     x: MARGIN + 12,
     y: footY,
-    size: 7.5,
+    size: 9,
     font: footerFont,
     color: C_LABEL,
   });
-  const rw = footerFont.widthOfTextAtSize(winAnsiSafe(rightText), 7.5);
+  const rw = footerFont.widthOfTextAtSize(winAnsiSafe(rightText), 9);
   page.drawText(winAnsiSafe(rightText), {
     x: PAGE_W - MARGIN - 12 - rw,
     y: footY,
-    size: 7.5,
+    size: 9,
     font: footerFont,
     color: C_LABEL,
   });
@@ -211,10 +211,10 @@ function measureCardHeight(
 ): number {
   const innerW = cardW - 24;
   const valMaxW = innerW * 0.56;
-  let h = 29; // title + rule + padding
+  let h = 36; // title + rule + padding
   for (const [, val] of rows) {
-    const lines = wrapLines(val || "-", fontBold, 8.6, valMaxW);
-    h += Math.max(1, lines.length) * 10.6 + 3.4;
+    const lines = wrapLines(val || "-", fontBold, 11.3, valMaxW);
+    h += Math.max(1, lines.length) * 13.6 + 4.4;
   }
   return h + 6;
 }
@@ -256,48 +256,48 @@ function drawCard(
 
   page.drawText(winAnsiSafe(title), {
     x: x + 12,
-    y: topY - 17,
-    size: 10.6,
+    y: topY - 20,
+    size: 13.5,
     font: fontSerifBold,
     color: C_MAROON,
   });
   page.drawLine({
-    start: { x: x + 12, y: topY - 21.5 },
-    end: { x: x + w - 12, y: topY - 21.5 },
+    start: { x: x + 12, y: topY - 26 },
+    end: { x: x + w - 12, y: topY - 26 },
     thickness: 0.6,
     color: C_BORDER,
   });
 
   const innerW = w - 24;
   const valMaxW = innerW * 0.56;
-  let cy = topY - 33.5;
+  let cy = topY - 41;
   for (let i = 0; i < rows.length; i++) {
     const [label, rawVal] = rows[i]!;
     const val = winAnsiSafe(rawVal) || "-";
-    const lines = wrapLines(val, fontBold, 8.6, valMaxW);
+    const lines = wrapLines(val, fontBold, 11.3, valMaxW);
     const drawLines = lines.length > 0 ? lines : ["-"];
 
     page.drawText(winAnsiSafe(label), {
       x: x + 12,
       y: cy,
-      size: 8.1,
+      size: 10.2,
       font: fontRegular,
       color: C_LABEL,
     });
 
     for (let li = 0; li < drawLines.length; li++) {
       const text = drawLines[li]!;
-      const tw = fontBold.widthOfTextAtSize(text, 8.6);
+      const tw = fontBold.widthOfTextAtSize(text, 11.3);
       page.drawText(text, {
         x: x + w - 12 - tw,
-        y: cy - li * 10.5,
-        size: 8.6,
+        y: cy - li * 13.5,
+        size: 11.3,
         font: fontBold,
         color: C_MAROON,
       });
     }
 
-    const rowBottom = cy - (drawLines.length - 1) * 10.5 - 4.2;
+    const rowBottom = cy - (drawLines.length - 1) * 13.5 - 5.4;
     if (i < rows.length - 1) {
       page.drawLine({
         start: { x: x + 12, y: rowBottom + 1.2 },
@@ -307,7 +307,7 @@ function drawCard(
         opacity: 0.7,
       });
     }
-    cy = rowBottom - 8.8;
+    cy = rowBottom - 11.4;
   }
 
   return h;
@@ -350,7 +350,7 @@ export async function generateBiodataPdfBytes(
   let cursorY = PAGE_H - MARGIN - 10;
 
   // --- ROYAL MAROON MASTHEAD ---
-  const heroH = 178;
+  const heroH = 192;
   const heroY = cursorY - heroH;
   page.drawRectangle({
     x: contentX,
@@ -424,7 +424,7 @@ export async function generateBiodataPdfBytes(
   page.drawText(winAnsiSafe(`JUSTSHADI FAMILY BIODATA  ·  ${detail.user.memberCode}`), {
     x: tx + logoOffset,
     y: cursorY - 29,
-    size: 8.3,
+    size: 9.6,
     font: fontBold,
     color: C_GOLD_SOFT,
   });
@@ -445,10 +445,10 @@ export async function generateBiodataPdfBytes(
     fmtHeight(p.heightCm),
     fmtLabel(p.citySlug),
   ].filter(Boolean);
-  page.drawText(fitTextWithEllipsis(subParts.join("  ·  "), fontSerif, 9.6, tw), {
+  page.drawText(fitTextWithEllipsis(subParts.join("  ·  "), fontSerif, 12, tw), {
     x: tx,
     y: ny - 1,
-    size: 9.6,
+    size: 12,
     font: fontSerif,
     color: C_GOLD_SOFT,
   });
@@ -461,21 +461,21 @@ export async function generateBiodataPdfBytes(
     `${p.profileCompletionPct}% Complete`,
   ].filter(Boolean);
   let bx = tx;
-  const by = ny - 21;
+  const by = ny - 23;
   for (const b of badges) {
     const label = winAnsiSafe(b);
-    const pw = fontBold.widthOfTextAtSize(label, 7.1) + 11;
+    const pw = fontBold.widthOfTextAtSize(label, 8.6) + 11;
     if (bx + pw > tx + tw) break;
     page.drawRectangle({
       x: bx,
       y: by - 4,
       width: pw,
-      height: 13.5,
+      height: 15.5,
       color: C_MAROON_MID,
       borderColor: C_GOLD_SOFT,
       borderWidth: 0.5,
     });
-    page.drawText(label, { x: bx + 5.5, y: by, size: 7.1, font: fontBold, color: C_GOLD_SOFT });
+    page.drawText(label, { x: bx + 5.5, y: by, size: 8.6, font: fontBold, color: C_GOLD_SOFT });
     bx += pw + 5.5;
   }
 
@@ -494,22 +494,22 @@ export async function generateBiodataPdfBytes(
       x: gx,
       y: tileY,
       width: tileW,
-      height: 28,
+      height: 34,
       color: rgb(62 / 255, 16 / 255, 29 / 255),
       borderColor: rgb(156 / 255, 120 / 255, 65 / 255),
       borderWidth: 0.5,
     });
-    page.drawText(k, { x: gx + 7, y: tileY + 18, size: 6.1, font: fontBold, color: C_GOLD_SOFT });
-    const truncated = fitTextWithEllipsis(v, fontBold, 8.2, tileW - 14);
-    page.drawText(truncated, { x: gx + 7, y: tileY + 6.5, size: 8.2, font: fontBold, color: C_WHITE });
+    page.drawText(k, { x: gx + 7, y: tileY + 23, size: 7.8, font: fontBold, color: C_GOLD_SOFT });
+    const truncated = fitTextWithEllipsis(v, fontBold, 10.4, tileW - 14);
+    page.drawText(truncated, { x: gx + 7, y: tileY + 8, size: 10.4, font: fontBold, color: C_WHITE });
   });
 
   // Contact strip inside hero bottom
   const contactStr = `Phone: ${detail.user.phoneE164}   ·   Email: ${detail.user.email ?? "Not recorded"}`;
-  page.drawText(fitTextWithEllipsis(contactStr, fontRegular, 7.8, tw), {
+  page.drawText(fitTextWithEllipsis(contactStr, fontRegular, 9.6, tw), {
     x: tx,
     y: heroY + 12,
-    size: 7.8,
+    size: 9.6,
     font: fontRegular,
     color: C_IVORY,
   });
@@ -518,8 +518,8 @@ export async function generateBiodataPdfBytes(
 
   // --- ABOUT & FAMILY NOTE ---
   if (p.bioShort && winAnsiSafe(p.bioShort)) {
-    const bioLines = wrapLines(p.bioShort, fontRegular, 8.8, contentW - 26).slice(0, 6);
-    const bioH = 24 + bioLines.length * 11.2 + 7;
+    const bioLines = wrapLines(p.bioShort, fontRegular, 11.5, contentW - 26).slice(0, 6);
+    const bioH = 30 + bioLines.length * 15 + 7;
     const bioY = cursorY - bioH;
     page.drawRectangle({
       x: contentX,
@@ -539,16 +539,16 @@ export async function generateBiodataPdfBytes(
     });
     page.drawText("About & Family Note", {
       x: contentX + 13,
-      y: cursorY - 16,
-      size: 10.2,
+      y: cursorY - 19,
+      size: 13.5,
       font: fontSerifBold,
       color: C_MAROON,
     });
     bioLines.forEach((line, idx) => {
       page.drawText(line, {
         x: contentX + 13,
-        y: cursorY - 30 - idx * 11.2,
-        size: 8.8,
+        y: cursorY - 37 - idx * 15,
+        size: 11.5,
         font: fontRegular,
         color: C_BODY,
       });
@@ -653,7 +653,7 @@ export async function generateBiodataPdfBytes(
   page.drawText(winAnsiSafe(`Generated from JustShadi Rohini Desk on ${genDate}  ·  Subject to family verification & mutual consent.`), {
     x: contentX + 2,
     y: Math.max(MARGIN + 38, cursorY - 4),
-    size: 7.4,
+    size: 8.8,
     font: fontRegular,
     color: C_LABEL,
   });

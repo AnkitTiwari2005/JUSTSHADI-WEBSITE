@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq, inArray, ne } from "drizzle-orm";
-import { passwordStrengthIssue } from "@justshadi/shared";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { COMMUNITY_CANONICAL_MAP, METRO_CITY_GROUPS, MemberBasicsSchema, passwordStrengthIssue } from "@justshadi/shared";
 import {
   eraseMemberAccount,
   hashPasswordAsync,
@@ -46,51 +46,45 @@ async function handleGET(req: Request) {
   const staffBlocked = forbidStaff(ctx);
   if (staffBlocked) return staffBlocked;
 
-  const quotas = await getMemberQuotaSummary(ctx.effectiveUserId, ctx.activePlanCode);
-  const prompts = await db.select().from(profilePrompts).where(eq(profilePrompts.userId, ctx.effectiveUserId));
-  const media = await db.select().from(profileMedia).where(eq(profileMedia.userId, ctx.effectiveUserId));
-  const kundlis = await db
-    .select()
-    .from(savedKundlis)
-    .where(eq(savedKundlis.userId, ctx.effectiveUserId))
-    .orderBy(desc(savedKundlis.createdAt));
-  const notifs = await db
-    .select()
-    .from(notifications)
-    .where(eq(notifications.userId, ctx.user.id))
-    .orderBy(desc(notifications.createdAt))
-    .limit(20);
+  // Independent reads are sent together; one after another they made this page wait nine round trips.
+  const [quotas, prompts, media, kundlis, notifs, viewRows, delegatingFor] = await Promise.all([
+    getMemberQuotaSummary(ctx.effectiveUserId, ctx.activePlanCode),
+    db.select().from(profilePrompts).where(eq(profilePrompts.userId, ctx.effectiveUserId)),
+    db.select().from(profileMedia).where(eq(profileMedia.userId, ctx.effectiveUserId)),
+    db.select().from(savedKundlis).where(eq(savedKundlis.userId, ctx.effectiveUserId)).orderBy(desc(savedKundlis.createdAt)),
+    db.select().from(notifications).where(eq(notifications.userId, ctx.user.id)).orderBy(desc(notifications.createdAt)).limit(20),
+    // Who Viewed You
+    db
+      .select({
+        viewerId: profileViews.viewerId,
+        viewedAt: profileViews.viewedAt,
+        firstName: profiles.firstName,
+        lastName: profiles.lastName,
+        citySlug: profiles.citySlug,
+        communitySlug: profiles.communitySlug,
+      })
+      .from(profileViews)
+      .innerJoin(profiles, eq(profileViews.viewerId, profiles.userId))
+      .where(eq(profileViews.viewedId, ctx.effectiveUserId))
+      .orderBy(desc(profileViews.viewedAt))
+      .limit(15),
+    // Family Mode accounts this user can manage as delegate
+    db
+      .select({
+        primaryUserId: familyDelegates.primaryUserId,
+        relationship: familyDelegates.relationship,
+        permissions: familyDelegates.permissions,
+        firstName: profiles.firstName,
+        lastName: profiles.lastName,
+      })
+      .from(familyDelegates)
+      .innerJoin(profiles, eq(familyDelegates.primaryUserId, profiles.userId))
+      .where(eq(familyDelegates.delegateUserId, ctx.user.id)),
+  ]);
 
-  // Who Viewed You (for Gold/Platinum or FREE_PROMO; otherwise returns count only)
+  // Who Viewed You: Gold/Platinum or FREE_PROMO see names; otherwise the count only.
   const canSeeViewers =
     quotas.pricingMode === "FREE_PROMO" || ctx.activePlanCode === "GOLD" || ctx.activePlanCode === "PLATINUM" || ctx.activePlanCode === "ELITE";
-  const viewRows = await db
-    .select({
-      viewerId: profileViews.viewerId,
-      viewedAt: profileViews.viewedAt,
-      firstName: profiles.firstName,
-      lastName: profiles.lastName,
-      citySlug: profiles.citySlug,
-      communitySlug: profiles.communitySlug,
-    })
-    .from(profileViews)
-    .innerJoin(profiles, eq(profileViews.viewerId, profiles.userId))
-    .where(eq(profileViews.viewedId, ctx.effectiveUserId))
-    .orderBy(desc(profileViews.viewedAt))
-    .limit(15);
-
-  // Family Mode accounts this user can manage as delegate
-  const delegatingFor = await db
-    .select({
-      primaryUserId: familyDelegates.primaryUserId,
-      relationship: familyDelegates.relationship,
-      permissions: familyDelegates.permissions,
-      firstName: profiles.firstName,
-      lastName: profiles.lastName,
-    })
-    .from(familyDelegates)
-    .innerJoin(profiles, eq(familyDelegates.primaryUserId, profiles.userId))
-    .where(eq(familyDelegates.delegateUserId, ctx.user.id));
 
   return NextResponse.json({
     ok: true,
@@ -148,7 +142,8 @@ async function handlePATCH(req: Request) {
 
 
   const body = await readJsonBody<{
-    action?: "update_privacy" | "pause_toggle" | "change_password" | "set_primary_photo" | "delete_account" | "mark_notifications_read";
+    action?: "update_privacy" | "pause_toggle" | "change_password" | "set_primary_photo" | "delete_account" | "mark_notifications_read" | "update_basics";
+    data?: unknown;
     hideEmployerPublicly?: boolean;
     photoVisibility?: "ALL_SIGNED_IN" | "ACCEPTED_ONLY" | "ON_REQUEST";
     isPaused?: boolean;
@@ -247,6 +242,43 @@ async function handlePATCH(req: Request) {
   // Everything below edits the profile owner's data: a family delegate needs the owner's explicit edit permission.
   const denied = requireDelegatePermission(ctx, "canShortlist");
   if (denied) return denied;
+
+  if (body.action === "update_basics") {
+    const parsed = MemberBasicsSchema.safeParse(body.data);
+    if (!parsed.success) return jsonError(422, parsed.error.issues[0]?.message ?? "Please check the details entered.");
+    const { city, community, complexion, ...text } = parsed.data;
+    const slug = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const set: Partial<typeof profiles.$inferInsert> = { updatedAt: new Date() };
+    for (const [key, value] of Object.entries(text)) {
+      if (value !== undefined) Object.assign(set, { [key]: value === "" ? null : value });
+    }
+    if (complexion !== undefined) set.complexion = complexion || null;
+    if (city !== undefined) {
+      const citySlug = slug(city);
+      if (!citySlug) return jsonError(422, "Enter your city in English letters.");
+      set.citySlug = citySlug;
+      set.metroCluster = METRO_CITY_GROUPS["delhi-ncr"]!.includes(citySlug) ? "delhi-ncr" : null;
+    }
+    if (community !== undefined) {
+      const communitySlug = COMMUNITY_CANONICAL_MAP[community.toLowerCase()] ?? slug(community);
+      if (!communitySlug) return jsonError(422, "Enter your community in English letters.");
+      set.communitySlug = communitySlug.slice(0, 48);
+    }
+    // Same rule as registration: the Jain community implies the Jain religion, and leaving it undoes that.
+    const religion =
+      community === undefined
+        ? undefined
+        : set.communitySlug === "jain"
+          ? "jain"
+          : sql`case when ${profiles.religion} = 'jain' then 'hindu' else ${profiles.religion} end`;
+    await db
+      .update(profiles)
+      .set({ ...set, ...(religion === undefined ? {} : { religion }) })
+      .where(eq(profiles.userId, ctx.effectiveUserId));
+    invalidateDirectoryCache();
+    await writeAuditLog(ctx.user.id, "PROFILE_BASICS_UPDATED", "profiles", ctx.effectiveUserId, { fields: Object.keys(parsed.data) });
+    return NextResponse.json({ ok: true, message: "Saved." });
+  }
 
   if (body.action === "pause_toggle" && typeof body.isPaused === "boolean") {
     await db

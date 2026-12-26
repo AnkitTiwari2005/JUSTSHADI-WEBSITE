@@ -250,7 +250,7 @@ export function WeddingBudgetClient() {
 
         {/* Dedicated Print-Only Formal 10-Row Accounting Table */}
         <div className="hidden print:block rounded-xl border border-[#C8963E]/60 overflow-hidden bg-white print-avoid">
-          <table className="w-full border-collapse text-xs text-left">
+          <table className="w-full border-collapse text-[15px] text-left">
             <thead>
               <tr className="bg-[#FAF6EF] text-[#2D0812] border-b border-[#C8963E]">
                 <th className="px-3 py-2.5 font-bold">#</th>
@@ -288,7 +288,7 @@ export function WeddingBudgetClient() {
                 <td className="px-3 py-2.5 text-right tabular-nums">
                   ₹{Math.round(totalBudget / Math.max(1, guests)).toLocaleString("en-IN")}
                 </td>
-                <td className="px-3 py-2.5 text-right text-sm tabular-nums">
+                <td className="px-3 py-2.5 text-right text-[17px] tabular-nums">
                   ₹{totalBudget.toLocaleString("en-IN")}
                 </td>
               </tr>

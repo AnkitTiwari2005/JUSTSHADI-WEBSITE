@@ -185,8 +185,10 @@ export function VedicNorthChartSvg({
         const houseNo = idx + 1;
         const signNo = ((lagnaIndex + idx) % 12) + 1;
         const list = byHouse[houseNo] ?? [];
-        const rows = stackRows(list, box.maxPerRow);
-        const startY = box.y - ((rows.length - 1) * 14) / 2;
+        const side = [3, 5, 9, 11].includes(houseNo);
+        const rows = stackRows(list, side && list.length <= 3 ? 1 : box.maxPerRow);
+        const size = list.length > 6 ? 12.5 : list.length > 4 ? 14 : list.length > 3 ? 15.5 : 17.5;
+        const startY = box.y - ((rows.length - 1) * (size + 1)) / 2;
 
         return (
           <g key={houseNo}>
@@ -195,9 +197,9 @@ export function VedicNorthChartSvg({
               y={box.sy}
               textAnchor="middle"
               dominantBaseline="middle"
-              fontSize="10.5"
-              fontWeight="700"
-              fill="#85560F"
+              fontSize="14"
+              fontWeight="800"
+              fill="#8B1D24"
               style={{ fontVariantNumeric: "tabular-nums" }}
             >
               {signNo}
@@ -206,10 +208,10 @@ export function VedicNorthChartSvg({
               <text
                 key={rIdx}
                 x={box.x}
-                y={startY + rIdx * 15}
+                y={startY + rIdx * (size + 1)}
                 textAnchor="middle"
                 dominantBaseline="middle"
-                fontSize={list.length > 4 ? "11.5" : "13"}
+                fontSize={size}
                 fontWeight="800"
               >
                 {row.map((item, cIdx) => {
@@ -348,7 +350,8 @@ export function VedicSouthChartSvg({
           : "transparent";
         const list = bySign[sIdx] ?? [];
         const rows = stackRows(list, 2);
-        const startY = cellY + 48 - ((rows.length - 1) * 14) / 2;
+        const size = list.length > 6 ? 12 : list.length > 4 ? 13.5 : 16.5;
+        const startY = cellY + 50 - ((rows.length - 1) * (size + 1)) / 2;
         const rashiLabel = lang === "hi" ? RASHIS[sIdx]!.hi : RASHI_SHORT_EN[sIdx]!;
 
         return (
@@ -381,7 +384,7 @@ export function VedicSouthChartSvg({
               x={cellX + 79}
               y={cellY + 14}
               textAnchor="end"
-              fontSize="9.5"
+              fontSize="12"
               fontWeight="700"
               fill="#85560F"
             >
@@ -391,10 +394,10 @@ export function VedicSouthChartSvg({
               <text
                 key={rIdx}
                 x={cellX + 42.5}
-                y={startY + rIdx * 15}
+                y={startY + rIdx * (size + 1)}
                 textAnchor="middle"
                 dominantBaseline="middle"
-                fontSize={list.length > 4 ? "11" : "12.5"}
+                fontSize={size}
                 fontWeight="800"
               >
                 {row.map((item, cIdx) => {

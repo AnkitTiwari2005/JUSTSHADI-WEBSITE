@@ -89,55 +89,43 @@ async function handleGET(req: Request) {
   const threads = await filterReadableThreads(db, ctx.effectiveUserId, allThreads);
 
   const peerIds = threads.map((t) => (t.userAId === ctx.effectiveUserId ? t.userBId : t.userAId));
-  const peerRows = peerIds.length ? await db.select().from(profiles).where(inArray(profiles.userId, peerIds)) : [];
+  const peerThreadId = requestedPeerId
+    ? threads.find((t) => (t.userAId === ctx.effectiveUserId ? t.userBId : t.userAId) === requestedPeerId)?.id
+    : undefined;
+  const targetThreadId = activeThreadId || peerThreadId || threads[0]?.id;
+  const readable = targetThreadId ? threads.some((t) => t.id === targetThreadId) : false;
+
+  // Names and messages do not depend on each other: fetch them together.
+  const [peerRows, latest] = await Promise.all([
+    peerIds.length ? db.select().from(profiles).where(inArray(profiles.userId, peerIds)) : Promise.resolve([]),
+    // Newest 300 only (was unbounded: a long-lived thread made every poll heavier and heavier).
+    readable && targetThreadId
+      ? db.select().from(chatMessages).where(eq(chatMessages.threadId, targetThreadId)).orderBy(desc(chatMessages.createdAt)).limit(300)
+      : Promise.resolve([]),
+  ]);
+
   const peerById = new Map(peerRows.map((p) => [p.userId, p]));
-  const enriched = [];
-  for (const t of threads) {
+  const enriched = threads.map((t) => {
     const peerId = t.userAId === ctx.effectiveUserId ? t.userBId : t.userAId;
     const peer = peerById.get(peerId);
-    enriched.push({
+    return {
       id: t.id,
       peerId,
       peerName: peer ? `${peer.firstName} ${peer.lastName[0] ?? ""}.` : "Verified Member",
       peerCity: peer?.citySlug ?? "",
       lastMessageAt: t.lastMessageAt.toISOString(),
-    });
-  }
+    };
+  });
 
-  let messages: {
-    id: string;
-    senderId: string;
-    isMine: boolean;
-    actingDelegate: boolean;
-    body: string;
-    createdAt: string;
-  }[] = [];
-
-  const peerMatchThread = requestedPeerId ? enriched.find((t) => t.peerId === requestedPeerId)?.id : undefined;
-  const targetThreadId = activeThreadId || peerMatchThread || enriched[0]?.id;
-  if (targetThreadId) {
-    const allowed = threads.find((t) => t.id === targetThreadId);
-    if (allowed) {
-      // Newest 300 only (was unbounded: a long-lived thread made every poll heavier and heavier), shown oldest-first.
-      const msgRows = (
-        await db
-          .select()
-          .from(chatMessages)
-          .where(eq(chatMessages.threadId, targetThreadId))
-          .orderBy(desc(chatMessages.createdAt))
-          .limit(300)
-      ).reverse();
-
-      messages = msgRows.map((m) => ({
-        id: m.id,
-        senderId: m.senderId,
-        isMine: m.senderId === ctx.effectiveUserId,
-        actingDelegate: Boolean(m.actingDelegateId),
-        body: m.body,
-        createdAt: m.createdAt.toISOString(),
-      }));
-    }
-  }
+  // Shown oldest-first.
+  const messages = [...latest].reverse().map((m) => ({
+    id: m.id,
+    senderId: m.senderId,
+    isMine: m.senderId === ctx.effectiveUserId,
+    actingDelegate: Boolean(m.actingDelegateId),
+    body: m.body,
+    createdAt: m.createdAt.toISOString(),
+  }));
 
   return NextResponse.json({ ok: true, threads: enriched, messages, activeThreadId: targetThreadId ?? null });
 }

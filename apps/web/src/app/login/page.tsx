@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { getSessionContext } from "@/lib/auth";
 import { safeRedirectPath } from "@justshadi/shared/utils";
 import { LoginClient } from "@/components/LoginClient";
 
@@ -15,5 +17,6 @@ export default async function LoginPage({
 }) {
   const sp = await searchParams;
   const rawNext = safeRedirectPath(sp.next, "/app");
+  if (await getSessionContext()) redirect(rawNext);
   return <LoginClient nextPath={rawNext} />;
 }

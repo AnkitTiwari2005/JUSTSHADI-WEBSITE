@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { AnimatePresence, motion, useMotionValue, useSpring } from "motion/react";
 import { MandapCrestLogo } from "@/components/BespokeSvgElements";
 
@@ -33,11 +33,9 @@ const ARCHIVAL_CURTAIN_SESSION_KEY = "js_archival_unveil_v1";
  * - G: Silk, lotus & jasmine petal celebration burst on match shortlisting
  * - I: Interactive scrollytelling step spotlight across Steps 01 -> 02 -> 03
  * - J: Desktop brass quill cursor halo with calibrated spring physics
- * - K: Native document.startViewTransition synced cleanly with Next.js App Router navigation
  * (Effects A & H execute purely via compositor CSS & SVG stroke animations in globals.css)
  */
 export function BrandSignatureEffects() {
-  const router = useRouter();
   const pathname = usePathname();
   const isStudioRoute = Boolean(pathname?.startsWith("/studio") || pathname?.startsWith("/admin"));
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -75,10 +73,6 @@ export function BrandSignatureEffects() {
   const [haloHot, setHaloHot] = useState(false);
   const visibleRef = useRef(false);
   const hotRef = useRef(false);
-
-  // Effect K: View Transition async Next.js App Router synchronization refs
-  const vtResolveRef = useRef<(() => void) | null>(null);
-  const vtTimeoutRef = useRef<number | null>(null);
 
   // Sync OS prefers-reduced-motion cleanly
   useEffect(() => {
@@ -338,73 +332,6 @@ export function BrandSignatureEffects() {
       });
     };
   }, [pathname, stepsEpoch, reducedMotion, fxReady]);
-
-  // Effect K: Resolve active View Transition once Next.js App Router commits the new pathname
-  useEffect(() => {
-    if (!vtResolveRef.current) return;
-    const resolveNow = vtResolveRef.current;
-    vtResolveRef.current = null;
-    if (vtTimeoutRef.current) {
-      window.clearTimeout(vtTimeoutRef.current);
-      vtTimeoutRef.current = null;
-    }
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => resolveNow());
-    });
-  }, [pathname]);
-
-  // Effect K: Intercept cross-page internal <Link> clicks with native View Transitions API
-  useEffect(() => {
-    if (typeof window === "undefined" || reducedMotion || isStudioRoute) return;
-
-    function onDocClick(e: MouseEvent) {
-      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      const anchor = (e.target as HTMLElement | null)?.closest("a[href]") as HTMLAnchorElement | null;
-      if (!anchor || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
-      const href = anchor.getAttribute("href") || "";
-      if (!href.startsWith("/") || href.startsWith("//") || href.includes("\\")) return;
-      const targetPath = href.split("?")[0]?.split("#")[0] || "/";
-      // Never hijack API endpoints, downloads or static files (invoices, openapi.json, llms.txt, sitemap...): they are not App Router pages.
-      if (targetPath.startsWith("/api/") || /\.[a-z0-9]{2,5}$/i.test(targetPath)) return;
-      if (targetPath === pathname) return;
-
-      const doc = document as Document & { startViewTransition?: (cb: () => Promise<void> | void) => void };
-      if (typeof doc.startViewTransition === "function") {
-        e.preventDefault();
-        if (vtResolveRef.current) {
-          vtResolveRef.current();
-          vtResolveRef.current = null;
-        }
-        doc.startViewTransition(
-          () =>
-            new Promise<void>((resolve) => {
-              vtResolveRef.current = resolve;
-              vtTimeoutRef.current = window.setTimeout(() => {
-                if (vtResolveRef.current) {
-                  vtResolveRef.current();
-                  vtResolveRef.current = null;
-                }
-                vtTimeoutRef.current = null;
-              }, 650);
-              router.push(href);
-            })
-        );
-      }
-    }
-
-    document.addEventListener("click", onDocClick);
-    return () => {
-      document.removeEventListener("click", onDocClick);
-      if (vtTimeoutRef.current) {
-        window.clearTimeout(vtTimeoutRef.current);
-        vtTimeoutRef.current = null;
-      }
-      if (vtResolveRef.current) {
-        vtResolveRef.current();
-        vtResolveRef.current = null;
-      }
-    };
-  }, [pathname, reducedMotion, router, isStudioRoute]);
 
   if (isStudioRoute) return null;
 

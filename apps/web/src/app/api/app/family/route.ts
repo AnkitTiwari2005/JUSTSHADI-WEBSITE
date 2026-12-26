@@ -26,7 +26,7 @@ async function handleGET(req: Request) {
   if (staffBlocked) return staffBlocked;
 
   const db = getDb();
-  const delegates = await db
+  const delegatesQuery = db
     .select({
       id: familyDelegates.id,
       delegateUserId: familyDelegates.delegateUserId,
@@ -38,7 +38,7 @@ async function handleGET(req: Request) {
     .innerJoin(users, eq(familyDelegates.delegateUserId, users.id))
     .where(eq(familyDelegates.primaryUserId, ctx.user.id));
 
-  const managing = await db
+  const managingQuery = db
     .select({
       primaryUserId: familyDelegates.primaryUserId,
       relationship: familyDelegates.relationship,
@@ -49,6 +49,8 @@ async function handleGET(req: Request) {
     .from(familyDelegates)
     .innerJoin(profiles, eq(familyDelegates.primaryUserId, profiles.userId))
     .where(eq(familyDelegates.delegateUserId, ctx.user.id));
+
+  const [delegates, managing] = await Promise.all([delegatesQuery, managingQuery]);
 
   return NextResponse.json({
     ok: true,

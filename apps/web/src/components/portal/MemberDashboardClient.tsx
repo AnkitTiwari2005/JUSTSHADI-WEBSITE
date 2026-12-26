@@ -1,9 +1,9 @@
 "use client";
 
+import { peekPortal, rememberPortal, clearPortalCache } from "@/lib/portal-cache";
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Sparkles, Eye, Flame, SlidersHorizontal, Star, ShieldCheck, Bell, Compass, Trash2 } from "lucide-react";
-import { PortalNav } from "@/components/PortalNav";
 import { StageCompletionModal, type StagePrefillData } from "@/components/StageCompletionModal";
 import { ProfileCard } from "@/components/ProfileCard";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -100,9 +100,33 @@ export default function MemberDashboardPage() {
     preferKundliGunaMin: 18,
   });
 
+  const showMe = useCallback((data: MeResponse) => {
+    setMe(data);
+    if (data.preferences) {
+      setStrictList(data.preferences.strictDealbreakers ?? []);
+      setPrefForm({
+        ageMin: data.preferences.ageMin,
+        ageMax: data.preferences.ageMax,
+        heightMinCm: data.preferences.heightMinCm,
+        heightMaxCm: data.preferences.heightMaxCm,
+        weightMinKg: data.preferences.weightMinKg ?? 45,
+        weightMaxKg: data.preferences.weightMaxKg ?? 88,
+        excludeSameGotra: data.preferences.excludeSameGotra,
+        excludeMaternalGotra: data.preferences.excludeMaternalGotra,
+        preferKundliGunaMin: data.preferences.preferKundliGunaMin,
+      });
+    }
+    setLoading(false);
+  }, []);
+
   const loadDashboard = useCallback(async () => {
-    setLoading(true);
-    setMatchesLoading(true);
+    // Show what was on screen last time straight away; the fresh copy replaces it when it arrives.
+    const seenMe = peekPortal<MeResponse>("/api/profile/me");
+    const seenMatches = peekPortal<ProfileCardData[]>("dashboard:matches");
+    if (seenMe) showMe(seenMe);
+    else setLoading(true);
+    if (seenMatches) setMatches(seenMatches);
+    setMatchesLoading(!seenMatches);
     const profilesPromise = fetch("/api/profiles?sort=fit&limit=12", { cache: "no-store" });
     try {
       const res = await fetch("/api/profile/me", { cache: "no-store" });
@@ -110,29 +134,17 @@ export default function MemberDashboardPage() {
         setUnauth(true);
         setLoading(false);
         setMatchesLoading(false);
+        clearPortalCache();
         return;
       }
       const data = (await res.json()) as MeResponse;
-      setMe(data);
-      if (data.preferences) {
-        setStrictList(data.preferences.strictDealbreakers ?? []);
-        setPrefForm({
-          ageMin: data.preferences.ageMin,
-          ageMax: data.preferences.ageMax,
-          heightMinCm: data.preferences.heightMinCm,
-          heightMaxCm: data.preferences.heightMaxCm,
-          weightMinKg: data.preferences.weightMinKg ?? 45,
-          weightMaxKg: data.preferences.weightMaxKg ?? 88,
-          excludeSameGotra: data.preferences.excludeSameGotra,
-          excludeMaternalGotra: data.preferences.excludeMaternalGotra,
-          preferKundliGunaMin: data.preferences.preferKundliGunaMin,
-        });
-      }
-      setLoading(false);
+      if (res.ok) rememberPortal("/api/profile/me", data);
+      showMe(data);
 
       const pRes = await profilesPromise;
       if (pRes.ok) {
         const pJson = (await pRes.json()) as { profiles?: ProfileCardData[] };
+        rememberPortal("dashboard:matches", pJson.profiles ?? []);
         setMatches(pJson.profiles ?? []);
       }
     } finally {
@@ -190,19 +202,6 @@ export default function MemberDashboardPage() {
     }
   }
 
-  async function switchBackFromDelegate() {
-    try {
-      await fetch("/api/app/family", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "switch_profile", primaryUserId: null }),
-      });
-      pushToast.info("Switched back to your own account.");
-      loadDashboard();
-    } catch {
-      pushToast.error("Network error switching accounts.");
-    }
-  }
 
   async function sendPhoneVerifyOtp() {
     if (!me?.user?.mobile) return;
@@ -256,9 +255,8 @@ export default function MemberDashboardPage() {
 
   if (loading) {
     return (
-      <div className="py-10 bg-ivory min-h-[84vh]" aria-busy="true" aria-label="Loading member dashboard">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-6">
-          <PortalNav />
+      <div className="pb-10 bg-ivory min-h-[84vh]" aria-busy="true" aria-label="Loading member dashboard">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
           <div className="bg-maroon-deep/90 jali rounded-3xl p-6 sm:p-8 shadow-lift min-h-[168px] animate-pulse" />
           <div className="flex flex-wrap gap-2">
             {[0, 1, 2, 3].map((i) => (
@@ -300,9 +298,8 @@ export default function MemberDashboardPage() {
   const stage = me.profile?.onboardingStage ?? 0;
 
   return (
-    <div className="py-10 bg-ivory min-h-[84vh]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6">
-        <PortalNav actingAsName={me.actingAsDelegate?.primaryName} onClearDelegate={switchBackFromDelegate} />
+    <div className="pb-10 bg-ivory min-h-[84vh]">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6">
 
         {/* Member Summary & Quota Cards */}
         <div className="bg-maroon-deep jali text-ivory rounded-3xl p-6 sm:p-8 shadow-lift mb-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">

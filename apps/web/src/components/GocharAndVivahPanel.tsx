@@ -67,7 +67,8 @@ export function GocharAndVivahPanel({
             moonSignIndex: activePerson.avakahada.rashiIndex,
             moonNakshatraIndex: activePerson.avakahada.nakshatraIndex,
             lagnaSignIndex: activePerson.timeUnknown ? null : activePerson.lagnaSignIndex,
-            ashtakavarga: activePerson.ashtakavarga,
+            // Bindus need a real birth chart.
+            ashtakavarga: activePerson.mode === "birth" ? activePerson.ashtakavarga : undefined,
             sky,
           }),
     [skyDate, sky, activePerson, primaryPerson.gocharSky.date]

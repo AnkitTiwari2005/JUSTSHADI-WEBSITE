@@ -21,16 +21,17 @@ async function handleGET(req: Request) {
   if (staffBlocked) return staffBlocked;
 
   const db = getDb();
-  const allProfiles = await getDirectoryProfiles({ viewerUserId: ctx.effectiveUserId });
+  const [allProfiles, rows, slRows, quotas] = await Promise.all([
+    getDirectoryProfiles({ viewerUserId: ctx.effectiveUserId }),
+    db
+      .select()
+      .from(interests)
+      .where(or(eq(interests.senderId, ctx.effectiveUserId), eq(interests.receiverId, ctx.effectiveUserId)))
+      .orderBy(desc(interests.createdAt)),
+    db.select().from(shortlists).where(eq(shortlists.userId, ctx.effectiveUserId)),
+    getMemberQuotaSummary(ctx.effectiveUserId, ctx.activePlanCode),
+  ]);
   const profileMap = new Map(allProfiles.map((p) => [p.userId, toMemberCard(p)]));
-
-  const rows = await db
-    .select()
-    .from(interests)
-    .where(or(eq(interests.senderId, ctx.effectiveUserId), eq(interests.receiverId, ctx.effectiveUserId)))
-    .orderBy(desc(interests.createdAt));
-
-  const slRows = await db.select().from(shortlists).where(eq(shortlists.userId, ctx.effectiveUserId));
 
   const sent: unknown[] = [];
   const received: unknown[] = [];
@@ -63,8 +64,6 @@ async function handleGET(req: Request) {
   }
 
   const shortlisted = slRows.map((s) => profileMap.get(s.targetId)).filter(Boolean);
-  const quotas = await getMemberQuotaSummary(ctx.effectiveUserId, ctx.activePlanCode);
-
   return NextResponse.json({
     ok: true,
     quotas,

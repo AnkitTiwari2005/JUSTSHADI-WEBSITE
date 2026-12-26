@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { fetchClientSession } from "@/lib/client-session";
 import { Check, Copy, Heart, Lock, Scale, Share2, Trash2, X } from "lucide-react";
 import { getDisplayMatchScore } from "@/lib/demo-profiles";
 import type { ProfileCardData } from "@/lib/profile-cards";
@@ -131,14 +132,11 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let active = true;
     const syncSession = () => {
-      fetch("/api/auth/session", { cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d: { ok?: boolean; signedIn?: boolean; user?: { role?: string } | null } | null) => {
-          if (!active) return;
-          setSignedIn(Boolean(d?.ok && d.signedIn));
-          setUserRole(d?.ok && d.signedIn ? (d.user?.role ?? null) : null);
-        })
-        .catch(() => {});
+      void fetchClientSession().then((d) => {
+        if (!active) return;
+        setSignedIn(Boolean(d?.ok && d.signedIn));
+        setUserRole(d?.ok && d.signedIn ? (d.user?.role ?? null) : null);
+      });
     };
     syncSession();
     window.addEventListener("justshadi:auth-changed", syncSession);

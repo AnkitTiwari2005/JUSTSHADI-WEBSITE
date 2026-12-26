@@ -17,26 +17,27 @@ async function handleGET(req: Request) {
     });
   }
   const db = getDb();
-  const [settings] = await db.select().from(platformSettings).where(eq(platformSettings.id, 1)).limit(1);
-  const plans = await db.select().from(membershipPlans);
-  const ctx = await getSessionContext(req);
+  const [[settings], plans, ctx] = await Promise.all([
+    db.select().from(platformSettings).where(eq(platformSettings.id, 1)).limit(1),
+    db.select().from(membershipPlans),
+    getSessionContext(req),
+  ]);
 
   let activeSubscription = null;
   let invoices: (typeof gstInvoices.$inferSelect)[] = [];
 
   if (ctx) {
-    const [sub] = await db
-      .select()
-      .from(subscriptions)
-      .where(eq(subscriptions.userId, ctx.effectiveUserId))
-      .orderBy(desc(subscriptions.endsAt))
-      .limit(1);
+    const [[sub], rows] = await Promise.all([
+      db
+        .select()
+        .from(subscriptions)
+        .where(eq(subscriptions.userId, ctx.effectiveUserId))
+        .orderBy(desc(subscriptions.endsAt))
+        .limit(1),
+      db.select().from(gstInvoices).where(eq(gstInvoices.userId, ctx.effectiveUserId)).orderBy(desc(gstInvoices.issuedAt)),
+    ]);
     activeSubscription = sub ?? null;
-    invoices = await db
-      .select()
-      .from(gstInvoices)
-      .where(eq(gstInvoices.userId, ctx.effectiveUserId))
-      .orderBy(desc(gstInvoices.issuedAt));
+    invoices = rows;
   }
 
   return NextResponse.json({

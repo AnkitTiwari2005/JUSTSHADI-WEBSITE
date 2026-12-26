@@ -449,23 +449,23 @@ export function FamilyMatchCompareModal({
         >
           <div className="flex items-center justify-between border-b-2 border-gold/60 pb-3 mb-4">
             <div>
-              <div className="font-dev text-xs font-bold text-gold-dark tracking-wide">॥ शुभ विवाह · JustShadi Family Matrix ॥</div>
+              <div className="font-dev text-sm font-bold text-gold-dark tracking-wide">॥ शुभ विवाह · JustShadi Family Matrix ॥</div>
               <h1 className="font-serif text-2xl font-bold text-maroon-deep">
                 Side-by-Side Family Comparison ({profiles.length} Matches)
               </h1>
             </div>
-            <div className="text-right text-[11px] text-ink-muted">
+            <div className="text-right text-[13px] text-ink-muted">
               <div>Prepared on {todayStr}</div>
               <div>Rohini Desk · 011-41424098</div>
             </div>
           </div>
 
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="js-compare-table w-full text-left border-collapse text-xs print:text-[15px]">
             <thead>
               <tr className="bg-ivory-deep border-b border-gold/60">
                 <th className="p-2.5 font-bold w-32">Metric</th>
                 {profiles.map((p) => (
-                  <th key={p.userId} className="p-2.5 border-l border-gold/40 font-serif text-base font-bold">
+                  <th key={p.userId} className="p-2.5 border-l border-gold/40 font-serif text-[18px] font-bold">
                     {p.displayName} {p.blueShieldVerified ? "✓ Blue-Shield" : ""}
                   </th>
                 ))}
@@ -485,7 +485,7 @@ export function FamilyMatchCompareModal({
             </tbody>
           </table>
 
-          <div className="mt-4 pt-2 border-t border-gold/50 flex justify-between text-[10px] text-ink-muted">
+          <div className="mt-4 pt-2 border-t border-gold/50 flex justify-between text-[12px] text-ink-muted">
             <span>Bhagyodya Matrimonial &amp; Astrology Centre · Sector 15, Rohini, New Delhi</span>
             <span>Confidential Family Review Copy · justshadi.in</span>
           </div>

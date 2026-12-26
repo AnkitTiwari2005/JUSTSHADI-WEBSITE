@@ -386,7 +386,7 @@ export function MemberProfileViewModal({
         onClick={(e) => {
           if (e.target === dialogRef.current && !saving) onClose();
         }}
-        className="m-auto w-[min(96vw,58rem)] max-h-[92vh] rounded-3xl border border-gold/45 bg-[#FAF6EF] p-0 text-ink shadow-2xl overflow-hidden backdrop:bg-[#1E050C]/70 backdrop:backdrop-blur-sm print:w-full print:max-w-none print:max-h-none print:rounded-none print:border-0 print:shadow-none print:bg-white"
+        className="js-profile-print m-auto w-[min(96vw,58rem)] max-h-[92vh] rounded-3xl border border-gold/45 bg-[#FAF6EF] p-0 text-ink shadow-2xl overflow-hidden backdrop:bg-[#1E050C]/70 backdrop:backdrop-blur-sm print:w-full print:max-w-none print:max-h-none print:rounded-none print:border-0 print:shadow-none print:bg-white"
       >
         <div className="max-h-[92vh] overflow-y-auto print:max-h-none print:overflow-visible">
           {/* Top Action Bar */}

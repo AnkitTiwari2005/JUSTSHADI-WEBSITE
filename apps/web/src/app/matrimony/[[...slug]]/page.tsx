@@ -146,11 +146,14 @@ export default async function MatrimonyDirectoryPage({ params }: { params: Param
             {dir.seoDescription} Every listing below runs directly through our verified filter engine with Gotra exclusion and watermarked portraits active.
           </p>
           <div className="flex flex-wrap gap-3 pt-1">
-            <Link
+            <Link data-guest-only
               href="/register"
               className="min-h-[44px] px-6 py-2.5 rounded-full bg-gold text-maroon-deep font-bold text-xs inline-flex items-center hover:bg-gold-soft transition-colors"
             >
               Register Free for {dir.label}
+            </Link>
+            <Link data-member-only href="/app" className="min-h-[44px] px-6 py-2.5 rounded-full bg-gold text-maroon-deep font-bold text-xs inline-flex items-center hover:bg-gold-soft transition-colors">
+              See Your Matches →
             </Link>
             <Link
               href="/search"

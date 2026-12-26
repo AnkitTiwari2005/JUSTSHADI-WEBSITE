@@ -232,6 +232,7 @@ async function handlePOST(req: Request) {
       .returning({ path: cmsSeoDirectories.path });
     if (!dir) return NextResponse.json({ ok: false, error: "That directory page does not exist." }, { status: 404 });
     await writeAuditLogStrict(ctx.user.id, "CMS_SEO_META_UPDATED", "cms_seo_directories", path);
+    revalidateTag("site-runtime");
     revalidatePath(path);
     return NextResponse.json({ ok: true });
   }

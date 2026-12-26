@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useDeferredValue, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Bookmark, Calendar, CheckCircle2, HeartHandshake, Printer, Share2 } from "lucide-react";
 import { shareFormattedSummary } from "@/lib/share-summary";
@@ -15,7 +16,6 @@ import {
 } from "@justshadi/kundli";
 import { GocharAndVivahPanel } from "@/components/GocharAndVivahPanel";
 import { KundliLocationField, type KundliGeoValue } from "@/components/KundliLocationField";
-import { FreeKundliPrintBooklet } from "@/components/FreeKundliPrintBooklet";
 import { PlanetaryTable } from "@/components/PlanetaryTable";
 import { SudarshanChakraSvg } from "@/components/SudarshanChakraSvg";
 import { SampleDataNotice } from "@/components/SampleDataNotice";
@@ -26,6 +26,17 @@ import { VarshphalSection } from "@/components/VarshphalSection";
 import { VedicChartCard } from "@/components/VedicChartCard";
 import { VedicReportTabs } from "@/components/VedicReportTabs";
 import { WesternAspectsCard } from "@/components/WesternAspectsCard";
+
+// The 15-page printed Patrika is large and only needed on paper, so it loads after the screen is usable.
+const loadBooklet = () => import("@/components/FreeKundliPrintBooklet");
+const FreeKundliPrintBooklet = dynamic(() => loadBooklet().then((m) => m.FreeKundliPrintBooklet), { ssr: false });
+
+/** Waits for the printed pages to be laid out before opening the print dialog. */
+async function printBooklet() {
+  await loadBooklet();
+  await document.fonts?.ready;
+  requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
+}
 
 type KundliTab =
   | "charts"
@@ -254,17 +265,28 @@ export function FreeKundliClient({
   }
 
   const report = computed.report;
+  // Laid out at low priority so typing in the form stays quick.
+  const printedReport = useDeferredValue(report);
+  // From a Nakshatra or a name only the Moon sign and star are known. Planets, houses, dashas and
+  // the birth panchang need the birth date, time and place, so they are not shown in those modes.
+  const full = report?.mode === "birth";
+  const tab: KundliTab = full || activeTab === "gochar" ? activeTab : "panchang";
 
   async function handleShare() {
     if (!report) return;
-    const summaryText =
+    const moonOnly =
       lang === "hi"
+        ? `*JustShadi राशि सारांश*\n\n*नाम:* ${report.name}\n• *राशि:* ${report.avakahada.rashiHi}\n• *नक्षत्र:* ${report.avakahada.nakshatraHi} (चरण ${report.avakahada.pada})\n\nhttps://justshadi.in/free-kundli`
+        : `*JustShadi Rashi Summary*\n\n*Name:* ${report.name}\n• *Moon Sign:* ${report.avakahada.rashiEn}\n• *Nakshatra:* ${report.avakahada.nakshatraEn} (Pada ${report.avakahada.pada})\n\nhttps://justshadi.in/free-kundli`;
+    const summaryText = !full
+      ? moonOnly
+      : lang === "hi"
         ? [
             `॥ शुभ विवाह · *JustShadi जन्म कुंडली सारांश* ॥`,
             "",
             `*नाम:* ${report.name}`,
             `• *जन्म:* ${report.dob}${report.timeUnknown ? " (समय अज्ञात)" : ` · ${report.time}`} · ${report.place}`,
-            `• *लग्न:* ${report.lagnaSignHi} | *राशि:* ${report.avakahada.rashiHi}`,
+            `• *लग्न:* ${report.timeUnknown ? "—" : report.lagnaSignHi} | *राशि:* ${report.avakahada.rashiHi}`,
             `• *नक्षत्र:* ${report.avakahada.nakshatraHi} (चरण ${report.avakahada.pada})`,
             `• *मांगलिक:* ${report.manglik.isManglik ? "मांगलिक" : "अमांगलिक"}${report.manglik.cancelled ? " (परिहार सहित)" : ""}`,
             "",
@@ -276,7 +298,7 @@ export function FreeKundliClient({
             "",
             `*Name:* ${report.name}`,
             `• *Birth:* ${report.dob}${report.timeUnknown ? " (Time unknown)" : ` · ${report.time}`} · ${report.place}`,
-            `• *Lagna:* ${report.lagnaSignEn} | *Moon Sign:* ${report.avakahada.rashiEn}`,
+            `• *Lagna:* ${report.timeUnknown ? "—" : report.lagnaSignEn} | *Moon Sign:* ${report.avakahada.rashiEn}`,
             `• *Nakshatra:* ${report.avakahada.nakshatraEn} (Pada ${report.avakahada.pada})`,
             `• *Manglik:* ${report.manglik.isManglik ? "Manglik" : "Non-Manglik"}${report.manglik.cancelled ? " (Cancelled / Parihara)" : ""}`,
             "",
@@ -578,13 +600,19 @@ export function FreeKundliClient({
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 print:gap-3">
               <div className="space-y-2 print:space-y-1.5">
                 <p className="text-xs font-semibold uppercase tracking-widest text-gold-soft print:text-[#8C5E14]">
-                  {report.dob} ({lang === "hi" ? report.panchang.weekdayHi : report.panchang.weekdayEn}) · {report.timeUnknown ? (lang === "hi" ? "समय अज्ञात" : "Time Unknown") : report.time} · {report.place}
+                  {full
+                    ? `${report.dob} (${lang === "hi" ? report.panchang.weekdayHi : report.panchang.weekdayEn}) · ${report.timeUnknown ? (lang === "hi" ? "समय अज्ञात" : "Time Unknown") : report.time} · ${report.place}`
+                    : lang === "hi"
+                      ? "नक्षत्र व चरण के आधार पर · पूर्ण कुंडली हेतु जन्म तिथि, समय व स्थान दें"
+                      : "From Nakshatra and Charan · enter birth date, time and place for the full Kundli"}
                 </p>
                 <h2 className="font-serif text-3xl print:text-2xl font-bold text-white print:text-[#2D0812]">{report.name}</h2>
                 <div className="flex flex-wrap gap-2 pt-1 text-xs">
+                  {full && !report.timeUnknown && (
                   <span className="rounded-full bg-white/10 print:bg-white print:border print:border-[#C8963E]/60 px-3 py-1 font-medium text-gold-soft print:text-[#2D0812]">
                     {lang === "hi" ? `लग्न: ${report.lagnaSignHi}` : `Lagna: ${report.lagnaSignEn}`} ({report.lagnaDms})
                   </span>
+                  )}
                   <span className="rounded-full bg-white/10 print:bg-white print:border print:border-[#C8963E]/60 px-3 py-1 font-medium text-ivory print:text-[#2D0812]">
                     {lang === "hi" ? `चंद्र राशि: ${report.avakahada.rashiHi}` : `Moon: ${report.avakahada.rashiEn}`}
                   </span>
@@ -598,6 +626,7 @@ export function FreeKundliClient({
               </div>
 
               <div className="flex flex-wrap gap-2 shrink-0 no-print">
+                {full && (
                 <button
                   type="button"
                   disabled={saving}
@@ -613,7 +642,8 @@ export function FreeKundliClient({
                         : lang === "hi" ? "कुंडली सहेजें" : "Save to My Horoscopes"}
                   </span>
                 </button>
-                {onSendToMatch ? (
+                )}
+                {onSendToMatch && full ? (
                   <button
                     type="button"
                     onClick={() =>
@@ -638,7 +668,7 @@ export function FreeKundliClient({
                   </button>
                 ) : (
                   <Link
-                    href={matchHref}
+                    href={full ? matchHref : "/kundli-matching"}
                     className="inline-flex items-center gap-2 min-h-[42px] rounded-xl bg-gold-soft px-4 py-2 text-xs font-bold text-maroon-deep hover:bg-gold transition-colors"
                   >
                     <HeartHandshake className="h-4 w-4" />
@@ -647,11 +677,11 @@ export function FreeKundliClient({
                 )}
                 <button
                   type="button"
-                  onClick={() => window.print()}
+                  onClick={() => void printBooklet()}
                   className="inline-flex items-center gap-2 min-h-[42px] rounded-xl border border-gold/30 px-4 py-2 text-xs font-semibold text-gold-soft hover:bg-white/10"
                 >
                   <Printer className="h-4 w-4" />
-                  <span>{lang === "hi" ? "प्रिंट / PDF" : "PDF"}</span>
+                  <span>{lang === "hi" ? "प्रिंट / PDF" : "Print / PDF"}</span>
                 </button>
                 <button
                   type="button"
@@ -684,10 +714,12 @@ export function FreeKundliClient({
                 <p className="text-ivory/65 print:text-[#5C3A21]">{lang === "hi" ? "इष्ट देव" : "Ishta Devata"}</p>
                 <p className="mt-0.5 font-semibold text-white print:text-[#2D0812]">{lang === "hi" ? report.avakahada.ishtaDevataHi : report.avakahada.ishtaDevataEn}</p>
               </div>
+              {full && (
               <div>
                 <p className="text-ivory/65 print:text-[#5C3A21]">{lang === "hi" ? "मांगलिक स्थिति" : "Manglik Status"}</p>
                 <p className="mt-0.5 font-semibold text-white print:text-[#2D0812]">{lang === "hi" ? report.manglik.labelHi : report.manglik.labelEn}</p>
               </div>
+              )}
             </div>
           </div>
 
@@ -695,30 +727,38 @@ export function FreeKundliClient({
           <VedicReportTabs
             layoutIdPrefix="fk-tabs"
             ariaLabel={lang === "hi" ? "जन्म कुंडली अनुभाग" : "Janam Kundli Sections"}
-            activeId={activeTab}
+            activeId={tab}
             onSelect={setActiveTab}
-            tabs={[
-              { id: "charts", label: lang === "hi" ? "कुंडली (D1·D9)" : "Charts (D1·D9)" },
-              { id: "sudarshan", label: lang === "hi" ? "सुदर्शन चक्र" : "Sudarshan" },
-              { id: "varshphal", label: lang === "hi" ? "वर्षफल" : "Varshphal" },
-              { id: "planets", label: lang === "hi" ? "नवग्रह व दृष्टि" : "Planets & Aspects" },
-              { id: "panchang", label: lang === "hi" ? "अवकहड़ा व पंचांग" : "Panchang" },
-              { id: "dashas", label: lang === "hi" ? "दशा (विंशोत्तरी)" : "Dashas" },
-              { id: "ashtakavarga", label: lang === "hi" ? "अष्टकवर्ग" : "Ashtakavarga" },
-              { id: "vargas", label: lang === "hi" ? "षोडशवर्ग (12)" : "12 Vargas" },
-              { id: "sadesati", label: lang === "hi" ? "साढ़ेसाती व योग" : "Sade Sati & Yogas" },
-              { id: "gochar", label: lang === "hi" ? "गोचर व विवाह" : "Gochar & Vivah" },
-            ]}
+            tabs={
+              full
+                ? [
+                  { id: "charts", label: lang === "hi" ? "कुंडली (D1·D9)" : "Charts (D1·D9)" },
+                  { id: "sudarshan", label: lang === "hi" ? "सुदर्शन चक्र" : "Sudarshan" },
+                  { id: "varshphal", label: lang === "hi" ? "वर्षफल" : "Varshphal" },
+                  { id: "planets", label: lang === "hi" ? "नवग्रह व दृष्टि" : "Planets & Aspects" },
+                  { id: "panchang", label: lang === "hi" ? "अवकहड़ा व पंचांग" : "Panchang" },
+                  { id: "dashas", label: lang === "hi" ? "दशा (विंशोत्तरी)" : "Dashas" },
+                  { id: "ashtakavarga", label: lang === "hi" ? "अष्टकवर्ग" : "Ashtakavarga" },
+                  { id: "vargas", label: lang === "hi" ? "षोडशवर्ग (12)" : "12 Vargas" },
+                  { id: "sadesati", label: lang === "hi" ? "साढ़ेसाती व योग" : "Sade Sati & Yogas" },
+                  { id: "gochar", label: lang === "hi" ? "गोचर व विवाह" : "Gochar & Vivah" },
+                  ]
+                : [
+                    { id: "panchang", label: lang === "hi" ? "राशि व नक्षत्र" : "Rashi & Nakshatra" },
+                    { id: "gochar", label: lang === "hi" ? "गोचर व विवाह" : "Gochar & Vivah" },
+                  ]
+            }
           />
 
           {/* Panel 1: D1 + Chandra + D9 + Bhav Chalit */}
-          {activeTab === "charts" && (
+          {tab === "charts" && (
             <div className="space-y-6">
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
                 <VedicChartCard
                   title={lang === "hi" ? "लग्न कुंडली (D1)" : "Lagna Chart (D1)"}
-                  subtitle={`${lang === "hi" ? report.lagnaSignHi : report.lagnaSignEn} ${report.lagnaDms}`}
+                  subtitle={report.timeUnknown ? (lang === "hi" ? "जन्म समय अज्ञात: चंद्र लग्न से" : "Birth time unknown: from the Moon") : `${lang === "hi" ? report.lagnaSignHi : report.lagnaSignEn} ${report.lagnaDms}`}
                   lagnaIndex={report.lagnaSignIndex}
+                  moonSignIndex={report.timeUnknown ? report.avakahada.rashiIndex : undefined}
                   planets={report.planets}
                   centerDateLabel={report.dob}
                   lang={lang}
@@ -740,6 +780,7 @@ export function FreeKundliClient({
                     title={lang === "hi" ? "नवांश कुंडली (D9)" : "Navamsa Chart (D9)"}
                     subtitle={lang === "hi" ? "विवाह व धर्म बल" : "Marriage, spouse & dharma"}
                     lagnaIndex={d9Chart.lagnaSignIndex}
+                    moonSignIndex={report.timeUnknown ? d9Chart.planetSignIndices[1] : undefined}
                     planets={report.planets.map((p, idx) => {
                       const d9Sign = d9Chart.planetSignIndices[idx]!;
                       return {
@@ -774,7 +815,7 @@ export function FreeKundliClient({
           )}
 
           {/* Panel: Sudarshan Chakra */}
-          {activeTab === "sudarshan" && (
+          {tab === "sudarshan" && (
             <SudarshanChakraSvg
               report={report.sudarshan}
               timeUnknown={report.timeUnknown}
@@ -783,7 +824,7 @@ export function FreeKundliClient({
           )}
 
           {/* Panel: Tajika Annual Varshphal */}
-          {activeTab === "varshphal" && (
+          {tab === "varshphal" && (
             <VarshphalSection
               mode={mode}
               dob={dob}
@@ -800,7 +841,7 @@ export function FreeKundliClient({
           )}
 
           {/* Panel 2: 9 Planets + Western Aspects */}
-          {activeTab === "planets" && (
+          {tab === "planets" && (
             <div className="space-y-6">
               <PlanetaryTable
                 caption={`${report.name} Sidereal Planetary Table`}
@@ -808,6 +849,7 @@ export function FreeKundliClient({
                 lagnaSignEn={report.lagnaSignEn}
                 lagnaSignHi={report.lagnaSignHi}
                 lagnaDms={report.lagnaDms}
+                timeUnknown={report.timeUnknown}
                 lang={lang}
               />
               <WesternAspectsCard aspects={report.westernAspects} lang={lang} />
@@ -815,7 +857,7 @@ export function FreeKundliClient({
           )}
 
           {/* Panel 3: Avakahada & Panchang */}
-          {activeTab === "panchang" && (
+          {tab === "panchang" && (
             <div className="space-y-6">
               <div>
                 <h3 className="font-serif text-xl font-bold text-maroon mb-3">
@@ -840,6 +882,7 @@ export function FreeKundliClient({
                 </div>
               </div>
 
+              {full && (
               <div>
                 <h3 className="font-serif text-xl font-bold text-maroon mb-3">
                   {lang === "hi" ? "जन्म समय पंचांग व इष्टकाल" : "Birth Panchang & Ishtakaal"}
@@ -862,11 +905,12 @@ export function FreeKundliClient({
                   ))}
                 </div>
               </div>
+              )}
             </div>
           )}
 
           {/* Panel 4: Vimshottari, Yogini & Chara Dashas */}
-          {activeTab === "dashas" && (
+          {tab === "dashas" && (
             <div className="space-y-6">
               <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -953,7 +997,7 @@ export function FreeKundliClient({
           )}
 
           {/* Panel 5: Ashtakavarga & Panchadha Graha Maitri */}
-          {activeTab === "ashtakavarga" && (
+          {tab === "ashtakavarga" && (
             <div className="space-y-6">
               <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1032,7 +1076,7 @@ export function FreeKundliClient({
           )}
 
           {/* Panel 6: 12 Shodashvarga */}
-          {activeTab === "vargas" && (
+          {tab === "vargas" && (
             <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-3">
               <h3 className="font-serif text-xl font-bold text-maroon">
                 {lang === "hi" ? "षोडशवर्ग तालिका (D1 से D60)" : "Shodashvarga Divisional Table (D1 – D60)"}
@@ -1075,7 +1119,7 @@ export function FreeKundliClient({
           )}
 
           {/* Panel 7: Sade Sati, Yogas & Predictions */}
-          {activeTab === "sadesati" && (
+          {tab === "sadesati" && (
             <div className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {report.predictions.map((pr, idx) => (
@@ -1128,7 +1172,7 @@ export function FreeKundliClient({
           )}
 
           {/* Panel 8: Gochar & Vivah Timing */}
-          {activeTab === "gochar" && (
+          {tab === "gochar" && (
             <GocharAndVivahPanel
               mode="single"
               primaryPerson={report}
@@ -1141,10 +1185,10 @@ export function FreeKundliClient({
       )}
       </div>
 
-      {/* Standalone Ceremonial Ganesha Cover (Page 1) + 12-Chapter Running Patrika (Pages 2–13+) */}
-      {report && (
+      {/* Printed Janam Patrika: 15 A4 pages in large type */}
+      {printedReport && (
         <FreeKundliPrintBooklet
-          report={report}
+          report={printedReport}
           lang={lang}
           ayanamsa={ayanamsa}
           rahuMode={rahuMode}

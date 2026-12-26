@@ -14,7 +14,6 @@ import {
   Compass,
   Video,
 } from "lucide-react";
-import { PortalNav } from "@/components/PortalNav";
 import { ProtectedPortrait } from "@/components/ProtectedPortrait";
 import { useToast } from "@/components/ToastProvider";
 import type { ScoredProfileWithExtras } from "@/lib/profile-service";
@@ -203,9 +202,8 @@ export function ProfileDetailClient({
   const score = profile.match?.overallScore ?? 88;
 
   return (
-    <div className="py-10 bg-ivory min-h-[84vh]">
+    <div className="pb-10 bg-ivory min-h-[84vh]">
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
-        {signedIn && !isStaffViewer && <PortalNav />}
         {isStaffViewer && (
           <div className="mb-5 rounded-2xl bg-cream border border-gold/45 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-maroon-deep">
             <span><strong>Staff Preview Mode:</strong> Read-only public view. Manage KYC &amp; verification in Studio Desk.</span>

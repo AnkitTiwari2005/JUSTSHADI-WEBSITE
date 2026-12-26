@@ -8,6 +8,7 @@ import { useLanguage } from "@/components/LanguageContext";
 import { useShortlist } from "@/components/ShortlistContext";
 import { SITE_DICTIONARY } from "@/lib/i18n";
 import { BRAND_INFO } from "@justshadi/shared";
+import { fetchClientSession } from "@/lib/client-session";
 import {
   Menu,
   X,
@@ -108,6 +109,14 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
   const pathname = usePathname();
   const router = useRouter();
   const { lang, setLang } = useLanguage();
+  const banner = pricingBanner ?? "Concierge 011-41424098 · WhatsApp 92502 31375 · Blue-Shield ID Verified Profiles";
+  // Members have already registered: leave out any part of the announcement that invites them to.
+  const memberBanner =
+    banner
+      .split("·")
+      .filter((part) => !/regist|sign ?up|join free|पंजीकरण/i.test(part))
+      .join("·")
+      .trim() || "Blue-Shield verified profiles";
   const nav = SITE_DICTIONARY[lang].nav;
   const { items: shortlistedItems, openDrawer: openShortlistDrawer } = useShortlist();
   const [megaOpen, setMegaOpen] = useState(false);
@@ -147,16 +156,10 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
     if (isWorkspaceRoute) return;
     let cancelled = false;
     const syncSession = () => {
-      fetch("/api/auth/session", { cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((j: { ok?: boolean; signedIn?: boolean; user?: { role: string; firstName: string } | null } | null) => {
-          if (!cancelled && j?.ok && j.signedIn && j.user) {
-            setSessionUser({ firstName: j.user.firstName, role: j.user.role });
-          } else if (!cancelled) {
-            setSessionUser(null);
-          }
-        })
-        .catch(() => {});
+      void fetchClientSession().then((j) => {
+        if (cancelled) return;
+        setSessionUser(j?.ok && j.signedIn && j.user ? { firstName: j.user.firstName, role: j.user.role } : null);
+      });
     };
     syncSession();
     window.addEventListener("justshadi:auth-changed", syncSession);
@@ -234,7 +237,14 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
           <div className="flex items-center gap-2 truncate min-w-0">
             <ShieldCheck className="w-3.5 h-3.5 text-gold shrink-0" />
             <span className="truncate">
-              {pricingBanner ?? "Concierge 011-41424098 · WhatsApp 92502 31375 · Blue-Shield ID Verified Profiles"}
+              {memberBanner === banner ? (
+                banner
+              ) : (
+                <>
+                  <span data-guest-only>{banner}</span>
+                  <span data-member-only>{memberBanner}</span>
+                </>
+              )}
             </span>
           </div>
           {/* Compact Mobile Language Switcher in Top Strip (zero header overflow at 360px) */}
@@ -555,12 +565,14 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
             ) : (
               <>
                 <Link
+                  data-guest-only
                   href="/login"
                   className="hidden sm:inline-flex items-center justify-center min-h-[44px] px-3 text-sm font-semibold text-maroon-deep hover:text-gold-dark transition-colors whitespace-nowrap"
                 >
                   {nav.login}
                 </Link>
                 <Link
+                  data-guest-only
                   href="/register"
                   className="inline-flex items-center justify-center min-h-[40px] sm:min-h-[44px] px-3 sm:px-5 rounded-full bg-maroon-deep text-ivory text-[11px] sm:text-sm font-semibold border border-gold/50 hover:bg-maroon transition-all shadow-sm whitespace-nowrap"
                 >
@@ -706,7 +718,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
                 </Link>
               )
             ) : (
-              <div className="grid grid-cols-2 gap-2">
+              <div data-guest-only className="grid grid-cols-2 gap-2">
                 <Link
                   href="/login"
                   onClick={closeDrawer}

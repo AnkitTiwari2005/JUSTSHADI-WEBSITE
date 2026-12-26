@@ -1,11 +1,11 @@
 "use client";
 
+import { peekPortal, rememberPortal } from "@/lib/portal-cache";
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { EmptyState } from "@/components/EmptyState";
 import { useSearchParams } from "next/navigation";
 import { Send, ShieldAlert, MessageCircle } from "lucide-react";
-import { PortalNav } from "@/components/PortalNav";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/ToastProvider";
 
@@ -58,6 +58,7 @@ function ChatInner() {
         activeThreadId?: string | null;
       };
       if (j.ok) {
+        rememberPortal("chat:last", j);
         setThreads(j.threads ?? []);
         setLoaded(true);
         setMessages(j.messages ?? []);
@@ -67,6 +68,14 @@ function ChatInner() {
   }, []);
 
   useEffect(() => {
+    // Opening a particular conversation waits for that one; otherwise show what was on screen last time.
+    const seen = peekPortal<{ threads?: ThreadItem[]; messages?: ChatMsg[]; activeThreadId?: string | null }>("chat:last");
+    if (seen && !threadParam && !peerParam && !activeId) {
+      setThreads(seen.threads ?? []);
+      setMessages(seen.messages ?? []);
+      if (seen.activeThreadId) setActiveId(seen.activeThreadId);
+      setLoaded(true);
+    }
     void loadChat(threadParam, peerParam);
     const tick = () => {
       if (typeof document !== "undefined" && document.visibilityState === "visible") {
@@ -143,9 +152,8 @@ function ChatInner() {
   const activeThread = threads.find((t) => t.id === activeId);
 
   return (
-    <div className="py-10 bg-ivory min-h-[84vh]">
+    <div className="pb-10 bg-ivory min-h-[84vh]">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-5">
-        <PortalNav />
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 bg-cream border border-gold/40 rounded-3xl overflow-hidden shadow-card min-h-[540px]">
           <aside className="md:col-span-4 border-b md:border-b-0 md:border-r border-maroon/10 p-4 space-y-2 bg-ivory/60">
@@ -265,7 +273,7 @@ export default function ChatPage() {
   return (
     <Suspense
       fallback={
-        <div className="py-10 bg-ivory min-h-[84vh]" aria-busy="true" aria-label="Loading conversations">
+        <div className="pb-10 bg-ivory min-h-[84vh]" aria-busy="true" aria-label="Loading conversations">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-5">
             <div className="h-[58px] rounded-2xl bg-cream border border-gold/35 animate-pulse" />
             <div className="grid grid-cols-1 md:grid-cols-12 gap-6 bg-cream border border-gold/40 rounded-3xl overflow-hidden shadow-card min-h-[540px]">

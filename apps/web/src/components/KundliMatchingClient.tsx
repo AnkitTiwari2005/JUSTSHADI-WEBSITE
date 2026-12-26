@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useDeferredValue, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeftRight,
   Calendar,
@@ -24,7 +24,7 @@ import {
 import { CompatibilityFitArc } from "@/components/BespokeSvgElements";
 import { GocharAndVivahPanel } from "@/components/GocharAndVivahPanel";
 import { KundliLocationField, type KundliGeoValue } from "@/components/KundliLocationField";
-import { KundliMatchPrintBooklet } from "@/components/KundliMatchPrintBooklet";
+import dynamic from "next/dynamic";
 import { PlanetaryTable } from "@/components/PlanetaryTable";
 import { useLanguage } from "@/components/LanguageContext";
 import { PanditSlotBooking } from "@/components/PanditSlotBooking";
@@ -34,6 +34,16 @@ import { ToolsQuickSwitch } from "@/components/ToolsQuickSwitch";
 import { VedicChartCard } from "@/components/VedicChartCard";
 import { VedicReportTabs } from "@/components/VedicReportTabs";
 import type { KundliPersonPrefill } from "@/components/FreeKundliClient";
+
+const loadBooklet = () => import("@/components/KundliMatchPrintBooklet");
+const KundliMatchPrintBooklet = dynamic(() => loadBooklet().then((m) => m.KundliMatchPrintBooklet), { ssr: false });
+
+/** Waits for the printed pages to be laid out before opening the print dialog. */
+async function printBooklet() {
+  await loadBooklet();
+  await document.fonts?.ready;
+  requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
+}
 
 type MatchTab = "guna" | "porutham" | "charts" | "dosha" | "gochar";
 
@@ -298,7 +308,10 @@ export function KundliMatchingClient({
     if (!computation.report) return;
     const r = computation.report;
     const { baseMatch, porutham } = r;
-    const manglikLine = r.doshaCards[2]!.cancelled
+    const manglikCard = r.doshaCards[2]!;
+    const manglikLine = !manglikCard.assessed
+      ? lang === "hi" ? "नहीं जांचा गया (जन्म तिथि व समय आवश्यक)" : "Not checked (needs birth date & time)"
+      : manglikCard.cancelled
       ? lang === "hi" ? "मांगलिक संतुलन अनुकूल (परिहार सहित)" : "Manglik Compatible / Balanced"
       : lang === "hi" ? "मांगलिक समीक्षा अनुशंसित" : "Manglik Review Suggested";
     const summaryText =
@@ -311,7 +324,7 @@ export function KundliMatchingClient({
             `• *दक्षिण पोरुथम:* ${porutham.score} / 10 (${porutham.verdictHi})`,
             `• *मांगलिक स्थिति:* ${manglikLine}`,
             "",
-            `निःशुल्क पूर्ण रिपोर्ट, चार्ट एवं विवाह मुहूर्त देखें:`,
+            `निःशुल्क पूर्ण रिपोर्ट एवं विवाह मुहूर्त देखें:`,
             `https://justshadi.in/kundli-matching`,
           ].join("\n")
         : [
@@ -322,7 +335,7 @@ export function KundliMatchingClient({
             `• *10-Porutham Check:* ${porutham.score} / 10 (${porutham.verdictEn})`,
             `• *Manglik Balance:* ${manglikLine}`,
             "",
-            `Inspect full North/South Lagna charts, Dashas & 24-month Vivah Muhurat:`,
+            `See the full report and 24-month Vivah Muhurat:`,
             `https://justshadi.in/kundli-matching`,
           ].join("\n");
     try {
@@ -342,6 +355,10 @@ export function KundliMatchingClient({
   }
 
   const report = computation.report;
+  const printedReport = useDeferredValue(report);
+  // From a Nakshatra or a name only the Moon sign and star are known, so there are no charts to show.
+  const full = report?.groom.mode === "birth";
+  const tab: MatchTab = full || activeTab !== "charts" ? activeTab : "guna";
 
   return (
     <div className={embedded ? "print:py-0 print:px-0" : "mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 print:py-0 print:px-0"}>
@@ -752,7 +769,9 @@ export function KundliMatchingClient({
                       {lang === "hi" ? `पोरुथम ${report.porutham.score}/10` : `Porutham ${report.porutham.score}/10`}
                     </span>
                     <span className="inline-flex items-center gap-1 rounded-full bg-white/10 print:bg-white print:border print:border-[#C8963E]/60 px-3 py-1 text-xs font-medium text-ivory print:text-[#2D0812]">
-                      {report.doshaCards[2]!.cancelled
+                      {!report.doshaCards[2]!.assessed
+                        ? lang === "hi" ? "मांगलिक नहीं जांचा" : "Manglik not checked"
+                        : report.doshaCards[2]!.cancelled
                         ? lang === "hi" ? "मांगलिक अनुकूल" : "Manglik Compatible"
                         : lang === "hi" ? "मांगलिक समीक्षा योग्य" : "Review Manglik"}
                     </span>
@@ -766,7 +785,7 @@ export function KundliMatchingClient({
               <div className="flex flex-wrap lg:flex-col gap-2 shrink-0 no-print">
                 <button
                   type="button"
-                  onClick={() => window.print()}
+                  onClick={() => void printBooklet()}
                   className="inline-flex items-center justify-center gap-2 min-h-[42px] rounded-xl bg-gold-soft px-4 py-2 text-xs font-bold text-maroon-deep hover:bg-gold transition-colors"
                 >
                   <Printer className="h-4 w-4" />
@@ -815,19 +834,19 @@ export function KundliMatchingClient({
           <VedicReportTabs
             layoutIdPrefix="km-tabs"
             ariaLabel={lang === "hi" ? "कुंडली मिलान अनुभाग" : "Kundli Matching Report Sections"}
-            activeId={activeTab}
+            activeId={tab}
             onSelect={setActiveTab}
             tabs={[
               { id: "guna", label: lang === "hi" ? "अष्टकूट गुण मिलान" : "Guna Milan", badge: `${report.baseMatch.totalScore}/36` },
               { id: "porutham", label: lang === "hi" ? "10 पोरुथम (दक्षिण)" : "10 Porutham (South)", badge: `${report.porutham.score}/10` },
-              { id: "charts", label: lang === "hi" ? "कुंडली व नवग्रह" : "Charts & 9 Planets" },
+              ...(full ? [{ id: "charts" as const, label: lang === "hi" ? "कुंडली व नवग्रह" : "Charts & 9 Planets" }] : []),
               { id: "dosha", label: lang === "hi" ? "दोष व मुफ्त उपाय" : "Manglik, Dosha & Remedies" },
               { id: "gochar", label: lang === "hi" ? "गोचर व विवाह मुहूर्त" : "Gochar & Vivah Timing" },
             ]}
           />
 
           {/* Tab Panel 1: 8-Koota Ashtakoot */}
-          {activeTab === "guna" && (
+          {tab === "guna" && (
             <div className="space-y-6">
               <div tabIndex={0} role="region" aria-label="Ashtakoot Guna Milan" className="overflow-x-auto rounded-3xl border border-gold/25 bg-cream">
                 <table className="w-full min-w-[600px] border-separate border-spacing-0 text-left text-xs">
@@ -919,7 +938,7 @@ export function KundliMatchingClient({
           )}
 
           {/* Tab Panel 2: 10 Porutham (South Indian) */}
-          {activeTab === "porutham" && (
+          {tab === "porutham" && (
             <div className="space-y-5">
               <div className={`rounded-2xl border p-4 ${report.porutham.criticalOk ? "border-emerald-200 bg-emerald-50/70" : "border-amber-200 bg-amber-50/70"}`}>
                 <h3 className="font-serif text-lg font-bold text-maroon">
@@ -967,22 +986,24 @@ export function KundliMatchingClient({
           )}
 
           {/* Tab Panel 3: North/South Charts & 9 Planets */}
-          {activeTab === "charts" && (
+          {tab === "charts" && (
             <div className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <VedicChartCard
                   title={`${report.groom.name} — Lagna D1`}
-                  subtitle={`${lang === "hi" ? report.groom.lagnaSignHi : report.groom.lagnaSignEn} Lagna · ${lang === "hi" ? report.groom.avakahada.rashiHi : report.groom.avakahada.rashiEn} Moon`}
+                  subtitle={`${report.groom.timeUnknown ? "Chandra" : lang === "hi" ? report.groom.lagnaSignHi : report.groom.lagnaSignEn} Lagna · ${lang === "hi" ? report.groom.avakahada.rashiHi : report.groom.avakahada.rashiEn} Moon`}
                   lagnaIndex={report.groom.lagnaSignIndex}
                   planets={report.groom.planets}
+                  moonSignIndex={report.groom.timeUnknown ? report.groom.avakahada.rashiIndex : undefined}
                   centerDateLabel={report.groom.dob}
                   lang={lang}
                 />
                 <VedicChartCard
                   title={`${report.bride.name} — Lagna D1`}
-                  subtitle={`${lang === "hi" ? report.bride.lagnaSignHi : report.bride.lagnaSignEn} Lagna · ${lang === "hi" ? report.bride.avakahada.rashiHi : report.bride.avakahada.rashiEn} Moon`}
+                  subtitle={`${report.bride.timeUnknown ? "Chandra" : lang === "hi" ? report.bride.lagnaSignHi : report.bride.lagnaSignEn} Lagna · ${lang === "hi" ? report.bride.avakahada.rashiHi : report.bride.avakahada.rashiEn} Moon`}
                   lagnaIndex={report.bride.lagnaSignIndex}
                   planets={report.bride.planets}
+                  moonSignIndex={report.bride.timeUnknown ? report.bride.avakahada.rashiIndex : undefined}
                   centerDateLabel={report.bride.dob}
                   lang={lang}
                 />
@@ -1040,6 +1061,7 @@ export function KundliMatchingClient({
                     lagnaSignEn={report.groom.lagnaSignEn}
                     lagnaSignHi={report.groom.lagnaSignHi}
                     lagnaDms={report.groom.lagnaDms}
+                    timeUnknown={report.groom.timeUnknown}
                     lang={lang}
                   />
                 ) : (
@@ -1049,6 +1071,7 @@ export function KundliMatchingClient({
                     lagnaSignEn={report.bride.lagnaSignEn}
                     lagnaSignHi={report.bride.lagnaSignHi}
                     lagnaDms={report.bride.lagnaDms}
+                    timeUnknown={report.bride.timeUnknown}
                     lang={lang}
                   />
                 )}
@@ -1057,11 +1080,11 @@ export function KundliMatchingClient({
           )}
 
           {/* Tab Panel 4: Doshas, Parashari Exceptions & Free Remedies */}
-          {activeTab === "dosha" && (
+          {tab === "dosha" && (
             <div className="space-y-5">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {report.doshaCards.map((dc) => {
-                  const isClear = !dc.present || dc.cancelled;
+                  const isClear = dc.assessed && (!dc.present || dc.cancelled);
                   const parihara = lang === "hi" ? dc.pariharaHi : dc.pariharaEn;
                   const remedies = lang === "hi" ? dc.remediesHi : dc.remediesEn;
                   return (
@@ -1084,7 +1107,9 @@ export function KundliMatchingClient({
                             isClear ? "bg-emerald-100 text-emerald-900" : "bg-rose-100 text-rose-900"
                           }`}
                         >
-                          {!dc.present
+                          {!dc.assessed
+                            ? lang === "hi" ? "जांच शेष" : "Not checked"
+                            : !dc.present
                             ? lang === "hi" ? "दोष रहित" : "Clear"
                             : dc.cancelled
                             ? lang === "hi" ? "निरस्त" : "Cancelled"
@@ -1120,7 +1145,7 @@ export function KundliMatchingClient({
           )}
 
           {/* Tab Panel 5: Gochar & 24-Mo Vivah Muhurat */}
-          {activeTab === "gochar" && (
+          {tab === "gochar" && (
             <GocharAndVivahPanel
               mode="pair"
               primaryPerson={report.groom}
@@ -1139,7 +1164,7 @@ export function KundliMatchingClient({
               attachedKundli={{
                 title: `${report.groom.name} × ${report.bride.name}`,
                 scoreLabel: `${report.baseMatch.totalScore}/36 ${lang === "hi" ? "गुण" : "Guna"}`,
-                summaryLine: `${lang === "hi" ? report.groom.avakahada.nakshatraHi : report.groom.avakahada.nakshatraEn} (${report.groom.dob}) × ${lang === "hi" ? report.bride.avakahada.nakshatraHi : report.bride.avakahada.nakshatraEn} (${report.bride.dob}) · Porutham ${report.porutham.score}/10`,
+                summaryLine: `${lang === "hi" ? report.groom.avakahada.nakshatraHi : report.groom.avakahada.nakshatraEn} ${full ? `(${report.groom.dob}) ` : ""}× ${lang === "hi" ? report.bride.avakahada.nakshatraHi : report.bride.avakahada.nakshatraEn}${full ? ` (${report.bride.dob})` : ""} · Porutham ${report.porutham.score}/10`,
               }}
             />
           )}
@@ -1149,9 +1174,9 @@ export function KundliMatchingClient({
       </div>
 
       {/* Standalone Ceremonial Ganesha Cover (Page 1) + 12-Chapter Running Match Booklet (Pages 2–13+) */}
-      {report && (
+      {printedReport && (
         <KundliMatchPrintBooklet
-          report={report}
+          report={printedReport}
           lang={lang}
           ayanamsa={ayanamsa}
           rahuMode={rahuMode}

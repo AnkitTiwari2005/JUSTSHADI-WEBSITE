@@ -101,8 +101,11 @@ export default function HowItWorksPage() {
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-14 text-center">
         <h2 className="font-serif text-3xl font-bold text-maroon-deep">Ready when your family is</h2>
         <div className="mt-5 flex flex-wrap justify-center gap-3 text-xs font-bold">
-          <Link href="/register" className="min-h-[46px] px-7 rounded-full bg-maroon-deep text-ivory inline-flex items-center">
+          <Link data-guest-only href="/register" className="min-h-[46px] px-7 rounded-full bg-maroon-deep text-ivory inline-flex items-center">
             Start Free Profile →
+          </Link>
+          <Link data-member-only href="/app" className="min-h-[46px] px-7 rounded-full bg-maroon-deep text-ivory inline-flex items-center">
+            Open Your Matches →
           </Link>
           <Link href="/contact" className="min-h-[46px] px-7 rounded-full border border-maroon/25 bg-cream text-maroon-deep inline-flex items-center">
             Speak to our Rohini desk

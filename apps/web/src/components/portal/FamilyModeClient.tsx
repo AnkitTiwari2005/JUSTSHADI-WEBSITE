@@ -1,9 +1,10 @@
 "use client";
 
+import { peekPortal, rememberPortal, clearPortalCache } from "@/lib/portal-cache";
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Users, ShieldCheck, Trash2, UserPlus } from "lucide-react";
-import { PortalNav } from "@/components/PortalNav";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/ToastProvider";
 
@@ -22,6 +23,7 @@ interface ManagingRow {
 }
 
 export default function FamilyModePage() {
+  const router = useRouter();
   const { toast } = useToast();
   const [delegates, setDelegates] = useState<DelegateRow[]>([]);
   const [managing, setManaging] = useState<ManagingRow[]>([]);
@@ -50,6 +52,7 @@ export default function FamilyModePage() {
         actingAsPrimaryId?: string | null;
       };
       if (j.ok) {
+        rememberPortal("/api/app/family", j);
         setDelegates(j.delegates ?? []);
         setManaging(j.managingProfiles ?? []);
         setActingId(j.actingAsPrimaryId ?? null);
@@ -60,6 +63,12 @@ export default function FamilyModePage() {
   }, [toast]);
 
   useEffect(() => {
+    const seen = peekPortal<{ delegates?: DelegateRow[]; managingProfiles?: ManagingRow[]; actingAsPrimaryId?: string | null }>("/api/app/family");
+    if (seen) {
+      setDelegates(seen.delegates ?? []);
+      setManaging(seen.managingProfiles ?? []);
+      setActingId(seen.actingAsPrimaryId ?? null);
+    }
     void load();
   }, [load]);
 
@@ -120,7 +129,10 @@ export default function FamilyModePage() {
         body: JSON.stringify({ action: "switch_profile", primaryUserId }),
       });
       if (res.ok) {
+        // Everything remembered belongs to the other account; the menu banner is redrawn by the server.
+        clearPortalCache();
         toast.info(primaryUserId ? "Switched into Family Mode management view." : "Returned to your own account.");
+        router.refresh();
       } else {
         toast.error("Could not switch account view.");
       }
@@ -141,9 +153,8 @@ export default function FamilyModePage() {
   }
 
   return (
-    <div className="py-10 bg-ivory min-h-[84vh]">
+    <div className="pb-10 bg-ivory min-h-[84vh]">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 space-y-6">
-        <PortalNav />
 
         <div className="bg-maroon-deep jali text-ivory rounded-3xl p-7 shadow-lift space-y-2">
           <span className="text-xs font-bold uppercase tracking-widest text-gold-soft inline-flex items-center gap-1.5">

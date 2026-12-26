@@ -2,6 +2,9 @@ import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, DM_Sans, Noto_Serif_Devanagari } from "next/font/google";
 import { Navbar } from "@/components/Navbar";
 import { RouteSlot } from "@/components/RouteSlot";
+import { NavigationProgress } from "@/components/NavigationProgress";
+import { ViewerSync } from "@/components/ViewerSync";
+import { VIEWER_HINT_SCRIPT } from "@/lib/viewer-hint";
 import { Footer } from "@/components/Footer";
 import { MotionRoot } from "@/components/ReactBitsMotion";
 import { LanguageProvider } from "@/components/LanguageContext";
@@ -34,6 +37,7 @@ const devanagari = Noto_Serif_Devanagari({
   weight: ["400", "600", "700"],
   variable: "--font-devanagari",
   display: "swap",
+  preload: false,
 });
 
 export const viewport: Viewport = {
@@ -158,8 +162,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   };
 
   return (
-    <html lang="en-IN" className={`${cormorantGaramond.variable} ${dmSans.variable} ${devanagari.variable}`}>
+    <html lang="en-IN" className={`${cormorantGaramond.variable} ${dmSans.variable} ${devanagari.variable}`} suppressHydrationWarning>
       <body className="font-sans bg-ivory text-ink antialiased min-h-screen flex flex-col leading-[1.5]">
+        <script dangerouslySetInnerHTML={{ __html: VIEWER_HINT_SCRIPT }} />
         <JsonLd data={globalJsonLd} />
         <MotionRoot>
           <LanguageProvider>
@@ -171,6 +176,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 >
                   Skip to main content
                 </a>
+                <NavigationProgress />
+                <ViewerSync />
                 <Navbar pricingBanner={site.announcementText} />
                 <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
                   <RouteSlot>{children}</RouteSlot>
