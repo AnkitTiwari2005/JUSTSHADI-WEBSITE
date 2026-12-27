@@ -22,6 +22,8 @@ export function bodies(planets: PlanetPosition[], lang: PatrikaLang): ChartBody[
 interface Token {
   text: string;
   color: string;
+  /** Size relative to the planet names around it. */
+  scale?: number;
 }
 
 function chunk<T>(list: T[], size: number): T[][] {
@@ -38,7 +40,7 @@ function Rows({ rows, x, y, size }: { rows: Token[][]; x: number; y: number; siz
       {rows.map((row, r) => (
         <text key={r} x={x} y={top + r * step} textAnchor="middle" dominantBaseline="central" fontSize={size} fontWeight="800">
           {row.map((t, i) => (
-            <tspan key={i} fill={t.color}>
+            <tspan key={i} fill={t.color} fontSize={t.scale ? size * t.scale : undefined}>
               {i ? " " : ""}
               {t.text}
             </tspan>
@@ -69,7 +71,7 @@ export function PatrikaNorthChart({
   // Keeps lettering near the same size on paper whether the chart is printed large or small.
   const base = width >= 420 ? 20 : width >= 320 ? 22 : 25;
   const houses: Token[][] = Array.from({ length: 12 }, () => []);
-  if (ascLabel) houses[0]!.push({ text: ascLabel, color: RED });
+  if (ascLabel) houses[0]!.push({ text: ascLabel, color: RED, scale: 0.68 });
   items.forEach((item, i) => {
     const house = (signIndexes[i]! - ascendant + 12) % 12;
     houses[house]!.push({ text: item.label, color: getPlanetColor(item.key).ink });
@@ -132,38 +134,50 @@ export function PatrikaSudarshan({
   lang: PatrikaLang;
   width: number;
 }) {
-  const c = 250;
+  const c = 300;
+  const hub = 40;
   const rings = [
-    { from: 52, to: 112, pick: (i: number) => report.sectors[i]!.lagna, fill: "#FFE9B5" },
-    { from: 112, to: 178, pick: (i: number) => report.sectors[i]!.moon, fill: "#E3EEFF" },
-    { from: 178, to: 244, pick: (i: number) => report.sectors[i]!.sun, fill: "#FFE1D6" },
+    { from: hub, to: 144, pick: (i: number) => report.sectors[i]!.lagna, fill: "#FFE9B5" },
+    { from: 144, to: 220, pick: (i: number) => report.sectors[i]!.moon, fill: "#E3EEFF" },
+    { from: 220, to: 296, pick: (i: number) => report.sectors[i]!.sun, fill: "#FFE1D6" },
   ];
   const point = (r: number, deg: number) => [c + r * Math.cos((deg * Math.PI) / 180), c + r * Math.sin((deg * Math.PI) / 180)] as const;
   return (
-    <svg viewBox="0 0 500 500" width={width} height={width} role="img" aria-label={lang === "hi" ? "सुदर्शन चक्र" : "Sudarshan Chakra"} style={{ display: "block", margin: "0 auto" }}>
+    <svg viewBox="0 0 600 600" width={width} height={width} role="img" aria-label={lang === "hi" ? "सुदर्शन चक्र" : "Sudarshan Chakra"} style={{ display: "block", margin: "0 auto" }}>
       {[...rings].reverse().map((ring) => (
-        <circle key={ring.to} cx={c} cy={c} r={ring.to} fill={ring.fill} stroke={RED} strokeWidth="2" />
+        <circle key={ring.to} cx={c} cy={c} r={ring.to} fill={ring.fill} stroke={RED} strokeWidth="2.5" />
       ))}
       {report.sectors.map((sector, i) => {
         // House 1 at the top, counted anticlockwise as in a North Indian chart.
         const mid = -90 - i * 30;
-        const [x1, y1] = point(52, mid + 15);
-        const [x2, y2] = point(244, mid + 15);
+        const [x1, y1] = point(hub, mid + 15);
+        const [x2, y2] = point(296, mid + 15);
+        const upright = Math.abs(Math.sin((mid * Math.PI) / 180)) > 0.7;
         return (
           <g key={sector.houseNumber}>
-            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={RED} strokeWidth="1.4" />
-            {rings.map((ring) => {
+            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={RED} strokeWidth="1.6" />
+            {rings.map((ring, level) => {
               const data = ring.pick(i);
-              const [x, y] = point((ring.from + ring.to) / 2, mid);
+              const inner = level === 0;
               const tokens: Token[] = bodies(data.planets, lang).map((b) => ({ text: b.label, color: getPlanetColor(b.key).ink }));
-              const size = tokens.length > 4 ? 12.5 : tokens.length > 2 ? 14 : 16;
-              const rows: Token[][] = [[{ text: String(data.signIndex + 1), color: "#6B4A12" }], ...chunk(tokens, 2)];
-              return <Rows key={ring.from} rows={rows} x={x} y={y} size={size} />;
+              const count = tokens.length;
+              // Planets sit one to a line; side by side only where the cell is wide enough, and smaller when crowded.
+              const perRow = !inner && upright && count > 4 ? 3 : count > 3 || (!inner && upright && count > 1) ? 2 : 1;
+              const size = inner ? (count > 6 ? 14 : count > 3 ? 16 : count > 2 ? 18 : 21) : count > 6 ? 15 : count > 4 ? 16 : 21;
+              // The sign number keeps to the inner edge of its cell, the planets to the outer part.
+              const [nx, ny] = point(ring.from + (inner ? 20 : 15), mid);
+              const [x, y] = point((ring.from + ring.to) / 2 + (inner ? 16 : 11), mid);
+              return (
+                <g key={ring.from}>
+                  <Rows rows={[[{ text: String(data.signIndex + 1), color: "#6B4A12" }]]} x={nx} y={ny} size={18} />
+                  {count ? <Rows rows={chunk(tokens, perRow)} x={x} y={y} size={size} /> : null}
+                </g>
+              );
             })}
           </g>
         );
       })}
-      <circle cx={c} cy={c} r="52" fill={RED} stroke={GOLD} strokeWidth="4" />
+      <circle cx={c} cy={c} r={hub} fill={RED} stroke={GOLD} strokeWidth="4" />
       <text x={c} y={c} textAnchor="middle" dominantBaseline="central" fontSize="40" fill="#FFF4D6">
         ॐ
       </text>

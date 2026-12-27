@@ -136,3 +136,35 @@ test("calculateCompleteMatchReport calculates 36 Guna, 10 Porutham, Dosha Pariha
   const windows = computeVivahMuhuratWindows(5, 7, 12);
   assert.ok(windows.length >= 20);
 });
+
+test("the printed dasha covers exactly 120 years from birth, with every planet's sub-periods in full", () => {
+  const day = 86400000;
+  for (let i = 0; i < 50; i++) {
+    const dob = `${1950 + i}-${String((i % 12) + 1).padStart(2, "0")}-${String((i % 27) + 1).padStart(2, "0")}`;
+    const { periods, returning } = computeCompletePersonReport({
+      name: "T", mode: "birth", dob, time: `${String((i * 7) % 24).padStart(2, "0")}:30`, lat: 28.6, lng: 77.2, tzOffsetHours: 5.5,
+    }).vimshottari;
+    const life = [...periods, returning];
+
+    assert.equal(life[0]!.startDate, dob);
+    assert.equal(returning.lord, periods[0]!.lord);
+    const years = (Date.parse(returning.endDate) - Date.parse(dob)) / day / 365.2425;
+    assert.ok(Math.abs(years - 120) < 0.01, `${dob}: ${years}`);
+
+    life.forEach((p, n) => {
+      if (n) assert.equal(p.startDate, life[n - 1]!.endDate, `${dob}: gap before period ${n}`);
+      assert.ok(p.antardashas.length >= 1);
+      assert.equal(p.antardashas[0]!.startDate, p.startDate);
+      assert.equal(p.antardashas.at(-1)!.endDate, p.endDate);
+      p.antardashas.forEach((a, k) => {
+        assert.ok(a.startDate <= a.endDate);
+        if (k) assert.equal(a.startDate, p.antardashas[k - 1]!.endDate);
+      });
+    });
+    // Seven or so of the middle periods are whole; the first and its return share one set of nine.
+    for (const p of periods.slice(1)) assert.equal(p.antardashas.length, 9);
+    const shared = new Set([...periods[0]!.antardashas, ...returning.antardashas].map((a) => a.lord));
+    assert.equal(shared.size, 9);
+    assert.ok(periods[0]!.antardashas.length + returning.antardashas.length <= 10);
+  }
+});

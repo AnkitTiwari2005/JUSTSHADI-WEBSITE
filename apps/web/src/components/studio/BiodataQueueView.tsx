@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useToast } from "@/components/ToastProvider";
 import type { StaffRole } from "./studioTypes";
+import { BIODATA_ACCEPT } from "./biodataWorkspaceTypes";
 
 export interface QueueItemRow {
   id: string;
@@ -295,7 +296,7 @@ export function BiodataQueueView({
             <input
               type="file"
               multiple
-              accept=".pdf,.docx,.doc,.rtf,.odt,.txt,.html,.htm,image/*"
+              accept={BIODATA_ACCEPT}
               onChange={(e) => {
                 if (e.target.files?.length) void onEnqueueFiles(e.target.files);
                 e.target.value = "";
@@ -371,7 +372,7 @@ export function BiodataQueueView({
         <input
           type="file"
           multiple
-          accept=".pdf,.docx,.doc,.rtf,.odt,.txt,.html,.htm,image/*"
+          accept={BIODATA_ACCEPT}
           onChange={(e) => {
             if (e.target.files?.length) void onEnqueueFiles(e.target.files);
             e.target.value = "";

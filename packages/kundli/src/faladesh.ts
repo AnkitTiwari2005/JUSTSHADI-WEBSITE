@@ -248,7 +248,7 @@ const IN_HOUSE: Record<PlanetKey, [string, string][]> = {
   ],
 };
 
-const DASHA: Record<PlanetKey, Bilingual> = {
+export const DASHA_MEANING: Record<PlanetKey, Bilingual> = {
   Sun: b("A period that favours recognition, responsibility and dealings with government or seniors. Lead with humility and look after your father and elders.", "सम्मान, दायित्व तथा सरकार या वरिष्ठों से जुड़े कार्यों के लिए अनुकूल समय। विनम्रता से नेतृत्व करें और पिता व बड़ों का ध्यान रखें।"),
   Moon: b("A period of emotion, family and public contact. Travel and changes of home are possible. Rest well and keep the mind calm.", "भावना, परिवार और जनसंपर्क का समय। यात्रा या निवास परिवर्तन संभव। पर्याप्त विश्राम करें और मन शांत रखें।"),
   Mars: b("A period of energy, enterprise and property matters. Excellent for effort and competition; avoid anger and haste.", "ऊर्जा, उद्यम और भूमि-भवन का समय। परिश्रम और प्रतिस्पर्धा के लिए उत्तम; क्रोध व जल्दबाज़ी से बचें।"),
@@ -270,6 +270,32 @@ export const PLANET_REMEDY: Record<PlanetKey, { day: Bilingual; mantra: string; 
   Saturn: { day: b("Saturday", "शनिवार"), mantra: "ॐ शं शनैश्चराय नमः", daan: b("black sesame or oil", "काले तिल या तेल") },
   Rahu: { day: b("Saturday", "शनिवार"), mantra: "ॐ रां राहवे नमः", daan: b("blue or grey cloth", "नीला या स्लेटी वस्त्र") },
   Ketu: { day: b("Tuesday", "मंगलवार"), mantra: "ॐ कें केतवे नमः", daan: b("a blanket to someone in need", "ज़रूरतमंद को कंबल") },
+};
+
+/** What an Antardasha of each planet tends to bring forward, short enough for a table cell. */
+export const ANTARDASHA_FOCUS: Record<PlanetKey, Bilingual> = {
+  Sun: b("Recognition, seniors, father", "सम्मान, वरिष्ठ, पिता"),
+  Moon: b("Home, travel, peace of mind", "घर, यात्रा, मन की शांति"),
+  Mars: b("Effort, property, courage", "परिश्रम, संपत्ति, साहस"),
+  Mercury: b("Study, business, writing", "अध्ययन, व्यापार, लेखन"),
+  Jupiter: b("Growth, marriage, children", "उन्नति, विवाह, संतान"),
+  Venus: b("Comfort, relationships, purchases", "सुख, संबंध, ख़रीदारी"),
+  Saturn: b("Patience, duty, steady work", "धैर्य, कर्तव्य, परिश्रम"),
+  Rahu: b("Ambition, change, new places", "महत्वाकांक्षा, परिवर्तन, नए स्थान"),
+  Ketu: b("Reflection, prayer, closure", "चिंतन, साधना, पुराने कार्य"),
+};
+
+/** Whom to pray to and one simple habit for each planet, from common family practice. */
+export const PLANET_PRACTICE: Record<PlanetKey, { deity: Bilingual; practice: Bilingual }> = {
+  Sun: { deity: b("Surya Dev", "सूर्य देव"), practice: b("Offer water to the rising Sun; respect your father.", "उगते सूर्य को जल दें; पिता का आदर करें।") },
+  Moon: { deity: b("Lord Shiva", "भगवान शिव"), practice: b("Offer water on the Shivling; care for your mother.", "शिवलिंग पर जल चढ़ाएँ; माता की सेवा करें।") },
+  Mars: { deity: b("Hanuman Ji", "हनुमान जी"), practice: b("Recite the Hanuman Chalisa; keep anger in check.", "हनुमान चालीसा पढ़ें; क्रोध पर संयम रखें।") },
+  Mercury: { deity: b("Ganesha, Vishnu", "गणेश जी, विष्णु जी"), practice: b("Feed green fodder to a cow; speak truthfully.", "गाय को हरा चारा खिलाएँ; सत्य बोलें।") },
+  Jupiter: { deity: b("Lord Vishnu", "भगवान विष्णु"), practice: b("Honour teachers and elders; apply a yellow tilak.", "गुरु व बड़ों का सम्मान करें; पीला तिलक लगाएँ।") },
+  Venus: { deity: b("Maa Lakshmi", "माँ लक्ष्मी"), practice: b("Offer white flowers; keep the home clean and fragrant.", "श्वेत पुष्प अर्पित करें; घर स्वच्छ व सुगंधित रखें।") },
+  Saturn: { deity: b("Shani Dev, Hanuman Ji", "शनि देव, हनुमान जी"), practice: b("Light a mustard-oil lamp; help workers and the needy.", "सरसों के तेल का दीपक जलाएँ; श्रमिकों व ज़रूरतमंदों की मदद करें।") },
+  Rahu: { deity: b("Maa Durga", "माँ दुर्गा"), practice: b("Feed birds; avoid intoxicants and shortcuts.", "पक्षियों को दाना दें; नशे व छोटे रास्तों से बचें।") },
+  Ketu: { deity: b("Lord Ganesha", "भगवान गणेश"), practice: b("Feed a stray dog; give a little time to quiet prayer.", "कुत्ते को रोटी खिलाएँ; कुछ समय शांत साधना करें।") },
 };
 
 const ELEMENT_CARE: Bilingual[] = [
@@ -424,7 +450,7 @@ export function buildFaladesh(report: FullPersonKundliReport): Faladesh {
     dasha.push({
       planet: key,
       title: b(`Running now: ${PLANET_NAMES[key].en} Mahadasha, until ${until.en}`, `वर्तमान: ${PLANET_NAMES[key].hi} महादशा, ${until.hi} तक`),
-      text: DASHA[key],
+      text: DASHA_MEANING[key],
     });
     if (ad) {
       const adKey = ad.lord as PlanetKey;
@@ -432,7 +458,7 @@ export function buildFaladesh(report: FullPersonKundliReport): Faladesh {
       dasha.push({
         planet: adKey,
         title: b(`Sub-period: ${PLANET_NAMES[adKey].en}, until ${adEnd.en}`, `अंतर्दशा: ${PLANET_NAMES[adKey].hi}, ${adEnd.hi} तक`),
-        text: DASHA[adKey],
+        text: DASHA_MEANING[adKey],
       });
     }
     const next = md[current + 1];
@@ -442,7 +468,7 @@ export function buildFaladesh(report: FullPersonKundliReport): Faladesh {
       dasha.push({
         planet: nextKey,
         title: b(`Coming next: ${PLANET_NAMES[nextKey].en} Mahadasha, from ${from.en}`, `आगे: ${PLANET_NAMES[nextKey].hi} महादशा, ${from.hi} से`),
-        text: DASHA[nextKey],
+        text: DASHA_MEANING[nextKey],
       });
     }
   }

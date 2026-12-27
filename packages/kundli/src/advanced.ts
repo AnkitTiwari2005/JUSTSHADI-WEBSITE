@@ -277,6 +277,8 @@ export interface FullPersonKundliReport {
     balanceMonths: number;
     balanceDays: number;
     periods: MahadashaPeriod[];
+    /** The first lord again after all nine, ending on the 120th birthday: the rest of the 120-year life. */
+    returning: MahadashaPeriod;
   };
   yogini: {
     balanceYogini: string;
@@ -473,13 +475,12 @@ function buildVimshottariDashas(dob: string, moonSiderealLon: number): FullPerso
   const periods: MahadashaPeriod[] = [];
   let cursorMs = birthMs - (fullYears - remYears) * 365.2425 * 86400000;
 
-  for (let i = 0; i < 9; i++) {
-    const mdIdx = (startOrdIdx + i) % 9;
+  /** One Mahadasha with its nine Antardashas, keeping only what falls between birth and `untilMs`. */
+  const period = (mdIdx: number, mdStartMs: number, untilMs: number): MahadashaPeriod => {
     const mdLord = VIMSHOTTARI_ORDER[mdIdx]!;
     const mdYears = VIMSHOTTARI_YEARS[mdLord]!;
-    const mdStartMs = cursorMs;
-    const mdEndMs = addYearsExact(mdStartMs, mdYears);
-    const displayStartMs = i === 0 ? birthMs : mdStartMs;
+    const mdEndMs = Math.min(untilMs, addYearsExact(mdStartMs, mdYears));
+    const displayStartMs = Math.max(birthMs, mdStartMs);
 
     const antardashas: AntardashaPeriod[] = [];
     let adCursor = mdStartMs;
@@ -488,13 +489,14 @@ function buildVimshottariDashas(dob: string, moonSiderealLon: number): FullPerso
       const adLord = VIMSHOTTARI_ORDER[adIdx]!;
       const adYears = (mdYears * VIMSHOTTARI_YEARS[adLord]!) / 120;
       const adEnd = addYearsExact(adCursor, adYears);
-      if (adEnd >= birthMs) {
+      if (adEnd >= birthMs && adCursor < untilMs) {
         const clampedStart = Math.max(birthMs, adCursor);
+        const clampedEnd = Math.min(untilMs, adEnd);
         antardashas.push({
           lord: adLord,
           startDate: fmtIso(clampedStart),
-          endDate: fmtIso(adEnd),
-          isCurrent: nowMs >= clampedStart && nowMs < adEnd,
+          endDate: fmtIso(clampedEnd),
+          isCurrent: nowMs >= clampedStart && nowMs < clampedEnd,
         });
       }
       adCursor = adEnd;
@@ -507,7 +509,7 @@ function buildVimshottariDashas(dob: string, moonSiderealLon: number): FullPerso
       ? 100
       : 0;
 
-    periods.push({
+    return {
       lord: mdLord,
       years: mdYears,
       startDate: fmtIso(displayStartMs),
@@ -515,9 +517,15 @@ function buildVimshottariDashas(dob: string, moonSiderealLon: number): FullPerso
       isCurrent,
       progressPct,
       antardashas,
-    });
-    cursorMs = mdEndMs;
+    };
+  };
+
+  for (let i = 0; i < 9; i++) {
+    const mdIdx = (startOrdIdx + i) % 9;
+    periods.push(period(mdIdx, cursorMs, Number.POSITIVE_INFINITY));
+    cursorMs = addYearsExact(cursorMs, VIMSHOTTARI_YEARS[VIMSHOTTARI_ORDER[mdIdx]!]!);
   }
+  const returning = period(startOrdIdx, cursorMs, addYearsExact(birthMs, 120));
 
   return {
     balanceLord: nakLord,
@@ -525,6 +533,7 @@ function buildVimshottariDashas(dob: string, moonSiderealLon: number): FullPerso
     balanceMonths: bMonths,
     balanceDays: bDays,
     periods,
+    returning,
   };
 }
 

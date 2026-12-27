@@ -5,7 +5,7 @@
  * patrika style with large type. Every <PatrikaPage> is exactly one printed sheet.
  * The document is laid out off screen so it can be measured, and appears only on paper.
  */
-import React, { useLayoutEffect, useRef, useState } from "react";
+import React, { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
 import { BRAND_INFO } from "@justshadi/shared";
 
 export type PatrikaLang = "en" | "hi";
@@ -84,13 +84,18 @@ export function Toran() {
   );
 }
 
-export function PatrikaDocument({ children, label }: { children: React.ReactNode; label: string }) {
+/** The Janam Kundli prints no phone or page number, only the blessing in the exact middle. */
+const PlainFooter = createContext(false);
+
+export function PatrikaDocument({ children, label, plainFooter = false }: { children: React.ReactNode; label: string; plainFooter?: boolean }) {
   return (
-    <div className="js-patrika-host">
-      <div className="js-patrika" role="document" aria-label={label}>
-        {children}
+    <PlainFooter.Provider value={plainFooter}>
+      <div className="js-patrika-host">
+        <div className="js-patrika" role="document" aria-label={label}>
+          {children}
+        </div>
       </div>
-    </div>
+    </PlainFooter.Provider>
   );
 }
 
@@ -113,6 +118,8 @@ export function PatrikaPage({
   fitKey: unknown;
 }) {
   const { boxRef, contentRef } = useFitToPage(fitKey);
+  const plain = useContext(PlainFooter);
+  const blessing = <span>{lang === "hi" ? "॥ शुभं भवतु ॥" : "Shubham Bhavatu"}</span>;
   return (
     <div className="js-page" data-page={page}>
       <CornerMotif position="tl" />
@@ -137,11 +144,19 @@ export function PatrikaPage({
           {children}
         </div>
       </div>
-      <div className="js-page-foot">
-        <span>justshadi.in · {BRAND_INFO.phoneDisplay}</span>
-        <span>{lang === "hi" ? "॥ शुभं भवतु ॥" : "Shubham Bhavatu"}</span>
-        <span>{lang === "hi" ? `पृष्ठ ${page} / ${total}` : `Page ${page} of ${total}`}</span>
-      </div>
+      {plain ? (
+        // Equal side columns keep the blessing in the true centre of the sheet.
+        <div className="js-page-foot js-page-foot-plain">
+          <span>justshadi.in</span>
+          {blessing}
+        </div>
+      ) : (
+        <div className="js-page-foot">
+          <span>justshadi.in · {BRAND_INFO.phoneDisplay}</span>
+          {blessing}
+          <span>{lang === "hi" ? `पृष्ठ ${page} / ${total}` : `Page ${page} of ${total}`}</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -152,11 +167,14 @@ export function PatrikaCover({
   name,
   lines,
   lang,
+  notesBox = false,
 }: {
   title: string;
   name: string;
   lines: string[];
   lang: PatrikaLang;
+  /** Janam Kundli cover: the Ganesh mantra in place of the branding, and a blank box in place of the address. */
+  notesBox?: boolean;
 }) {
   return (
     <div className="js-page js-page-cover" data-page={1}>
@@ -168,18 +186,26 @@ export function PatrikaCover({
       <p style={{ textAlign: "center", fontSize: 20, fontWeight: 700, color: RED, marginTop: 8 }}>
         ॥ श्री गणेशाय नमः ॥
       </p>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 14, marginTop: 10 }}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/images/justshadi-logo.webp" alt="" width={64} height={64} style={{ borderRadius: 999 }} />
-        <div style={{ textAlign: "left" }}>
-          <p className="font-serif" style={{ fontSize: 34, fontWeight: 700, lineHeight: 1.1 }}>
-            JustShadi
-          </p>
-          <p style={{ fontSize: 14, fontWeight: 700, color: SAFFRON }}>
-            {BRAND_INFO.legalEntity} · {lang === "hi" ? "स्थापना" : "Est."} {BRAND_INFO.foundedYear}
-          </p>
+      {notesBox ? (
+        <p lang="sa" className="font-serif" style={{ textAlign: "center", fontSize: 27, fontWeight: 700, lineHeight: 1.55, marginTop: 8 }}>
+          वक्रतुण्ड महाकाय सूर्यकोटि समप्रभ ।
+          <br />
+          निर्विघ्नं कुरु मे देव सर्वकार्येषु सर्वदा ॥
+        </p>
+      ) : (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 14, marginTop: 10 }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/images/justshadi-logo.webp" alt="" width={64} height={64} style={{ borderRadius: 999 }} />
+          <div style={{ textAlign: "left" }}>
+            <p className="font-serif" style={{ fontSize: 34, fontWeight: 700, lineHeight: 1.1 }}>
+              JustShadi
+            </p>
+            <p style={{ fontSize: 14, fontWeight: 700, color: SAFFRON }}>
+              {BRAND_INFO.legalEntity} · {lang === "hi" ? "स्थापना" : "Est."} {BRAND_INFO.foundedYear}
+            </p>
+          </div>
         </div>
-      </div>
+      )}
       <div style={{ margin: "16px auto 0", width: 330, padding: 7, border: `3px solid ${GOLD}`, borderRadius: 18, background: "#FFEFC2" }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -209,9 +235,14 @@ export function PatrikaCover({
         <p className="font-serif" style={{ fontSize: 17, color: RED, fontWeight: 600 }}>
           शुभं करोति कल्याणम् आरोग्यं धनसम्पदाम्
         </p>
-        <p style={{ fontSize: 14, marginTop: 6 }}>
-          {BRAND_INFO.officeAddress} · {BRAND_INFO.phoneDisplay}
-        </p>
+        {notesBox ? (
+          // Left empty for Pandit Ji to write in by hand.
+          <div aria-hidden="true" style={{ margin: "10px 34px 10px", height: 150, border: `2.5px solid ${GOLD}`, borderRadius: 14, background: "#FFFDF7" }} />
+        ) : (
+          <p style={{ fontSize: 14, marginTop: 6 }}>
+            {BRAND_INFO.officeAddress} · {BRAND_INFO.phoneDisplay}
+          </p>
+        )}
         <p style={{ fontSize: 14 }}>
           {lang === "hi" ? "परामर्श: पं. संतोष कुमार शास्त्री" : `Advisory: ${BRAND_INFO.advisorName}`}
         </p>

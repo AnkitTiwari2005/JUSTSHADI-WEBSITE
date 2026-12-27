@@ -31,11 +31,13 @@ import {
   mapParsedBiodataToForms,
 } from "@/lib/biodata-tab-mapper";
 import { computeAgeFromDob } from "@justshadi/shared";
+import { isScriptableImage, viewableCopy } from "@/lib/safe-file";
 import { BiodataDocumentPane } from "./BiodataDocumentPane";
 import { BiodataPhotosCard } from "./BiodataPhotosCard";
 import { BiodataQueueView, type HydratedQueueItem } from "./BiodataQueueView";
 import { BiodataTabFormPane } from "./BiodataTabFormPane";
 import {
+  BIODATA_ACCEPT,
   getTabMissingReasons,
   getTabStatus,
   type BiodataWorkspaceTab,
@@ -80,7 +82,6 @@ function photosFromQueue(item: HydratedQueueItem): ExtractedImageCandidate[] {
     };
   });
 }
-const ACCEPTED_EXTENSIONS = ".pdf,.docx,.doc,.rtf,.odt,.txt,.html,.htm,image/*";
 const DRAFT_STORAGE_KEY = "js_studio_biodata_tabs_v2";
 
 function createEmptyTab(overrides: Partial<BiodataWorkspaceTab> = {}): BiodataWorkspaceTab {
@@ -627,7 +628,9 @@ export function StudioIntakeTab({
       if (isPdf) {
         pdfBytes = new Uint8Array(await file.arrayBuffer());
       }
-      const imagePreviewUrl = isImg ? URL.createObjectURL(file) : null;
+      // A preview can be opened in its own tab, so it is only made for a true bitmap, typed by its bytes.
+      const preview = isImg ? await viewableCopy(file) : null;
+      const imagePreviewUrl = preview?.type.startsWith("image/") ? URL.createObjectURL(preview) : null;
 
       patchTab(tabId, (t) => ({
         ...t,
@@ -692,8 +695,12 @@ export function StudioIntakeTab({
       const incoming = Array.from(fileList);
       if (incoming.length === 0) return;
 
-      const docOrImgFiles = incoming.filter((f) => !f.name.toLowerCase().endsWith(".csv"));
+      if (incoming.some(isScriptableImage)) {
+        toast.error("SVG files are not accepted. Please upload a PDF, Word file or photo.");
+      }
+      const docOrImgFiles = incoming.filter((f) => !f.name.toLowerCase().endsWith(".csv") && !isScriptableImage(f));
       if (docOrImgFiles.length === 0) {
+        if (incoming.every(isScriptableImage)) return;
         toast.info("Drop PDF, Word (.docx/.doc), RTF, or image biodata files to open tabs.");
         return;
       }
@@ -1065,7 +1072,12 @@ export function StudioIntakeTab({
   }
 
   async function enqueueFilesFromQueueView(fileList: FileList | File[]) {
-    const incoming = Array.from(fileList).filter((f) => !f.name.toLowerCase().endsWith(".csv"));
+    const picked = Array.from(fileList);
+    if (picked.some(isScriptableImage)) {
+      toast.error("SVG files are not accepted. Please upload a PDF, Word file or photo.");
+      if (picked.every(isScriptableImage)) return;
+    }
+    const incoming = picked.filter((f) => !f.name.toLowerCase().endsWith(".csv") && !isScriptableImage(f));
     if (incoming.length === 0) {
       toast.info("Drop PDF, Word, RTF, or image biodata files.");
       return;
@@ -1513,7 +1525,7 @@ export function StudioIntakeTab({
                   ref={fileInputRef}
                   type="file"
                   multiple
-                  accept={ACCEPTED_EXTENSIONS}
+                  accept={BIODATA_ACCEPT}
                   aria-label="Upload Biodata File"
                   onChange={(e) => {
                     if (e.target.files?.length) void handleUploadFiles(e.target.files);

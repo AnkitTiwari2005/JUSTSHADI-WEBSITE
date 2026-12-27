@@ -28,7 +28,7 @@ import { VedicChartCard } from "@/components/VedicChartCard";
 import { VedicReportTabs } from "@/components/VedicReportTabs";
 import { WesternAspectsCard } from "@/components/WesternAspectsCard";
 
-// The 15-page printed Patrika is large and only needed on paper, so it loads after the screen is usable.
+// The 22-page printed Patrika is large and only needed on paper, so it loads after the screen is usable.
 const loadBooklet = () => import("@/components/FreeKundliPrintBooklet");
 const FreeKundliPrintBooklet = dynamic(() => loadBooklet().then((m) => m.FreeKundliPrintBooklet), { ssr: false });
 
@@ -1194,7 +1194,7 @@ export function FreeKundliClient({
       )}
       </div>
 
-      {/* Printed Janam Patrika: 15 A4 pages in large type */}
+      {/* Printed Janam Patrika: 22 A4 pages in large type */}
       {printedReport && (
         <FreeKundliPrintBooklet
           report={printedReport}

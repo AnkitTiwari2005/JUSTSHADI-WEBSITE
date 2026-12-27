@@ -157,3 +157,7 @@ export function getTabStatus(tab: BiodataWorkspaceTab): TabComputedStatus {
   if (tab.checked) return "checked";
   return "to_check";
 }
+
+/** Upload picker list for biodata. SVG is left out on purpose: it can carry script. */
+export const BIODATA_ACCEPT =
+  ".pdf,.docx,.doc,.rtf,.odt,.txt,.html,.htm,.jpg,.jpeg,.png,.webp,.bmp,.gif,.heic,.heif,image/jpeg,image/png,image/webp,image/bmp,image/gif,image/heic,image/heif";

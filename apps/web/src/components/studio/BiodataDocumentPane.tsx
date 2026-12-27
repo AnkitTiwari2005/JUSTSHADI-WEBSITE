@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Crop,
+  Download,
   ExternalLink,
   FileText,
   Loader2,
@@ -20,6 +21,7 @@ import {
 import type { ExtractedImageCandidate, OcrLanguageMode } from "@/lib/biodata-extract/types";
 import { ensurePdfjsPolyfills } from "@/lib/pdfjs-polyfills";
 import { preparePortraitFileCandidate } from "@/lib/biodata-extract/index";
+import { downloadFile, openViewableInNewTab, viewableCopy } from "@/lib/safe-file";
 import type { BiodataWorkspaceTab } from "./biodataWorkspaceTypes";
 
 interface BiodataDocumentPaneProps {
@@ -250,14 +252,27 @@ export function BiodataDocumentPane({
   const hasVisualCanvas = Boolean(tab.pdfBytes || tab.imagePreviewUrl);
   const canVisualCrop = viewMode === "document" && hasVisualCanvas;
 
+  // Worked out ahead of the click: a browser only allows a new tab straight from the click itself.
+  const [viewable, setViewable] = useState<{ file: File; blob: Blob | null } | null>(null);
+  useEffect(() => {
+    const file = tab.sourceFile;
+    if (!file) return;
+    let live = true;
+    void viewableCopy(file).then((blob) => live && setViewable({ file, blob }));
+    return () => {
+      live = false;
+    };
+  }, [tab.sourceFile]);
+  const originalView = viewable && viewable.file === tab.sourceFile ? viewable.blob : null;
+
   function handleOpenOriginal() {
     if (!tab.sourceFile) {
       setViewMode("text");
       return;
     }
-    const blobUrl = URL.createObjectURL(tab.sourceFile);
-    window.open(blobUrl, "_blank", "noopener,noreferrer");
-    setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+    // Never render an HTML, Word or unknown file here: it would run as this site, signed in as staff.
+    if (originalView) openViewableInNewTab(originalView);
+    else downloadFile(tab.sourceFile);
   }
 
   function normalizedSelection() {
@@ -435,12 +450,16 @@ export function BiodataDocumentPane({
             <button
               type="button"
               onClick={handleOpenOriginal}
-              title="Open original file in new tab"
-              aria-label="Open original file"
+              title={originalView ? "Open original file in new tab" : "Download original file"}
+              aria-label={originalView ? "Open original file" : "Download original file"}
               className="min-h-[30px] px-2.5 rounded-lg border border-maroon/15 bg-cream hover:bg-ivory text-xs font-semibold text-maroon-deep inline-flex items-center gap-1 whitespace-nowrap"
             >
-              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Open</span>
+              {originalView ? (
+                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+              <span>{originalView ? "Open" : "Save"}</span>
             </button>
           )}
 

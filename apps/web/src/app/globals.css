@@ -360,6 +360,11 @@ dialog::backdrop {
     break-before: page;
     page-break-before: always;
   }
+  /* The family comparison sheet sits in the layout of every page once two profiles are shortlisted. It may
+     only reach paper when the comparison itself is being printed, never as a last page of another report. */
+  body:not([data-print-compare="1"]) .js-compare-print-sheet {
+    display: none !important;
+  }
   body[data-print-compare="1"] main,
   body[data-print-compare="1"] main > *,
   body[data-print-compare="1"] dialog,
@@ -464,6 +469,10 @@ dialog::backdrop {
   font-size: 13px;
   font-weight: 700;
   color: #7a0f18;
+}
+.js-page-foot-plain {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
 }
 .js-h {
   display: flex;

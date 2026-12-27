@@ -8,7 +8,7 @@ import type { ShortlistedProfileSnap } from "@/components/ShortlistContext";
 import { useLanguage } from "@/components/LanguageContext";
 import { useToast } from "@/components/ToastProvider";
 import { BlueShieldHeritageBadge } from "@/components/BespokeSvgElements";
-import { printBlackAndWhite } from "@/lib/print-ink";
+import { printBlackAndWhiteThen, printThenRelease } from "@/lib/print-ink";
 
 export function FamilyMatchCompareModal({
   open,
@@ -128,15 +128,10 @@ export function FamilyMatchCompareModal({
         : "Select 'Save as PDF' (A4) in your print dialog for a clean 1-page family sheet."
     );
     document.body.dataset.printCompare = "1";
-    const cleanup = () => {
-      delete document.body.dataset.printCompare;
-      window.removeEventListener("afterprint", cleanup);
-    };
-    window.addEventListener("afterprint", cleanup);
     window.setTimeout(() => {
-      if (ink === "bw") printBlackAndWhite();
-      else window.print();
-      window.setTimeout(cleanup, 1200);
+      const done = () => delete document.body.dataset.printCompare;
+      if (ink === "bw") printBlackAndWhiteThen(done);
+      else printThenRelease(done);
     }, 80);
   }
 
