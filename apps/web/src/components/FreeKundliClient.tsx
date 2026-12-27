@@ -678,11 +678,11 @@ export function FreeKundliClient({
                 )}
                 <button
                   type="button"
-                  onClick={() => void printBooklet()}
+                  onClick={() => void handleShare()}
                   className="inline-flex items-center gap-2 min-h-[42px] rounded-xl border border-gold/30 px-4 py-2 text-xs font-semibold text-gold-soft hover:bg-white/10"
                 >
-                  <Printer className="h-4 w-4" />
-                  <span>{lang === "hi" ? "प्रिंट / PDF" : "Print / PDF"}</span>
+                  <Share2 className="h-4 w-4" />
+                  <span>{lang === "hi" ? "साझा करें" : "Share"}</span>
                 </button>
                 <button
                   type="button"
@@ -694,11 +694,11 @@ export function FreeKundliClient({
                 </button>
                 <button
                   type="button"
-                  onClick={() => void handleShare()}
+                  onClick={() => void printBooklet()}
                   className="inline-flex items-center gap-2 min-h-[42px] rounded-xl border border-gold/30 px-4 py-2 text-xs font-semibold text-gold-soft hover:bg-white/10"
                 >
-                  <Share2 className="h-4 w-4" />
-                  <span>{lang === "hi" ? "साझा करें" : "Share"}</span>
+                  <Printer className="h-4 w-4" />
+                  <span>{lang === "hi" ? "प्रिंट / PDF" : "Print / PDF"}</span>
                 </button>
               </div>
             </div>
