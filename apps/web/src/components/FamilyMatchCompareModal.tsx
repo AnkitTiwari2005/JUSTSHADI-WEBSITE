@@ -2,12 +2,13 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, Download, Lock, Share2, ShieldAlert, ShieldCheck, X, Printer } from "lucide-react";
+import { Check, Download, Loader2, Lock, Share2, ShieldAlert, ShieldCheck, X, Printer } from "lucide-react";
 import { NAKSHATRAS, RASHIS, calculateAshtakootMatch } from "@justshadi/kundli";
 import type { ShortlistedProfileSnap } from "@/components/ShortlistContext";
 import { useLanguage } from "@/components/LanguageContext";
 import { useToast } from "@/components/ToastProvider";
 import { BlueShieldHeritageBadge } from "@/components/BespokeSvgElements";
+import { downloadElementPdf } from "@/lib/direct-pdf";
 import { printBlackAndWhiteThen, printThenRelease } from "@/lib/print-ink";
 
 export function FamilyMatchCompareModal({
@@ -24,6 +25,8 @@ export function FamilyMatchCompareModal({
   const { lang } = useLanguage();
   const { toast } = useToast();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const compareSheetRef = useRef<HTMLElement>(null);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   const [seekerOwnGotra, setSeekerOwnGotra] = useState("");
   const [seekerMamaGotra, setSeekerMamaGotra] = useState("");
@@ -427,16 +430,41 @@ export function FamilyMatchCompareModal({
               </a>
               <button
                 type="button"
-                onClick={() => handlePrintComparePdf()}
-                className="min-h-[40px] px-4 py-2 rounded-xl bg-maroon-deep text-ivory text-xs font-bold inline-flex items-center gap-1.5 hover:bg-maroon shadow-xs"
+                disabled={downloadingPdf || profiles.length < 2}
+                onClick={async () => {
+                  if (!compareSheetRef.current || downloadingPdf || profiles.length < 2) return;
+                  setDownloadingPdf(true);
+                  try {
+                    await downloadElementPdf({
+                      element: compareSheetRef.current,
+                      filename: `JustShadi-Family-Comparison-${profiles.length}-Matches.pdf`,
+                      backgroundColor: "#ffffff",
+                      revealOffscreen: true,
+                    });
+                    toast.success(hi ? "तुलना PDF डाउनलोड हो गया!" : "Comparison PDF downloaded directly!");
+                  } catch {
+                    toast.error(hi ? "PDF डाउनलोड नहीं हो सका — प्रिंट आज़माएं।" : "Could not generate PDF directly. Try Print instead.");
+                  } finally {
+                    setDownloadingPdf(false);
+                  }
+                }}
+                className="min-h-[40px] px-4 py-2 rounded-xl bg-maroon-deep text-ivory text-xs font-bold inline-flex items-center gap-1.5 hover:bg-maroon shadow-xs disabled:opacity-50"
               >
-                <Download className="w-3.5 h-3.5 text-gold-soft" />
-                {hi ? "1-पृष्ठ A4 PDF प्रिंट करें" : "Download / Print 1-Page A4 PDF"}
+                {downloadingPdf ? <Loader2 className="w-3.5 h-3.5 animate-spin text-gold-soft" /> : <Download className="w-3.5 h-3.5 text-gold-soft" />}
+                {downloadingPdf ? (hi ? "PDF बन रहा है..." : "Building PDF...") : hi ? "PDF डाउनलोड करें" : "Download PDF"}
+              </button>
+              <button
+                type="button"
+                onClick={() => handlePrintComparePdf()}
+                className="min-h-[40px] px-3.5 py-2 rounded-xl border border-maroon/30 bg-white text-maroon-deep text-xs font-bold inline-flex items-center gap-1.5 hover:bg-cream"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>{hi ? "प्रिंट" : "Print"}</span>
               </button>
               <button
                 type="button"
                 onClick={() => handlePrintComparePdf("bw")}
-                className="min-h-[40px] px-4 py-2 rounded-xl border border-maroon/30 bg-white text-maroon-deep text-xs font-bold inline-flex items-center gap-1.5 hover:bg-cream"
+                className="min-h-[40px] px-3.5 py-2 rounded-xl border border-maroon/30 bg-white text-maroon-deep text-xs font-bold inline-flex items-center gap-1.5 hover:bg-cream"
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>{hi ? "ब्लैक एंड व्हाइट प्रिंट" : "Black & White Print"}</span>
@@ -449,6 +477,7 @@ export function FamilyMatchCompareModal({
       {/* Dedicated 1-Page A4 Heirloom Comparison Print Sheet */}
       {profiles.length >= 2 && (
         <section
+          ref={compareSheetRef}
           aria-hidden="true"
           className="js-compare-print-sheet hidden print:block border-4 border-double border-gold p-5 bg-white text-maroon-deep print-avoid"
         >

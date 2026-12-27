@@ -168,6 +168,8 @@ export function PatrikaCover({
   lines,
   lang,
   notesBox = false,
+  preparedBy,
+  preparedPhone,
 }: {
   title: string;
   name: string;
@@ -175,7 +177,14 @@ export function PatrikaCover({
   lang: PatrikaLang;
   /** Janam Kundli cover: the Ganesh mantra in place of the branding, and a blank box in place of the address. */
   notesBox?: boolean;
+  /** Optional admin-entered Pandit Ji name printed on the cover. */
+  preparedBy?: string;
+  /** Optional admin-entered Pandit Ji phone number printed on the cover. */
+  preparedPhone?: string;
 }) {
+  const customPandit = preparedBy?.trim() || "";
+  const customPhone = preparedPhone?.trim() || "";
+  const hasCustomPandit = Boolean(customPandit || customPhone);
   return (
     <div className="js-page js-page-cover" data-page={1}>
       <CornerMotif position="tl" />
@@ -218,7 +227,7 @@ export function PatrikaCover({
         <p
           data-ink="pill"
           className="font-serif"
-          style={{ display: "inline-block", background: RED, color: "#FFF4D6", borderRadius: 999, padding: "6px 30px", fontSize: 26, fontWeight: 700 }}
+          style={{ display: "inline-block", whiteSpace: "nowrap", background: RED, color: "#FFF4D6", borderRadius: 999, padding: "6px 32px", fontSize: 26, fontWeight: 700, lineHeight: 1.25 }}
         >
           {title}
         </p>
@@ -236,16 +245,50 @@ export function PatrikaCover({
           शुभं करोति कल्याणम् आरोग्यं धनसम्पदाम्
         </p>
         {notesBox ? (
-          // Left empty for Pandit Ji to write in by hand.
-          <div aria-hidden="true" style={{ margin: "10px 34px 10px", height: 150, border: `2.5px solid ${GOLD}`, borderRadius: 14, background: "#FFFDF7" }} />
+          hasCustomPandit ? (
+            <div
+              style={{
+                margin: "10px 34px 10px",
+                minHeight: 150,
+                padding: "16px 24px",
+                border: `2.5px solid ${GOLD}`,
+                borderRadius: 14,
+                background: "#FFFDF7",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 6,
+              }}
+            >
+              <p style={{ fontSize: 14, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: SAFFRON }}>
+                {lang === "hi" ? "निर्माता" : "Created by"}
+              </p>
+              {customPandit ? (
+                <p className="font-serif" style={{ fontSize: 25, fontWeight: 700, color: INK, lineHeight: 1.25, overflowWrap: "anywhere" }}>
+                  {customPandit}
+                </p>
+              ) : null}
+              {customPhone ? (
+                <p style={{ fontSize: 20, fontWeight: 700, color: RED, letterSpacing: "0.03em", fontVariantNumeric: "tabular-nums" }}>
+                  {customPhone}
+                </p>
+              ) : null}
+            </div>
+          ) : (
+            // Left empty for Pandit Ji to write in by hand.
+            <div aria-hidden="true" style={{ margin: "10px 34px 10px", height: 150, border: `2.5px solid ${GOLD}`, borderRadius: 14, background: "#FFFDF7" }} />
+          )
         ) : (
           <p style={{ fontSize: 14, marginTop: 6 }}>
             {BRAND_INFO.officeAddress} · {BRAND_INFO.phoneDisplay}
           </p>
         )}
-        <p style={{ fontSize: 14 }}>
-          {lang === "hi" ? "परामर्श: पं. संतोष कुमार शास्त्री" : `Advisory: ${BRAND_INFO.advisorName}`}
-        </p>
+        {!(notesBox && hasCustomPandit) && (
+          <p style={{ fontSize: 14 }}>
+            {lang === "hi" ? "परामर्श: पं. संतोष कुमार शास्त्री" : `Advisory: ${BRAND_INFO.advisorName}`}
+          </p>
+        )}
       </div>
     </div>
   );

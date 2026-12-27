@@ -42,14 +42,24 @@ import { getPlanetColor } from "./planetColors";
 
 const TOTAL_PAGES = 22;
 
+export interface KundliPatrikaMeta {
+  fatherName?: string;
+  motherName?: string;
+  grandfatherName?: string;
+  gotra?: string;
+  panditName?: string;
+  panditPhone?: string;
+}
+
 interface Props {
   report: FullPersonKundliReport;
   lang?: PatrikaLang;
   ayanamsa?: AyanamsaSystem;
   rahuMode?: RahuNodeMode;
+  patrikaMeta?: KundliPatrikaMeta;
 }
 
-export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri", rahuMode = "true" }: Props) {
+export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri", rahuMode = "true", patrikaMeta }: Props) {
   const reading = useMemo(() => buildFaladesh(report), [report]);
   const hi = lang === "hi";
   const t = (en: string, hindi: string) => (hi ? hindi : en);
@@ -63,7 +73,10 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
   const dot = (key: PlanetKey) => <span style={{ color: getPlanetColor(key).ink, fontWeight: 800 }}>{planetName(key)}</span>;
 
   const birthLine = `${date(report.dob)} · ${unknown ? t("Time not known", "समय अज्ञात") : report.time} · ${report.place}`;
-  const fitKey = `${lang}|${report.name}|${report.dob}|${report.time}|${report.place}|${ayanamsa}|${rahuMode}|${unknown}|${report.mode}`;
+  const metaKey = patrikaMeta
+    ? `${patrikaMeta.fatherName ?? ""}|${patrikaMeta.motherName ?? ""}|${patrikaMeta.grandfatherName ?? ""}|${patrikaMeta.gotra ?? ""}|${patrikaMeta.panditName ?? ""}|${patrikaMeta.panditPhone ?? ""}`
+    : "";
+  const fitKey = `${lang}|${report.name}|${report.dob}|${report.time}|${report.place}|${ayanamsa}|${rahuMode}|${unknown}|${report.mode}|${metaKey}`;
 
   const coverTitle = t("Janam Patrika", "जन्म पत्रिका");
 
@@ -77,6 +90,8 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
           title={t("Rashi and Nakshatra Patrika", "राशि एवं नक्षत्र पत्रिका")}
           name={report.name}
           lines={[`${t("Moon sign", "चंद्र राशि")}: ${hi ? a.rashiHi : a.rashiEn}`, `${t("Nakshatra", "नक्षत्र")}: ${hi ? a.nakshatraHi : a.nakshatraEn} (${a.pada})`]}
+          preparedBy={patrikaMeta?.panditName}
+          preparedPhone={patrikaMeta?.panditPhone}
         />
         <PatrikaPage lang={lang} page={2} total={2} fitKey={fitKey} title={t("Your Rashi and Nakshatra", "आपकी राशि और नक्षत्र")}>
           <Stack>
@@ -166,16 +181,25 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
   };
   const aspects = [...report.westernAspects].sort((x, y) => y.strengthPct - x.strengthPct).slice(0, 4);
 
-  /** A ruled space to be filled in by hand, with the salutation already printed. */
-  const blank = (label: string, salutation?: string) => (
-    <div key={label} style={{ border: `1.5px solid ${GOLD}`, borderRadius: 9, padding: "5px 10px 7px", background: "#FFFDF7" }}>
-      <p style={{ fontSize: 15.5, fontWeight: 700, color: RED, lineHeight: 1.3 }}>{label}</p>
-      <div style={{ display: "flex", alignItems: "flex-end", gap: 8, height: 36 }}>
-        {salutation ? <span style={{ fontSize: 20, fontWeight: 700 }}>{salutation}</span> : null}
-        <span style={{ flex: 1, borderBottom: `2px dotted ${INK}`, marginBottom: 4 }} />
+  /** A ruled space to be filled in by hand — or pre-filled crisply when entered in Admin Studio. */
+  const blank = (label: string, salutation?: string, value?: string) => {
+    const clean = value?.trim() || "";
+    return (
+      <div key={label} style={{ border: `1.5px solid ${GOLD}`, borderRadius: 9, padding: "5px 10px 7px", background: "#FFFDF7" }}>
+        <p style={{ fontSize: 15.5, fontWeight: 700, color: RED, lineHeight: 1.3 }}>{label}</p>
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 8, minHeight: 36 }}>
+          {salutation ? <span style={{ fontSize: 19, fontWeight: 700 }}>{salutation}</span> : null}
+          {clean ? (
+            <span style={{ flex: 1, fontSize: 19, fontWeight: 700, color: INK, borderBottom: `1.5px solid ${GOLD}`, paddingBottom: 2, overflowWrap: "anywhere" }}>
+              {clean}
+            </span>
+          ) : (
+            <span style={{ flex: 1, borderBottom: `2px dotted ${INK}`, marginBottom: 4 }} />
+          )}
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   // The whole 120-year Vimshottari life: nine Mahadashas, then the first lord again up to the 120th birthday.
   const life = [...md, report.vimshottari.returning];
@@ -259,7 +283,15 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
 
   return (
     <PatrikaDocument label={coverTitle} plainFooter>
-      <PatrikaCover lang={lang} notesBox title={coverTitle} name={report.name} lines={[birthLine, `${t("Lagna", "लग्न")}: ${unknown ? "—" : sign(report.lagnaSignIndex)} · ${t("Rashi", "राशि")}: ${hi ? a.rashiHi : a.rashiEn} · ${hi ? a.nakshatraHi : a.nakshatraEn}`]} />
+      <PatrikaCover
+        lang={lang}
+        notesBox
+        title={coverTitle}
+        name={report.name}
+        lines={[birthLine, `${t("Lagna", "लग्न")}: ${unknown ? "—" : sign(report.lagnaSignIndex)} · ${t("Rashi", "राशि")}: ${hi ? a.rashiHi : a.rashiEn} · ${hi ? a.nakshatraHi : a.nakshatraEn}`]}
+        preparedBy={patrikaMeta?.panditName}
+        preparedPhone={patrikaMeta?.panditPhone}
+      />
 
       <PatrikaPage {...next()} title={t("Birth Details, Avakahada and Panchang", "जन्म विवरण, अवकहड़ा व पंचांग")}>
         <Stack gap={9}>
@@ -275,10 +307,10 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
             ]}
           />
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 7 }}>
-            {blank(t("Father's name", "पिता का नाम"), t("Shree", "श्री"))}
-            {blank(t("Mother's name", "माता का नाम"), t("Smt.", "श्रीमती"))}
-            {blank(t("Grandfather's name", "दादा का नाम"), t("Shree", "श्री"))}
-            {blank(t("Gotra", "गोत्र"))}
+            {blank(t("Father's name", "पिता का नाम"), t("Shree", "श्री"), patrikaMeta?.fatherName)}
+            {blank(t("Mother's name", "माता का नाम"), t("Smt.", "श्रीमती"), patrikaMeta?.motherName)}
+            {blank(t("Grandfather's name", "दादा का नाम"), t("Shree", "श्री"), patrikaMeta?.grandfatherName)}
+            {blank(t("Gotra", "गोत्र"), undefined, patrikaMeta?.gotra)}
           </div>
           <Heading>{t("Avakahada Chakra", "अवकहड़ा चक्र")}</Heading>
           <FactGrid size={19} items={avakahadaItems()} />

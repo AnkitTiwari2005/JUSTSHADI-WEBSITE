@@ -1,14 +1,15 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { Printer, RotateCcw, Share2, Upload } from "lucide-react";
+import { Download, Loader2, Printer, RotateCcw, Share2, Upload } from "lucide-react";
 import { useLanguage } from "@/components/LanguageContext";
 import { useToast } from "@/components/ToastProvider";
 import { SITE_DICTIONARY } from "@/lib/i18n";
 import { ToolsQuickSwitch } from "@/components/ToolsQuickSwitch";
 import { SacredWeddingRingsEmblem } from "@/components/BespokeSvgElements";
 import { compressPhotoForUpload } from "@/lib/client-photo";
+import { downloadElementPdf } from "@/lib/direct-pdf";
 import { printBlackAndWhite } from "@/lib/print-ink";
 
 const THEMES = {
@@ -92,6 +93,8 @@ export function BiodataMakerClient() {
   const [fields, setFields] = useState<BiodataFields>(DEFAULT_FIELDS);
   const [photoPreview, setPhotoPreview] = useState<string>("/images/biodata-sample-portrait.webp");
   const [hydrated, setHydrated] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     try {
@@ -406,17 +409,28 @@ export function BiodataMakerClient() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
               <button
                 type="button"
-                onClick={() => {
-                  toast.info(
-                    lang === "hi"
-                      ? "सुंदर A4 कार्ड के लिए प्रिंट विंडो में 'Save as PDF' चुनें।"
-                      : "Choose 'Save as PDF' in your print dialog for crisp A4 stationery."
-                  );
-                  window.print();
+                disabled={downloadingPdf}
+                onClick={async () => {
+                  if (!cardRef.current || downloadingPdf) return;
+                  setDownloadingPdf(true);
+                  try {
+                    await downloadElementPdf({
+                      element: cardRef.current,
+                      filename: `JustShadi-Biodata-${fields.fullName || "Member"}.pdf`,
+                      backgroundColor: "#ffffff",
+                      fitOnePage: true,
+                    });
+                    toast.success(lang === "hi" ? "बायोडाटा PDF डाउनलोड हो गया!" : "Biodata PDF downloaded directly!");
+                  } catch {
+                    toast.error(lang === "hi" ? "PDF बनाने में समस्या आई — प्रिंट विकल्प आज़माएं।" : "Could not generate PDF directly. Try Print instead.");
+                  } finally {
+                    setDownloadingPdf(false);
+                  }
                 }}
-                className="min-h-[46px] py-3 px-4 rounded-xl bg-maroon-deep text-ivory font-bold text-xs flex items-center justify-center gap-2 hover:bg-maroon transition-colors"
+                className="min-h-[46px] py-3 px-4 rounded-xl bg-maroon-deep text-ivory font-bold text-xs flex items-center justify-center gap-2 hover:bg-maroon transition-colors disabled:opacity-60"
               >
-                <Printer className="w-4 h-4 text-gold-soft" /> {tb.downloadPdf}
+                {downloadingPdf ? <Loader2 className="w-4 h-4 animate-spin text-gold-soft" /> : <Download className="w-4 h-4 text-gold-soft" />}
+                <span>{downloadingPdf ? (lang === "hi" ? "PDF बन रहा है..." : "Building PDF...") : tb.downloadPdf}</span>
               </button>
               <button
                 type="button"
@@ -427,8 +441,16 @@ export function BiodataMakerClient() {
               </button>
               <button
                 type="button"
+                onClick={() => window.print()}
+                className="min-h-[44px] py-2.5 px-4 rounded-xl border border-maroon/30 bg-white text-maroon-deep font-bold text-xs flex items-center justify-center gap-2 hover:bg-cream transition-colors"
+              >
+                <Printer className="w-4 h-4" />
+                <span>{lang === "hi" ? "प्रिंट करें" : "Print"}</span>
+              </button>
+              <button
+                type="button"
                 onClick={printBlackAndWhite}
-                className="sm:col-span-2 min-h-[46px] py-3 px-4 rounded-xl border border-maroon/30 bg-white text-maroon-deep font-bold text-xs flex items-center justify-center gap-2 hover:bg-cream transition-colors"
+                className="min-h-[44px] py-2.5 px-4 rounded-xl border border-maroon/30 bg-white text-maroon-deep font-bold text-xs flex items-center justify-center gap-2 hover:bg-cream transition-colors"
               >
                 <Printer className="w-4 h-4" />
                 <span>{lang === "hi" ? "ब्लैक एंड व्हाइट प्रिंट" : "Black & White Print"}</span>
@@ -439,6 +461,7 @@ export function BiodataMakerClient() {
           {/* Printable Guaranteed 1-Page Heirloom A4 Card */}
           <div className="lg:col-span-7 print:col-span-12">
             <div
+              ref={cardRef}
               className={`border-4 print:border-[3px] border-double rounded-3xl print:rounded-xl p-6 sm:p-10 print:px-7 print:py-5 shadow-lift space-y-6 print:space-y-3 print-avoid ${activeTheme.shell}`}
             >
               {fields.invocation && (

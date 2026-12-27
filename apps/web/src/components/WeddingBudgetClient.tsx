@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
-import { Printer, RotateCcw, Share2 } from "lucide-react";
+import React, { useRef, useState } from "react";
+import { Download, Loader2, Printer, RotateCcw, Share2 } from "lucide-react";
 import { shareFormattedSummary } from "@/lib/share-summary";
 import { useToast } from "@/components/ToastProvider";
 import { KundliPrintShell } from "@/components/KundliPrintLetterhead";
+import { downloadElementPdf } from "@/lib/direct-pdf";
 import { printBlackAndWhite } from "@/lib/print-ink";
 import { ToolsQuickSwitch } from "@/components/ToolsQuickSwitch";
 
@@ -38,6 +39,8 @@ export function WeddingBudgetClient() {
   const [guests, setGuests] = useState(300);
   const [weights, setWeights] = useState<Record<string, number>>(DEFAULT_WEIGHTS);
   const [brideSharedSharePct, setBrideSharedSharePct] = useState(50);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const exportSheetRef = useRef<HTMLDivElement>(null);
 
   const totalWeight = Math.max(1, CATEGORIES.reduce((sum, c) => sum + (weights[c.id] ?? 0), 0));
 
@@ -130,18 +133,40 @@ export function WeddingBudgetClient() {
           <div className="flex flex-wrap sm:items-center sm:justify-end gap-2 no-print">
             <button
               type="button"
-              onClick={() => {
-                toast.info("Opening print / A4 PDF preview...");
-                window.print();
+              disabled={downloadingPdf}
+              onClick={async () => {
+                if (!exportSheetRef.current || downloadingPdf) return;
+                setDownloadingPdf(true);
+                try {
+                  await downloadElementPdf({
+                    element: exportSheetRef.current,
+                    filename: `JustShadi-Wedding-Budget-${guests}-Guests.pdf`,
+                    backgroundColor: "#ffffff",
+                    revealOffscreen: true,
+                  });
+                  toast.success("Wedding budget PDF downloaded directly!");
+                } catch {
+                  toast.error("Could not generate PDF directly. Try Print instead.");
+                } finally {
+                  setDownloadingPdf(false);
+                }
               }}
-              className="flex-1 sm:flex-initial min-h-[44px] px-5 py-2.5 rounded-full bg-gold-soft text-maroon-deep font-bold text-xs inline-flex items-center justify-center gap-2 hover:bg-gold transition-colors"
+              className="flex-1 sm:flex-initial min-h-[44px] px-5 py-2.5 rounded-full bg-gold-soft text-maroon-deep font-bold text-xs inline-flex items-center justify-center gap-2 hover:bg-gold transition-colors disabled:opacity-60"
             >
-              <Printer className="w-4 h-4" /> Save / Print PDF
+              {downloadingPdf ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+              <span>{downloadingPdf ? "Building PDF..." : "Download PDF"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="min-h-[44px] px-4 py-2.5 rounded-full border border-gold-soft/50 text-gold-soft font-bold text-xs inline-flex items-center justify-center gap-2 hover:bg-white/10 transition-colors"
+            >
+              <Printer className="w-4 h-4" /> Print
             </button>
             <button
               type="button"
               onClick={printBlackAndWhite}
-              className="order-last basis-full sm:order-none sm:basis-auto min-h-[44px] px-5 py-2.5 rounded-full border border-gold-soft/50 text-gold-soft font-bold text-xs inline-flex items-center justify-center gap-2 hover:bg-white/10 transition-colors"
+              className="min-h-[44px] px-4 py-2.5 rounded-full border border-gold-soft/50 text-gold-soft font-bold text-xs inline-flex items-center justify-center gap-2 hover:bg-white/10 transition-colors"
             >
               <Printer className="w-4 h-4" />
               <span>Black &amp; White Print</span>
@@ -257,8 +282,25 @@ export function WeddingBudgetClient() {
           </div>
         </div>
 
-        {/* Dedicated Print-Only Formal 10-Row Accounting Table */}
-        <div className="hidden print:block rounded-xl border border-[#C8963E]/60 overflow-hidden bg-white print-avoid">
+        {/* Dedicated Print-Only & Direct-PDF Formal 10-Row Accounting Table */}
+        <div
+          ref={exportSheetRef}
+          className="hidden print:block rounded-xl border border-[#C8963E]/60 overflow-hidden bg-white print-avoid p-5"
+        >
+          <div className="pb-3 mb-3 border-b-2 border-[#C8963E] flex items-end justify-between gap-4">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#8B1D24]">
+                JustShadi · Bhagyodya Matrimonial &amp; Wedding Studio
+              </p>
+              <h2 className="font-serif text-xl font-bold leading-snug text-[#2D0812]">
+                Wedding Budget &amp; Family Allocation ({guests} Guests)
+              </h2>
+              <p className="text-xs text-[#5C3A21] mt-0.5">
+                Total: ₹{totalBudget.toLocaleString("en-IN")} · Bride Family: ₹{brideTotal.toLocaleString("en-IN")} ({Math.round((brideTotal / Math.max(1, totalBudget)) * 100)}%) · Groom Family: ₹{groomTotal.toLocaleString("en-IN")} ({Math.round((groomTotal / Math.max(1, totalBudget)) * 100)}%)
+              </p>
+            </div>
+            <p className="text-xs text-[#5C3A21] shrink-0">justshadi.in</p>
+          </div>
           <table className="w-full border-collapse text-[15px] text-left">
             <thead>
               <tr className="bg-[#FAF6EF] text-[#2D0812] border-b border-[#C8963E]">

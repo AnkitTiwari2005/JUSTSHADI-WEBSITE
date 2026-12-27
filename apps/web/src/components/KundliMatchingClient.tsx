@@ -1,11 +1,13 @@
 "use client";
 
-import React, { useDeferredValue, useEffect, useMemo, useState } from "react";
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeftRight,
   Calendar,
   CheckCircle2,
+  Download,
   Heart,
+  Loader2,
   Printer,
   Share2,
   ShieldAlert,
@@ -22,6 +24,7 @@ import {
   type RahuNodeMode,
 } from "@justshadi/kundli";
 import { CompatibilityFitArc } from "@/components/BespokeSvgElements";
+import { downloadPatrikaPdf } from "@/lib/direct-pdf";
 import { printBlackAndWhite } from "@/lib/print-ink";
 import { GocharAndVivahPanel } from "@/components/GocharAndVivahPanel";
 import { KundliLocationField, type KundliGeoValue } from "@/components/KundliLocationField";
@@ -143,6 +146,8 @@ export function KundliMatchingClient({
   const [mode, setMode] = useState<"birth" | "nakshatra" | "name">("birth");
   const [ayanamsa, setAyanamsa] = useState<AyanamsaSystem>(defaultAyanamsa ?? "lahiri");
   const [rahuMode, setRahuMode] = useState<RahuNodeMode>("true");
+  const [pdfProgress, setPdfProgress] = useState<string | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   const [groom, setGroom] = useState<PersonFormState>(DEFAULT_GROOM);
   const [bride, setBride] = useState<PersonFormState>(DEFAULT_BRIDE);
@@ -361,8 +366,35 @@ export function KundliMatchingClient({
   const full = report?.groom.mode === "birth";
   const tab: MatchTab = full || activeTab !== "charts" ? activeTab : "guna";
 
+  async function handleDownloadDirectPdf(ink: "colour" | "bw" = "colour") {
+    if (!report || pdfProgress) return;
+    setPdfProgress(lang === "hi" ? "तैयारी..." : "Preparing...");
+    try {
+      await loadBooklet();
+      const pages = await downloadPatrikaPdf({
+        root: rootRef.current,
+        filename: `JustShadi-Milan-${report.groom.name || "Groom"}-${report.bride.name || "Bride"}${ink === "bw" ? "-BW" : ""}.pdf`,
+        ink,
+        onProgress: (cur, total) => setPdfProgress(`${cur}/${total}`),
+      });
+      toast.success(
+        lang === "hi"
+          ? `${pages} पृष्ठ की मिलान PDF डाउनलोड हो गई!`
+          : `Downloaded ${pages}-page Kundli Matching PDF directly!`
+      );
+    } catch {
+      toast.error(
+        lang === "hi"
+          ? "सीधे PDF नहीं बन सका — प्रिंट / PDF बटन आज़माएं।"
+          : "Could not download PDF directly. Try Print / Save PDF instead."
+      );
+    } finally {
+      setPdfProgress(null);
+    }
+  }
+
   return (
-    <div className={embedded ? "print:py-0 print:px-0" : "mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 print:py-0 print:px-0"}>
+    <div ref={rootRef} className={embedded ? "print:py-0 print:px-0" : "mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 print:py-0 print:px-0"}>
       <div className={embedded ? "space-y-6 print:hidden" : "space-y-8 print:hidden"}>
         {!embedded && (
           <div>
@@ -786,8 +818,23 @@ export function KundliMatchingClient({
               <div className="flex flex-wrap lg:flex-col gap-2 shrink-0 no-print">
                 <button
                   type="button"
+                  disabled={Boolean(pdfProgress)}
+                  onClick={() => void handleDownloadDirectPdf("colour")}
+                  className="inline-flex items-center justify-center gap-2 min-h-[42px] rounded-xl bg-gold-soft px-4 py-2 text-xs font-bold text-maroon-deep hover:bg-gold transition-colors disabled:opacity-70"
+                >
+                  {pdfProgress ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                  <span>
+                    {pdfProgress
+                      ? `PDF ${pdfProgress}`
+                      : lang === "hi"
+                        ? "PDF डाउनलोड"
+                        : "Download PDF"}
+                  </span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => void printBooklet()}
-                  className="inline-flex items-center justify-center gap-2 min-h-[42px] rounded-xl bg-gold-soft px-4 py-2 text-xs font-bold text-maroon-deep hover:bg-gold transition-colors"
+                  className="inline-flex items-center justify-center gap-2 min-h-[42px] rounded-xl border border-gold/40 bg-white/10 px-4 py-2 text-xs font-semibold text-cream hover:bg-white/20 transition-colors"
                 >
                   <Printer className="h-4 w-4" />
                   <span>{lang === "hi" ? "रिपोर्ट प्रिंट / PDF" : "Print / Save PDF"}</span>

@@ -1,10 +1,12 @@
 "use client";
 
-import React, { useDeferredValue, useEffect, useMemo, useState } from "react";
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { Bookmark, Calendar, CheckCircle2, HeartHandshake, Printer, Share2 } from "lucide-react";
+import { Bookmark, Calendar, CheckCircle2, ChevronDown, Download, HeartHandshake, Loader2, Printer, Share2 } from "lucide-react";
 import { shareFormattedSummary } from "@/lib/share-summary";
+import { downloadPatrikaPdf } from "@/lib/direct-pdf";
+import type { KundliPatrikaMeta } from "@/components/FreeKundliPrintBooklet";
 import {
   computeCompletePersonReport,
   convertVikramSamvatToGregorian,
@@ -139,6 +141,48 @@ export function FreeKundliClient({
   const [vsMasa, setVsMasa] = useState(4);
   const [vsPaksha, setVsPaksha] = useState<"Shukla" | "Krishna">("Shukla");
   const [vsTithi, setVsTithi] = useState(4);
+
+  // Admin-only optional family & Pandit Ji metadata printed on the Janam Patrika
+  const [showFamilyMeta, setShowFamilyMeta] = useState(false);
+  const [patrikaMeta, setPatrikaMeta] = useState<KundliPatrikaMeta>({
+    fatherName: "",
+    motherName: "",
+    grandfatherName: "",
+    gotra: "",
+    panditName: "",
+    panditPhone: "",
+  });
+  const [pdfProgress, setPdfProgress] = useState<string | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  const filledMetaCount = Object.values(patrikaMeta).filter((v) => Boolean(v?.trim())).length;
+
+  async function handleDownloadDirectPdf(ink: "colour" | "bw" = "colour") {
+    if (!report || pdfProgress) return;
+    setPdfProgress(lang === "hi" ? "तैयारी..." : "Preparing...");
+    try {
+      await loadBooklet();
+      const pages = await downloadPatrikaPdf({
+        root: rootRef.current,
+        filename: `JustShadi-Kundli-${report.name || "Member"}${ink === "bw" ? "-BW" : ""}.pdf`,
+        ink,
+        onProgress: (cur, total) => setPdfProgress(`${cur}/${total}`),
+      });
+      toast.success(
+        lang === "hi"
+          ? `${pages} पृष्ठ की कुंडली PDF डाउनलोड हो गई!`
+          : `Downloaded ${pages}-page Kundli PDF directly!`
+      );
+    } catch {
+      toast.error(
+        lang === "hi"
+          ? "सीधे PDF नहीं बन सका — प्रिंट / PDF बटन आज़माएं।"
+          : "Could not download PDF directly. Try Print / PDF instead."
+      );
+    } finally {
+      setPdfProgress(null);
+    }
+  }
 
   useEffect(() => {
     if (defaultAyanamsa) setAyanamsa(defaultAyanamsa);
@@ -323,7 +367,7 @@ export function FreeKundliClient({
     : "/kundli-matching";
 
   return (
-    <div className={embedded ? "print:py-0 print:px-0" : "mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 print:py-0 print:px-0"}>
+    <div ref={rootRef} className={embedded ? "print:py-0 print:px-0" : "mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 print:py-0 print:px-0"}>
       <div className={embedded ? "space-y-6 print:hidden" : "space-y-8 print:hidden"}>
         {!embedded && (
           <div>
@@ -591,6 +635,154 @@ export function FreeKundliClient({
         )}
 
         {computed.error && <p className="text-xs font-semibold text-rose-700">{computed.error}</p>}
+
+        {/* Admin-Only Optional Family & Pandit Ji Details for the Printed/Downloaded Patrika */}
+        {embedded && (
+          <div className="rounded-2xl border border-gold/30 bg-ivory/65 overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setShowFamilyMeta((v) => !v)}
+              aria-expanded={showFamilyMeta}
+              className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-ivory transition-colors"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-maroon">
+                  {lang === "hi"
+                    ? "पारिवारिक एवं पंडित जी विवरण (वैकल्पिक)"
+                    : "Family & Pandit Ji Details (Optional · Printed on Patrika)"}
+                </span>
+                <span className="rounded-full bg-maroon/10 px-2 py-0.5 text-[10px] font-bold uppercase text-maroon">
+                  {lang === "hi" ? "केवल एडमिन" : "Admin Only"}
+                </span>
+                {filledMetaCount > 0 && (
+                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-900">
+                    {filledMetaCount}/6 {lang === "hi" ? "भरे" : "filled"}
+                  </span>
+                )}
+              </div>
+              <ChevronDown
+                className={`h-4 w-4 text-maroon/70 transition-transform ${showFamilyMeta ? "rotate-180" : ""}`}
+                aria-hidden="true"
+              />
+            </button>
+
+            {showFamilyMeta && (
+              <div className="px-4 pb-4 pt-2 border-t border-gold/20 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  <div>
+                    <label htmlFor="fk-father-name" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/75 mb-1">
+                      {lang === "hi" ? "पिता का नाम (श्री)" : "Father's Name (Shree)"}
+                    </label>
+                    <input
+                      id="fk-father-name"
+                      type="text"
+                      maxLength={80}
+                      value={patrikaMeta.fatherName ?? ""}
+                      onChange={(e) => setPatrikaMeta((prev) => ({ ...prev, fatherName: e.target.value }))}
+                      placeholder={lang === "hi" ? "जैसे राजेश कुमार अग्रवाल" : "e.g. Rajesh Kumar Aggarwal"}
+                      className="w-full min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 py-2 text-sm text-maroon"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="fk-mother-name" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/75 mb-1">
+                      {lang === "hi" ? "माता का नाम (श्रीमती)" : "Mother's Name (Smt.)"}
+                    </label>
+                    <input
+                      id="fk-mother-name"
+                      type="text"
+                      maxLength={80}
+                      value={patrikaMeta.motherName ?? ""}
+                      onChange={(e) => setPatrikaMeta((prev) => ({ ...prev, motherName: e.target.value }))}
+                      placeholder={lang === "hi" ? "जैसे सुनीता अग्रवाल" : "e.g. Sunita Aggarwal"}
+                      className="w-full min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 py-2 text-sm text-maroon"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="fk-grandfather-name" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/75 mb-1">
+                      {lang === "hi" ? "दादा का नाम (श्री)" : "Grandfather's Name (Shree)"}
+                    </label>
+                    <input
+                      id="fk-grandfather-name"
+                      type="text"
+                      maxLength={80}
+                      value={patrikaMeta.grandfatherName ?? ""}
+                      onChange={(e) => setPatrikaMeta((prev) => ({ ...prev, grandfatherName: e.target.value }))}
+                      placeholder={lang === "hi" ? "जैसे रमेश चंद अग्रवाल" : "e.g. Ramesh Chand Aggarwal"}
+                      className="w-full min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 py-2 text-sm text-maroon"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="fk-gotra" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/75 mb-1">
+                      {lang === "hi" ? "गोत्र" : "Gotra"}
+                    </label>
+                    <input
+                      id="fk-gotra"
+                      type="text"
+                      maxLength={60}
+                      value={patrikaMeta.gotra ?? ""}
+                      onChange={(e) => setPatrikaMeta((prev) => ({ ...prev, gotra: e.target.value }))}
+                      placeholder={lang === "hi" ? "जैसे सिंघल" : "e.g. Singhal"}
+                      className="w-full min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 py-2 text-sm text-maroon"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="fk-pandit-name" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/75 mb-1">
+                      {lang === "hi" ? "निर्माता (पंडित जी)" : "Created by (Pandit Ji)"}
+                    </label>
+                    <input
+                      id="fk-pandit-name"
+                      type="text"
+                      maxLength={80}
+                      value={patrikaMeta.panditName ?? ""}
+                      onChange={(e) => setPatrikaMeta((prev) => ({ ...prev, panditName: e.target.value }))}
+                      placeholder={lang === "hi" ? "पं. संतोष कुमार शास्त्री" : "Pt. Santosh Kumar Shastri"}
+                      className="w-full min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 py-2 text-sm text-maroon"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="fk-pandit-phone" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/75 mb-1">
+                      {lang === "hi" ? "पंडित जी का नंबर" : "Pandit Ji's Number"}
+                    </label>
+                    <input
+                      id="fk-pandit-phone"
+                      type="tel"
+                      maxLength={24}
+                      value={patrikaMeta.panditPhone ?? ""}
+                      onChange={(e) => setPatrikaMeta((prev) => ({ ...prev, panditPhone: e.target.value }))}
+                      placeholder={lang === "hi" ? "जैसे 9811XXXXXX" : "e.g. 9811XXXXXX"}
+                      className="w-full min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 py-2 text-sm tabular-nums text-maroon"
+                    />
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
+                  <span>
+                    {lang === "hi"
+                      ? "खाली छोड़ने पर पत्रिका पर लिखने के लिए खाली रेखाएँ और डिफ़ॉल्ट परामर्श नाम छपेगा।"
+                      : "Leave blank to keep dotted handwritten lines and default advisor credit on the PDF."}
+                  </span>
+                  {filledMetaCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPatrikaMeta({
+                          fatherName: "",
+                          motherName: "",
+                          grandfatherName: "",
+                          gotra: "",
+                          panditName: "",
+                          panditPhone: "",
+                        })
+                      }
+                      className="font-semibold text-maroon underline hover:text-maroon-deep"
+                    >
+                      {lang === "hi" ? "सभी साफ करें" : "Clear optional fields"}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Report Output */}
@@ -683,6 +875,21 @@ export function FreeKundliClient({
                 >
                   <Share2 className="h-4 w-4" />
                   <span>{lang === "hi" ? "साझा करें" : "Share"}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(pdfProgress)}
+                  onClick={() => void handleDownloadDirectPdf("colour")}
+                  className="inline-flex items-center gap-2 min-h-[42px] rounded-xl bg-white text-maroon-deep px-4 py-2 text-xs font-bold hover:bg-ivory transition-colors disabled:opacity-70"
+                >
+                  {pdfProgress ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                  <span>
+                    {pdfProgress
+                      ? `PDF ${pdfProgress}`
+                      : lang === "hi"
+                        ? "PDF डाउनलोड"
+                        : "Download PDF"}
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -1201,6 +1408,7 @@ export function FreeKundliClient({
           lang={lang}
           ayanamsa={ayanamsa}
           rahuMode={rahuMode}
+          patrikaMeta={embedded ? patrikaMeta : undefined}
         />
       )}
     </div>

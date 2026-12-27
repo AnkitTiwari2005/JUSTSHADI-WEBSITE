@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useEffect, useId, useMemo, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { CheckCircle2, Printer, Share2, ShieldAlert, ShieldCheck } from "lucide-react";
+import { CheckCircle2, Download, Loader2, Printer, Share2, ShieldAlert, ShieldCheck } from "lucide-react";
 import { shareFormattedSummary } from "@/lib/share-summary";
 import { useToast } from "@/components/ToastProvider";
+import { downloadPatrikaPdf } from "@/lib/direct-pdf";
 import { printBlackAndWhite } from "@/lib/print-ink";
 import {
   computeCompletePersonReport,
@@ -55,6 +56,8 @@ export function ManglikDoshaClient({
   });
   const [ayanamsa, setAyanamsa] = useState<AyanamsaSystem>(defaultAyanamsa ?? "lahiri");
   const [rahuMode] = useState<RahuNodeMode>("true");
+  const [pdfProgress, setPdfProgress] = useState<string | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (defaultAyanamsa) setAyanamsa(defaultAyanamsa);
@@ -138,8 +141,35 @@ export function ManglikDoshaClient({
     }
   }
 
+  async function handleDownloadDirectPdf(ink: "colour" | "bw" = "colour") {
+    if (!report || pdfProgress) return;
+    setPdfProgress(lang === "hi" ? "तैयारी..." : "Preparing...");
+    try {
+      await loadBooklet();
+      const pages = await downloadPatrikaPdf({
+        root: rootRef.current,
+        filename: `JustShadi-Manglik-${report.name || "Member"}${ink === "bw" ? "-BW" : ""}.pdf`,
+        ink,
+        onProgress: (cur, total) => setPdfProgress(`${cur}/${total}`),
+      });
+      toast.success(
+        lang === "hi"
+          ? `${pages} पृष्ठ की मांगलिक PDF डाउनलोड हो गई!`
+          : `Downloaded ${pages}-page Manglik PDF directly!`
+      );
+    } catch {
+      toast.error(
+        lang === "hi"
+          ? "सीधे PDF नहीं बन सका — प्रिंट / PDF बटन आज़माएं।"
+          : "Could not download PDF directly. Try Print / PDF instead."
+      );
+    } finally {
+      setPdfProgress(null);
+    }
+  }
+
   return (
-    <div className={embedded ? "print:py-0 print:px-0" : "mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 print:py-0 print:px-0"}>
+    <div ref={rootRef} className={embedded ? "print:py-0 print:px-0" : "mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 print:py-0 print:px-0"}>
       <div className={embedded ? "space-y-6 print:hidden" : "space-y-8 print:hidden"}>
       {!embedded && (
         <div className="no-print">
@@ -279,6 +309,23 @@ export function ManglikDoshaClient({
             </label>
 
             <div className="flex flex-wrap items-center gap-2">
+              {report && (
+                <button
+                  type="button"
+                  disabled={Boolean(pdfProgress)}
+                  onClick={() => void handleDownloadDirectPdf("colour")}
+                  className="inline-flex items-center gap-1.5 min-h-[40px] rounded-xl bg-maroon-deep text-ivory px-3.5 py-2 text-xs font-bold hover:bg-maroon transition-colors disabled:opacity-70"
+                >
+                  {pdfProgress ? <Loader2 className="h-3.5 w-3.5 animate-spin text-gold-soft" /> : <Download className="h-3.5 w-3.5 text-gold-soft" />}
+                  <span>
+                    {pdfProgress
+                      ? `PDF ${pdfProgress}`
+                      : lang === "hi"
+                        ? "PDF डाउनलोड"
+                        : "Download PDF"}
+                  </span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => void printBooklet()}

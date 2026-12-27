@@ -5,6 +5,7 @@ import { getSessionContext, isBillingOrRmRole } from "@/lib/auth";
 import { isUuid } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 import { renderGstInvoiceHtml } from "@/lib/gst-invoice";
+import { generateInvoicePdfBytes } from "@/lib/invoice-pdf";
 import { safeRoute } from "@/lib/api-safe";
 
 async function handleGET(req: Request, context: { params: Promise<{ id: string }> }) {
@@ -40,7 +41,7 @@ async function handleGET(req: Request, context: { params: Promise<{ id: string }
     ? await db.select().from(razorpayOrders).where(eq(razorpayOrders.bookingRef, inv.bookingRef)).limit(1)
     : [];
 
-  const html = renderGstInvoiceHtml({
+  const invoiceParams = {
     invoiceNumber: inv.invoiceNumber,
     issuedAt: inv.issuedAt,
     memberName: p ? `${p.firstName} ${p.lastName}` : booking?.name ?? "JustShadi Member",
@@ -54,7 +55,25 @@ async function handleGET(req: Request, context: { params: Promise<{ id: string }
     gstAmountInr: inv.gstAmountInr,
     totalInr: inv.totalInr,
     paymentReference: sub?.paymentReference ?? tokenOrder?.razorpayPaymentId,
-  });
+  };
+
+  const wantsPdf = new URL(req.url).searchParams.get("format") === "pdf";
+  if (wantsPdf) {
+    const bytes = await generateInvoicePdfBytes(invoiceParams);
+    const safeFile = `JustShadi-Invoice-${inv.invoiceNumber.replace(/[^a-zA-Z0-9_-]+/g, "-")}.pdf`;
+    return new NextResponse(Buffer.from(bytes), {
+      status: 200,
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="${safeFile}"`,
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+      },
+    });
+  }
+
+  const html = renderGstInvoiceHtml(invoiceParams);
 
   return new NextResponse(html, {
     status: 200,
