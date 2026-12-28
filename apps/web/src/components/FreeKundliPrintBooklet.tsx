@@ -9,6 +9,10 @@ import {
   ANTARDASHA_FOCUS,
   buildFaladesh,
   DASHA_MEANING,
+  formatDashaIst,
+  formatDashaSpan,
+  getCurrentFiveLevelDasha,
+  getPratyantarDashas,
   HOUSE_THEMES,
   PLANET_NAMES,
   PLANET_PRACTICE,
@@ -41,7 +45,7 @@ import { date, HINDI, SIGN_SHORT } from "./print/words";
 import { getPlanetColor } from "./planetColors";
 import type { KundliPatrikaMeta } from "@/lib/patrika-meta";
 
-const TOTAL_PAGES = 22;
+const TOTAL_PAGES = 24;
 
 interface Props {
   report: FullPersonKundliReport;
@@ -54,6 +58,7 @@ export type { KundliPatrikaMeta };
 
 export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri", rahuMode = "true", patrikaMeta }: Props) {
   const reading = useMemo(() => buildFaladesh(report), [report]);
+  const fiveLevel = useMemo(() => getCurrentFiveLevelDasha(report.vimshottari.periods), [report.vimshottari.periods]);
   const hi = lang === "hi";
   const t = (en: string, hindi: string) => (hi ? hindi : en);
   /** Names that the calculation gives only in English. */
@@ -540,6 +545,131 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
           <Stack gap={10}>{life.slice(sheet * 2, sheet * 2 + 2).map((m, k) => mahadashaBlock(m, sheet * 2 + k))}</Stack>
         </PatrikaPage>
       ))}
+
+      {/* Page 15: Pratyantar Dasha 3x3 Grid for the Current Mahadasha */}
+      <PatrikaPage
+        {...next()}
+        title={`${t("Pratyantar Dasha", "प्रत्यंतर दशा")} · ${planetName(currentMd.lord as PlanetKey)} ${t("MD", "महादशा")}`}
+        subtitle={`${date(currentMd.startDate)} – ${date(currentMd.endDate)} · ${t("all 9 Antardashas × 9 Pratyantar sub-periods · shaded row: running now", "वर्तमान महादशा के सभी 9 अंतर्दशा व प्रत्यंतर चक्र · रंगीन पंक्ति: वर्तमान")}`}
+      >
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
+          {currentMd.antardashas.map((ad, ai) => {
+            const adKey = ad.lord as PlanetKey;
+            const pds = getPratyantarDashas(ad);
+            const adCol = getPlanetColor(adKey).ink;
+            const mdShort = planetName(currentMd.lord as PlanetKey);
+            return (
+              <div
+                key={`${adKey}-${ai}`}
+                style={{
+                  border: `1.5px solid ${ad.isCurrent ? RED : GOLD}`,
+                  borderRadius: 8,
+                  overflow: "hidden",
+                  background: "#FFFCF4",
+                }}
+              >
+                <div
+                  style={{
+                    background: ad.isCurrent ? RED : "#FFF3DA",
+                    color: ad.isCurrent ? "#FFF4D6" : adCol,
+                    padding: "4px 7px",
+                    borderBottom: `1.5px solid ${GOLD}`,
+                    fontSize: 13.5,
+                    fontWeight: 800,
+                    textAlign: "center",
+                    lineHeight: 1.25,
+                  }}
+                >
+                  <div>{`${mdShort} / ${planetName(adKey)}${ad.isCurrent ? " ★" : ""}`}</div>
+                  <div style={{ fontSize: 11, fontWeight: 600, opacity: ad.isCurrent ? 0.92 : 0.8 }}>
+                    {`${date(ad.startDate)} – ${date(ad.endDate)}`}
+                  </div>
+                </div>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11.5, lineHeight: 1.35 }}>
+                  <tbody>
+                    {pds.map((pd, ri) => (
+                      <tr
+                        key={`${pd.lord}-${ri}`}
+                        data-ink={ad.isCurrent && pd.isCurrent ? "mark" : undefined}
+                        style={{
+                          background: ad.isCurrent && pd.isCurrent ? "#FFE08A" : ri % 2 ? "#FFF8E8" : "#FFFCF4",
+                          borderBottom: ri < 8 ? "1px solid #EBD6A8" : "none",
+                        }}
+                      >
+                        <td style={{ padding: "3px 5px", fontWeight: 700, color: getPlanetColor(pd.lord).ink, whiteSpace: "nowrap" }}>
+                          {planetName(pd.lord)}
+                        </td>
+                        <td style={{ padding: "3px 5px", textAlign: "right", fontWeight: ad.isCurrent && pd.isCurrent ? 800 : 500, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+                          {`${formatDashaIst(pd.startMs, false)} – ${formatDashaIst(pd.endMs, false)}`}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            );
+          })}
+        </div>
+      </PatrikaPage>
+
+      {/* Page 16: Sookshma & Praana Dasha (5-Level Running Now with IST Timestamps) */}
+      <PatrikaPage
+        {...next()}
+        title={t("Sookshma & Praana Dasha", "सूक्ष्म एवं प्राण दशा")}
+        subtitle={t("Complete 5-level Vimshottari chain with exact IST date & clock time", "संपूर्ण 5-स्तरीय विंशोत्तरी दशा चक्र (सटीक भारतीय समय अनुसार)")}
+      >
+        {fiveLevel ? (
+          <Stack gap={10}>
+            <Heading>{t("Active 5-Level Dasha Chain (Running Now)", "वर्तमान 5-स्तरीय सक्रिय दशा क्रम")}</Heading>
+            <FactGrid
+              columns={3}
+              size={15.5}
+              items={[
+                [t("Mahadasha (MD)", "महादशा"), `${planetName(fiveLevel.mahadasha.lord)} · ${fiveLevel.mahadasha.startIst} – ${fiveLevel.mahadasha.endIst}`],
+                [t("Antardasha (AD)", "अंतर्दशा"), `${planetName(fiveLevel.antardasha.lord)} · ${fiveLevel.antardasha.startIst} – ${fiveLevel.antardasha.endIst}`],
+                [t("Pratyantar (PD)", "प्रत्यंतर दशा"), `${planetName(fiveLevel.pratyantar.lord)} · ${fiveLevel.pratyantar.startIst} – ${fiveLevel.pratyantar.endIst}`],
+                [t("Sookshma (SD)", "सूक्ष्म दशा"), `${planetName(fiveLevel.sookshma.lord)} · ${fiveLevel.sookshma.startIst} – ${fiveLevel.sookshma.endIst}`],
+                [t("Praana (PrD)", "प्राण दशा"), `${planetName(fiveLevel.praana.lord)} · ${fiveLevel.praana.startIst} – ${fiveLevel.praana.endIst}`],
+                [t("Full Key", "संपूर्ण क्रम"), `${planetName(fiveLevel.mahadasha.lord)} / ${planetName(fiveLevel.antardasha.lord)} / ${planetName(fiveLevel.pratyantar.lord)} / ${planetName(fiveLevel.sookshma.lord)} / ${planetName(fiveLevel.praana.lord)}`],
+              ]}
+            />
+            <Heading>{`${t("Sookshma Dasha inside", "सूक्ष्म दशा ·")} ${planetName(fiveLevel.mahadasha.lord)} / ${planetName(fiveLevel.antardasha.lord)} / ${planetName(fiveLevel.pratyantar.lord)}`}</Heading>
+            <PTable
+              size={14}
+              highlight={(r) => Boolean(fiveLevel.sookshmas[r]?.isCurrent)}
+              head={[t("Sookshma (SD)", "सूक्ष्म दशा"), t("From (IST)", "प्रारंभ (IST)"), t("To (IST)", "समाप्ति (IST)"), t("Duration", "अवधि")]}
+              rows={fiveLevel.sookshmas.map((sd) => [
+                <span key={sd.lord} style={{ color: getPlanetColor(sd.lord).ink, fontWeight: 700 }}>
+                  {`${planetName(fiveLevel.pratyantar.lord)} / ${planetName(sd.lord)}${sd.isCurrent ? " ★" : ""}`}
+                </span>,
+                sd.startIst,
+                sd.endIst,
+                formatDashaSpan(sd.durationDays, lang),
+              ])}
+            />
+            <Heading>{`${t("Praana Dasha inside", "प्राण दशा ·")} ${planetName(fiveLevel.pratyantar.lord)} / ${planetName(fiveLevel.sookshma.lord)}`}</Heading>
+            <PTable
+              size={14}
+              highlight={(r) => Boolean(fiveLevel.praanas[r]?.isCurrent)}
+              head={[t("Praana (PrD)", "प्राण दशा"), t("From (IST)", "प्रारंभ (IST)"), t("To (IST)", "समाप्ति (IST)"), t("Duration", "अवधि")]}
+              rows={fiveLevel.praanas.map((prd) => [
+                <span key={prd.lord} style={{ color: getPlanetColor(prd.lord).ink, fontWeight: 700 }}>
+                  {`${planetName(fiveLevel.sookshma.lord)} / ${planetName(prd.lord)}${prd.isCurrent ? " ★" : ""}`}
+                </span>,
+                prd.startIst,
+                prd.endIst,
+                formatDashaSpan(prd.durationDays, lang),
+              ])}
+            />
+            <Note>
+              {t(
+                "Note: Sookshma and Praana dashas shift within days or hours. Confirm exact birth time with Pandit Ji when timing delicate muhurats using Praana dasha.",
+                "नोट: सूक्ष्म व प्राण दशा कुछ दिनों या घंटों में बदलती हैं। सूक्ष्म मुहूर्त विचार से पूर्व पंडित जी से सटीक जन्म समय की पुष्टि अवश्य करें।"
+              )}
+            </Note>
+          </Stack>
+        ) : null}
+      </PatrikaPage>
 
       <PatrikaPage {...next()} title={t("Manglik, Yogas, Sade Sati and Gochar", "मांगलिक, योग, साढ़ेसाती व गोचर")}>
         <Stack gap={8}>

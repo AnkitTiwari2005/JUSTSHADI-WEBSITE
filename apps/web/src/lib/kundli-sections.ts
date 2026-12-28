@@ -27,17 +27,17 @@ export const KUNDLI_FULL_SECTIONS: PatrikaSectionDef[] = [
   { id: "planets", labelEn: "Planetary Positions & Chalit", labelHi: "ग्रह स्पष्ट व भाव चलित", descriptionEn: "Degrees, nakshatra, cusps & aspects", descriptionHi: "अंश, नक्षत्र, भाव मध्य व दृष्टि", pages: [4] },
   { id: "vargas", labelEn: "Divisional Charts (D2–D60)", labelHi: "षोडशवर्ग कुंडली (D2–D60)", descriptionEn: "10 varga charts + sign summary table", descriptionHi: "10 वर्ग कुंडली व राशि तालिका", pages: [5, 6] },
   { id: "ashtakavarga", labelEn: "Ashtakavarga & Maitri", labelHi: "अष्टकवर्ग व ग्रह मैत्री", descriptionEn: "SAV 337 bindus, friendship & houses", descriptionHi: "337 बिंदु, पंचधा मैत्री व भाव विषय", pages: [7] },
-  { id: "dashas", labelEn: "Mahadasha & Antardasha", labelHi: "महादशा व अंतर्दशा (120 वर्ष)", descriptionEn: "Combined MD/AD tables, Yogini & Chara", descriptionHi: "संयुक्त महादशा/अंतर्दशा, योगिनी व चर", pages: [8, 9, 10, 11, 12, 13] },
-  { id: "yogas_gochar", labelEn: "Manglik, Yogas & Gochar", labelHi: "मांगलिक, योग, साढ़ेसाती व गोचर", descriptionEn: "Dosha status, yogas & transits", descriptionHi: "दोष, योग, शनि साढ़ेसाती व गोचर", pages: [14] },
-  { id: "sudarshan", labelEn: "Sudarshan Chakra", labelHi: "सुदर्शन चक्र", descriptionEn: "Lagna, Moon & Sun rings + legend", descriptionHi: "लग्न, चंद्र व सूर्य चक्र", pages: [15] },
-  { id: "faladesh", labelEn: "Falādesh Reading", labelHi: "फलादेश (4 पृष्ठ)", descriptionEn: "Nature, planets, wealth, marriage & health", descriptionHi: "स्वभाव, ग्रह फल, धन, विवाह व स्वास्थ्य", pages: [16, 17, 18, 19] },
-  { id: "remedies", labelEn: "Remedies & Navagraha Upay", labelHi: "उपाय व नवग्रह शांति", descriptionEn: "Mantras, charity & daily guidance", descriptionHi: "मंत्र, दान व दैनिक मार्गदर्शन", pages: [20, 21] },
+  { id: "dashas", labelEn: "Dashas (MD, AD, PD, SD, PrD)", labelHi: "दशा (महादशा–प्राण दशा)", descriptionEn: "120y MD/AD + Pratyantar, Sookshma & Praana", descriptionHi: "120 वर्ष महादशा, अंतर्दशा, प्रत्यंतर, सूक्ष्म व प्राण", pages: [8, 9, 10, 11, 12, 13, 14, 15] },
+  { id: "yogas_gochar", labelEn: "Manglik, Yogas & Gochar", labelHi: "मांगलिक, योग, साढ़ेसाती व गोचर", descriptionEn: "Dosha status, yogas & transits", descriptionHi: "दोष, योग, शनि साढ़ेसाती व गोचर", pages: [16] },
+  { id: "sudarshan", labelEn: "Sudarshan Chakra", labelHi: "सुदर्शन चक्र", descriptionEn: "Lagna, Moon & Sun rings + legend", descriptionHi: "लग्न, चंद्र व सूर्य चक्र", pages: [17] },
+  { id: "faladesh", labelEn: "Falādesh Reading", labelHi: "फलादेश (4 पृष्ठ)", descriptionEn: "Nature, planets, wealth, marriage & health", descriptionHi: "स्वभाव, ग्रह फल, धन, विवाह व स्वास्थ्य", pages: [18, 19, 20, 21] },
+  { id: "remedies", labelEn: "Remedies & Navagraha Upay", labelHi: "उपाय व नवग्रह शांति", descriptionEn: "Mantras, charity & daily guidance", descriptionHi: "मंत्र, दान व दैनिक मार्गदर्शन", pages: [22, 23] },
 ];
 
 export const KUNDLI_FULL_PRESETS: PatrikaPresetDef[] = [
-  { id: "full", labelEn: "Full (22p)", labelHi: "पूर्ण (22 पृष्ठ)", sectionIds: KUNDLI_FULL_SECTIONS.map((s) => s.id) },
+  { id: "full", labelEn: "Full (24p)", labelHi: "पूर्ण (24 पृष्ठ)", sectionIds: KUNDLI_FULL_SECTIONS.map((s) => s.id) },
   { id: "essentials", labelEn: "Essentials (5p)", labelHi: "मुख्य (5 पृष्ठ)", sectionIds: ["cover", "birth", "charts", "planets"] },
-  { id: "charts_dashas", labelEn: "Charts & Dashas (11p)", labelHi: "कुंडली व दशा (11 पृष्ठ)", sectionIds: ["cover", "birth", "charts", "planets", "dashas"] },
+  { id: "charts_dashas", labelEn: "Charts & Dashas (13p)", labelHi: "कुंडली व दशा (13 पृष्ठ)", sectionIds: ["cover", "birth", "charts", "planets", "dashas"] },
   { id: "remedies_pack", labelEn: "Falādesh & Upay (7p)", labelHi: "फलादेश व उपाय (7 पृष्ठ)", sectionIds: ["cover", "faladesh", "remedies"] },
 ];
 

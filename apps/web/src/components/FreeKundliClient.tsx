@@ -3,7 +3,7 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { Bookmark, Calendar, CheckCircle2, Download, Eye, HeartHandshake, Loader2, Printer, Share2 } from "lucide-react";
+import { Bookmark, Calendar, CheckCircle2, ChevronDown, ChevronRight, Download, Eye, HeartHandshake, Loader2, Printer, Share2 } from "lucide-react";
 import { shareFormattedSummary } from "@/lib/share-summary";
 import { downloadPatrikaPdf, preloadDirectPdf } from "@/lib/direct-pdf";
 import { KUNDLI_FULL_PRESETS, KUNDLI_FULL_SECTIONS, KUNDLI_SHORT_SECTIONS } from "@/lib/kundli-sections";
@@ -11,6 +11,11 @@ import { chartPersonKey, hasFamilyDetails, metaForChart, type KundliPatrikaMeta 
 import {
   computeCompletePersonReport,
   convertVikramSamvatToGregorian,
+  formatDashaSpan,
+  getCurrentFiveLevelDasha,
+  getPraanaDashas,
+  getPratyantarDashas,
+  getSookshmaDashas,
   NAKSHATRAS,
   PLANET_NAMES,
   RASHIS,
@@ -162,6 +167,9 @@ export function FreeKundliClient({
   const [previewOpen, setPreviewOpen] = useState(false);
   const [dashaView, setDashaView] = useState<"table" | "cards">("table");
   const [dashaFilter, setDashaFilter] = useState<string>("all");
+  const [openAdKey, setOpenAdKey] = useState<string | null>(null);
+  const [openPdKey, setOpenPdKey] = useState<string | null>(null);
+  const [openSdKey, setOpenSdKey] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
   async function openPreviewModal() {
@@ -1199,7 +1207,7 @@ export function FreeKundliClient({
             </div>
           )}
 
-          {/* Panel 4: Vimshottari (Combined Mahadasha + Antardasha Table), Yogini & Chara Dashas */}
+          {/* Panel 4: Vimshottari (5-Level Live + Combined MD/AD with Interactive PD/SD/PrD Drill-Down), Yogini & Chara Dashas */}
           {tab === "dashas" && (() => {
             const birthMs = Date.parse(report.dob);
             const ageYears = (iso: string) => Math.max(0, Math.floor((Date.parse(iso) - birthMs) / (365.2425 * 86400000) + 0.005));
@@ -1207,6 +1215,7 @@ export function FreeKundliClient({
               const info = PLANET_NAMES[key as PlanetKey];
               return info ? (lang === "hi" ? info.hi : info.en) : key;
             };
+            const fiveLevel = getCurrentFiveLevelDasha(report.vimshottari.periods);
             const visiblePeriods = report.vimshottari.periods.filter((md) => {
               if (dashaFilter === "current") return md.isCurrent;
               if (dashaFilter !== "all") return md.lord === dashaFilter;
@@ -1214,6 +1223,37 @@ export function FreeKundliClient({
             });
             return (
               <div className="space-y-6">
+                {fiveLevel && (
+                  <div className="rounded-3xl border border-gold/40 bg-maroon-deep text-ivory p-5 shadow-md space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="font-serif text-lg font-bold text-gold-soft">
+                        {lang === "hi" ? "वर्तमान 5-स्तरीय विंशोत्तरी दशा (महादशा → प्राण दशा)" : "Running Now · Complete 5-Level Vimshottari Dasha"}
+                      </h3>
+                      <span className="text-[11px] font-mono text-ivory/75">
+                        {lang === "hi" ? "समय भारतीय मानक (IST)" : "All timestamps in IST (+05:30)"}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
+                      {[
+                        { tag: lang === "hi" ? "महादशा (MD)" : "Mahadasha", p: fiveLevel.mahadasha },
+                        { tag: lang === "hi" ? "अंतर्दशा (AD)" : "Antardasha", p: fiveLevel.antardasha },
+                        { tag: lang === "hi" ? "प्रत्यंतर (PD)" : "Pratyantar", p: fiveLevel.pratyantar },
+                        { tag: lang === "hi" ? "सूक्ष्म (SD)" : "Sookshma", p: fiveLevel.sookshma },
+                        { tag: lang === "hi" ? "प्राण (PrD)" : "Praana", p: fiveLevel.praana },
+                      ].map(({ tag, p }) => (
+                        <div key={tag} className="rounded-2xl border border-gold/30 bg-white/10 px-3 py-2.5 space-y-0.5">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-gold-soft/90">{tag}</div>
+                          <div className="font-serif text-base font-bold text-white">{planetLabel(p.lord)}</div>
+                          <div className="font-mono text-[10.5px] text-ivory/80 tabular-nums leading-tight">
+                            {p.startIst} →<br />{p.endIst}
+                          </div>
+                          <div className="text-[10px] font-semibold text-gold-soft">{formatDashaSpan(p.durationDays, lang)}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -1223,6 +1263,8 @@ export function FreeKundliClient({
                       <p className="text-xs text-maroon/75 mt-0.5 tabular-nums">
                         {lang === "hi" ? "जन्म समय भोग्य दशा:" : "Balance at birth:"}{" "}
                         <strong>{planetLabel(report.vimshottari.balanceLord)}</strong> ({report.vimshottari.balanceYears}y {report.vimshottari.balanceMonths}m {report.vimshottari.balanceDays}d)
+                        {" · "}
+                        {lang === "hi" ? "प्रत्यंतर / सूक्ष्म / प्राण देखने के लिए किसी भी पंक्ति पर क्लिक करें।" : "Click any row to drill down into Pratyantar → Sookshma → Praana."}
                       </p>
                     </div>
                     <div className="inline-flex rounded-xl border border-gold/25 bg-ivory p-0.5 text-xs font-semibold">
@@ -1281,7 +1323,7 @@ export function FreeKundliClient({
 
                   {dashaView === "table" ? (
                     <div tabIndex={0} role="region" aria-label="Combined Mahadasha and Antardasha Table" className="overflow-x-auto rounded-2xl border border-gold/30 bg-white">
-                      <table className="w-full min-w-[680px] text-left text-xs border-collapse">
+                      <table className="w-full min-w-[700px] text-left text-xs border-collapse">
                         <thead className="sticky top-0 z-10 bg-maroon text-ivory">
                           <tr>
                             <th className="py-2.5 px-3 font-bold uppercase tracking-wide">{lang === "hi" ? "महादशा (अवधि)" : "Mahadasha (Span)"}</th>
@@ -1289,24 +1331,24 @@ export function FreeKundliClient({
                             <th className="py-2.5 px-3 font-bold uppercase tracking-wide">{lang === "hi" ? "प्रारंभ तिथि" : "Start Date"}</th>
                             <th className="py-2.5 px-3 font-bold uppercase tracking-wide">{lang === "hi" ? "समाप्ति तिथि" : "End Date"}</th>
                             <th className="py-2.5 px-3 font-bold uppercase tracking-wide text-center">{lang === "hi" ? "आयु" : "Age"}</th>
-                            <th className="py-2.5 px-3 font-bold uppercase tracking-wide text-right">{lang === "hi" ? "स्थिति" : "Status"}</th>
+                            <th className="py-2.5 px-3 font-bold uppercase tracking-wide text-right">{lang === "hi" ? "प्रत्यंतर / स्थिति" : "Drill-Down / Status"}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gold/15 tabular-nums">
                           {visiblePeriods.flatMap((md) => {
                             const mdCol = getPlanetColor(md.lord);
-                            return md.antardashas.map((ad, idx) => {
+                            return md.antardashas.flatMap((ad, idx) => {
                               const adCol = getPlanetColor(ad.lord);
                               const isActive = Boolean(ad.isCurrent);
-                              return (
+                              const adKey = `${md.lord}-${ad.lord}-${idx}`;
+                              const adOpen = openAdKey === adKey;
+                              const pds = adOpen ? getPratyantarDashas(ad) : [];
+                              const out = [
                                 <tr
-                                  key={`${md.lord}-${ad.lord}-${idx}`}
+                                  key={adKey}
                                   className={isActive ? "bg-amber-100/90 font-bold" : idx === 0 ? "bg-ivory/75 border-t-2 border-gold/40" : "hover:bg-ivory/50"}
                                 >
-                                  <td
-                                    className="py-2 px-3 align-top whitespace-nowrap"
-                                    style={{ borderLeft: `4px solid ${mdCol.dot}` }}
-                                  >
+                                  <td className="py-2 px-3 align-top whitespace-nowrap" style={{ borderLeft: `4px solid ${mdCol.dot}` }}>
                                     {idx === 0 ? (
                                       <div>
                                         <span className="font-serif text-sm font-bold" style={{ color: mdCol.ink }}>
@@ -1334,20 +1376,122 @@ export function FreeKundliClient({
                                     {ageYears(ad.startDate)}–{ageYears(ad.endDate)}
                                   </td>
                                   <td className="py-2 px-3 text-right whitespace-nowrap">
-                                    {isActive ? (
-                                      <span className="inline-flex items-center rounded-full bg-maroon px-2.5 py-0.5 text-[10px] font-bold uppercase text-gold-soft">
-                                        {lang === "hi" ? "वर्तमान" : "Running"}
-                                      </span>
-                                    ) : md.isCurrent ? (
-                                      <span className="text-[10.5px] font-semibold text-gold-dark">
-                                        {lang === "hi" ? "चालू महादशा" : "Current MD"}
-                                      </span>
-                                    ) : (
-                                      <span className="text-[10.5px] text-ink-muted">—</span>
-                                    )}
+                                    <div className="inline-flex items-center gap-2">
+                                      {isActive && (
+                                        <span className="inline-flex items-center rounded-full bg-maroon px-2 py-0.5 text-[10px] font-bold uppercase text-gold-soft">
+                                          {lang === "hi" ? "वर्तमान" : "Now"}
+                                        </span>
+                                      )}
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setOpenAdKey(adOpen ? null : adKey);
+                                          setOpenPdKey(null);
+                                          setOpenSdKey(null);
+                                        }}
+                                        aria-expanded={adOpen}
+                                        className="inline-flex items-center gap-1 rounded-full border border-gold/40 bg-white px-2.5 py-0.5 text-[10.5px] font-bold text-maroon hover:bg-parchment"
+                                      >
+                                        {adOpen ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+                                        <span>{lang === "hi" ? "प्रत्यंतर" : "PD / SD / PrD"}</span>
+                                      </button>
+                                    </div>
                                   </td>
-                                </tr>
-                              );
+                                </tr>,
+                              ];
+                              if (adOpen) {
+                                out.push(
+                                  <tr key={`${adKey}-pd`} className="bg-ivory/80">
+                                    <td colSpan={6} className="p-3 border-l-4 border-gold">
+                                      <div className="text-[11px] font-bold uppercase tracking-wider text-maroon mb-2">
+                                        {lang === "hi"
+                                          ? `${planetLabel(md.lord)} / ${planetLabel(ad.lord)} — प्रत्यंतर दशा (सूक्ष्म देखने हेतु क्लिक करें)`
+                                          : `${planetLabel(md.lord)} / ${planetLabel(ad.lord)} — Pratyantar Dashas (click any to view Sookshma)`}
+                                      </div>
+                                      <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                                        {pds.map((pd, pIdx) => {
+                                          const pdKey = `${adKey}-${pd.lord}-${pIdx}`;
+                                          const pdOpen = openPdKey === pdKey;
+                                          const sds = pdOpen ? getSookshmaDashas(pd) : [];
+                                          const pdCol = getPlanetColor(pd.lord);
+                                          return (
+                                            <div key={pdKey} className={`rounded-xl border p-2 bg-white space-y-1.5 ${pd.isCurrent ? "border-maroon ring-1 ring-gold" : "border-gold/25"} ${pdOpen ? "md:col-span-3" : ""}`}>
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  setOpenPdKey(pdOpen ? null : pdKey);
+                                                  setOpenSdKey(null);
+                                                }}
+                                                aria-expanded={pdOpen}
+                                                className="w-full flex items-center justify-between gap-2 text-left"
+                                              >
+                                                <span className="font-bold" style={{ color: pdCol.ink }}>
+                                                  {ad.lord}/{pd.lord}{pd.isCurrent ? " ★" : ""}
+                                                </span>
+                                                <span className="font-mono text-[10.5px] text-maroon/80">
+                                                  {pd.startIst} – {pd.endIst} ({formatDashaSpan(pd.durationDays, lang)})
+                                                </span>
+                                              </button>
+                                              {pdOpen && (
+                                                <div className="pt-2 border-t border-gold/20 space-y-2">
+                                                  <div className="text-[10.5px] font-bold uppercase tracking-wider text-maroon/75">
+                                                    {lang === "hi" ? "सूक्ष्म दशा (प्राण देखने हेतु क्लिक करें)" : "Sookshma Dashas (IST · click any to view Praana)"}
+                                                  </div>
+                                                  <div className="grid grid-cols-1 md:grid-cols-3 gap-1.5">
+                                                    {sds.map((sd, sIdx) => {
+                                                      const sdKey = `${pdKey}-${sd.lord}-${sIdx}`;
+                                                      const sdOpen = openSdKey === sdKey;
+                                                      const prds = sdOpen ? getPraanaDashas(sd) : [];
+                                                      return (
+                                                        <div key={sdKey} className={`rounded-lg border p-2 bg-ivory/70 space-y-1.5 ${sd.isCurrent ? "border-maroon bg-amber-50" : "border-gold/20"} ${sdOpen ? "md:col-span-3" : ""}`}>
+                                                          <button
+                                                            type="button"
+                                                            onClick={() => setOpenSdKey(sdOpen ? null : sdKey)}
+                                                            aria-expanded={sdOpen}
+                                                            className="w-full flex items-center justify-between gap-2 text-left"
+                                                          >
+                                                            <span className="font-bold text-[11px]" style={{ color: getPlanetColor(sd.lord).ink }}>
+                                                              {pd.lord}/{sd.lord}{sd.isCurrent ? " ★" : ""}
+                                                            </span>
+                                                            <span className="font-mono text-[10px] text-maroon/80">
+                                                              {sd.startIst} – {sd.endIst}
+                                                            </span>
+                                                          </button>
+                                                          {sdOpen && (
+                                                            <div className="pt-2 border-t border-gold/20">
+                                                              <div className="text-[10px] font-bold uppercase tracking-wider text-maroon/75 mb-1.5">
+                                                                {lang === "hi" ? "प्राण दशा (सटीक IST समय)" : "Praana Dashas (exact IST clock times)"}
+                                                              </div>
+                                                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                                                                {prds.map((prd, rIdx) => (
+                                                                  <div
+                                                                    key={`${sdKey}-${prd.lord}-${rIdx}`}
+                                                                    className={`rounded border px-2 py-1 text-[10px] flex items-center justify-between gap-1 ${
+                                                                      prd.isCurrent ? "border-maroon bg-maroon text-gold-soft font-bold" : "border-gold/20 bg-white text-maroon/85"
+                                                                    }`}
+                                                                  >
+                                                                    <span>{sd.lord}/{prd.lord}</span>
+                                                                    <span className="font-mono tabular-nums">{prd.startIst} ({formatDashaSpan(prd.durationDays, lang)})</span>
+                                                                  </div>
+                                                                ))}
+                                                              </div>
+                                                            </div>
+                                                          )}
+                                                        </div>
+                                                      );
+                                                    })}
+                                                  </div>
+                                                </div>
+                                              )}
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    </td>
+                                  </tr>
+                                );
+                              }
+                              return out;
                             });
                           })}
                         </tbody>

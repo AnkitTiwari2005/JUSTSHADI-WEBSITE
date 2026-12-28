@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useId, useState } from "react";
-import { MapPin, Clock, ChevronDown } from "lucide-react";
+import React, { useId, useMemo, useState } from "react";
+import { MapPin, Clock, ChevronDown, Loader2 } from "lucide-react";
 import { searchKundliCities, convertGhatiPalToTime, type KundliCity } from "@justshadi/kundli";
+import { getCachedIndiaLocations, loadIndiaLocations } from "@/lib/india-locations";
 
 export interface KundliGeoValue {
   place: string;
@@ -57,8 +58,21 @@ export function KundliLocationField({
   const [pal, setPal] = useState(30);
   const [vipal, setVipal] = useState(0);
   const [ghatiResult, setGhatiResult] = useState<string | null>(null);
+  const [indiaIdx, setIndiaIdx] = useState(() => getCachedIndiaLocations());
+  const [loadingPlaces, setLoadingPlaces] = useState(false);
 
-  const matches = searchKundliCities(query, 10);
+  const ensureIndiaLocations = () => {
+    if (indiaIdx || loadingPlaces) return;
+    setLoadingPlaces(true);
+    void loadIndiaLocations()
+      .then((idx) => setIndiaIdx(idx))
+      .finally(() => setLoadingPlaces(false));
+  };
+
+  const matches = useMemo(
+    () => (indiaIdx ? indiaIdx.search(query, 15) : searchKundliCities(query, 12)),
+    [indiaIdx, query]
+  );
 
   function pickCity(city: KundliCity) {
     const placeLabel = `${city.name}, ${city.state}${city.country !== "India" ? `, ${city.country}` : ""}`;
@@ -144,12 +158,16 @@ export function KundliLocationField({
               setActiveIndex(-1);
             }
           }}
-          onFocus={() => setOpen(true)}
+          onFocus={() => {
+            setOpen(true);
+            ensureIndiaLocations();
+          }}
           onBlur={() => setTimeout(() => setOpen(false), 180)}
           onChange={(e) => {
             setQuery(e.target.value);
             setActiveIndex(-1);
             setOpen(true);
+            ensureIndiaLocations();
             onChange({ ...value, place: e.target.value });
           }}
           placeholder={lang === "hi" ? "जैसे Delhi, Mumbai, Jaipur, Toronto..." : "Type Delhi, Mumbai, Varanasi, Toronto, London..."}
@@ -161,8 +179,16 @@ export function KundliLocationField({
           <ul
             id={listId}
             role="listbox"
-            className="absolute z-40 mt-1 max-h-60 w-full overflow-auto rounded-xl border border-gold/25 bg-cream py-1 shadow-xl"
+            className="absolute z-40 mt-1 max-h-72 w-full overflow-auto rounded-xl border border-gold/25 bg-cream py-1 shadow-xl editorial-scroll"
           >
+            <li role="presentation" className="px-3 py-1.5 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-maroon/65 border-b border-gold/15">
+              <span>
+                {indiaIdx
+                  ? `${indiaIdx.count.toLocaleString("en-IN")} India & NRI locations`
+                  : lang === "hi" ? "भारत के शहर लोड हो रहे हैं..." : "Loading all India locations..."}
+              </span>
+              {loadingPlaces && <Loader2 className="h-3 w-3 animate-spin text-gold-dark" />}
+            </li>
             {matches.map((city, index) => (
               <li key={city.id} role="presentation">
                 <button
@@ -177,7 +203,7 @@ export function KundliLocationField({
                   }}
                   className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs text-maroon hover:bg-ivory transition-colors ${index === activeIndex ? "bg-ivory" : ""}`}
                 >
-                  <span>
+                  <span className="min-w-0 truncate">
                     <strong className="font-semibold">{city.name}</strong>{" "}
                     <span className="text-maroon/70">
                       {city.state}
@@ -185,11 +211,14 @@ export function KundliLocationField({
                     </span>
                   </span>
                   <span className="shrink-0 font-mono text-[10px] text-maroon/70 tabular-nums">
-                    {city.tzOffsetHours >= 0 ? `+${city.tzOffsetHours}` : city.tzOffsetHours}h
+                    {city.lat.toFixed(2)}°, {city.lng.toFixed(2)}° · {city.tzOffsetHours >= 0 ? `+${city.tzOffsetHours}` : city.tzOffsetHours}h
                   </span>
                 </button>
               </li>
             ))}
+            <li role="presentation" className="px-3 py-1 text-[9.5px] text-ink-muted border-t border-gold/10 text-right">
+              Location index: GeoNames (CC BY 4.0)
+            </li>
           </ul>
         )}
       </div>
