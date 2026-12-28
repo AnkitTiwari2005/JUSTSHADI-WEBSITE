@@ -620,6 +620,22 @@ dialog::backdrop {
     overflow: visible;
     visibility: visible;
   }
+  [data-print-hide="1"] {
+    display: none !important;
+  }
+}
+
+/* PDF Preview Modal stage: renders cloned .js-page sheets at exact A4 ratio scaled down smoothly. */
+.js-preview-stage {
+  font-family: var(--font-dm-sans), var(--font-devanagari), system-ui, sans-serif;
+  color: #240a10;
+  text-align: left;
+}
+.js-preview-stage .js-page {
+  break-after: auto;
+  break-inside: auto;
+  margin: 0;
+  box-shadow: 0 20px 48px -18px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(200, 150, 62, 0.35);
 }
 
 /* ============================================================================

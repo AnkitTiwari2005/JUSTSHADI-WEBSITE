@@ -3,19 +3,24 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { Bookmark, Calendar, CheckCircle2, ChevronDown, Download, HeartHandshake, Loader2, Printer, Share2 } from "lucide-react";
+import { Bookmark, Calendar, CheckCircle2, Download, Eye, HeartHandshake, Loader2, Printer, Share2 } from "lucide-react";
 import { shareFormattedSummary } from "@/lib/share-summary";
 import { downloadPatrikaPdf, preloadDirectPdf } from "@/lib/direct-pdf";
+import { KUNDLI_FULL_PRESETS, KUNDLI_FULL_SECTIONS, KUNDLI_SHORT_SECTIONS } from "@/lib/kundli-sections";
 import { chartPersonKey, hasFamilyDetails, metaForChart, type KundliPatrikaMeta } from "@/lib/patrika-meta";
 import {
   computeCompletePersonReport,
   convertVikramSamvatToGregorian,
   NAKSHATRAS,
+  PLANET_NAMES,
   RASHIS,
   type AyanamsaSystem,
   type FullPersonKundliReport,
+  type PlanetKey,
   type RahuNodeMode,
 } from "@justshadi/kundli";
+import { PatrikaPreviewModal } from "@/components/PatrikaPreviewModal";
+import { getPlanetColor } from "@/components/planetColors";
 import { GocharAndVivahPanel } from "@/components/GocharAndVivahPanel";
 import { printBlackAndWhite } from "@/lib/print-ink";
 import { KundliLocationField, type KundliGeoValue } from "@/components/KundliLocationField";
@@ -143,7 +148,6 @@ export function FreeKundliClient({
   const [vsTithi, setVsTithi] = useState(4);
 
   // Admin-only optional family & Pandit Ji metadata printed on the Janam Patrika
-  const [showFamilyMeta, setShowFamilyMeta] = useState(false);
   const [patrikaMeta, setPatrikaMeta] = useState<KundliPatrikaMeta>({
     fatherName: "",
     motherName: "",
@@ -155,7 +159,17 @@ export function FreeKundliClient({
   // Whose family details are in the form: they are not printed on anybody else's chart.
   const [familyTypedFor, setFamilyTypedFor] = useState({ key: "", name: "" });
   const [pdfProgress, setPdfProgress] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [dashaView, setDashaView] = useState<"table" | "cards">("table");
+  const [dashaFilter, setDashaFilter] = useState<string>("all");
   const rootRef = useRef<HTMLDivElement>(null);
+
+  async function openPreviewModal() {
+    if (!report) return;
+    await loadBooklet();
+    preloadDirectPdf();
+    setPreviewOpen(true);
+  }
 
   async function handleDownloadDirectPdf(ink: "colour" | "bw" = "colour") {
     if (!report || pdfProgress) return;
@@ -538,169 +552,192 @@ export function FreeKundliClient({
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
-              {lang === "hi" ? "पूरा नाम" : "Full Name"}
-            </label>
-            <input aria-label={lang === "hi" ? "पूरा नाम" : "Full Name"}
-              type="text"
-              maxLength={80}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full min-h-[44px] rounded-xl border border-gold/25 bg-ivory/70 px-3 py-2 text-sm text-maroon"
-            />
-          </div>
+        {/* Classic Side-by-Side Pandit Desk Form: Birth Details (Left) | Family & Pandit Ji (Right, Admin only) */}
+        <div className={embedded ? "grid grid-cols-1 xl:grid-cols-[minmax(0,1.22fr)_minmax(0,1fr)] gap-4 items-stretch" : "space-y-4"}>
+          {/* Left Panel: Birth Details */}
+          <fieldset className="rounded-2xl border border-gold/30 bg-ivory/55 p-4 space-y-3.5 min-w-0">
+            <legend className="px-2 text-[11px] font-bold uppercase tracking-widest text-maroon">
+              {lang === "hi" ? "जन्म विवरण (Birth Details)" : "Birth Details"}
+            </legend>
 
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
-              {lang === "hi" ? "लिंग (विवाह बल हेतु)" : "Gender (For Vivah Timing)"}
-            </label>
-            <select aria-label={lang === "hi" ? "लिंग (विवाह बल हेतु)" : "Gender (For Vivah Timing)"}
-              value={gender}
-              onChange={(e) => setGender(e.target.value as "male" | "female")}
-              className="w-full min-h-[44px] rounded-xl border border-gold/25 bg-ivory/70 px-3 py-2 text-sm text-maroon"
-            >
-              <option value="male">{lang === "hi" ? "वर / पुरुष (Surya Bal)" : "Male / Groom (Surya Bal)"}</option>
-              <option value="female">{lang === "hi" ? "वधू / महिला (Guru Bal)" : "Female / Bride (Guru Bal)"}</option>
-            </select>
-          </div>
-
-          {mode === "birth" && (
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-3">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
-                  {lang === "hi" ? "जन्म तिथि" : "Birth Date"}
+                <label htmlFor="fk-full-name" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/75 mb-1">
+                  {lang === "hi" ? "पूरा नाम" : "Full Name"}
                 </label>
-                <input aria-label={lang === "hi" ? "जन्म तिथि" : "Birth Date"}
-                  type="date"
-                  value={dob}
-                  min="1930-01-01"
-                  max="2025-12-31"
-                  onChange={(e) => setDob(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl border border-gold/25 bg-ivory/70 px-2.5 py-2 text-sm tabular-nums text-maroon"
+                <input
+                  id="fk-full-name"
+                  aria-label={lang === "hi" ? "पूरा नाम" : "Full Name"}
+                  type="text"
+                  maxLength={80}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 py-2 text-sm font-medium text-maroon focus:outline-none focus:border-maroon"
                 />
               </div>
+
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
-                  {lang === "hi" ? "समय" : "Time"}
+                <label htmlFor="fk-gender" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/75 mb-1">
+                  {lang === "hi" ? "लिंग (विवाह बल)" : "Gender (Vivah Bal)"}
                 </label>
-                <input aria-label={lang === "hi" ? "समय" : "Time"}
-                  type="time"
-                  disabled={timeUnknown}
-                  value={time}
-                  onChange={(e) => setTime(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl border border-gold/25 bg-ivory/70 px-2.5 py-2 text-sm tabular-nums text-maroon disabled:opacity-50"
-                />
+                <select
+                  id="fk-gender"
+                  aria-label={lang === "hi" ? "लिंग (विवाह बल हेतु)" : "Gender (For Vivah Timing)"}
+                  value={gender}
+                  onChange={(e) => setGender(e.target.value as "male" | "female")}
+                  className="w-full min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 py-2 text-sm text-maroon focus:outline-none focus:border-maroon"
+                >
+                  <option value="male">{lang === "hi" ? "वर / पुरुष (Surya Bal)" : "Male / Groom (Surya Bal)"}</option>
+                  <option value="female">{lang === "hi" ? "वधू / महिला (Guru Bal)" : "Female / Bride (Guru Bal)"}</option>
+                </select>
               </div>
             </div>
-          )}
-        </div>
 
-        {mode === "birth" && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
-            <KundliLocationField
-              value={geo}
-              dobForGhati={dob}
-              lang={lang}
-              onChange={setGeo}
-              onTimeConverted={(hhmm) => {
-                setTime(hhmm);
-                setTimeUnknown(false);
-              }}
-            />
+            {mode === "birth" && (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="fk-dob" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/75 mb-1">
+                      {lang === "hi" ? "जन्म तिथि" : "Birth Date"}
+                    </label>
+                    <input
+                      id="fk-dob"
+                      aria-label={lang === "hi" ? "जन्म तिथि" : "Birth Date"}
+                      type="date"
+                      value={dob}
+                      min="1930-01-01"
+                      max="2025-12-31"
+                      onChange={(e) => setDob(e.target.value)}
+                      className="w-full min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 py-2 text-sm tabular-nums text-maroon focus:outline-none focus:border-maroon"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="fk-time" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/75 mb-1">
+                      {lang === "hi" ? "जन्म समय" : "Birth Time"}
+                    </label>
+                    <input
+                      id="fk-time"
+                      aria-label={lang === "hi" ? "समय" : "Time"}
+                      type="time"
+                      disabled={timeUnknown}
+                      value={time}
+                      onChange={(e) => setTime(e.target.value)}
+                      className="w-full min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 py-2 text-sm tabular-nums text-maroon disabled:opacity-50 focus:outline-none focus:border-maroon"
+                    />
+                  </div>
+                </div>
 
-            <label className="inline-flex items-center gap-2 text-xs font-medium text-maroon/85 cursor-pointer pb-2">
-              <input
-                type="checkbox"
-                checked={timeUnknown}
-                onChange={(e) => setTimeUnknown(e.target.checked)}
-                className="h-4 w-4 rounded accent-maroon"
-              />
-              <span>
-                {lang === "hi"
-                  ? "सटीक जन्म समय अज्ञात (केवल चंद्र राशि व नक्षत्र दिखाएं)"
-                  : "Don't know exact birth time (rely on Noon Moon without strict Lagna dependency)"}
-              </span>
-            </label>
-          </div>
-        )}
+                <KundliLocationField
+                  value={geo}
+                  dobForGhati={dob}
+                  lang={lang}
+                  showCoordSummary
+                  onChange={setGeo}
+                  onTimeConverted={(hhmm) => {
+                    setTime(hhmm);
+                    setTimeUnknown(false);
+                  }}
+                />
 
-        {mode === "nakshatra" && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <select aria-label="Rashi (Moon sign)" value={rashiIndex} onChange={(e) => setRashiIndex(Number(e.target.value))} className="min-h-[44px] rounded-xl border border-gold/25 bg-ivory/70 px-3 text-sm text-maroon">
-              {RASHIS.map((r) => (
-                <option key={r.index} value={r.index}>{lang === "hi" ? r.hi : r.en}</option>
-              ))}
-            </select>
-            <select aria-label="Nakshatra" value={nakshatraIndex} onChange={(e) => setNakshatraIndex(Number(e.target.value))} className="min-h-[44px] rounded-xl border border-gold/25 bg-ivory/70 px-3 text-sm text-maroon">
-              {NAKSHATRAS.map((n) => (
-                <option key={n.index} value={n.index}>{lang === "hi" ? n.hi : n.en}</option>
-              ))}
-            </select>
-            <select aria-label="Charan (pada)" value={charan} onChange={(e) => setCharan(Number(e.target.value))} className="min-h-[44px] rounded-xl border border-gold/25 bg-ivory/70 px-3 text-sm text-maroon">
-              {[1, 2, 3, 4].map((p) => (
-                <option key={p} value={p}>Pada {p}</option>
-              ))}
-            </select>
-          </div>
-        )}
-
-        {computed.error && <p className="text-xs font-semibold text-rose-700">{computed.error}</p>}
-
-        {/* Admin-Only Optional Family & Pandit Ji Details for the Printed/Downloaded Patrika */}
-        {embedded && (
-          <div className="rounded-2xl border border-gold/30 bg-ivory/65 overflow-hidden">
-            <button
-              type="button"
-              onClick={() => setShowFamilyMeta((v) => !v)}
-              aria-expanded={showFamilyMeta}
-              className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-ivory transition-colors"
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-maroon">
-                  {lang === "hi"
-                    ? "पारिवारिक एवं पंडित जी विवरण (वैकल्पिक)"
-                    : "Family & Pandit Ji Details (Optional · Printed on Patrika)"}
-                </span>
-                <span className="rounded-full bg-maroon/10 px-2 py-0.5 text-[10px] font-bold uppercase text-maroon">
-                  {lang === "hi" ? "केवल एडमिन" : "Admin Only"}
-                </span>
-                {filledMetaCount > 0 && (
-                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-900">
-                    {filledMetaCount}/{full ? 6 : 2} {lang === "hi" ? "भरे" : "filled"}
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-maroon/85 cursor-pointer pt-0.5">
+                  <input
+                    type="checkbox"
+                    checked={timeUnknown}
+                    onChange={(e) => setTimeUnknown(e.target.checked)}
+                    className="h-4 w-4 rounded accent-maroon"
+                  />
+                  <span>
+                    {lang === "hi"
+                      ? "सटीक जन्म समय अज्ञात (केवल चंद्र राशि व नक्षत्र दिखाएं)"
+                      : "Don't know exact birth time (rely on Noon Moon without strict Lagna)"}
                   </span>
-                )}
-              </div>
-              <ChevronDown
-                className={`h-4 w-4 text-maroon/70 transition-transform ${showFamilyMeta ? "rotate-180" : ""}`}
-                aria-hidden="true"
-              />
-            </button>
+                </label>
+              </>
+            )}
 
-            {full && familyStale && (
-              <div role="alert" className="mx-4 mb-3 rounded-xl border border-amber-400 bg-amber-50 px-3 py-2.5 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2">
-                <span>
-                  {lang === "hi"
-                    ? `परिवार का विवरण “${familyTypedFor.name}” के लिए भरा गया था, इसलिए “${report?.name}” की पत्रिका पर नहीं छपेगा।`
-                    : `The family details were typed for “${familyTypedFor.name}”, so they are not printed on “${report?.name}”.`}
-                </span>
-                <span className="flex gap-3">
-                  <button type="button" className="font-bold underline" onClick={() => setFamilyTypedFor({ key: chartKey, name: report?.name ?? "" })}>
-                    {lang === "hi" ? "इन्हीं पर छापें" : "Use for this chart"}
-                  </button>
-                  <button type="button" className="font-bold underline" onClick={() => setPatrikaMeta((prev) => ({ panditName: prev.panditName, panditPhone: prev.panditPhone }))}>
-                    {lang === "hi" ? "साफ करें" : "Clear them"}
-                  </button>
-                </span>
+            {mode === "nakshatra" && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                <select aria-label="Rashi (Moon sign)" value={rashiIndex} onChange={(e) => setRashiIndex(Number(e.target.value))} className="min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 text-sm text-maroon">
+                  {RASHIS.map((r) => (
+                    <option key={r.index} value={r.index}>{lang === "hi" ? r.hi : r.en}</option>
+                  ))}
+                </select>
+                <select aria-label="Nakshatra" value={nakshatraIndex} onChange={(e) => setNakshatraIndex(Number(e.target.value))} className="min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 text-sm text-maroon">
+                  {NAKSHATRAS.map((n) => (
+                    <option key={n.index} value={n.index}>{lang === "hi" ? n.hi : n.en}</option>
+                  ))}
+                </select>
+                <select aria-label="Charan (pada)" value={charan} onChange={(e) => setCharan(Number(e.target.value))} className="min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 text-sm text-maroon">
+                  {[1, 2, 3, 4].map((p) => (
+                    <option key={p} value={p}>Pada {p}</option>
+                  ))}
+                </select>
               </div>
             )}
 
-            {showFamilyMeta && (
-              <div className="px-4 pb-4 pt-2 border-t border-gold/20 space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {full && (
-                    <>
+            {computed.error && <p className="text-xs font-semibold text-rose-700">{computed.error}</p>}
+          </fieldset>
+
+          {/* Right Panel: Always-Visible Family & Pandit Ji Details (Admin / Embedded Desk Only) */}
+          {embedded && (
+            <fieldset className="rounded-2xl border border-gold/40 bg-parchment/55 p-4 flex flex-col gap-3 min-w-0">
+              <legend className="px-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-maroon">
+                <span>{lang === "hi" ? "पारिवारिक व पंडित जी विवरण" : "Family & Pandit Ji Details"}</span>
+                <span className="rounded-full bg-maroon/10 px-2 py-0.5 text-[9.5px] font-bold tracking-wide text-maroon">
+                  {lang === "hi" ? "केवल एडमिन" : "Admin"}
+                </span>
+              </legend>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted -mt-1">
+                <span>
+                  {filledMetaCount > 0
+                    ? lang === "hi"
+                      ? `${filledMetaCount}/${full ? 6 : 2} फ़ील्ड भरे (पत्रिका पर छपेंगे)`
+                      : `${filledMetaCount}/${full ? 6 : 2} filled · prints on Patrika`
+                    : lang === "hi"
+                      ? "वैकल्पिक · खाली छोड़ने पर लिखने की रेखाएँ छपेंगी"
+                      : "Optional · blank keeps handwritten dotted lines"}
+                </span>
+                {filledMetaCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPatrikaMeta({
+                        fatherName: "",
+                        motherName: "",
+                        grandfatherName: "",
+                        gotra: "",
+                        panditName: "",
+                        panditPhone: "",
+                      })
+                    }
+                    className="font-semibold text-maroon underline hover:text-maroon-deep"
+                  >
+                    {lang === "hi" ? "साफ करें" : "Clear all"}
+                  </button>
+                )}
+              </div>
+
+              {full && familyStale && (
+                <div role="alert" className="rounded-xl border border-amber-400 bg-amber-50 px-3 py-2 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    {lang === "hi"
+                      ? `विवरण “${familyTypedFor.name}” का है, इसलिए “${report?.name}” पर नहीं छपेगा।`
+                      : `Typed for “${familyTypedFor.name}” — won't print on “${report?.name}”.`}
+                  </span>
+                  <span className="flex gap-3">
+                    <button type="button" className="font-bold underline" onClick={() => setFamilyTypedFor({ key: chartKey, name: report?.name ?? "" })}>
+                      {lang === "hi" ? "इन्हीं पर छापें" : "Use here"}
+                    </button>
+                    <button type="button" className="font-bold underline" onClick={() => setPatrikaMeta((prev) => ({ panditName: prev.panditName, panditPhone: prev.panditPhone }))}>
+                      {lang === "hi" ? "साफ करें" : "Clear"}
+                    </button>
+                  </span>
+                </div>
+              )}
+
+              {full && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label htmlFor="fk-father-name" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/75 mb-1">
                       {lang === "hi" ? "पिता का नाम (श्री)" : "Father's Name (Shree)"}
@@ -712,8 +749,8 @@ export function FreeKundliClient({
                       value={patrikaMeta.fatherName ?? ""}
                       disabled={familyStale}
                       onChange={(e) => setFamilyField("fatherName", e.target.value)}
-                      placeholder={lang === "hi" ? "जैसे राजेश कुमार अग्रवाल" : "e.g. Rajesh Kumar Aggarwal"}
-                      className="w-full min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 py-2 text-sm text-maroon"
+                      placeholder={lang === "hi" ? "राजेश कुमार अग्रवाल" : "e.g. Rajesh Kumar Aggarwal"}
+                      className="w-full min-h-[40px] rounded-xl border border-gold/30 bg-white px-3 py-1.5 text-sm text-maroon disabled:opacity-60"
                     />
                   </div>
                   <div>
@@ -727,8 +764,8 @@ export function FreeKundliClient({
                       value={patrikaMeta.motherName ?? ""}
                       disabled={familyStale}
                       onChange={(e) => setFamilyField("motherName", e.target.value)}
-                      placeholder={lang === "hi" ? "जैसे सुनीता अग्रवाल" : "e.g. Sunita Aggarwal"}
-                      className="w-full min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 py-2 text-sm text-maroon"
+                      placeholder={lang === "hi" ? "सुनीता अग्रवाल" : "e.g. Sunita Aggarwal"}
+                      className="w-full min-h-[40px] rounded-xl border border-gold/30 bg-white px-3 py-1.5 text-sm text-maroon disabled:opacity-60"
                     />
                   </div>
                   <div>
@@ -742,8 +779,8 @@ export function FreeKundliClient({
                       value={patrikaMeta.grandfatherName ?? ""}
                       disabled={familyStale}
                       onChange={(e) => setFamilyField("grandfatherName", e.target.value)}
-                      placeholder={lang === "hi" ? "जैसे रमेश चंद अग्रवाल" : "e.g. Ramesh Chand Aggarwal"}
-                      className="w-full min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 py-2 text-sm text-maroon"
+                      placeholder={lang === "hi" ? "रमेश चंद अग्रवाल" : "e.g. Ramesh Chand Aggarwal"}
+                      className="w-full min-h-[40px] rounded-xl border border-gold/30 bg-white px-3 py-1.5 text-sm text-maroon disabled:opacity-60"
                     />
                   </div>
                   <div>
@@ -757,70 +794,51 @@ export function FreeKundliClient({
                       value={patrikaMeta.gotra ?? ""}
                       disabled={familyStale}
                       onChange={(e) => setFamilyField("gotra", e.target.value)}
-                      placeholder={lang === "hi" ? "जैसे सिंघल" : "e.g. Singhal"}
-                      className="w-full min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 py-2 text-sm text-maroon"
-                    />
-                  </div>
-                    </>
-                  )}
-                  <div>
-                    <label htmlFor="fk-pandit-name" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/75 mb-1">
-                      {lang === "hi" ? "निर्माता (पंडित जी)" : "Created by (Pandit Ji)"}
-                    </label>
-                    <input
-                      id="fk-pandit-name"
-                      type="text"
-                      maxLength={80}
-                      value={patrikaMeta.panditName ?? ""}
-                      onChange={(e) => setPatrikaMeta((prev) => ({ ...prev, panditName: e.target.value }))}
-                      placeholder={lang === "hi" ? "पं. संतोष कुमार शास्त्री" : "Pt. Santosh Kumar Shastri"}
-                      className="w-full min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 py-2 text-sm text-maroon"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="fk-pandit-phone" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/75 mb-1">
-                      {lang === "hi" ? "पंडित जी का नंबर" : "Pandit Ji's Number"}
-                    </label>
-                    <input
-                      id="fk-pandit-phone"
-                      type="tel"
-                      maxLength={24}
-                      value={patrikaMeta.panditPhone ?? ""}
-                      onChange={(e) => setPatrikaMeta((prev) => ({ ...prev, panditPhone: e.target.value }))}
-                      placeholder={lang === "hi" ? "जैसे 9811XXXXXX" : "e.g. 9811XXXXXX"}
-                      className="w-full min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 py-2 text-sm tabular-nums text-maroon"
+                      placeholder={lang === "hi" ? "सिंघल / भारद्वाज" : "e.g. Singhal / Bhardwaj"}
+                      className="w-full min-h-[40px] rounded-xl border border-gold/30 bg-white px-3 py-1.5 text-sm text-maroon disabled:opacity-60"
                     />
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
-                  <span>
-                    {lang === "hi"
-                      ? "खाली छोड़ने पर पत्रिका पर लिखने के लिए खाली रेखाएँ और डिफ़ॉल्ट परामर्श नाम छपेगा।"
-                      : "Leave blank to keep dotted handwritten lines and default advisor credit on the PDF."}
-                  </span>
-                  {filledMetaCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setPatrikaMeta({
-                          fatherName: "",
-                          motherName: "",
-                          grandfatherName: "",
-                          gotra: "",
-                          panditName: "",
-                          panditPhone: "",
-                        })
-                      }
-                      className="font-semibold text-maroon underline hover:text-maroon-deep"
-                    >
-                      {lang === "hi" ? "सभी साफ करें" : "Clear optional fields"}
-                    </button>
-                  )}
+              )}
+
+              <div className={`${full ? "pt-2.5 border-t border-gold/25 mt-auto" : ""} grid grid-cols-1 sm:grid-cols-2 gap-2.5`}>
+                <div>
+                  <label htmlFor="fk-pandit-name" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/75 mb-1">
+                    {lang === "hi" ? "निर्माता (पंडित जी)" : "Created by (Pandit Ji)"}
+                  </label>
+                  <input
+                    id="fk-pandit-name"
+                    type="text"
+                    maxLength={80}
+                    value={patrikaMeta.panditName ?? ""}
+                    onChange={(e) => setPatrikaMeta((prev) => ({ ...prev, panditName: e.target.value }))}
+                    placeholder={lang === "hi" ? "पं. संतोष कुमार शास्त्री" : "Pt. Santosh Kumar Shastri"}
+                    className="w-full min-h-[40px] rounded-xl border border-gold/30 bg-white px-3 py-1.5 text-sm text-maroon"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="fk-pandit-phone" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/75 mb-1">
+                    {lang === "hi" ? "पंडित जी का नंबर" : "Pandit Ji's Number"}
+                  </label>
+                  <input
+                    id="fk-pandit-phone"
+                    type="tel"
+                    maxLength={24}
+                    value={patrikaMeta.panditPhone ?? ""}
+                    onChange={(e) => setPatrikaMeta((prev) => ({ ...prev, panditPhone: e.target.value }))}
+                    placeholder={lang === "hi" ? "9811XXXXXX" : "e.g. 9811XXXXXX"}
+                    className="w-full min-h-[40px] rounded-xl border border-gold/30 bg-white px-3 py-1.5 text-sm tabular-nums text-maroon"
+                  />
                 </div>
               </div>
-            )}
-          </div>
-        )}
+              <p className="text-[10.5px] text-ink-muted">
+                {lang === "hi"
+                  ? "पंडित जी का नाम व नंबर मुखपृष्ठ के सफेद बॉक्स में छपते हैं।"
+                  : "Pandit Ji's name & number print inside the white box on Page 1."}
+              </p>
+            </fieldset>
+          )}
+        </div>
       </div>
 
       {/* Report Output */}
@@ -856,7 +874,8 @@ export function FreeKundliClient({
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-2 shrink-0 lg:max-w-[560px] lg:justify-end no-print">
+              <div className="flex flex-col items-start lg:items-end gap-2 shrink-0 no-print">
+                <div className="flex flex-wrap lg:justify-end gap-2">
                 {full && (
                 <button
                   type="button"
@@ -914,13 +933,25 @@ export function FreeKundliClient({
                   <Share2 className="h-4 w-4" />
                   <span>{lang === "hi" ? "साझा करें" : "Share"}</span>
                 </button>
+                </div>
+                <div className="flex flex-wrap lg:justify-end gap-2">
+                <button
+                  type="button"
+                  onPointerEnter={preloadDirectPdf}
+                  onFocus={preloadDirectPdf}
+                  onClick={() => void openPreviewModal()}
+                  className="inline-flex items-center gap-2 min-h-[42px] rounded-xl border border-gold/45 bg-white/15 px-4 py-2 text-xs font-bold text-ivory hover:bg-white/25 transition-colors whitespace-nowrap"
+                >
+                  <Eye className="h-4 w-4 text-gold-soft" />
+                  <span>{lang === "hi" ? "PDF देखें / चुनें" : "Preview / Select Parts"}</span>
+                </button>
                 <button
                   type="button"
                   disabled={Boolean(pdfProgress)}
                   onPointerEnter={preloadDirectPdf}
                   onFocus={preloadDirectPdf}
                   onClick={() => void handleDownloadDirectPdf("colour")}
-                  className="inline-flex items-center gap-2 min-h-[42px] rounded-xl bg-white text-maroon-deep px-4 py-2 text-xs font-bold hover:bg-ivory transition-colors disabled:opacity-70"
+                  className="inline-flex items-center gap-2 min-h-[42px] rounded-xl bg-white text-maroon-deep px-4 py-2 text-xs font-bold hover:bg-ivory transition-colors disabled:opacity-70 whitespace-nowrap"
                 >
                   {pdfProgress ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
                   <span>
@@ -931,10 +962,11 @@ export function FreeKundliClient({
                         : "Download PDF"}
                   </span>
                 </button>
+                <div className="inline-flex gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => void printBooklet("bw")}
-                  className="inline-flex items-center gap-2 min-h-[42px] rounded-xl border border-gold/30 px-4 py-2 text-xs font-semibold text-gold-soft hover:bg-white/10"
+                  className="inline-flex items-center gap-2 min-h-[42px] rounded-xl border border-gold/30 px-3.5 py-2 text-xs font-semibold text-gold-soft hover:bg-white/10 whitespace-nowrap"
                 >
                   <Printer className="h-4 w-4" />
                   <span>{lang === "hi" ? "ब्लैक एंड व्हाइट प्रिंट" : "Black & White Print"}</span>
@@ -942,11 +974,13 @@ export function FreeKundliClient({
                 <button
                   type="button"
                   onClick={() => void printBooklet()}
-                  className="inline-flex items-center gap-2 min-h-[42px] rounded-xl border border-gold/30 px-4 py-2 text-xs font-semibold text-gold-soft hover:bg-white/10"
+                  className="inline-flex items-center gap-2 min-h-[42px] rounded-xl border border-gold/30 px-3.5 py-2 text-xs font-semibold text-gold-soft hover:bg-white/10 whitespace-nowrap"
                 >
                   <Printer className="h-4 w-4" />
                   <span>{lang === "hi" ? "प्रिंट" : "Print"}</span>
                 </button>
+                </div>
+                </div>
               </div>
             </div>
 
@@ -1165,92 +1199,236 @@ export function FreeKundliClient({
             </div>
           )}
 
-          {/* Panel 4: Vimshottari, Yogini & Chara Dashas */}
-          {tab === "dashas" && (
-            <div className="space-y-6">
-              <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-serif text-xl font-bold text-maroon">
-                    {lang === "hi" ? "विंशोत्तरी महादशा (120 वर्ष)" : "Vimshottari Mahadasha (120-Year Cycle)"}
-                  </h3>
-                  <span className="rounded-full bg-ivory border border-gold/25 px-3 py-1 text-xs font-semibold text-maroon tabular-nums">
-                    Balance at birth: {report.vimshottari.balanceLord} ({report.vimshottari.balanceYears}y {report.vimshottari.balanceMonths}m {report.vimshottari.balanceDays}d)
-                  </span>
-                </div>
+          {/* Panel 4: Vimshottari (Combined Mahadasha + Antardasha Table), Yogini & Chara Dashas */}
+          {tab === "dashas" && (() => {
+            const birthMs = Date.parse(report.dob);
+            const ageYears = (iso: string) => Math.max(0, Math.floor((Date.parse(iso) - birthMs) / (365.2425 * 86400000) + 0.005));
+            const planetLabel = (key: string) => {
+              const info = PLANET_NAMES[key as PlanetKey];
+              return info ? (lang === "hi" ? info.hi : info.en) : key;
+            };
+            const visiblePeriods = report.vimshottari.periods.filter((md) => {
+              if (dashaFilter === "current") return md.isCurrent;
+              if (dashaFilter !== "all") return md.lord === dashaFilter;
+              return true;
+            });
+            return (
+              <div className="space-y-6">
+                <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="font-serif text-xl font-bold text-maroon">
+                        {lang === "hi" ? "विंशोत्तरी महादशा व अंतर्दशा (120 वर्ष)" : "Vimshottari Mahadasha & Antardasha"}
+                      </h3>
+                      <p className="text-xs text-maroon/75 mt-0.5 tabular-nums">
+                        {lang === "hi" ? "जन्म समय भोग्य दशा:" : "Balance at birth:"}{" "}
+                        <strong>{planetLabel(report.vimshottari.balanceLord)}</strong> ({report.vimshottari.balanceYears}y {report.vimshottari.balanceMonths}m {report.vimshottari.balanceDays}d)
+                      </p>
+                    </div>
+                    <div className="inline-flex rounded-xl border border-gold/25 bg-ivory p-0.5 text-xs font-semibold">
+                      <button
+                        type="button"
+                        onClick={() => setDashaView("table")}
+                        className={`px-3 py-1.5 rounded-lg transition-colors ${dashaView === "table" ? "bg-maroon text-gold-soft" : "text-maroon/75 hover:text-maroon"}`}
+                      >
+                        {lang === "hi" ? "संयुक्त तालिका" : "Combined Table"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDashaView("cards")}
+                        className={`px-3 py-1.5 rounded-lg transition-colors ${dashaView === "cards" ? "bg-maroon text-gold-soft" : "text-maroon/75 hover:text-maroon"}`}
+                      >
+                        {lang === "hi" ? "कार्ड दृश्य" : "Compact Cards"}
+                      </button>
+                    </div>
+                  </div>
 
-                <div className="space-y-2">
-                  {report.vimshottari.periods.map((md) => (
-                    <details
-                      key={md.lord}
-                      open={md.isCurrent}
-                      className={`rounded-2xl border transition-colors ${
-                        md.isCurrent ? "border-maroon bg-ivory/90" : "border-gold/20 bg-ivory/40"
+                  {/* Quick Mahadasha Filter Pills */}
+                  <div className="flex flex-wrap gap-1.5 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => setDashaFilter("all")}
+                      className={`rounded-full px-3 py-1 font-semibold border transition-colors ${
+                        dashaFilter === "all" ? "bg-maroon text-gold-soft border-maroon" : "bg-ivory text-maroon border-gold/30 hover:bg-parchment"
                       }`}
                     >
-                      <summary className="cursor-pointer list-none px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex items-center gap-3">
-                          <span className="font-serif text-base font-bold text-maroon">{md.lord}</span>
-                          <span className="text-xs text-maroon/70 tabular-nums">({md.years} yrs)</span>
-                          {md.isCurrent && (
-                            <span className="rounded-full bg-maroon px-2 py-0.5 text-[10px] font-bold text-gold-soft uppercase">
-                              Running
+                      {lang === "hi" ? "सभी (120 वर्ष)" : "All 120 yrs"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDashaFilter("current")}
+                      className={`rounded-full px-3 py-1 font-semibold border transition-colors ${
+                        dashaFilter === "current" ? "bg-maroon text-gold-soft border-maroon" : "bg-amber-50 text-amber-950 border-amber-300 hover:bg-amber-100"
+                      }`}
+                    >
+                      {lang === "hi" ? "★ वर्तमान महादशा" : "★ Running Now"}
+                    </button>
+                    {report.vimshottari.periods.map((md) => (
+                      <button
+                        key={md.lord}
+                        type="button"
+                        onClick={() => setDashaFilter(md.lord)}
+                        className={`rounded-full px-2.5 py-1 font-semibold border transition-colors ${
+                          dashaFilter === md.lord
+                            ? "bg-maroon text-gold-soft border-maroon"
+                            : "bg-white text-maroon/80 border-gold/25 hover:border-gold"
+                        }`}
+                      >
+                        {planetLabel(md.lord)}
+                      </button>
+                    ))}
+                  </div>
+
+                  {dashaView === "table" ? (
+                    <div tabIndex={0} role="region" aria-label="Combined Mahadasha and Antardasha Table" className="overflow-x-auto rounded-2xl border border-gold/30 bg-white">
+                      <table className="w-full min-w-[680px] text-left text-xs border-collapse">
+                        <thead className="sticky top-0 z-10 bg-maroon text-ivory">
+                          <tr>
+                            <th className="py-2.5 px-3 font-bold uppercase tracking-wide">{lang === "hi" ? "महादशा (अवधि)" : "Mahadasha (Span)"}</th>
+                            <th className="py-2.5 px-3 font-bold uppercase tracking-wide">{lang === "hi" ? "महादशा / अंतर्दशा" : "MD / Antardasha"}</th>
+                            <th className="py-2.5 px-3 font-bold uppercase tracking-wide">{lang === "hi" ? "प्रारंभ तिथि" : "Start Date"}</th>
+                            <th className="py-2.5 px-3 font-bold uppercase tracking-wide">{lang === "hi" ? "समाप्ति तिथि" : "End Date"}</th>
+                            <th className="py-2.5 px-3 font-bold uppercase tracking-wide text-center">{lang === "hi" ? "आयु" : "Age"}</th>
+                            <th className="py-2.5 px-3 font-bold uppercase tracking-wide text-right">{lang === "hi" ? "स्थिति" : "Status"}</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gold/15 tabular-nums">
+                          {visiblePeriods.flatMap((md) => {
+                            const mdCol = getPlanetColor(md.lord);
+                            return md.antardashas.map((ad, idx) => {
+                              const adCol = getPlanetColor(ad.lord);
+                              const isActive = Boolean(ad.isCurrent);
+                              return (
+                                <tr
+                                  key={`${md.lord}-${ad.lord}-${idx}`}
+                                  className={isActive ? "bg-amber-100/90 font-bold" : idx === 0 ? "bg-ivory/75 border-t-2 border-gold/40" : "hover:bg-ivory/50"}
+                                >
+                                  <td
+                                    className="py-2 px-3 align-top whitespace-nowrap"
+                                    style={{ borderLeft: `4px solid ${mdCol.dot}` }}
+                                  >
+                                    {idx === 0 ? (
+                                      <div>
+                                        <span className="font-serif text-sm font-bold" style={{ color: mdCol.ink }}>
+                                          {planetLabel(md.lord)}
+                                        </span>
+                                        <span className="ml-1.5 text-[11px] text-maroon/70">({md.years}y)</span>
+                                        <div className="font-mono text-[10.5px] text-maroon/70">
+                                          {md.startDate} – {md.endDate}
+                                        </div>
+                                      </div>
+                                    ) : (
+                                      <span className="text-[11px] font-semibold" style={{ color: mdCol.ink }}>
+                                        {planetLabel(md.lord)}
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="py-2 px-3 whitespace-nowrap">
+                                    <span className="font-bold" style={{ color: mdCol.ink }}>{planetLabel(md.lord)}</span>
+                                    <span className="text-maroon/50 mx-1">/</span>
+                                    <span className="font-bold" style={{ color: adCol.ink }}>{planetLabel(ad.lord)}</span>
+                                  </td>
+                                  <td className="py-2 px-3 font-mono text-[11.5px] text-maroon/90 whitespace-nowrap">{ad.startDate}</td>
+                                  <td className="py-2 px-3 font-mono text-[11.5px] text-maroon/90 whitespace-nowrap">{ad.endDate}</td>
+                                  <td className="py-2 px-3 text-center text-maroon/85">
+                                    {ageYears(ad.startDate)}–{ageYears(ad.endDate)}
+                                  </td>
+                                  <td className="py-2 px-3 text-right whitespace-nowrap">
+                                    {isActive ? (
+                                      <span className="inline-flex items-center rounded-full bg-maroon px-2.5 py-0.5 text-[10px] font-bold uppercase text-gold-soft">
+                                        {lang === "hi" ? "वर्तमान" : "Running"}
+                                      </span>
+                                    ) : md.isCurrent ? (
+                                      <span className="text-[10.5px] font-semibold text-gold-dark">
+                                        {lang === "hi" ? "चालू महादशा" : "Current MD"}
+                                      </span>
+                                    ) : (
+                                      <span className="text-[10.5px] text-ink-muted">—</span>
+                                    )}
+                                  </td>
+                                </tr>
+                              );
+                            });
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {visiblePeriods.map((md) => (
+                        <details
+                          key={md.lord}
+                          open={md.isCurrent || dashaFilter !== "all"}
+                          className={`rounded-2xl border transition-colors ${
+                            md.isCurrent ? "border-maroon bg-ivory/90" : "border-gold/20 bg-ivory/40"
+                          }`}
+                        >
+                          <summary className="cursor-pointer list-none px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex items-center gap-3">
+                              <span className="font-serif text-base font-bold text-maroon">{planetLabel(md.lord)}</span>
+                              <span className="text-xs text-maroon/70 tabular-nums">({md.years} yrs)</span>
+                              {md.isCurrent && (
+                                <span className="rounded-full bg-maroon px-2 py-0.5 text-[10px] font-bold text-gold-soft uppercase">
+                                  Running
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-xs font-mono text-maroon/75 tabular-nums">
+                              {md.startDate} – {md.endDate}
                             </span>
-                          )}
-                        </div>
-                        <span className="text-xs font-mono text-maroon/75 tabular-nums">
-                          {md.startDate} – {md.endDate}
-                        </span>
-                      </summary>
-                      <div className="px-4 pb-4 pt-2 border-t border-gold/15 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-                        {md.antardashas.map((ad) => (
-                          <div
-                            key={ad.lord}
-                            className={`rounded-xl border px-3 py-2 flex items-center justify-between ${
-                              ad.isCurrent ? "border-maroon bg-maroon text-gold-soft font-semibold" : "border-gold/20 bg-cream text-maroon/80"
-                            }`}
-                          >
-                            <span>{md.lord}/{ad.lord}</span>
-                            <span className="font-mono text-[10px] tabular-nums">{ad.startDate} – {ad.endDate}</span>
+                          </summary>
+                          <div className="px-4 pb-4 pt-2 border-t border-gold/15 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                            {md.antardashas.map((ad) => (
+                              <div
+                                key={ad.lord}
+                                className={`rounded-xl border px-3 py-2 flex items-center justify-between gap-2 ${
+                                  ad.isCurrent ? "border-maroon bg-maroon text-gold-soft font-semibold" : "border-gold/20 bg-cream text-maroon/80"
+                                }`}
+                              >
+                                <span>{planetLabel(md.lord)} / {planetLabel(ad.lord)}</span>
+                                <span className="font-mono text-[10px] tabular-nums">{ad.startDate} – {ad.endDate}</span>
+                              </div>
+                            ))}
                           </div>
-                        ))}
-                      </div>
-                    </details>
-                  ))}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-3">
-                  <h3 className="font-serif text-lg font-bold text-maroon">
-                    {lang === "hi" ? "योगिनी दशा (36 वर्ष)" : "Yogini Dasha (36-Year Cycle)"}
-                  </h3>
-                  <div className="space-y-1.5 text-xs">
-                    {report.yogini.periods.slice(0, 8).map((y, idx) => (
-                      <div key={idx} className={`flex items-center justify-between rounded-xl px-3 py-2 border ${y.isCurrent ? "border-maroon bg-ivory font-bold text-maroon" : "border-gold/15 text-maroon/80"}`}>
-                        <span>{y.yogini} ({y.lord})</span>
-                        <span className="font-mono tabular-nums">{y.startDate} – {y.endDate}</span>
-                      </div>
-                    ))}
-                  </div>
+                        </details>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
-                <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-3">
-                  <h3 className="font-serif text-lg font-bold text-maroon">
-                    {lang === "hi" ? "जैमिनी चर दशा" : "Jaimini Chara Dasha"}
-                  </h3>
-                  <p className="text-[11px] text-maroon/70">{lang === "hi" ? report.charaDasha.directionHi : report.charaDasha.directionEn}</p>
-                  <div className="space-y-1.5 text-xs">
-                    {report.charaDasha.periods.map((c, idx) => (
-                      <div key={idx} className={`flex items-center justify-between rounded-xl px-3 py-2 border ${c.isCurrent ? "border-maroon bg-ivory font-bold text-maroon" : "border-gold/15 text-maroon/80"}`}>
-                        <span>{lang === "hi" ? c.signHi : c.signEn} ({c.lord}, {c.years}y)</span>
-                        <span className="font-mono tabular-nums">{c.startDate} – {c.endDate}</span>
-                      </div>
-                    ))}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                  <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-3">
+                    <h3 className="font-serif text-lg font-bold text-maroon">
+                      {lang === "hi" ? "योगिनी दशा (36 वर्ष)" : "Yogini Dasha (36-Year Cycle)"}
+                    </h3>
+                    <div className="space-y-1.5 text-xs">
+                      {report.yogini.periods.slice(0, 8).map((y, idx) => (
+                        <div key={idx} className={`flex items-center justify-between rounded-xl px-3 py-2 border ${y.isCurrent ? "border-maroon bg-ivory font-bold text-maroon" : "border-gold/15 text-maroon/80"}`}>
+                          <span>{y.yogini} ({y.lord})</span>
+                          <span className="font-mono tabular-nums">{y.startDate} – {y.endDate}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-3">
+                    <h3 className="font-serif text-lg font-bold text-maroon">
+                      {lang === "hi" ? "जैमिनी चर दशा" : "Jaimini Chara Dasha"}
+                    </h3>
+                    <p className="text-[11px] text-maroon/70">{lang === "hi" ? report.charaDasha.directionHi : report.charaDasha.directionEn}</p>
+                    <div className="space-y-1.5 text-xs">
+                      {report.charaDasha.periods.map((c, idx) => (
+                        <div key={idx} className={`flex items-center justify-between rounded-xl px-3 py-2 border ${c.isCurrent ? "border-maroon bg-ivory font-bold text-maroon" : "border-gold/15 text-maroon/80"}`}>
+                          <span>{lang === "hi" ? c.signHi : c.signEn} ({c.lord}, {c.years}y)</span>
+                          <span className="font-mono tabular-nums">{c.startDate} – {c.endDate}</span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* Panel 5: Ashtakavarga & Panchadha Graha Maitri */}
           {tab === "ashtakavarga" && (
@@ -1449,6 +1627,23 @@ export function FreeKundliClient({
           ayanamsa={ayanamsa}
           rahuMode={rahuMode}
           patrikaMeta={embedded ? printMeta : undefined}
+        />
+      )}
+
+      {report && (
+        <PatrikaPreviewModal
+          open={previewOpen}
+          onClose={() => setPreviewOpen(false)}
+          title={lang === "hi" ? "जन्म पत्रिका पूर्वावलोकन" : "Janam Patrika Preview"}
+          subtitle={`${report.name} · ${full ? `${report.dob} · ${report.place}` : report.avakahada.rashiEn}`}
+          rootRef={rootRef}
+          filenameBase={`JustShadi-Kundli-${report.name || "Member"}`}
+          lang={lang}
+          onLangChange={setLang}
+          sections={full ? KUNDLI_FULL_SECTIONS : KUNDLI_SHORT_SECTIONS}
+          presets={full ? KUNDLI_FULL_PRESETS : []}
+          onShare={() => void handleShare()}
+          snapshotKey={`${lang}|${report.name}|${report.dob}|${report.time}|${report.place}|${ayanamsa}|${rahuMode}|${report.mode}|${embedded ? JSON.stringify(printMeta) : ""}`}
         />
       )}
     </div>

@@ -200,12 +200,15 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
   const mahadashaBlock = (m: (typeof life)[number], n: number) => {
     const key = m.lord as PlanetKey;
     const placed = reading.grahaPhal.find((g) => g.planet === key);
+    const mdName = planetName(key);
+    const mdColor = getPlanetColor(key).ink;
+    const mdHeading = `${mdName} ${t("Mahadasha", "महादशा")}${n === 9 ? t(" again", " पुनः") : ""}`;
     return (
       <Stack key={n} gap={5}>
         <Passage
-          size={16}
-          color={getPlanetColor(key).ink}
-          title={`${planetName(key)} ${t("Mahadasha", "महादशा")}${n === 9 ? t(" again", " पुनः") : ""} · ${t("age", "आयु")} ${ageAt(m.startDate)}–${ageAt(m.endDate)}`}
+          size={15.5}
+          color={mdColor}
+          title={`${mdHeading} · ${date(m.startDate)} – ${date(m.endDate)} · ${t("age", "आयु")} ${ageAt(m.startDate)}–${ageAt(m.endDate)}`}
         >
           {DASHA_MEANING[key][lang]}
           {placed ? (
@@ -216,18 +219,41 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
             </>
           ) : null}
         </Passage>
-        <PTable
-          size={15}
-          head={[t("Antardasha", "अंतर्दशा"), t("From", "से"), t("To", "तक"), t("Age", "आयु"), t("Matters in focus", "मुख्य विषय")]}
-          highlight={(r) => Boolean(m.antardashas[r]?.isCurrent)}
-          rows={m.antardashas.map((x) => [
-            planetName(x.lord as PlanetKey),
-            date(x.startDate),
-            date(x.endDate),
-            String(ageAt(x.startDate)),
-            ANTARDASHA_FOCUS[x.lord as PlanetKey][lang],
-          ])}
-        />
+        <table className="js-table" style={{ fontSize: 14.5 }}>
+          <thead>
+            <tr>
+              <th colSpan={5} style={{ textAlign: "left", background: "#FFF3DA", color: mdColor, borderBottom: `2px solid ${GOLD}`, padding: "4px 8px", fontSize: 15 }}>
+                {`${mdHeading} (${m.years}${t(" yrs", " वर्ष")}) · ${date(m.startDate)} – ${date(m.endDate)}${m.isCurrent ? ` · ★ ${t("RUNNING NOW", "वर्तमान महादशा")}` : ""}`}
+              </th>
+            </tr>
+            <tr>
+              <th style={{ textAlign: "left" }}>{t("Mahadasha / Antardasha", "महादशा / अंतर्दशा")}</th>
+              <th style={{ textAlign: "center" }}>{t("From", "से")}</th>
+              <th style={{ textAlign: "center" }}>{t("To", "तक")}</th>
+              <th style={{ textAlign: "center" }}>{t("Age", "आयु")}</th>
+              <th style={{ textAlign: "left" }}>{t("Matters in focus", "मुख्य विषय")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {m.antardashas.map((x, r) => {
+              const adKey = x.lord as PlanetKey;
+              const isNow = Boolean(x.isCurrent);
+              return (
+                <tr key={`${n}-${adKey}-${r}`} data-ink={isNow ? "mark" : undefined} style={{ background: isNow ? "#FFE08A" : r % 2 ? "#FFF3DA" : "#FFFCF4" }}>
+                  <td style={{ textAlign: "left", fontWeight: 700, whiteSpace: "nowrap" }}>
+                    <span style={{ color: mdColor }}>{mdName}</span>
+                    <span style={{ color: "#7A5612" }}> / </span>
+                    <span style={{ color: getPlanetColor(adKey).ink }}>{planetName(adKey)}</span>
+                  </td>
+                  <td style={{ textAlign: "center", fontWeight: isNow ? 700 : 500, whiteSpace: "nowrap" }}>{date(x.startDate)}</td>
+                  <td style={{ textAlign: "center", fontWeight: isNow ? 700 : 500, whiteSpace: "nowrap" }}>{date(x.endDate)}</td>
+                  <td style={{ textAlign: "center", fontWeight: isNow ? 700 : 500 }}>{ageAt(x.startDate)}</td>
+                  <td style={{ textAlign: "left", fontWeight: isNow ? 700 : 500 }}>{ANTARDASHA_FOCUS[adKey][lang]}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </Stack>
     );
   };
@@ -471,12 +497,12 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
           />
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
             <div>
-              <Heading>{`${word(currentMd.lord)}: ${t("sub-periods", "अंतर्दशा")}`}</Heading>
+              <Heading>{`${word(currentMd.lord)} ${t("MD / Antardasha", "महादशा / अंतर्दशा")}`}</Heading>
               <PTable
                 size={14.5}
-                head={[t("Lord", "स्वामी"), t("Until", "तक")]}
+                head={[t("MD / AD", "महादशा / अंतर्दशा"), t("Until", "तक")]}
                 highlight={(r) => Boolean(currentMd.antardashas[r]?.isCurrent)}
-                rows={currentMd.antardashas.map((x) => [word(x.lord), date(x.endDate)])}
+                rows={currentMd.antardashas.map((x) => [`${word(currentMd.lord)} / ${word(x.lord)}`, date(x.endDate)])}
               />
             </div>
             <div>
@@ -508,8 +534,8 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
         <PatrikaPage
           key={`antardasha-${sheet}`}
           {...next()}
-          title={`${t("Antardasha", "अंतर्दशा")} ${sheet + 1} ${t("of", "/")} 5`}
-          subtitle={t("Vimshottari sub-periods over 120 years · shaded row: running now", "120 वर्ष की विंशोत्तरी अंतर्दशा · रंगीन पंक्ति: वर्तमान")}
+          title={`${t("Mahadasha & Antardasha", "महादशा व अंतर्दशा")} ${sheet + 1} ${t("of", "/")} 5`}
+          subtitle={t("Combined 120-year Vimshottari Mahadasha / Antardasha tables · shaded row: running now", "संयुक्त 120 वर्ष विंशोत्तरी महादशा व अंतर्दशा तालिका · रंगीन पंक्ति: वर्तमान")}
         >
           <Stack gap={10}>{life.slice(sheet * 2, sheet * 2 + 2).map((m, k) => mahadashaBlock(m, sheet * 2 + k))}</Stack>
         </PatrikaPage>

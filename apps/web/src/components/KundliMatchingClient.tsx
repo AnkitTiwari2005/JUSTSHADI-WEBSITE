@@ -6,6 +6,7 @@ import {
   Calendar,
   CheckCircle2,
   Download,
+  Eye,
   Heart,
   Loader2,
   Printer,
@@ -24,7 +25,8 @@ import {
   type RahuNodeMode,
 } from "@justshadi/kundli";
 import { CompatibilityFitArc } from "@/components/BespokeSvgElements";
-import { downloadPatrikaPdf } from "@/lib/direct-pdf";
+import { downloadPatrikaPdf, preloadDirectPdf } from "@/lib/direct-pdf";
+import { PatrikaPreviewModal } from "@/components/PatrikaPreviewModal";
 import { printBlackAndWhite } from "@/lib/print-ink";
 import { GocharAndVivahPanel } from "@/components/GocharAndVivahPanel";
 import { KundliLocationField, type KundliGeoValue } from "@/components/KundliLocationField";
@@ -148,6 +150,14 @@ export function KundliMatchingClient({
   const [rahuMode, setRahuMode] = useState<RahuNodeMode>("true");
   const [pdfProgress, setPdfProgress] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+
+  async function openPreviewModal() {
+    if (!report) return;
+    await loadBooklet();
+    preloadDirectPdf();
+    setPreviewOpen(true);
+  }
 
   const [groom, setGroom] = useState<PersonFormState>(DEFAULT_GROOM);
   const [bride, setBride] = useState<PersonFormState>(DEFAULT_BRIDE);
@@ -819,7 +829,19 @@ export function KundliMatchingClient({
               <div className="flex flex-wrap lg:flex-col gap-2 shrink-0 no-print">
                 <button
                   type="button"
+                  onPointerEnter={preloadDirectPdf}
+                  onFocus={preloadDirectPdf}
+                  onClick={() => void openPreviewModal()}
+                  className="inline-flex items-center justify-center gap-2 min-h-[42px] rounded-xl border border-gold/45 bg-white/15 px-4 py-2 text-xs font-bold text-ivory hover:bg-white/25 transition-colors"
+                >
+                  <Eye className="h-4 w-4 text-gold-soft" />
+                  <span>{lang === "hi" ? "PDF देखें / चुनें" : "Preview PDF"}</span>
+                </button>
+                <button
+                  type="button"
                   disabled={Boolean(pdfProgress)}
+                  onPointerEnter={preloadDirectPdf}
+                  onFocus={preloadDirectPdf}
                   onClick={() => void handleDownloadDirectPdf("colour")}
                   className="inline-flex items-center justify-center gap-2 min-h-[42px] rounded-xl bg-gold-soft px-4 py-2 text-xs font-bold text-maroon-deep hover:bg-gold transition-colors disabled:opacity-70"
                 >
@@ -1237,6 +1259,21 @@ export function KundliMatchingClient({
           lang={lang}
           ayanamsa={ayanamsa}
           rahuMode={rahuMode}
+        />
+      )}
+
+      {report && (
+        <PatrikaPreviewModal
+          open={previewOpen}
+          onClose={() => setPreviewOpen(false)}
+          title={lang === "hi" ? "कुंडली मिलान पत्रिका पूर्वावलोकन" : "Kundli Milan Preview"}
+          subtitle={`${report.groom.name} × ${report.bride.name} · ${report.baseMatch.totalScore}/36 Guna`}
+          rootRef={rootRef}
+          filenameBase={`JustShadi-Milan-${report.groom.name || "Groom"}-${report.bride.name || "Bride"}`}
+          lang={lang}
+          onLangChange={setLang}
+          onShare={handleShare}
+          snapshotKey={`${lang}|${report.groom.name}|${report.groom.dob}|${report.bride.name}|${report.bride.dob}|${ayanamsa}|${rahuMode}`}
         />
       )}
     </div>

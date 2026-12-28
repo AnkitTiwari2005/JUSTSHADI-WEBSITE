@@ -3,10 +3,12 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { CheckCircle2, Download, Loader2, Printer, Share2, ShieldAlert, ShieldCheck } from "lucide-react";
+import { CheckCircle2, Download, Eye, Loader2, Printer, Share2, ShieldAlert, ShieldCheck } from "lucide-react";
 import { shareFormattedSummary } from "@/lib/share-summary";
 import { useToast } from "@/components/ToastProvider";
-import { downloadPatrikaPdf } from "@/lib/direct-pdf";
+import { downloadPatrikaPdf, preloadDirectPdf } from "@/lib/direct-pdf";
+import { MANGLIK_SECTIONS } from "@/lib/kundli-sections";
+import { PatrikaPreviewModal } from "@/components/PatrikaPreviewModal";
 import { printBlackAndWhite } from "@/lib/print-ink";
 import {
   computeCompletePersonReport,
@@ -57,7 +59,15 @@ export function ManglikDoshaClient({
   const [ayanamsa, setAyanamsa] = useState<AyanamsaSystem>(defaultAyanamsa ?? "lahiri");
   const [rahuMode] = useState<RahuNodeMode>("true");
   const [pdfProgress, setPdfProgress] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+
+  async function openPreviewModal() {
+    if (!report) return;
+    await loadBooklet();
+    preloadDirectPdf();
+    setPreviewOpen(true);
+  }
 
   useEffect(() => {
     if (defaultAyanamsa) setAyanamsa(defaultAyanamsa);
@@ -311,21 +321,35 @@ export function ManglikDoshaClient({
 
             <div className="flex flex-wrap items-center gap-2">
               {report && (
-                <button
-                  type="button"
-                  disabled={Boolean(pdfProgress)}
-                  onClick={() => void handleDownloadDirectPdf("colour")}
-                  className="inline-flex items-center gap-1.5 min-h-[40px] rounded-xl bg-maroon-deep text-ivory px-3.5 py-2 text-xs font-bold hover:bg-maroon transition-colors disabled:opacity-70"
-                >
-                  {pdfProgress ? <Loader2 className="h-3.5 w-3.5 animate-spin text-gold-soft" /> : <Download className="h-3.5 w-3.5 text-gold-soft" />}
-                  <span>
-                    {pdfProgress
-                      ? `PDF ${pdfProgress}`
-                      : lang === "hi"
-                        ? "PDF डाउनलोड"
-                        : "Download PDF"}
-                  </span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onPointerEnter={preloadDirectPdf}
+                    onFocus={preloadDirectPdf}
+                    onClick={() => void openPreviewModal()}
+                    className="inline-flex items-center gap-1.5 min-h-[40px] rounded-xl border border-gold/40 bg-ivory px-3.5 py-2 text-xs font-bold text-maroon hover:bg-gold-soft/20"
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                    <span>{lang === "hi" ? "PDF देखें" : "Preview PDF"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(pdfProgress)}
+                    onPointerEnter={preloadDirectPdf}
+                    onFocus={preloadDirectPdf}
+                    onClick={() => void handleDownloadDirectPdf("colour")}
+                    className="inline-flex items-center gap-1.5 min-h-[40px] rounded-xl bg-maroon-deep text-ivory px-3.5 py-2 text-xs font-bold hover:bg-maroon transition-colors disabled:opacity-70"
+                  >
+                    {pdfProgress ? <Loader2 className="h-3.5 w-3.5 animate-spin text-gold-soft" /> : <Download className="h-3.5 w-3.5 text-gold-soft" />}
+                    <span>
+                      {pdfProgress
+                        ? `PDF ${pdfProgress}`
+                        : lang === "hi"
+                          ? "PDF डाउनलोड"
+                          : "Download PDF"}
+                    </span>
+                  </button>
+                </>
               )}
               <button
                 type="button"
@@ -502,6 +526,21 @@ export function ManglikDoshaClient({
       )}
       </div>
       {report && <ManglikPrintBooklet report={report} lang={lang} />}
+      {report && (
+        <PatrikaPreviewModal
+          open={previewOpen}
+          onClose={() => setPreviewOpen(false)}
+          title={lang === "hi" ? "मांगलिक दोष रिपोर्ट पूर्वावलोकन" : "Manglik Report Preview"}
+          subtitle={`${report.name} · ${report.dob} · ${report.place}`}
+          rootRef={rootRef}
+          filenameBase={`JustShadi-Manglik-${report.name || "Member"}`}
+          lang={lang}
+          onLangChange={setLang}
+          sections={MANGLIK_SECTIONS}
+          onShare={() => void handleShare()}
+          snapshotKey={`${lang}|${report.name}|${report.dob}|${report.time}|${report.place}|${ayanamsa}`}
+        />
+      )}
     </div>
   );
 }

@@ -11,6 +11,23 @@ export interface KundliGeoValue {
   tzOffsetHours: number;
 }
 
+function formatCoordReadout(lat: number, lng: number, tzOffsetHours: number): string {
+  const toDms = (deg: number, pos: string, neg: string) => {
+    const abs = Math.abs(deg);
+    const d = Math.floor(abs);
+    const m = Math.round((abs - d) * 60);
+    const dd = m === 60 ? d + 1 : d;
+    const mm = m === 60 ? 0 : m;
+    return `${dd}°${String(mm).padStart(2, "0")}'${deg >= 0 ? pos : neg}`;
+  };
+  const sign = tzOffsetHours >= 0 ? "+" : "-";
+  const absTz = Math.abs(tzOffsetHours);
+  const h = Math.floor(absTz);
+  const mins = Math.round((absTz - h) * 60);
+  const tzLabel = `UTC${sign}${h}:${String(mins).padStart(2, "0")}`;
+  return `${toDms(lat, "N", "S")} · ${toDms(lng, "E", "W")} · ${tzLabel}`;
+}
+
 export function KundliLocationField({
   value,
   onChange,
@@ -18,6 +35,7 @@ export function KundliLocationField({
   onTimeConverted,
   lang = "en",
   label,
+  showCoordSummary = false,
 }: {
   value: KundliGeoValue;
   onChange: (next: KundliGeoValue) => void;
@@ -25,6 +43,7 @@ export function KundliLocationField({
   onTimeConverted?: (hhmm: string) => void;
   lang?: "en" | "hi";
   label?: string;
+  showCoordSummary?: boolean;
 }) {
   const inputId = useId();
   const listId = useId();
@@ -174,6 +193,15 @@ export function KundliLocationField({
           </ul>
         )}
       </div>
+
+      {showCoordSummary && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-ivory/80 border border-gold/20 px-3 py-1.5 text-[11px] font-mono text-maroon/80 tabular-nums">
+          <span>{formatCoordReadout(value.lat, value.lng, value.tzOffsetHours)}</span>
+          <span className="font-sans font-semibold text-gold-dark">
+            {value.tzOffsetHours === 5.5 ? "IST (82°30'E)" : lang === "hi" ? "स्थानीय समय क्षेत्र" : "Local Zone / DST"}
+          </span>
+        </div>
+      )}
 
       {showAdvanced && (
         <div className="grid grid-cols-3 gap-2 rounded-xl border border-gold/20 bg-ivory/75 p-2.5 text-xs">

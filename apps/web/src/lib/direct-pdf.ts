@@ -99,9 +99,11 @@ export async function downloadPatrikaPdf(params: {
   filename: string;
   ink?: DirectPdfInk;
   marginMm?: number;
+  /** Optional 0-based page indexes to export a subset of the booklet. */
+  pageIndexes?: number[];
   onProgress?: (current: number, total: number) => void;
 }): Promise<number> {
-  const { root, filename, ink = "colour", marginMm = 6, onProgress } = params;
+  const { root, filename, ink = "colour", marginMm = 6, pageIndexes, onProgress } = params;
   const scope = root ?? document;
   const host = scope.querySelector<HTMLElement>(".js-patrika-host");
   if (!host) {
@@ -131,9 +133,18 @@ export async function downloadPatrikaPdf(params: {
     }
     await waitTwoFrames();
 
-    const pages = Array.from(host.querySelectorAll<HTMLElement>(".js-page"));
-    if (pages.length === 0) {
+    const allPages = Array.from(host.querySelectorAll<HTMLElement>(".js-page"));
+    if (allPages.length === 0) {
       throw new Error("No pages found to export.");
+    }
+    const pages =
+      pageIndexes && pageIndexes.length > 0
+        ? Array.from(new Set(pageIndexes.filter((idx) => Number.isInteger(idx) && idx >= 0 && idx < allPages.length)))
+            .sort((a, b) => a - b)
+            .map((idx) => allPages[idx]!)
+        : allPages;
+    if (pages.length === 0) {
+      throw new Error("Select at least one page to download.");
     }
 
     const pdf = await PDFDocument.create();
