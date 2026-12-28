@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
 import { ChevronDown, Search, Heart, Scale } from "lucide-react";
-import { TOP_GOTRAS, MATRIMONY_DIRECTORIES } from "@justshadi/shared";
+import { COMMUNITY_GROUPS, TOP_GOTRAS, MATRIMONY_DIRECTORIES } from "@justshadi/shared";
 import type { ProfileCardData } from "@/lib/profile-cards";
 import { ProfileCard } from "@/components/ProfileCard";
 import { MagnetWrapper } from "@/components/ReactBitsMotion";
@@ -132,13 +132,15 @@ export function QuickHeroSearch() {
                 className="w-full min-h-[42px] py-2 rounded-xl border border-maroon/20 bg-white px-3 text-ink font-medium"
               >
                 <option value="">{t.anyCommunity}</option>
-                <option value="agarwal">Agarwal / Aggarwal</option>
-                <option value="jain">Jain</option>
-                <option value="baniya">Baniya / Vaishya</option>
-                <option value="brahmin">Brahmin</option>
-                <option value="punjabi">Punjabi / Khatri / Arora</option>
-                <option value="rajput">Rajput / Kshatriya</option>
-                <option value="kayastha">Kayastha</option>
+                {COMMUNITY_GROUPS.map((grp) => (
+                  <optgroup key={grp.group} label={grp.group}>
+                    {grp.items.map((item) => (
+                      <option key={item.slug} value={item.slug}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
               </select>
             </div>
             <div className="col-span-2 sm:col-span-1">

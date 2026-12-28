@@ -7,7 +7,9 @@ import { Bookmark, Calendar, CheckCircle2, ChevronDown, ChevronRight, Download, 
 import { shareFormattedSummary } from "@/lib/share-summary";
 import { downloadPatrikaPdf, preloadDirectPdf } from "@/lib/direct-pdf";
 import { KUNDLI_FULL_PRESETS, KUNDLI_FULL_SECTIONS, KUNDLI_SHORT_SECTIONS } from "@/lib/kundli-sections";
-import { chartPersonKey, hasFamilyDetails, metaForChart, type KundliPatrikaMeta } from "@/lib/patrika-meta";
+import { chartPersonKey, DEFAULT_PANDIT_META, hasFamilyDetails, metaForChart, type KundliPatrikaMeta } from "@/lib/patrika-meta";
+import { mapProfileToKundli } from "@/lib/profile-autofill";
+import type { PatrikaBorderStyle } from "@/components/print/Patrika";
 import {
   computeCompletePersonReport,
   convertVikramSamvatToGregorian,
@@ -158,9 +160,13 @@ export function FreeKundliClient({
     motherName: "",
     grandfatherName: "",
     gotra: "",
-    panditName: "",
-    panditPhone: "",
+    panditName: DEFAULT_PANDIT_META.panditName,
+    panditPhone: DEFAULT_PANDIT_META.panditPhone,
+    panditAddress: DEFAULT_PANDIT_META.panditAddress,
   });
+  const [borderStyle, setBorderStyle] = useState<PatrikaBorderStyle>("classic");
+  const [loadedFromProfile, setLoadedFromProfile] = useState(false);
+  const userEditedRef = useRef(false);
   // Whose family details are in the form: they are not printed on anybody else's chart.
   const [familyTypedFor, setFamilyTypedFor] = useState({ key: "", name: "" });
   const [pdfProgress, setPdfProgress] = useState<string | null>(null);
@@ -236,15 +242,46 @@ export function FreeKundliClient({
       return;
     }
     if (embedded) return;
-    // Ask who is signed in first, so visitors do not get a failed request for saved charts they cannot have.
+    let active = true;
+    // Ask who is signed in first, so visitors do not get a failed request for saved charts or profile details.
     fetch("/api/auth/session", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((session) => (session?.signedIn ? fetch("/api/kundli/saved").then((r) => (r.ok ? r.json() : null)) : null))
-      .then((d) => {
-        if (d?.ok && Array.isArray(d.items)) setSavedItems(d.items);
+      .then(async (session: { signedIn?: boolean; user?: { role?: string } } | null) => {
+        if (!active || !session?.signedIn) return;
+        const role = session.user?.role ?? "";
+        const isMember = role === "MEMBER" || role === "PARENT_DELEGATE";
+        const [savedRes, profileRes] = await Promise.all([
+          fetch("/api/kundli/saved").then((r) => (r.ok ? r.json() : null)).catch(() => null),
+          isMember && !prefill
+            ? fetch("/api/profile/me", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+            : Promise.resolve(null),
+        ]);
+        if (!active) return;
+        if (savedRes?.ok && Array.isArray(savedRes.items)) setSavedItems(savedRes.items);
+        if (profileRes?.ok && profileRes.profile && !userEditedRef.current) {
+          const filled = mapProfileToKundli(profileRes.profile);
+          if (filled) {
+            setMode("birth");
+            setName(filled.name);
+            setGender(filled.gender);
+            setDob(filled.dob);
+            setTime(filled.time);
+            setTimeUnknown(filled.timeUnknown);
+            setGeo({
+              place: filled.place,
+              lat: filled.lat,
+              lng: filled.lng,
+              tzOffsetHours: filled.tzOffsetHours,
+            });
+            setLoadedFromProfile(true);
+          }
+        }
       })
       .catch(() => {});
-  }, [embedded, externalSavedCharts]);
+    return () => {
+      active = false;
+    };
+  }, [embedded, externalSavedCharts, prefill]);
 
   const computed = useMemo<{ report: FullPersonKundliReport | null; error: string }>(() => {
     try {
@@ -343,7 +380,15 @@ export function FreeKundliClient({
   const familyStale = hasFamilyDetails(patrikaMeta) && familyTypedFor.key !== chartKey;
   const printMeta = metaForChart(patrikaMeta, familyTypedFor.key, chartKey);
   // The two-page Rashi patrika has no birth page, so only the Pandit Ji's details reach it.
-  const filledMetaCount = Object.values(full ? patrikaMeta : { panditName: patrikaMeta.panditName, panditPhone: patrikaMeta.panditPhone }).filter((v) => Boolean(v?.trim())).length;
+  const filledMetaCount = Object.values(
+    full
+      ? patrikaMeta
+      : {
+          panditName: patrikaMeta.panditName,
+          panditPhone: patrikaMeta.panditPhone,
+          panditAddress: patrikaMeta.panditAddress,
+        }
+  ).filter((v) => Boolean(v?.trim())).length;
 
   function setFamilyField(field: "fatherName" | "motherName" | "grandfatherName" | "gotra", value: string) {
     setFamilyTypedFor({ key: chartKey, name: report?.name ?? "" });
@@ -409,7 +454,15 @@ export function FreeKundliClient({
           </div>
         )}
 
-        {name === "Sample Chart" && (mode !== "birth" || (dob === "1993-08-20" && time === "14:15")) && <SampleDataNotice lang={lang} />}
+        {loadedFromProfile ? (
+          <p role="note" className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-950">
+            {lang === "hi"
+              ? "आपकी JustShadi प्रोफ़ाइल से जन्म विवरण स्वतः भरे गए हैं।"
+              : "Pre-filled from your saved JustShadi profile birth details."}
+          </p>
+        ) : (
+          name === "Sample Chart" && (mode !== "birth" || (dob === "1993-08-20" && time === "14:15")) && <SampleDataNotice lang={lang} />
+        )}
 
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
@@ -615,7 +668,11 @@ export function FreeKundliClient({
                       value={dob}
                       min="1930-01-01"
                       max="2025-12-31"
-                      onChange={(e) => setDob(e.target.value)}
+                      onChange={(e) => {
+                        userEditedRef.current = true;
+                        setLoadedFromProfile(false);
+                        setDob(e.target.value);
+                      }}
                       className="w-full min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 py-2 text-sm tabular-nums text-maroon focus:outline-none focus:border-maroon"
                     />
                   </div>
@@ -629,7 +686,10 @@ export function FreeKundliClient({
                       type="time"
                       disabled={timeUnknown}
                       value={time}
-                      onChange={(e) => setTime(e.target.value)}
+                      onChange={(e) => {
+                        userEditedRef.current = true;
+                        setTime(e.target.value);
+                      }}
                       className="w-full min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 py-2 text-sm tabular-nums text-maroon disabled:opacity-50 focus:outline-none focus:border-maroon"
                     />
                   </div>
@@ -640,8 +700,13 @@ export function FreeKundliClient({
                   dobForGhati={dob}
                   lang={lang}
                   showCoordSummary
-                  onChange={setGeo}
+                  enableBrowseMode={embedded}
+                  onChange={(next) => {
+                    userEditedRef.current = true;
+                    setGeo(next);
+                  }}
                   onTimeConverted={(hhmm) => {
+                    userEditedRef.current = true;
                     setTime(hhmm);
                     setTimeUnknown(false);
                   }}
@@ -683,6 +748,34 @@ export function FreeKundliClient({
               </div>
             )}
 
+            <div className="pt-2 border-t border-gold/20 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-maroon/75">
+                {lang === "hi" ? "पत्रिका PDF बॉर्डर" : "Patrika PDF Border"}
+              </span>
+              <div className="inline-flex rounded-xl border border-gold/30 bg-ivory p-0.5 text-xs font-semibold" role="group" aria-label={lang === "hi" ? "कुंडली बॉर्डर चुनें" : "Select Kundli border style"}>
+                <button
+                  type="button"
+                  aria-pressed={borderStyle === "classic"}
+                  onClick={() => setBorderStyle("classic")}
+                  className={`px-3 py-1 rounded-lg transition-colors ${
+                    borderStyle === "classic" ? "bg-maroon text-gold-soft shadow-xs" : "text-maroon/75 hover:text-maroon"
+                  }`}
+                >
+                  {lang === "hi" ? "पारंपरिक तोरण" : "Classic Toran"}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={borderStyle === "swastik"}
+                  onClick={() => setBorderStyle("swastik")}
+                  className={`px-3 py-1 rounded-lg transition-colors ${
+                    borderStyle === "swastik" ? "bg-maroon text-gold-soft shadow-xs" : "text-maroon/75 hover:text-maroon"
+                  }`}
+                >
+                  {lang === "hi" ? "卐 स्वस्तिक बॉर्डर" : "卐 Swastik Border"}
+                </button>
+              </div>
+            </div>
+
             {computed.error && <p className="text-xs font-semibold text-rose-700">{computed.error}</p>}
           </fieldset>
 
@@ -700,30 +793,47 @@ export function FreeKundliClient({
                 <span>
                   {filledMetaCount > 0
                     ? lang === "hi"
-                      ? `${filledMetaCount}/${full ? 6 : 2} फ़ील्ड भरे (पत्रिका पर छपेंगे)`
-                      : `${filledMetaCount}/${full ? 6 : 2} filled · prints on Patrika`
+                      ? `${filledMetaCount}/${full ? 7 : 3} फ़ील्ड भरे (पत्रिका पर छपेंगे)`
+                      : `${filledMetaCount}/${full ? 7 : 3} filled · prints on Patrika`
                     : lang === "hi"
                       ? "वैकल्पिक · खाली छोड़ने पर लिखने की रेखाएँ छपेंगी"
                       : "Optional · blank keeps handwritten dotted lines"}
                 </span>
-                {filledMetaCount > 0 && (
+                <div className="flex items-center gap-3">
                   <button
                     type="button"
                     onClick={() =>
-                      setPatrikaMeta({
-                        fatherName: "",
-                        motherName: "",
-                        grandfatherName: "",
-                        gotra: "",
-                        panditName: "",
-                        panditPhone: "",
-                      })
+                      setPatrikaMeta((prev) => ({
+                        ...prev,
+                        panditName: DEFAULT_PANDIT_META.panditName,
+                        panditPhone: DEFAULT_PANDIT_META.panditPhone,
+                        panditAddress: DEFAULT_PANDIT_META.panditAddress,
+                      }))
                     }
-                    className="font-semibold text-maroon underline hover:text-maroon-deep"
+                    className="font-semibold text-gold-dark underline hover:text-maroon"
                   >
-                    {lang === "hi" ? "साफ करें" : "Clear all"}
+                    {lang === "hi" ? "डिफ़ॉल्ट पंडित जी" : "Default Pandit Ji"}
                   </button>
-                )}
+                  {filledMetaCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPatrikaMeta({
+                          fatherName: "",
+                          motherName: "",
+                          grandfatherName: "",
+                          gotra: "",
+                          panditName: "",
+                          panditPhone: "",
+                          panditAddress: "",
+                        })
+                      }
+                      className="font-semibold text-maroon underline hover:text-maroon-deep"
+                    >
+                      {lang === "hi" ? "साफ करें" : "Clear all"}
+                    </button>
+                  )}
+                </div>
               </div>
 
               {full && familyStale && (
@@ -737,7 +847,7 @@ export function FreeKundliClient({
                     <button type="button" className="font-bold underline" onClick={() => setFamilyTypedFor({ key: chartKey, name: report?.name ?? "" })}>
                       {lang === "hi" ? "इन्हीं पर छापें" : "Use here"}
                     </button>
-                    <button type="button" className="font-bold underline" onClick={() => setPatrikaMeta((prev) => ({ panditName: prev.panditName, panditPhone: prev.panditPhone }))}>
+                    <button type="button" className="font-bold underline" onClick={() => setPatrikaMeta((prev) => ({ panditName: prev.panditName, panditPhone: prev.panditPhone, panditAddress: prev.panditAddress }))}>
                       {lang === "hi" ? "साफ करें" : "Clear"}
                     </button>
                   </span>
@@ -838,11 +948,25 @@ export function FreeKundliClient({
                     className="w-full min-h-[40px] rounded-xl border border-gold/30 bg-white px-3 py-1.5 text-sm tabular-nums text-maroon"
                   />
                 </div>
+                <div className="sm:col-span-2">
+                  <label htmlFor="fk-pandit-address" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/75 mb-1">
+                    {lang === "hi" ? "पंडित जी का पता (वैकल्पिक)" : "Address of Pandit Ji (Optional)"}
+                  </label>
+                  <input
+                    id="fk-pandit-address"
+                    type="text"
+                    maxLength={140}
+                    value={patrikaMeta.panditAddress ?? ""}
+                    onChange={(e) => setPatrikaMeta((prev) => ({ ...prev, panditAddress: e.target.value }))}
+                    placeholder={lang === "hi" ? "कार्यालय A7/14, सेक्टर 15, रोहिणी, दिल्ली 110089" : "e.g. Office A7/14, Sector 15, Rohini, Delhi 110089"}
+                    className="w-full min-h-[40px] rounded-xl border border-gold/30 bg-white px-3 py-1.5 text-sm text-maroon"
+                  />
+                </div>
               </div>
               <p className="text-[10.5px] text-ink-muted">
                 {lang === "hi"
-                  ? "पंडित जी का नाम व नंबर मुखपृष्ठ के सफेद बॉक्स में छपते हैं।"
-                  : "Pandit Ji's name & number print inside the white box on Page 1."}
+                  ? "पंडित जी का नाम, नंबर व पता मुखपृष्ठ के सफेद बॉक्स में छपते हैं।"
+                  : "Pandit Ji's name, number & address print inside the white box on Page 1."}
               </p>
             </fieldset>
           )}
@@ -1211,6 +1335,7 @@ export function FreeKundliClient({
           {tab === "dashas" && (() => {
             const birthMs = Date.parse(report.dob);
             const ageYears = (iso: string) => Math.max(0, Math.floor((Date.parse(iso) - birthMs) / (365.2425 * 86400000) + 0.005));
+            const spanDays = (startIso: string, endIso: string) => Math.max(0, (Date.parse(endIso) - Date.parse(startIso)) / 86400000);
             const planetLabel = (key: string) => {
               const info = PLANET_NAMES[key as PlanetKey];
               return info ? (lang === "hi" ? info.hi : info.en) : key;
@@ -1222,9 +1347,21 @@ export function FreeKundliClient({
               return true;
             });
             return (
-              <div className="space-y-6">
+              <div className="rounded-3xl border border-gold/30 bg-cream/90 p-5 space-y-6 shadow-sm">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-gold/20 pb-3">
+                  <div>
+                    <h2 className="font-serif text-2xl font-bold text-maroon">
+                      {lang === "hi" ? "सभी दशाएँ — संपूर्ण क्रम एवं अवधि" : "All Dashas — Complete Sequence & Periods"}
+                    </h2>
+                    <p className="text-xs text-maroon/75 mt-0.5">
+                      {lang === "hi"
+                        ? "विंशोत्तरी (महादशा → अंतर्दशा → प्रत्यंतर → सूक्ष्म → प्राण), योगिनी व जैमिनी चर दशा एक ही क्रम में अवधि सहित।"
+                        : "Vimshottari (MD → AD → PD → SD → PrD), Yogini & Jaimini Chara dashas merged together in sequence with period durations."}
+                    </p>
+                  </div>
+                </div>
                 {fiveLevel && (
-                  <div className="rounded-3xl border border-gold/40 bg-maroon-deep text-ivory p-5 shadow-md space-y-3">
+                  <div className="rounded-2xl border border-gold/40 bg-maroon-deep text-ivory p-4 shadow-md space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="font-serif text-lg font-bold text-gold-soft">
                         {lang === "hi" ? "वर्तमान 5-स्तरीय विंशोत्तरी दशा (महादशा → प्राण दशा)" : "Running Now · Complete 5-Level Vimshottari Dasha"}
@@ -1254,11 +1391,11 @@ export function FreeKundliClient({
                   </div>
                 )}
 
-                <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-4">
+                <div className="rounded-2xl border border-gold/25 bg-white/80 p-4 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <h3 className="font-serif text-xl font-bold text-maroon">
-                        {lang === "hi" ? "विंशोत्तरी महादशा व अंतर्दशा (120 वर्ष)" : "Vimshottari Mahadasha & Antardasha"}
+                        {lang === "hi" ? "1. विंशोत्तरी महादशा व अंतर्दशा (120 वर्ष)" : "1. Vimshottari Mahadasha & Antardasha"}
                       </h3>
                       <p className="text-xs text-maroon/75 mt-0.5 tabular-nums">
                         {lang === "hi" ? "जन्म समय भोग्य दशा:" : "Balance at birth:"}{" "}
@@ -1328,6 +1465,7 @@ export function FreeKundliClient({
                           <tr>
                             <th className="py-2.5 px-3 font-bold uppercase tracking-wide">{lang === "hi" ? "महादशा (अवधि)" : "Mahadasha (Span)"}</th>
                             <th className="py-2.5 px-3 font-bold uppercase tracking-wide">{lang === "hi" ? "महादशा / अंतर्दशा" : "MD / Antardasha"}</th>
+                            <th className="py-2.5 px-3 font-bold uppercase tracking-wide text-center">{lang === "hi" ? "अवधि" : "Period"}</th>
                             <th className="py-2.5 px-3 font-bold uppercase tracking-wide">{lang === "hi" ? "प्रारंभ तिथि" : "Start Date"}</th>
                             <th className="py-2.5 px-3 font-bold uppercase tracking-wide">{lang === "hi" ? "समाप्ति तिथि" : "End Date"}</th>
                             <th className="py-2.5 px-3 font-bold uppercase tracking-wide text-center">{lang === "hi" ? "आयु" : "Age"}</th>
@@ -1354,7 +1492,7 @@ export function FreeKundliClient({
                                         <span className="font-serif text-sm font-bold" style={{ color: mdCol.ink }}>
                                           {planetLabel(md.lord)}
                                         </span>
-                                        <span className="ml-1.5 text-[11px] text-maroon/70">({md.years}y)</span>
+                                        <span className="ml-1.5 text-[11px] text-maroon/70">({formatDashaSpan(spanDays(md.startDate, md.endDate), lang)})</span>
                                         <div className="font-mono text-[10.5px] text-maroon/70">
                                           {md.startDate} – {md.endDate}
                                         </div>
@@ -1369,6 +1507,9 @@ export function FreeKundliClient({
                                     <span className="font-bold" style={{ color: mdCol.ink }}>{planetLabel(md.lord)}</span>
                                     <span className="text-maroon/50 mx-1">/</span>
                                     <span className="font-bold" style={{ color: adCol.ink }}>{planetLabel(ad.lord)}</span>
+                                  </td>
+                                  <td className="py-2 px-3 text-center font-semibold text-maroon whitespace-nowrap">
+                                    {formatDashaSpan(spanDays(ad.startDate, ad.endDate), lang)}
                                   </td>
                                   <td className="py-2 px-3 font-mono text-[11.5px] text-maroon/90 whitespace-nowrap">{ad.startDate}</td>
                                   <td className="py-2 px-3 font-mono text-[11.5px] text-maroon/90 whitespace-nowrap">{ad.endDate}</td>
@@ -1402,7 +1543,7 @@ export function FreeKundliClient({
                               if (adOpen) {
                                 out.push(
                                   <tr key={`${adKey}-pd`} className="bg-ivory/80">
-                                    <td colSpan={6} className="p-3 border-l-4 border-gold">
+                                    <td colSpan={7} className="p-3 border-l-4 border-gold">
                                       <div className="text-[11px] font-bold uppercase tracking-wider text-maroon mb-2">
                                         {lang === "hi"
                                           ? `${planetLabel(md.lord)} / ${planetLabel(ad.lord)} — प्रत्यंतर दशा (सूक्ष्म देखने हेतु क्लिक करें)`
@@ -1426,7 +1567,7 @@ export function FreeKundliClient({
                                                 className="w-full flex items-center justify-between gap-2 text-left"
                                               >
                                                 <span className="font-bold" style={{ color: pdCol.ink }}>
-                                                  {ad.lord}/{pd.lord}{pd.isCurrent ? " ★" : ""}
+                                                  {planetLabel(ad.lord)}/{planetLabel(pd.lord)}{pd.isCurrent ? " ★" : ""}
                                                 </span>
                                                 <span className="font-mono text-[10.5px] text-maroon/80">
                                                   {pd.startIst} – {pd.endIst} ({formatDashaSpan(pd.durationDays, lang)})
@@ -1451,10 +1592,10 @@ export function FreeKundliClient({
                                                             className="w-full flex items-center justify-between gap-2 text-left"
                                                           >
                                                             <span className="font-bold text-[11px]" style={{ color: getPlanetColor(sd.lord).ink }}>
-                                                              {pd.lord}/{sd.lord}{sd.isCurrent ? " ★" : ""}
+                                                              {planetLabel(pd.lord)}/{planetLabel(sd.lord)}{sd.isCurrent ? " ★" : ""}
                                                             </span>
                                                             <span className="font-mono text-[10px] text-maroon/80">
-                                                              {sd.startIst} – {sd.endIst}
+                                                              {sd.startIst} – {sd.endIst} ({formatDashaSpan(sd.durationDays, lang)})
                                                             </span>
                                                           </button>
                                                           {sdOpen && (
@@ -1470,7 +1611,7 @@ export function FreeKundliClient({
                                                                       prd.isCurrent ? "border-maroon bg-maroon text-gold-soft font-bold" : "border-gold/20 bg-white text-maroon/85"
                                                                     }`}
                                                                   >
-                                                                    <span>{sd.lord}/{prd.lord}</span>
+                                                                    <span>{planetLabel(sd.lord)}/{planetLabel(prd.lord)}</span>
                                                                     <span className="font-mono tabular-nums">{prd.startIst} ({formatDashaSpan(prd.durationDays, lang)})</span>
                                                                   </div>
                                                                 ))}
@@ -1510,10 +1651,10 @@ export function FreeKundliClient({
                           <summary className="cursor-pointer list-none px-4 py-3 flex flex-wrap items-center justify-between gap-3">
                             <div className="flex items-center gap-3">
                               <span className="font-serif text-base font-bold text-maroon">{planetLabel(md.lord)}</span>
-                              <span className="text-xs text-maroon/70 tabular-nums">({md.years} yrs)</span>
+                              <span className="text-xs text-maroon/70 tabular-nums">({formatDashaSpan(spanDays(md.startDate, md.endDate), lang)})</span>
                               {md.isCurrent && (
                                 <span className="rounded-full bg-maroon px-2 py-0.5 text-[10px] font-bold text-gold-soft uppercase">
-                                  Running
+                                  {lang === "hi" ? "वर्तमान" : "Running"}
                                 </span>
                               )}
                             </div>
@@ -1530,7 +1671,9 @@ export function FreeKundliClient({
                                 }`}
                               >
                                 <span>{planetLabel(md.lord)} / {planetLabel(ad.lord)}</span>
-                                <span className="font-mono text-[10px] tabular-nums">{ad.startDate} – {ad.endDate}</span>
+                                <span className="font-mono text-[10px] tabular-nums text-right">
+                                  {ad.startDate} – {ad.endDate} ({formatDashaSpan(spanDays(ad.startDate, ad.endDate), lang)})
+                                </span>
                               </div>
                             ))}
                           </div>
@@ -1540,31 +1683,31 @@ export function FreeKundliClient({
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                  <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-3">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2 border-t border-gold/20">
+                  <div className="rounded-2xl border border-gold/25 bg-white/80 p-4 space-y-3">
                     <h3 className="font-serif text-lg font-bold text-maroon">
-                      {lang === "hi" ? "योगिनी दशा (36 वर्ष)" : "Yogini Dasha (36-Year Cycle)"}
+                      {lang === "hi" ? "2. योगिनी दशा (36 वर्ष)" : "2. Yogini Dasha (36-Year Cycle)"}
                     </h3>
                     <div className="space-y-1.5 text-xs">
                       {report.yogini.periods.slice(0, 8).map((y, idx) => (
-                        <div key={idx} className={`flex items-center justify-between rounded-xl px-3 py-2 border ${y.isCurrent ? "border-maroon bg-ivory font-bold text-maroon" : "border-gold/15 text-maroon/80"}`}>
-                          <span>{y.yogini} ({y.lord})</span>
-                          <span className="font-mono tabular-nums">{y.startDate} – {y.endDate}</span>
+                        <div key={idx} className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 border ${y.isCurrent ? "border-maroon bg-ivory font-bold text-maroon" : "border-gold/15 text-maroon/80"}`}>
+                          <span>{y.yogini} ({planetLabel(y.lord)}, {formatDashaSpan(spanDays(y.startDate, y.endDate), lang)})</span>
+                          <span className="font-mono tabular-nums whitespace-nowrap">{y.startDate} – {y.endDate}</span>
                         </div>
                       ))}
                     </div>
                   </div>
 
-                  <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-3">
+                  <div className="rounded-2xl border border-gold/25 bg-white/80 p-4 space-y-3">
                     <h3 className="font-serif text-lg font-bold text-maroon">
-                      {lang === "hi" ? "जैमिनी चर दशा" : "Jaimini Chara Dasha"}
+                      {lang === "hi" ? "3. जैमिनी चर दशा" : "3. Jaimini Chara Dasha"}
                     </h3>
                     <p className="text-[11px] text-maroon/70">{lang === "hi" ? report.charaDasha.directionHi : report.charaDasha.directionEn}</p>
                     <div className="space-y-1.5 text-xs">
                       {report.charaDasha.periods.map((c, idx) => (
-                        <div key={idx} className={`flex items-center justify-between rounded-xl px-3 py-2 border ${c.isCurrent ? "border-maroon bg-ivory font-bold text-maroon" : "border-gold/15 text-maroon/80"}`}>
-                          <span>{lang === "hi" ? c.signHi : c.signEn} ({c.lord}, {c.years}y)</span>
-                          <span className="font-mono tabular-nums">{c.startDate} – {c.endDate}</span>
+                        <div key={idx} className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 border ${c.isCurrent ? "border-maroon bg-ivory font-bold text-maroon" : "border-gold/15 text-maroon/80"}`}>
+                          <span>{lang === "hi" ? c.signHi : c.signEn} ({planetLabel(c.lord)}, {formatDashaSpan(spanDays(c.startDate, c.endDate), lang)})</span>
+                          <span className="font-mono tabular-nums whitespace-nowrap">{c.startDate} – {c.endDate}</span>
                         </div>
                       ))}
                     </div>
@@ -1763,7 +1906,7 @@ export function FreeKundliClient({
       )}
       </div>
 
-      {/* Printed Janam Patrika: 22 A4 pages in large type */}
+      {/* Printed Janam Patrika: 25 A4 pages in large type */}
       {printedReport && (
         <FreeKundliPrintBooklet
           report={printedReport}
@@ -1771,6 +1914,7 @@ export function FreeKundliClient({
           ayanamsa={ayanamsa}
           rahuMode={rahuMode}
           patrikaMeta={embedded ? printMeta : undefined}
+          borderStyle={borderStyle}
         />
       )}
 
@@ -1784,10 +1928,12 @@ export function FreeKundliClient({
           filenameBase={`JustShadi-Kundli-${report.name || "Member"}`}
           lang={lang}
           onLangChange={setLang}
+          borderStyle={borderStyle}
+          onBorderStyleChange={setBorderStyle}
           sections={full ? KUNDLI_FULL_SECTIONS : KUNDLI_SHORT_SECTIONS}
           presets={full ? KUNDLI_FULL_PRESETS : []}
           onShare={() => void handleShare()}
-          snapshotKey={`${lang}|${report.name}|${report.dob}|${report.time}|${report.place}|${ayanamsa}|${rahuMode}|${report.mode}|${embedded ? JSON.stringify(printMeta) : ""}`}
+          snapshotKey={`${lang}|${borderStyle}|${report.name}|${report.dob}|${report.time}|${report.place}|${ayanamsa}|${rahuMode}|${report.mode}|${embedded ? JSON.stringify(printMeta) : ""}`}
         />
       )}
     </div>

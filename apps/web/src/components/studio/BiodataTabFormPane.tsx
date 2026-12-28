@@ -16,6 +16,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import { ALL_GOTRAS, COMMUNITY_OPTIONS } from "@justshadi/shared";
 import type { ExtractedImageCandidate } from "@/lib/biodata-extract/types";
 import {
   getTabMissingReasons,
@@ -212,20 +213,17 @@ export function BiodataTabFormPane({
       }}
       className="space-y-4"
     >
-      {/* Shared Datalists for Instant Community & City Suggestions */}
+      {/* Shared Datalists for Instant Community, Gotra & City Suggestions */}
       <datalist id={`js-community-list-${tab.id}`}>
-        <option value="agarwal">Agarwal</option>
-        <option value="jain">Jain</option>
-        <option value="punjabi">Punjabi</option>
-        <option value="khatri">Khatri</option>
-        <option value="brahmin">Brahmin</option>
-        <option value="bania">Bania</option>
-        <option value="maheshwari">Maheshwari</option>
-        <option value="khandelwal">Khandelwal</option>
-        <option value="arora">Arora</option>
-        <option value="kayastha">Kayastha</option>
-        <option value="rajput">Rajput</option>
-        <option value="maratha">Maratha</option>
+        {COMMUNITY_OPTIONS.map((c) => (
+          <option key={c.slug} value={c.slug}>{c.label}</option>
+        ))}
+      </datalist>
+
+      <datalist id={`js-gotra-list-${tab.id}`}>
+        {ALL_GOTRAS.map((g) => (
+          <option key={g} value={g} />
+        ))}
       </datalist>
 
       <datalist id={`js-city-list-${tab.id}`}>
@@ -486,7 +484,8 @@ export function BiodataTabFormPane({
                   Own Gotra <ProvenanceBadge field="ownGotra" />
                 </span>
                 <input
-                  placeholder="e.g. Garg"
+                  list={`js-gotra-list-${tab.id}`}
+                  placeholder="e.g. Garg / Oswal / Bhardwaj"
                   value={tab.coreForm.ownGotra}
                   onKeyDown={checkDevanagariAccident}
                   onChange={(e) => handleCoreChange("ownGotra", e.target.value)}

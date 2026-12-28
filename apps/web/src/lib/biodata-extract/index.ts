@@ -262,7 +262,45 @@ export async function extractBiodataFromFile(
     mime.startsWith("image/") ||
     ["jpg", "jpeg", "png", "webp", "bmp", "heic", "heif"].includes(ext)
   ) {
-    options.onProgress?.({ phase: "running_ocr", message: "Preparing image for local OCR...", percent: 20 });
+    options.onProgress?.({ phase: "running_ocr", message: "Loading full-resolution image for local OCR...", percent: 18 });
+
+    // Decode the ORIGINAL image losslessly at high resolution (up to 2800px) so JPEG recompression
+    // never blurs thin letters, colons, digits, or Devanagari matras before Tesseract runs.
+    const isHeic = ["heic", "heif"].includes(ext) || mime.includes("heic") || mime.includes("heif");
+    let ocrCanvas: HTMLCanvasElement | null = null;
+    if (!isHeic && typeof document !== "undefined") {
+      const objUrl = URL.createObjectURL(file);
+      try {
+        const origImg = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = () => reject(new Error("Native image decode failed"));
+          el.src = objUrl;
+        });
+        const maxSide = 2800;
+        const scale = Math.min(1, maxSide / Math.max(1, Math.max(origImg.naturalWidth, origImg.naturalHeight)));
+        const cw = Math.max(1, Math.round(origImg.naturalWidth * scale));
+        const ch = Math.max(1, Math.round(origImg.naturalHeight * scale));
+        const c = document.createElement("canvas");
+        c.width = cw;
+        c.height = ch;
+        const cCtx = c.getContext("2d");
+        if (cCtx) {
+          cCtx.fillStyle = "#ffffff";
+          cCtx.fillRect(0, 0, cw, ch);
+          cCtx.imageSmoothingEnabled = true;
+          cCtx.imageSmoothingQuality = "high";
+          cCtx.drawImage(origImg, 0, 0, cw, ch);
+          ocrCanvas = c;
+        }
+      } catch {
+        ocrCanvas = null;
+      } finally {
+        URL.revokeObjectURL(objUrl);
+      }
+    }
+
+    // Prepare portrait candidate thumbnail separately (compressed JPEG for upload/preview)
     const prepared = await compressPhotoForUpload(file, { maxSide: 1400, targetBytes: 900 * 1024 });
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image();
@@ -270,18 +308,29 @@ export async function extractBiodataFromFile(
       el.onerror = () => reject(new Error("Could not decode biodata image."));
       el.src = prepared.dataUrl;
     });
-    const canvas = document.createElement("canvas");
-    canvas.width = img.naturalWidth;
-    canvas.height = img.naturalHeight;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Canvas unavailable in this browser.");
-    ctx.drawImage(img, 0, 0);
 
-    const text = await recognizeCanvasesWithOcr([canvas], {
+    if (!ocrCanvas) {
+      const fallbackCanvas = document.createElement("canvas");
+      fallbackCanvas.width = img.naturalWidth;
+      fallbackCanvas.height = img.naturalHeight;
+      const ctx = fallbackCanvas.getContext("2d");
+      if (!ctx) throw new Error("Canvas unavailable in this browser.");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, fallbackCanvas.width, fallbackCanvas.height);
+      ctx.drawImage(img, 0, 0);
+      ocrCanvas = fallbackCanvas;
+    }
+
+    let ocrMeta: { avgConfidence: number; passesUsed: number } | null = null;
+    const text = await recognizeCanvasesWithOcr([ocrCanvas], {
       language: options.ocrLanguage,
       onProgress: options.onProgress,
+      onMeta: (m) => {
+        ocrMeta = m;
+      },
     });
     options.onProgress?.({ phase: "done", message: "Image OCR complete", percent: 100 });
+    const meta = ocrMeta as { avgConfidence: number; passesUsed: number } | null;
 
     return {
       text,
@@ -300,7 +349,9 @@ export async function extractBiodataFromFile(
       ],
       format: "Image (OCR)",
       usedOcr: true,
-      confidenceNote: "Text read via local browser OCR — verify fields before saving.",
+      confidenceNote: meta
+        ? `Multi-pass OCR (${meta.avgConfidence}% confidence, ${meta.passesUsed} pass${meta.passesUsed === 1 ? "" : "es"}) — verify highlighted fields.`
+        : "Text read via multi-pass browser OCR — verify fields before saving.",
     };
   }
 

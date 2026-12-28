@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Copy, ImagePlus, KeyRound, PauseCircle, PlayCircle, ShieldCheck, ShieldOff, Trash2, X } from "lucide-react";
-import { COMMUNITY_CANONICAL_MAP } from "@justshadi/shared";
+import { ALL_GOTRAS, COMMUNITY_CANONICAL_MAP, COMMUNITY_OPTIONS } from "@justshadi/shared";
 
 const INSPECTOR_CITIES: readonly [string, string][] = [
   ["new-delhi", "New Delhi"],
@@ -531,7 +531,9 @@ export function MemberInspectorDrawer({
                         className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm"
                       />
                       <datalist id="studio-inspector-communities">
-                        {Array.from(new Set(Object.values(COMMUNITY_CANONICAL_MAP))).sort().map((c) => (
+                        {Array.from(
+                          new Set([...Object.values(COMMUNITY_CANONICAL_MAP), ...COMMUNITY_OPTIONS.map((c) => c.slug)])
+                        ).sort().map((c) => (
                           <option key={c} value={c} />
                         ))}
                       </datalist>
@@ -563,10 +565,16 @@ export function MemberInspectorDrawer({
                     <label className="space-y-1">
                       <span className="font-semibold text-maroon-deep">Own Gotra</span>
                       <input
+                        list="studio-inspector-gotras"
                         value={form.ownGotra}
                         onChange={(e) => setForm({ ...form, ownGotra: e.target.value })}
                         className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm"
                       />
+                      <datalist id="studio-inspector-gotras">
+                        {ALL_GOTRAS.map((g) => (
+                          <option key={g} value={g} />
+                        ))}
+                      </datalist>
                     </label>
                     <label className="space-y-1">
                       <span className="font-semibold text-maroon-deep">Maternal Gotra (Nani)</span>

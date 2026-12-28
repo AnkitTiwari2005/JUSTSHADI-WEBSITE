@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BadgeCheck, Briefcase, Camera, Check, HeartHandshake, Lock, Pencil, Ruler, ScrollText, Sparkles, UserRound, Users, X } from "lucide-react";
-import { TOP_GOTRAS } from "@justshadi/shared";
+import { ALL_GOTRAS } from "@justshadi/shared";
 import { useToast } from "@/components/ToastProvider";
 import { KundliLocationField, type KundliGeoValue } from "@/components/KundliLocationField";
 import { clearPortalCache } from "@/lib/portal-cache";
@@ -440,7 +440,7 @@ export function MyProfileClient({
               { name: "bodyType", label: "Body type", kind: "select", options: BODY, required: true },
               { name: "maritalStatus", label: "Marital status", kind: "select", options: MARITAL, required: true },
               { name: "childrenStatus", label: "Children", kind: "select", options: CHILDREN, required: true },
-              { name: "ownGotra", label: "Own gotra", kind: "select", options: TOP_GOTRAS.map((g) => [g, g] as const), required: true },
+              { name: "ownGotra", label: "Own gotra", kind: "select", options: ALL_GOTRAS.map((g) => [g, g] as const), required: true },
               { name: "maternalGotra", label: "Mother's gotra", max: 60 },
               { name: "grandmotherGotra", label: "Grandmother's gotra", max: 60 },
             ]}

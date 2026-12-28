@@ -178,11 +178,21 @@ export interface StudioMemberDetailResponse {
   } | null;
   media: {
     id: string;
-    mediaType: "PHOTO" | "VIDEO_60S" | "GOVT_ID";
+    mediaType: "PHOTO" | "VIDEO_60S" | "GOVT_ID" | "BIODATA_DOC";
+    mimeType?: string | null;
     isPrimary: boolean;
     visibility: "ALL_SIGNED_IN" | "ACCEPTED_ONLY" | "ON_REQUEST";
     approvalStatus: "PENDING" | "APPROVED" | "REJECTED";
     previewUrl: string;
+    createdAt: string;
+  }[];
+  sourceBiodatas?: {
+    id: string;
+    queueNumber: number;
+    sourceFormat: string;
+    filename: string;
+    rawText: string;
+    approvedAt: string | null;
     createdAt: string;
   }[];
   subscriptions: {

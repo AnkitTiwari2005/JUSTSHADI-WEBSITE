@@ -124,6 +124,9 @@ export function BiodataDocumentPane({
   const [zoom, setZoom] = useState(1);
   const [pageNum, setPageNum] = useState(1);
   const [renderingPdf, setRenderingPdf] = useState(false);
+  const [pdfRenderError, setPdfRenderError] = useState<string | null>(null);
+  const [imgRenderError, setImgRenderError] = useState(false);
+  const [renderRetryKey, setRenderRetryKey] = useState(0);
 
   const [cropMode, setCropMode] = useState(false);
   const [isDrawingCrop, setIsDrawingCrop] = useState(false);
@@ -144,7 +147,9 @@ export function BiodataDocumentPane({
       const w = Math.round(entries[0]?.contentRect.width ?? 0);
       if (w > 0) {
         cancelAnimationFrame(raf);
-        raf = requestAnimationFrame(() => setContainerWidth(w));
+        raf = requestAnimationFrame(() =>
+          setContainerWidth((prev) => (prev === 0 || Math.abs(w - prev) >= 16 ? w : prev))
+        );
       }
     });
     ro.observe(el);
@@ -158,6 +163,8 @@ export function BiodataDocumentPane({
     setPageNum(1);
     setCropMode(false);
     setCropRect(null);
+    setPdfRenderError(null);
+    setImgRenderError(false);
     if (!tab.pdfBytes && !tab.imagePreviewUrl && !tab.rawText.trim()) {
       setViewMode("document");
     } else if (!tab.pdfBytes && !tab.imagePreviewUrl && tab.rawText.trim()) {
@@ -180,13 +187,14 @@ export function BiodataDocumentPane({
     if (viewMode !== "document" || !tab.pdfBytes) return;
     let cancelled = false;
     let renderTask: { cancel?: () => void; promise: Promise<unknown> } | null = null;
-    let loadingTaskRef: { destroy?: () => Promise<void> } | null = null;
+    const activeTasks: Array<{ destroy?: () => Promise<void> }> = [];
 
     const bytes = tab.pdfBytes;
     const targetPage = Math.max(1, Math.min(pageNum, Math.max(1, tab.pageCount || 1)));
 
     (async () => {
       setRenderingPdf(true);
+      setPdfRenderError(null);
       try {
         ensurePdfjsPolyfills();
         const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
@@ -194,52 +202,75 @@ export function BiodataDocumentPane({
           pdfjs.GlobalWorkerOptions.workerSrc = `${window.location.origin}/workers/pdf.worker.min.mjs`;
         }
         const origin = typeof window !== "undefined" ? window.location.origin : "";
-        const loadingTask = pdfjs.getDocument({
-          data: new Uint8Array(bytes),
-          verbosity: 0,
-          ...(origin
-            ? {
-                cMapUrl: `${origin}/workers/pdfjs-cmaps/`,
-                cMapPacked: true,
-              }
-            : {}),
-        });
-        loadingTaskRef = loadingTask;
-        const doc = await loadingTask.promise;
+        const renderWithOptions = async (safeMode: boolean) => {
+          const loadingTask = pdfjs.getDocument({
+            data: new Uint8Array(bytes),
+            verbosity: 0,
+            ...(safeMode ? { disableFontFace: true, useSystemFonts: true, disableAutoFetch: true } : {}),
+            ...(origin
+              ? {
+                  cMapUrl: `${origin}/workers/pdfjs-cmaps/`,
+                  cMapPacked: true,
+                }
+              : {}),
+          });
+          activeTasks.push(loadingTask);
+          const doc = await loadingTask.promise;
+          if (cancelled) return;
+
+          const page = await doc.getPage(Math.min(targetPage, doc.numPages));
+          if (cancelled) return;
+
+          const canvas = canvasRef.current;
+          if (!canvas) return;
+          const dpr = typeof window !== "undefined" ? Math.min(safeMode ? 1 : 2, window.devicePixelRatio || 1) : 1;
+          const baseViewport = page.getViewport({ scale: 1 });
+          const availW = scrollWrapRef.current
+            ? Math.max(240, scrollWrapRef.current.clientWidth - 24)
+            : containerWidth > 0
+              ? Math.max(240, containerWidth - 24)
+              : 460;
+          const fitScale = availW / Math.max(1, baseViewport.width);
+          const viewport = page.getViewport({ scale: fitScale * zoom * dpr });
+          canvas.width = Math.max(1, Math.round(viewport.width));
+          canvas.height = Math.max(1, Math.round(viewport.height));
+          canvas.style.width = `${Math.round(viewport.width / dpr)}px`;
+          canvas.style.height = `${Math.round(viewport.height / dpr)}px`;
+
+          const ctx = canvas.getContext("2d");
+          if (!ctx) throw new Error("Canvas 2D context unavailable.");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          renderTask = page.render({
+            canvas,
+            canvasContext: ctx,
+            viewport,
+            ...(safeMode ? { intent: "print" } : {}),
+          });
+          await renderTask.promise;
+          await doc.cleanup().catch(() => {});
+        };
+
+        try {
+          await renderWithOptions(false);
+        } catch (firstErr) {
+          if (cancelled || (firstErr instanceof Error && firstErr.name === "RenderingCancelledException")) return;
+          const prevTask = activeTasks.pop();
+          prevTask?.destroy?.().catch(() => {});
+          // Safe fallback for older office Chrome builds where custom font-face/DPR rendering fails
+          await renderWithOptions(true);
+        }
+      } catch (err) {
         if (cancelled) return;
-
-        const page = await doc.getPage(Math.min(targetPage, doc.numPages));
-        if (cancelled) return;
-
-        const canvas = canvasRef.current;
-        if (!canvas) return;
-        const dpr = typeof window !== "undefined" ? Math.min(2, window.devicePixelRatio || 1) : 1;
-        const baseViewport = page.getViewport({ scale: 1 });
-        const availW = scrollWrapRef.current
-          ? Math.max(240, scrollWrapRef.current.clientWidth - 24)
-          : containerWidth > 0
-            ? Math.max(240, containerWidth - 24)
-            : 460;
-        const fitScale = availW / Math.max(1, baseViewport.width);
-        const viewport = page.getViewport({ scale: fitScale * zoom * dpr });
-        canvas.width = Math.max(1, Math.round(viewport.width));
-        canvas.height = Math.max(1, Math.round(viewport.height));
-        canvas.style.width = `${Math.round(viewport.width / dpr)}px`;
-        canvas.style.height = `${Math.round(viewport.height / dpr)}px`;
-
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return;
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-        renderTask = page.render({ canvas, canvasContext: ctx, viewport });
-        await renderTask.promise;
-        await doc.cleanup().catch(() => {});
-      } catch {
-        // ignore cancellation / transient render interruption
+        const msg = err instanceof Error ? err.message : "PDF canvas preview failed in this browser.";
+        if (err instanceof Error && err.name === "RenderingCancelledException") return;
+        setPdfRenderError(msg);
       } finally {
         if (!cancelled) setRenderingPdf(false);
-        loadingTaskRef?.destroy?.().catch(() => {});
+        while (activeTasks.length > 0) {
+          activeTasks.pop()?.destroy?.().catch(() => {});
+        }
       }
     })();
 
@@ -247,7 +278,7 @@ export function BiodataDocumentPane({
       cancelled = true;
       renderTask?.cancel?.();
     };
-  }, [viewMode, tab.id, tab.pdfBytes, tab.pageCount, pageNum, zoom, containerWidth]);
+  }, [viewMode, tab.id, tab.pdfBytes, tab.pageCount, pageNum, zoom, containerWidth, renderRetryKey]);
 
   const hasVisualCanvas = Boolean(tab.pdfBytes || tab.imagePreviewUrl);
   const canVisualCrop = viewMode === "document" && hasVisualCanvas;
@@ -613,7 +644,60 @@ export function BiodataDocumentPane({
             }`}
           >
             {tab.pdfBytes ? (
-              <canvas ref={canvasRef} className="block max-w-none" />
+              pdfRenderError ? (
+                <div className="w-[min(460px,90vw)] p-6 text-center space-y-3 bg-cream">
+                  <div className="w-10 h-10 rounded-xl bg-amber-100 border border-amber-300 text-amber-900 flex items-center justify-center mx-auto">
+                    <FileText className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <h3 className="font-serif text-base font-bold text-maroon-deep">
+                    Inline PDF preview unavailable in this browser
+                  </h3>
+                  <p className="text-xs text-[#59464B] leading-relaxed">
+                    Your file is still loaded and read cleanly ({pdfRenderError.slice(0, 120)}). Open it in a new tab or switch to Text read.
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                    {originalView && (
+                      <button
+                        type="button"
+                        onClick={handleOpenOriginal}
+                        className="min-h-[36px] px-3.5 rounded-xl bg-maroon-deep text-ivory text-xs font-bold inline-flex items-center gap-1.5"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" /> Open PDF
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setViewMode("text")}
+                      className="min-h-[36px] px-3.5 rounded-xl border border-maroon/20 bg-white text-xs font-semibold text-maroon-deep"
+                    >
+                      View Text Read
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRenderRetryKey((k) => k + 1)}
+                      className="min-h-[36px] px-3 rounded-xl border border-maroon/20 bg-ivory text-xs font-semibold text-maroon-deep"
+                    >
+                      Retry Preview
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <canvas ref={canvasRef} className="block max-w-none" />
+              )
+            ) : imgRenderError ? (
+              <div className="w-[min(460px,90vw)] p-6 text-center space-y-3 bg-cream">
+                <p className="text-xs font-semibold text-maroon-deep">Image preview could not be rendered in this browser.</p>
+                <div className="flex justify-center gap-2">
+                  {originalView && (
+                    <button type="button" onClick={handleOpenOriginal} className="min-h-[34px] px-3 rounded-xl bg-maroon-deep text-ivory text-xs font-bold">
+                      Open Image
+                    </button>
+                  )}
+                  <button type="button" onClick={() => setViewMode("text")} className="min-h-[34px] px-3 rounded-xl border border-maroon/20 bg-white text-xs font-semibold text-maroon-deep">
+                    View Text Read
+                  </button>
+                </div>
+              </div>
             ) : (
               /* eslint-disable-next-line @next/next/no-img-element */
               <img
@@ -623,6 +707,7 @@ export function BiodataDocumentPane({
                 style={{ width: `${Math.round(500 * zoom)}px` }}
                 className="block max-w-none"
                 draggable={false}
+                onError={() => setImgRenderError(true)}
               />
             )}
 

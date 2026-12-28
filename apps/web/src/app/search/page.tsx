@@ -1,6 +1,6 @@
 import React from "react";
 import Link from "next/link";
-import { COMMUNITY_CANONICAL_MAP, LEGAL_MIN_AGE, METRO_CITY_GROUPS, TOP_GOTRAS } from "@justshadi/shared";
+import { COMMUNITY_CANONICAL_MAP, COMMUNITY_OPTIONS as SHARED_COMMUNITY_OPTIONS, GOTRA_GROUPS, LEGAL_MIN_AGE, METRO_CITY_GROUPS } from "@justshadi/shared";
 import { getSessionContext } from "@/lib/auth";
 import { defaultLookingFor, failsMustHaves } from "@/lib/looking-for";
 import { getDirectoryProfiles } from "@/lib/profile-service";
@@ -43,19 +43,7 @@ function finiteInt(raw: string, fallback: number, min: number, max: number): num
   return Math.max(min, Math.min(max, Math.round(n)));
 }
 
-const COMMUNITY_OPTIONS = [
-  { slug: "agarwal", label: "Agarwal / Aggarwal" },
-  { slug: "jain", label: "Jain" },
-  { slug: "baniya", label: "Baniya / Vaishya" },
-  { slug: "brahmin", label: "Brahmin" },
-  { slug: "punjabi", label: "Punjabi / Khatri" },
-  { slug: "sikh", label: "Sikh" },
-  { slug: "maratha", label: "Maratha" },
-  { slug: "gujarati", label: "Gujarati" },
-  { slug: "rajput", label: "Rajput / Kshatriya" },
-  { slug: "kayastha", label: "Kayastha" },
-  { slug: "kamma", label: "Kamma" },
-];
+const COMMUNITY_OPTIONS = SHARED_COMMUNITY_OPTIONS;
 
 const CITY_OPTIONS = [
   { slug: "delhi-ncr", label: "Delhi NCR Cluster" },
@@ -90,7 +78,8 @@ const PROFESSION_OPTIONS = [
 
 const DIET_OPTIONS = [
   { slug: "pure_veg", label: "Pure Vegetarian" },
-  { slug: "jain", label: "Jain Vegetarian" },
+  { slug: "jain", label: "Jain Vegetarian (No Root Veg)" },
+  { slug: "no_onion_garlic", label: "No Onion / No Garlic" },
   { slug: "eggetarian", label: "Eggetarian" },
 ];
 
@@ -494,8 +483,12 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                     </label>
                     <select id="f-gotra" name="gotra" defaultValue={gotra} className="w-full min-h-[36px] rounded-xl border border-maroon/20 bg-white px-2.5 py-1 text-xs">
                       <option value="">Not specified</option>
-                      {TOP_GOTRAS.map((gt) => (
-                        <option key={gt} value={gt.toLowerCase()}>{gt}</option>
+                      {Object.entries(GOTRA_GROUPS).map(([grp, list]) => (
+                        <optgroup key={grp} label={grp}>
+                          {Array.from(new Set(list)).map((gt) => (
+                            <option key={`${grp}-${gt}`} value={gt.toLowerCase()}>{gt}</option>
+                          ))}
+                        </optgroup>
                       ))}
                     </select>
                   </div>

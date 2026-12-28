@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { X, CheckCircle2, ShieldCheck } from "lucide-react";
-import { TOP_GOTRAS } from "@justshadi/shared";
+import { GOTRA_GROUPS } from "@justshadi/shared";
 import { useToast } from "@/components/ToastProvider";
 import { MangalKalashEmblem } from "@/components/BespokeSvgElements";
 
@@ -241,8 +241,12 @@ export function StageCompletionModal({
                 <div>
                   <label className="block text-xs font-semibold mb-1">Own Gotra *</label>
                   <select aria-label="Own Gotra" name="ownGotra" defaultValue={initialData?.ownGotra ?? "Garg"} className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white">
-                    {TOP_GOTRAS.map((g) => (
-                      <option key={g} value={g}>{g}</option>
+                    {Object.entries(GOTRA_GROUPS).map(([grp, list]) => (
+                      <optgroup key={grp} label={grp}>
+                        {Array.from(new Set(list)).map((g) => (
+                          <option key={`${grp}-${g}`} value={g}>{g}</option>
+                        ))}
+                      </optgroup>
                     ))}
                   </select>
                 </div>

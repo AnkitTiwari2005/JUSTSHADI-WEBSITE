@@ -2,7 +2,8 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { Download, Loader2, Printer, RotateCcw, Share2, Upload } from "lucide-react";
+import { Download, Loader2, Printer, RotateCcw, Share2, Upload, UserCheck } from "lucide-react";
+import { ALL_GOTRAS, BIODATA_INVOCATIONS, COMMUNITY_OPTIONS } from "@justshadi/shared";
 import { useLanguage } from "@/components/LanguageContext";
 import { useToast } from "@/components/ToastProvider";
 import { SITE_DICTIONARY } from "@/lib/i18n";
@@ -11,6 +12,13 @@ import { SacredWeddingRingsEmblem } from "@/components/BespokeSvgElements";
 import { compressPhotoForUpload } from "@/lib/client-photo";
 import { downloadElementPdf, preloadDirectPdf } from "@/lib/direct-pdf";
 import { printBlackAndWhite } from "@/lib/print-ink";
+import {
+  isUntouchedBiodataDraft,
+  mapProfileToBiodata,
+  type MemberMediaItem,
+  type MemberProfilePayload,
+  type MemberUserPayload,
+} from "@/lib/profile-autofill";
 
 const THEMES = {
   ivory: {
@@ -94,18 +102,64 @@ export function BiodataMakerClient() {
   const [photoPreview, setPhotoPreview] = useState<string>("/images/biodata-sample-portrait.jpg");
   const [hydrated, setHydrated] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [loadedFromProfile, setLoadedFromProfile] = useState(false);
+  const [memberProfile, setMemberProfile] = useState<{
+    profile: MemberProfilePayload;
+    user: MemberUserPayload | null;
+    media: MemberMediaItem[];
+  } | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    let localDraft: Partial<BiodataFields> | null = null;
     try {
       const saved = window.localStorage.getItem(DRAFT_STORAGE_KEY);
       if (saved) {
-        const parsed = JSON.parse(saved) as Partial<BiodataFields>;
-        setFields((prev) => ({ ...prev, ...parsed }));
+        localDraft = JSON.parse(saved) as Partial<BiodataFields>;
+        setFields((prev) => ({ ...prev, ...localDraft }));
       }
     } catch {}
     setHydrated(true);
+
+    // Check session first so guests never trigger a 401 fetch for /api/profile/me
+    let active = true;
+    fetch("/api/auth/session", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then(async (session: { signedIn?: boolean; user?: { role?: string } } | null) => {
+        if (!active || !session?.signedIn) return;
+        const role = session.user?.role ?? "";
+        if (role !== "MEMBER" && role !== "PARENT_DELEGATE") return;
+        const res = await fetch("/api/profile/me", { cache: "no-store" }).catch(() => null);
+        if (!res?.ok || !active) return;
+        const json = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          profile?: MemberProfilePayload;
+          user?: MemberUserPayload;
+          media?: MemberMediaItem[];
+        } | null;
+        if (!json?.ok || !json.profile || !active) return;
+        setMemberProfile({ profile: json.profile, user: json.user ?? null, media: json.media ?? [] });
+        if (isUntouchedBiodataDraft(localDraft, DEFAULT_FIELDS)) {
+          const mapped = mapProfileToBiodata(json.profile, json.user, json.media);
+          setFields((prev) => ({ ...prev, ...mapped.fields }));
+          if (mapped.photoUrl) setPhotoPreview(mapped.photoUrl);
+          setLoadedFromProfile(true);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
+
+  function applyProfileAutofill() {
+    if (!memberProfile) return;
+    const mapped = mapProfileToBiodata(memberProfile.profile, memberProfile.user, memberProfile.media);
+    setFields((prev) => ({ ...prev, ...mapped.fields }));
+    if (mapped.photoUrl) setPhotoPreview(mapped.photoUrl);
+    setLoadedFromProfile(true);
+    toast.success(lang === "hi" ? "आपकी प्रोफ़ाइल से विवरण भर दिए गए हैं।" : "Filled biodata from your JustShadi profile.");
+  }
 
   useEffect(() => {
     if (!hydrated) return;
@@ -257,6 +311,15 @@ export function BiodataMakerClient() {
                 </button>
               ))}
             </div>
+            {memberProfile && (
+              <button
+                type="button"
+                onClick={applyProfileAutofill}
+                className="min-h-[38px] px-3.5 py-1.5 rounded-full border border-gold/60 bg-gold-soft/30 text-xs font-bold text-maroon-deep inline-flex items-center gap-1.5 hover:bg-gold-soft/50"
+              >
+                <UserCheck className="w-3.5 h-3.5" /> {lang === "hi" ? "प्रोफ़ाइल से भरें" : "Fill from My Profile"}
+              </button>
+            )}
             <button
               type="button"
               onClick={resetDraft}
@@ -274,11 +337,9 @@ export function BiodataMakerClient() {
               <div>
                 <label htmlFor="bd-inv" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">Invocation</label>
                 <select id="bd-inv" value={fields.invocation} onChange={(e) => updateField("invocation", e.target.value)} className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-maroon/20 bg-white">
-                  <option value="॥ श्री गणेशाय नमः ॥">॥ श्री गणेशाय नमः ॥</option>
-                  <option value="॥ शुभ विवाह ॥">॥ शुभ विवाह ॥</option>
-                  <option value="ॐ">ॐ (Om)</option>
-                  <option value="ੴ सति नामु">ੴ सति नामु</option>
-                  <option value="">None</option>
+                  {BIODATA_INVOCATIONS.map((inv) => (
+                    <option key={inv.value || "none"} value={inv.value}>{inv.label}</option>
+                  ))}
                 </select>
               </div>
               <div>
@@ -319,12 +380,36 @@ export function BiodataMakerClient() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <div>
-                <label htmlFor="bd-comm" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">Community</label>
-                <input id="bd-comm" value={fields.community} onChange={(e) => updateField("community", e.target.value)} className="w-full min-h-[40px] px-2.5 py-1.5 rounded-xl border border-maroon/20 bg-white text-xs" />
+                <label htmlFor="bd-comm" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">Community / Sect</label>
+                <input
+                  id="bd-comm"
+                  list="bd-community-list"
+                  value={fields.community}
+                  onChange={(e) => updateField("community", e.target.value)}
+                  placeholder="e.g. Jain · Digambar"
+                  className="w-full min-h-[40px] px-2.5 py-1.5 rounded-xl border border-maroon/20 bg-white text-xs"
+                />
+                <datalist id="bd-community-list">
+                  {COMMUNITY_OPTIONS.map((c) => (
+                    <option key={c.slug} value={c.label} />
+                  ))}
+                </datalist>
               </div>
               <div>
                 <label htmlFor="bd-gotra" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">Gotra</label>
-                <input id="bd-gotra" value={fields.gotra} onChange={(e) => updateField("gotra", e.target.value)} className="w-full min-h-[40px] px-2.5 py-1.5 rounded-xl border border-maroon/20 bg-white text-xs" />
+                <input
+                  id="bd-gotra"
+                  list="bd-gotra-list"
+                  value={fields.gotra}
+                  onChange={(e) => updateField("gotra", e.target.value)}
+                  placeholder="e.g. Garg / Oswal / Bhardwaj"
+                  className="w-full min-h-[40px] px-2.5 py-1.5 rounded-xl border border-maroon/20 bg-white text-xs"
+                />
+                <datalist id="bd-gotra-list">
+                  {ALL_GOTRAS.map((g) => (
+                    <option key={g} value={g} />
+                  ))}
+                </datalist>
               </div>
               <div>
                 <label htmlFor="bd-rashi" className="block text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1">Rashi / Nakshatra</label>
@@ -462,29 +547,55 @@ export function BiodataMakerClient() {
           </div>
 
           {/* Printable Guaranteed 1-Page Heirloom A4 Card */}
-          <div className="lg:col-span-7 print:col-span-12">
+          <div className="lg:col-span-7 print:col-span-12 space-y-2.5">
+            {loadedFromProfile && (
+              <p role="note" className="no-print rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-950">
+                {lang === "hi"
+                  ? "आपकी JustShadi प्रोफ़ाइल से विवरण स्वतः भरे गए हैं। आप किसी भी फ़ील्ड को बदल सकते हैं।"
+                  : "Auto-filled from your JustShadi profile. You can freely edit any field before downloading."}
+              </p>
+            )}
             <div
               ref={cardRef}
-              className={`border-4 print:border-[3px] border-double rounded-3xl print:rounded-xl p-6 sm:p-10 print:px-7 print:py-5 shadow-lift space-y-6 print:space-y-3 print-avoid ${activeTheme.shell}`}
+              className={`relative overflow-hidden border-4 print:border-[3px] border-double rounded-3xl print:rounded-xl p-6 sm:p-10 print:px-7 print:py-5 shadow-lift space-y-6 print:space-y-3 print-avoid ${activeTheme.shell}`}
             >
+              {/* Subtle heirloom stationery watermark — visible in screen, colour PDF, print & B&W without disturbing text or portrait */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none select-none absolute inset-0 z-0 overflow-hidden opacity-[0.045] print:opacity-[0.04]"
+              >
+                <div className="absolute -inset-24 grid grid-cols-3 gap-x-10 gap-y-16 -rotate-[24deg] place-items-center">
+                  {Array.from({ length: 18 }).map((_, i) => (
+                    <span
+                      key={i}
+                      className="font-serif text-lg sm:text-xl font-bold tracking-[0.18em] text-maroon-deep whitespace-nowrap"
+                    >
+                      justshadi.in
+                    </span>
+                  ))}
+                </div>
+              </div>
+
               {fields.invocation && (
-                <div className="font-dev text-center text-base print:text-lg font-bold text-gold-dark print:mb-0">
+                <div className="relative z-10 font-dev text-center text-base print:text-lg font-bold text-gold-dark print:mb-0">
                   {fields.invocation}
                 </div>
               )}
 
               <div
-                className={`text-center print:text-left print:flex print:items-center print:gap-5 border-b pb-5 print:pb-3 ${activeTheme.divider}`}
+                className={`relative z-10 text-center print:text-left print:flex print:items-center print:gap-5 border-b pb-5 print:pb-3 ${activeTheme.divider}`}
               >
                 {photoPreview ? (
-                  <Image
-                    src={photoPreview}
-                    alt={fields.fullName}
-                    width={104}
-                    height={104}
-                    unoptimized
-                    className="w-24 h-24 print:w-20 print:h-24 rounded-2xl object-cover object-top border-2 border-gold mx-auto print:mx-0 mb-3 print:mb-0 shadow-sm shrink-0"
-                  />
+                  <div className="relative z-20 inline-block rounded-2xl bg-cream p-0.5 mx-auto print:mx-0 mb-3 print:mb-0 shadow-sm shrink-0">
+                    <Image
+                      src={photoPreview}
+                      alt={fields.fullName}
+                      width={104}
+                      height={104}
+                      unoptimized
+                      className="w-24 h-24 print:w-20 print:h-24 rounded-xl object-cover object-top border-2 border-gold block"
+                    />
+                  </div>
                 ) : null}
                 <div className="min-w-0">
                   <h2 className={`font-serif text-3xl sm:text-4xl print:text-[32px] font-bold leading-tight ${activeTheme.accent}`}>
@@ -499,7 +610,7 @@ export function BiodataMakerClient() {
                 </div>
               </div>
 
-              <div className="space-y-5 print:space-y-2.5">
+              <div className="relative z-10 space-y-5 print:space-y-2.5">
                 {sections.map((sec) => {
                   const visible = sec.pairs.filter(([, v]) => v.trim() !== "");
                   if (!visible.length) return null;
@@ -521,7 +632,7 @@ export function BiodataMakerClient() {
                 })}
               </div>
 
-              <div className="pt-2 print:pt-2 print:border-t print:border-gold/30 text-center text-[11px] print:text-[12px] text-ink-muted flex print:flex-row flex-col items-center justify-between gap-1">
+              <div className="relative z-10 pt-2 print:pt-2 print:border-t print:border-gold/30 text-center text-[11px] print:text-[12px] text-ink-muted flex print:flex-row flex-col items-center justify-between gap-1">
                 <span>Prepared cleanly with JustShadi · Bhagyodya Matrimonial &amp; Astrology Centre</span>
                 <span className="hidden print:inline font-semibold text-maroon-deep">justshadi.in · 011-41424098</span>
               </div>

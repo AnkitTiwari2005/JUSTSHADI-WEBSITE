@@ -299,6 +299,7 @@ export function ManglikDoshaClient({
             value={geo}
             dobForGhati={dob}
             lang={lang}
+            enableBrowseMode={embedded}
             onChange={setGeo}
             onTimeConverted={(hhmm) => {
               setTime(hhmm);

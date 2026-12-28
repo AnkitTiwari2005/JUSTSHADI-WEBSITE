@@ -60,7 +60,7 @@ const TOOLS_QUICK_GROUPS = [
     title: "Vedic Horoscope & Kundli",
     links: [
       ["Free Janam Kundli", "D1/D9/D10 · 337 Bindus", "/free-kundli"],
-      ["36-Guna Ashtakoot Match", "8-Koota & 10-Porutham", "/kundli-matching"],
+      ["Kundli Matching", "Bride & groom compatibility check", "/kundli-matching"],
       ["Manglik Dosha & Parihara", "Lagna, Moon & Venus check", "/manglik-dosha"],
       ["Pt. Santosh Kumar Shastri", "Manual Vedic desk consult", "/pandit-ji"],
     ],
@@ -644,7 +644,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
               ["Swipe Discovery Deck", "/app/swipe"],
               ["86 Community & City Portals", "/matrimony"],
               ["All Kundli & Marriage Tools", "/tools"],
-              ["36-Guna Kundli Matching", "/kundli-matching"],
+              ["Kundli Matching", "/kundli-matching"],
               ["Free Janam Kundli", "/free-kundli"],
               ["Manglik Dosha Check", "/manglik-dosha"],
               ["Marriage Biodata Maker", "/biodata-maker"],

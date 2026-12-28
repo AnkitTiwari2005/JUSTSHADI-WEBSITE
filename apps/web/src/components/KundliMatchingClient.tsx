@@ -693,6 +693,7 @@ export function KundliMatchingClient({
                       value={state.geo}
                       dobForGhati={state.dob}
                       lang={lang}
+                      enableBrowseMode={embedded}
                       onChange={(geo) => setState({ ...state, geo })}
                       onTimeConverted={(hhmm) =>
                         setState({ ...state, time: hhmm, timeUnknown: false })

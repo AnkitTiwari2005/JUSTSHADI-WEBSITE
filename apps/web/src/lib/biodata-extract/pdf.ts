@@ -109,7 +109,7 @@ export function reconstructPdfTextItems(items: PdfTextLikeItem[]): string {
       prevAvgChar = cleaned.trim().length > 0 ? Math.max(3, box.w / cleaned.length) : medianH * 0.48;
     }
     const trimmed = line
-      .replace(/^[\u2022\u25AA\u25CF\u25E6\u25C6\u2756\u27A2\u27A4\u2023\u2043]+\s*/, "")
+      .replace(/^[\u2022\u25AA\u25CF\u25E6\u25C6\u2756\u27A2\u27A4\u2023\u2043■□●○★☆]+\s*/, "")
       .replace(/\t+/g, "\t")
       .trim();
     if (trimmed) lines.push(trimmed);
@@ -126,7 +126,7 @@ interface RawPdfImageObj {
   bitmap?: ImageBitmap;
 }
 
-function drawPdfImageToCanvas(obj: RawPdfImageObj): HTMLCanvasElement | null {
+function drawPdfImageToCanvas(obj: RawPdfImageObj, maxSide = 900): HTMLCanvasElement | null {
   const w = obj.width ?? obj.bitmap?.width ?? 0;
   const h = obj.height ?? obj.bitmap?.height ?? 0;
   if (w < MIN_PORTRAIT_DIM || h < MIN_PORTRAIT_DIM) return null;
@@ -134,8 +134,6 @@ function drawPdfImageToCanvas(obj: RawPdfImageObj): HTMLCanvasElement | null {
   const aspect = Math.max(w / h, h / w);
   if (aspect > MAX_ASPECT_RATIO) return null;
 
-  // Scale down to <= 900px max dimension early to save canvas memory on 10MP scans
-  const maxSide = 900;
   const scale = Math.min(1, maxSide / Math.max(w, h));
   const outW = Math.max(1, Math.round(w * scale));
   const outH = Math.max(1, Math.round(h * scale));
@@ -177,6 +175,8 @@ function drawPdfImageToCanvas(obj: RawPdfImageObj): HTMLCanvasElement | null {
   if (!outCtx) return srcCanvas;
   outCtx.fillStyle = "#ffffff";
   outCtx.fillRect(0, 0, outW, outH);
+  outCtx.imageSmoothingEnabled = true;
+  outCtx.imageSmoothingQuality = "high";
   outCtx.drawImage(srcCanvas, 0, 0, outW, outH);
   return outCanvas;
 }
@@ -269,7 +269,9 @@ async function encodeCanvasToJpegCandidate(
 
 /**
  * Extracts coordinate-aligned text + clean deduplicated portrait images from any PDF in-browser,
- * falling back cleanly to self-hosted Tesseract OCR if text layer is empty or scanned.
+ * falling back cleanly to multi-pass sharpened Tesseract OCR if text layer is empty or scanned.
+ * For image-wrapped PDFs ("made a PDF of an image"), directly extracts the full-resolution
+ * embedded scan when unrotated and aspect-matched so zero double-resampling blur occurs.
  */
 export async function extractFromPdfBytes(
   bytes: Uint8Array,
@@ -366,31 +368,68 @@ export async function extractFromPdfBytes(
   if ((options.forceOcr || shouldRunPdfOcr(combinedText, rawImages.length > 0)) && typeof document !== "undefined") {
     const ocrPageLimit = Math.min(doc.numPages, 6);
     const canvases: HTMLCanvasElement[] = [];
+
     for (let p = 1; p <= ocrPageLimit; p++) {
       options.onProgress?.({
         phase: "running_ocr",
-        message: `Scanned PDF detected — rendering page ${p} of ${ocrPageLimit} for OCR...`,
+        message: `Scanned PDF detected — preparing crisp page ${p} of ${ocrPageLimit} for OCR...`,
         percent: Math.round(58 + (p / ocrPageLimit) * 10),
       });
       const page = await doc.getPage(p);
       const baseVp = page.getViewport({ scale: 1 });
-      // Target ~2000px long side for crisp Devanagari/English glyph recognition without OOM
-      const ocrScale = Math.min(2.8, Math.max(1.8, 2000 / Math.max(1, Math.max(baseVp.width, baseVp.height))));
-      const viewport = page.getViewport({ scale: ocrScale });
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.round(viewport.width));
-      canvas.height = Math.max(1, Math.round(viewport.height));
-      const ctx = canvas.getContext("2d");
-      if (ctx) {
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        await page.render({ canvas, canvasContext: ctx, viewport }).promise;
-        canvases.push(canvas);
+      const pageRatio = baseVp.width / Math.max(1, baseVp.height);
+      const pageRotation = ((page.rotate ?? 0) % 360 + 360) % 360;
+
+      // Fast-path for image-wrapped PDFs ("person made a PDF of an image"): use the native full-res
+      // embedded scan directly when it is the single unrotated image on the page and isn't weirdly skewed.
+      const pageImgs = rawImages.filter((r) => {
+        const w = r.obj.width ?? r.obj.bitmap?.width ?? 0;
+        const h = r.obj.height ?? r.obj.bitmap?.height ?? 0;
+        return r.pageNum === p && w >= 480 && h >= 480;
+      });
+      let usedDirectScan = false;
+      if (pageImgs.length === 1 && pageRotation === 0) {
+        const sole = pageImgs[0]!.obj;
+        const iw = sole.width ?? sole.bitmap?.width ?? 0;
+        const ih = sole.height ?? sole.bitmap?.height ?? 0;
+        const imgRatio = iw / Math.max(1, ih);
+        if (Math.abs(imgRatio - pageRatio) / Math.max(pageRatio, 0.1) < 0.25) {
+          const direct = drawPdfImageToCanvas(sole, 2800);
+          if (direct) {
+            canvases.push(direct);
+            usedDirectScan = true;
+          }
+        }
+      }
+
+      if (!usedDirectScan) {
+        // High-DPI target (~2600px long side, ~300 DPI for A4, capped safely at 11M px)
+        let ocrScale = Math.min(3.5, Math.max(2.2, 2600 / Math.max(1, Math.max(baseVp.width, baseVp.height))));
+        const maxPx = 11_000_000;
+        if (baseVp.width * ocrScale * baseVp.height * ocrScale > maxPx) {
+          ocrScale = Math.sqrt(maxPx / Math.max(1, baseVp.width * baseVp.height));
+        }
+        const viewport = page.getViewport({ scale: ocrScale });
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(viewport.width));
+        canvas.height = Math.max(1, Math.round(viewport.height));
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          await page.render({ canvas, canvasContext: ctx, viewport, intent: "print" }).promise;
+          canvases.push(canvas);
+        }
       }
     }
+
+    let ocrMeta: { avgConfidence: number; passesUsed: number } | null = null;
     const ocrText = await recognizeCanvasesWithOcr(canvases, {
       language: options.ocrLanguage,
       onProgress: options.onProgress,
+      onMeta: (m) => {
+        ocrMeta = m;
+      },
     });
     if (ocrText) {
       // Preserve real digital text if present on mixed PDFs (e.g. typed page 1 + scanned page 2)
@@ -400,7 +439,10 @@ export async function extractFromPdfBytes(
         ? `${cleanedDigital}\n\n${ocrText}`.trim()
         : ocrText;
       usedOcr = true;
-      confidenceNote = "Extracted via enhanced in-browser OCR on scanned PDF pages — review spelling before saving.";
+      const meta = ocrMeta as { avgConfidence: number; passesUsed: number } | null;
+      confidenceNote = meta
+        ? `Multi-pass OCR (${meta.avgConfidence}% confidence, ${meta.passesUsed} pass${meta.passesUsed === 1 ? "" : "es"}) — check highlighted fields.`
+        : "Extracted via multi-pass OCR on scanned PDF pages — review spelling before saving.";
     }
   }
 
@@ -414,7 +456,7 @@ export async function extractFromPdfBytes(
   const fingerprints = new Set<string>();
   if (typeof document !== "undefined") {
     for (const item of rawImages) {
-      const canvas = drawPdfImageToCanvas(item.obj);
+      const canvas = drawPdfImageToCanvas(item.obj, 900);
       if (!canvas) continue;
       const quality = inspectCanvasQuality(canvas);
       if (!quality.isMeaningful) continue;

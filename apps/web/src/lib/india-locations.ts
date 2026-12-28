@@ -3,37 +3,76 @@ import { KUNDLI_CITIES, type KundliCity } from "@justshadi/kundli";
 /** Tuple stored in `/data/india-locations.json` (GeoNames CC BY 4.0): [name, state, lat, lng]. */
 export type IndiaLocationTuple = [name: string, state: string, lat: number, lng: number];
 
+/** Tuple stored in `/data/world-locations.json` (GeoNames CC BY 4.0): [name, state, country, lat, lng, tzOffsetHours]. */
+export type WorldLocationTuple = [name: string, state: string, country: string, lat: number, lng: number, tzOffsetHours: number];
+
 const CANONICAL_ALIASES: Record<string, string[]> = {
-  "new delhi": ["delhi", "ncr", "dilli"],
-  gurugram: ["gurgaon", "ncr"],
-  bengaluru: ["bangalore"],
-  mumbai: ["bombay"],
-  kolkata: ["calcutta"],
-  chennai: ["madras"],
-  varanasi: ["banaras", "benares", "kashi"],
-  prayagraj: ["allahabad"],
-  vadodara: ["baroda"],
-  mysuru: ["mysore"],
-  mangaluru: ["mangalore"],
-  kochi: ["cochin", "ernakulam"],
-  thiruvananthapuram: ["trivandrum"],
-  visakhapatnam: ["vizag"],
-  panaji: ["panjim"],
-  darjeeling: ["darjiling"],
-  puducherry: ["pondicherry"],
-  guwahati: ["gauhati"],
-  pune: ["poona"],
-  kanpur: ["cawnpore"],
-  jabalpur: ["jubbulpore"],
-  shimla: ["simla"],
-  bardhaman: ["burdwan"],
-  belagavi: ["belgaum"],
-  hubballi: ["hubli"],
-  kozhikode: ["calicut"],
-  tiruchirappalli: ["trichy"],
-  ballabhgarh: ["ballabgarh"],
-  "noida extension": ["greater noida west"],
+  "new delhi|india": ["delhi", "ncr", "dilli"],
+  "gurugram|india": ["gurgaon", "ncr"],
+  "bengaluru|india": ["bangalore"],
+  "mumbai|india": ["bombay"],
+  "kolkata|india": ["calcutta"],
+  "chennai|india": ["madras"],
+  "varanasi|india": ["banaras", "benares", "kashi"],
+  "prayagraj|india": ["allahabad"],
+  "vadodara|india": ["baroda"],
+  "mysuru|india": ["mysore"],
+  "mangaluru|india": ["mangalore"],
+  "kochi|india": ["cochin", "ernakulam"],
+  "thiruvananthapuram|india": ["trivandrum"],
+  "visakhapatnam|india": ["vizag"],
+  "panaji|india": ["panjim"],
+  "darjeeling|india": ["darjiling"],
+  "puducherry|india": ["pondicherry"],
+  "guwahati|india": ["gauhati"],
+  "pune|india": ["poona"],
+  "kanpur|india": ["cawnpore"],
+  "jabalpur|india": ["jubbulpore"],
+  "shimla|india": ["simla"],
+  "bardhaman|india": ["burdwan"],
+  "belagavi|india": ["belgaum"],
+  "hubballi|india": ["hubli"],
+  "kozhikode|india": ["calicut"],
+  "tiruchirappalli|india": ["trichy"],
+  "ballabhgarh|india": ["ballabgarh"],
+  "noida extension|india": ["greater noida west"],
+  "new york|united states": ["nyc", "manhattan"],
+  "london|united kingdom": ["uk", "england"],
+  "dubai|uae": ["uae", "emirates"],
 };
+
+const PRIORITY_COUNTRIES = [
+  "India",
+  "United States",
+  "United Kingdom",
+  "Canada",
+  "Australia",
+  "UAE",
+  "Singapore",
+  "New Zealand",
+  "Germany",
+  "France",
+  "Netherlands",
+  "Ireland",
+  "Nepal",
+  "Sri Lanka",
+  "Japan",
+  "Qatar",
+  "Saudi Arabia",
+  "Oman",
+  "Kuwait",
+  "Bahrain",
+  "Switzerland",
+];
+
+function formatTzLabel(tzOffsetHours: number): string {
+  if (tzOffsetHours === 5.5) return "IST (+05:30)";
+  const sign = tzOffsetHours >= 0 ? "+" : "-";
+  const abs = Math.abs(tzOffsetHours);
+  const h = Math.floor(abs);
+  const m = Math.round((abs - h) * 60);
+  return `UTC${sign}${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
 
 interface IndexedCity {
   city: KundliCity;
@@ -41,32 +80,36 @@ interface IndexedCity {
   stateL: string;
   countryL: string;
   aliasesL: string[];
+  isCoreHub: boolean;
   rank: number;
 }
 
-function slugId(name: string, state: string): string {
-  return `${name}-${state}`
+function slugId(name: string, state: string, country = "india"): string {
+  return `${name}-${state}-${country}`
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 }
 
-function buildIndex(indiaTuples: IndiaLocationTuple[]): IndexedCity[] {
+function buildIndex(indiaTuples: IndiaLocationTuple[], worldTuples: WorldLocationTuple[] = []): IndexedCity[] {
   const index: IndexedCity[] = [];
   const seen = new Set<string>();
 
-  // Keep NRI / international cities from KUNDLI_CITIES, and prioritize India tuples for exact town coords.
+  const coreHubKeys = new Set(
+    KUNDLI_CITIES.map((c) => `${c.name.toLowerCase()}|${c.state.toLowerCase()}|${c.country.toLowerCase()}`)
+  );
+
   let rank = 0;
   for (const [name, state, lat, lng] of indiaTuples) {
     const nameL = name.toLowerCase();
     const stateL = state.toLowerCase();
-    const key = `${nameL}|${stateL}`;
+    const key = `${nameL}|${stateL}|india`;
     if (seen.has(key)) continue;
     seen.add(key);
-    const aliases = CANONICAL_ALIASES[nameL];
+    const aliases = CANONICAL_ALIASES[`${nameL}|india`];
     index.push({
       city: {
-        id: slugId(name, state),
+        id: slugId(name, state, "in"),
         name,
         state,
         country: "India",
@@ -80,23 +123,55 @@ function buildIndex(indiaTuples: IndiaLocationTuple[]): IndexedCity[] {
       stateL,
       countryL: "india",
       aliasesL: aliases ?? [],
+      isCoreHub: coreHubKeys.has(key),
       rank: rank++,
     });
   }
 
-  // Merge core KUNDLI_CITIES entries (all NRI hubs + any core Indian hub not yet in the tuple list).
+  for (const [name, state, country, lat, lng, tzOffsetHours] of worldTuples) {
+    const nameL = name.toLowerCase();
+    const stateL = state.toLowerCase();
+    const countryL = country.toLowerCase();
+    const key = `${nameL}|${stateL}|${countryL}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const aliases = CANONICAL_ALIASES[`${nameL}|${countryL}`];
+    index.push({
+      city: {
+        id: slugId(name, state, country),
+        name,
+        state,
+        country,
+        lat,
+        lng,
+        tzOffsetHours,
+        tzLabel: formatTzLabel(tzOffsetHours),
+        aliases,
+      },
+      nameL,
+      stateL,
+      countryL,
+      aliasesL: aliases ?? [],
+      isCoreHub: coreHubKeys.has(key),
+      rank: rank++,
+    });
+  }
+
+  // Merge core KUNDLI_CITIES entries (ensures every baseline hub is always present).
   for (const c of KUNDLI_CITIES) {
     const nameL = c.name.toLowerCase();
     const stateL = c.state.toLowerCase();
-    const key = `${nameL}|${stateL}`;
+    const countryL = c.country.toLowerCase();
+    const key = `${nameL}|${stateL}|${countryL}`;
     if (seen.has(key)) continue;
     seen.add(key);
     index.push({
       city: c,
       nameL,
       stateL,
-      countryL: c.country.toLowerCase(),
+      countryL,
       aliasesL: (c.aliases ?? []).map((a) => a.toLowerCase()),
+      isCoreHub: true,
       rank: rank++,
     });
   }
@@ -107,7 +182,6 @@ function buildIndex(indiaTuples: IndiaLocationTuple[]): IndexedCity[] {
 export function searchIndexedLocations(index: IndexedCity[], query: string, limit = 15): KundliCity[] {
   const q = query.trim().toLowerCase().replace(/\s+/g, " ");
   if (!q) {
-    // Show familiar core hubs first when the box is empty.
     return KUNDLI_CITIES.slice(0, limit);
   }
   const tokens = q.split(/[\s,]+/).filter(Boolean);
@@ -134,45 +208,114 @@ export function searchIndexedLocations(index: IndexedCity[], query: string, limi
       score = 25;
     }
 
-    if (score > 0) scored.push({ city: entry.city, score, rank: entry.rank });
+    if (score > 0) scored.push({ city: entry.city, score: score + (entry.isCoreHub ? 3 : 0), rank: entry.rank });
   }
 
   scored.sort((a, b) => b.score - a.score || a.rank - b.rank);
   return scored.slice(0, limit).map((s) => s.city);
 }
 
-export function createIndiaLocationIndex(tuples: IndiaLocationTuple[]) {
-  const index = buildIndex(tuples);
+export interface LocationDirectoryIndex {
+  count: number;
+  countryCount: number;
+  search: (query: string, limit?: number) => KundliCity[];
+  getCountries: () => string[];
+  getStates: (country: string) => string[];
+  getCities: (country: string, state: string) => KundliCity[];
+}
+
+export function createIndiaLocationIndex(
+  indiaTuples: IndiaLocationTuple[],
+  worldTuples: WorldLocationTuple[] = []
+): LocationDirectoryIndex {
+  const index = buildIndex(indiaTuples, worldTuples);
+
+  // Precompute Country -> State -> Cities tree for instant cascading dropdowns
+  const tree = new Map<string, Map<string, KundliCity[]>>();
+  for (const item of index) {
+    const { country, state } = item.city;
+    let statesMap = tree.get(country);
+    if (!statesMap) {
+      statesMap = new Map();
+      tree.set(country, statesMap);
+    }
+    let list = statesMap.get(state);
+    if (!list) {
+      list = [];
+      statesMap.set(state, list);
+    }
+    list.push(item.city);
+  }
+
+  const allCountries = Array.from(tree.keys()).sort((a, b) => {
+    const ia = PRIORITY_COUNTRIES.indexOf(a);
+    const ib = PRIORITY_COUNTRIES.indexOf(b);
+    if (ia !== -1 && ib !== -1) return ia - ib;
+    if (ia !== -1) return -1;
+    if (ib !== -1) return 1;
+    return a.localeCompare(b);
+  });
+
+  const statesCache = new Map<string, string[]>();
+  const citiesCache = new Map<string, KundliCity[]>();
+
   return {
     count: index.length,
+    countryCount: allCountries.length,
     search: (query: string, limit = 15) => searchIndexedLocations(index, query, limit),
+    getCountries: () => allCountries,
+    getStates: (country: string) => {
+      if (!country) return [];
+      const cached = statesCache.get(country);
+      if (cached) return cached;
+      const statesMap = tree.get(country);
+      const list = statesMap ? Array.from(statesMap.keys()).sort((a, b) => a.localeCompare(b)) : [];
+      statesCache.set(country, list);
+      return list;
+    },
+    getCities: (country: string, state: string) => {
+      if (!country || !state) return [];
+      const cacheKey = `${country}|${state}`;
+      const cached = citiesCache.get(cacheKey);
+      if (cached) return cached;
+      const raw = tree.get(country)?.get(state) ?? [];
+      const sorted = [...raw].sort((a, b) => a.name.localeCompare(b.name));
+      citiesCache.set(cacheKey, sorted);
+      return sorted;
+    },
   };
 }
 
-let cachedIndex: ReturnType<typeof createIndiaLocationIndex> | null = null;
-let loadPromise: Promise<ReturnType<typeof createIndiaLocationIndex>> | null = null;
+let cachedIndex: LocationDirectoryIndex | null = null;
+let loadPromise: Promise<LocationDirectoryIndex> | null = null;
 
-/** Lazily downloads `/data/india-locations.json` (GeoNames CC BY 4.0) once per session with 0 kB initial JS impact. */
-export function loadIndiaLocations(): Promise<ReturnType<typeof createIndiaLocationIndex>> {
+/** Lazily downloads `/data/india-locations.json` + `/data/world-locations.json` (GeoNames CC BY 4.0) once per session. */
+export function loadIndiaLocations(): Promise<LocationDirectoryIndex> {
   if (cachedIndex) return Promise.resolve(cachedIndex);
   if (!loadPromise) {
-    loadPromise = fetch("/data/india-locations.json", { cache: "force-cache" })
-      .then((res) => {
-        if (!res.ok) throw new Error("Could not load India locations");
-        return res.json() as Promise<IndiaLocationTuple[]>;
-      })
-      .then((tuples) => {
-        cachedIndex = createIndiaLocationIndex(Array.isArray(tuples) ? tuples : []);
+    loadPromise = Promise.all([
+      fetch("/data/india-locations.json", { cache: "force-cache" })
+        .then((res) => (res.ok ? (res.json() as Promise<IndiaLocationTuple[]>) : []))
+        .catch(() => [] as IndiaLocationTuple[]),
+      fetch("/data/world-locations.json", { cache: "force-cache" })
+        .then((res) => (res.ok ? (res.json() as Promise<WorldLocationTuple[]>) : []))
+        .catch(() => [] as WorldLocationTuple[]),
+    ])
+      .then(([indiaTuples, worldTuples]) => {
+        cachedIndex = createIndiaLocationIndex(
+          Array.isArray(indiaTuples) ? indiaTuples : [],
+          Array.isArray(worldTuples) ? worldTuples : []
+        );
         return cachedIndex;
       })
       .catch(() => {
         loadPromise = null;
-        return createIndiaLocationIndex([]);
+        return createIndiaLocationIndex([], []);
       });
   }
   return loadPromise;
 }
 
-export function getCachedIndiaLocations(): ReturnType<typeof createIndiaLocationIndex> | null {
+export function getCachedIndiaLocations(): LocationDirectoryIndex | null {
   return cachedIndex;
 }

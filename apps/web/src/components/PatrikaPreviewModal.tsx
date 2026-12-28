@@ -100,6 +100,8 @@ export interface PatrikaPreviewModalProps {
   filenameBase: string;
   lang: "en" | "hi";
   onLangChange?: (next: "en" | "hi") => void;
+  borderStyle?: "classic" | "swastik";
+  onBorderStyleChange?: (next: "classic" | "swastik") => void;
   sections?: PatrikaSectionDef[];
   presets?: PatrikaPresetDef[];
   onShare?: () => void;
@@ -116,6 +118,8 @@ export function PatrikaPreviewModal({
   filenameBase,
   lang,
   onLangChange,
+  borderStyle,
+  onBorderStyleChange,
   sections: customSections,
   presets = [],
   onShare,
@@ -626,6 +630,32 @@ export function PatrikaPreviewModal({
                   <Plus className="h-3.5 w-3.5" />
                 </button>
               </div>
+
+              {/* Border Style Switch (Classic Toran | Swastik) */}
+              {borderStyle && onBorderStyleChange && (
+                <div className="hidden md:inline-flex rounded-xl border border-gold/25 bg-black/25 p-0.5 text-[11px] font-bold" role="group" aria-label={t("PDF Border Style", "बॉर्डर शैली")}>
+                  <button
+                    type="button"
+                    aria-pressed={borderStyle === "classic"}
+                    onClick={() => onBorderStyleChange("classic")}
+                    className={`px-2 py-1 rounded-lg transition-colors ${
+                      borderStyle === "classic" ? "bg-gold-soft text-maroon-deep" : "text-ivory/65 hover:text-ivory"
+                    }`}
+                  >
+                    {t("Classic", "पारंपरिक")}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={borderStyle === "swastik"}
+                    onClick={() => onBorderStyleChange("swastik")}
+                    className={`px-2 py-1 rounded-lg transition-colors ${
+                      borderStyle === "swastik" ? "bg-gold-soft text-maroon-deep" : "text-ivory/65 hover:text-ivory"
+                    }`}
+                  >
+                    {t("Swastik", "स्वस्तिक")}
+                  </button>
+                </div>
+              )}
 
               {/* Language Switch */}
               {onLangChange && (

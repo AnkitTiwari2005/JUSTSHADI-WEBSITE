@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { and, desc, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
 import {
   auditLogs,
+  biodataIntakeItems,
   eraseMemberAccount,
   generateRandomHex,
   mediaBlobs,
@@ -74,7 +75,7 @@ async function handleGET(req: Request, context: { params: Promise<{ id: string }
   }
 
   const canSeeIds = isBillingOrRmRole(ctx.user.role);
-  const [[profile], [prefs], mediaRows, subs, kundlis, notes] = await Promise.all([
+  const [[profile], [prefs], mediaRows, subs, kundlis, notes, intakeRows] = await Promise.all([
     db.select().from(profiles).where(eq(profiles.userId, id)).limit(1),
     db.select().from(partnerPreferences).where(eq(partnerPreferences.userId, id)).limit(1),
     db.select().from(profileMedia).where(eq(profileMedia.userId, id)).orderBy(desc(profileMedia.isPrimary), desc(profileMedia.createdAt)),
@@ -86,7 +87,31 @@ async function handleGET(req: Request, context: { params: Promise<{ id: string }
       .limit(3),
     db.select().from(savedKundlis).where(eq(savedKundlis.userId, id)).orderBy(desc(savedKundlis.createdAt)).limit(15),
     db.select().from(memberNotes).where(eq(memberNotes.userId, id)).orderBy(desc(memberNotes.createdAt)).limit(50),
+    db
+      .select({
+        id: biodataIntakeItems.id,
+        queueNumber: biodataIntakeItems.queueNumber,
+        sourceFormat: biodataIntakeItems.sourceFormat,
+        filename: biodataIntakeItems.filename,
+        rawText: biodataIntakeItems.rawText,
+        approvedAt: biodataIntakeItems.approvedAt,
+        createdAt: biodataIntakeItems.createdAt,
+      })
+      .from(biodataIntakeItems)
+      .where(eq(biodataIntakeItems.approvedUserId, id))
+      .orderBy(desc(biodataIntakeItems.createdAt))
+      .limit(5),
   ]);
+
+  const blobKeys = mediaRows.map((m) => m.storageKeyOriginal).filter(Boolean);
+  const blobMimeMap = new Map<string, string>();
+  if (blobKeys.length > 0) {
+    const blobs = await db
+      .select({ mediaKey: mediaBlobs.mediaKey, mimeType: mediaBlobs.mimeType })
+      .from(mediaBlobs)
+      .where(inArray(mediaBlobs.mediaKey, blobKeys));
+    for (const b of blobs) blobMimeMap.set(b.mediaKey, b.mimeType);
+  }
 
   const authorIds = [...new Set(notes.map((n) => n.authorUserId).filter((v): v is string => Boolean(v)))];
   const authorMap = new Map<string, string>();
@@ -109,12 +134,14 @@ async function handleGET(req: Request, context: { params: Promise<{ id: string }
         .map((m) => ({
           id: m.id,
           mediaType: m.mediaType,
+          mimeType: blobMimeMap.get(m.storageKeyOriginal) ?? null,
           isPrimary: m.isPrimary,
           visibility: m.visibility,
           approvalStatus: m.approvalStatus,
           createdAt: m.createdAt,
           previewUrl: m.storageKeyWatermarked?.startsWith("/images/") ? m.storageKeyWatermarked : `/api/media/${m.id}`,
         })),
+      sourceBiodatas: intakeRows,
       subscriptions: subs,
       savedKundlis: kundlis,
       notes: notes.map((n) => ({
@@ -362,21 +389,29 @@ async function handlePOST(req: Request, context: { params: Promise<{ id: string 
     if (file.size > MAX_MEDIA_FILE_BYTES) {
       return NextResponse.json({ ok: false, error: "Maximum file size is 3.5 MB." }, { status: 413 });
     }
+    const rawType = String(form.get("mediaType") ?? "PHOTO");
+    const mediaType = rawType === "BIODATA_DOC" ? "BIODATA_DOC" : "PHOTO";
     const rawVis = String(form.get("visibility") ?? "");
     const visibility: AllowedMediaVisibility | undefined =
       rawVis === "ALL_SIGNED_IN" || rawVis === "ACCEPTED_ONLY" || rawVis === "ON_REQUEST" ? rawVis : undefined;
     const rawBuf = Buffer.from(await file.arrayBuffer());
     const stored = await storeMemberMedia(db, {
       targetUserId: id,
-      mediaType: "PHOTO",
-      declaredMime: (file.type || "image/jpeg").toLowerCase(),
+      mediaType,
+      declaredMime: (file.type || (mediaType === "BIODATA_DOC" ? "application/pdf" : "image/jpeg")).toLowerCase(),
       rawBuf,
       visibility,
-      setPrimary: form.get("setPrimary") !== "false",
+      setPrimary: mediaType === "PHOTO" && form.get("setPrimary") !== "false",
       uploadedByStaff: true,
     });
     if (!stored.ok) return NextResponse.json({ ok: false, error: stored.error }, { status: stored.status });
-    await writeAuditLogStrict(ctx.user.id, "STUDIO_MEMBER_PHOTO_UPLOADED", "profile_media", stored.mediaId, { targetUserId: id });
+    await writeAuditLogStrict(
+      ctx.user.id,
+      mediaType === "BIODATA_DOC" ? "STUDIO_MEMBER_BIODATA_UPLOADED" : "STUDIO_MEMBER_PHOTO_UPLOADED",
+      "profile_media",
+      stored.mediaId,
+      { targetUserId: id }
+    );
     return NextResponse.json({ ok: true, mediaId: stored.mediaId, url: stored.url }, { headers: NO_STORE });
   }
 
@@ -427,10 +462,11 @@ async function handlePOST(req: Request, context: { params: Promise<{ id: string 
   }
 
   if (body.action === "add_note") {
-    const cleanNote = String(body.note ?? "").trim().slice(0, 1500);
-    if (cleanNote.length < 2) return NextResponse.json({ ok: false, error: "Enter a short staff note." }, { status: 422 });
-    const allowedCats = new Set(["GENERAL", "VERIFICATION", "MATCHMAKING", "SAFETY"]);
+    const allowedCats = new Set(["GENERAL", "VERIFICATION", "MATCHMAKING", "SAFETY", "BIODATA_SOURCE"]);
     const category = typeof body.category === "string" && allowedCats.has(body.category) ? body.category : "GENERAL";
+    const maxLen = category === "BIODATA_SOURCE" ? 4000 : 1500;
+    const cleanNote = String(body.note ?? "").trim().slice(0, maxLen);
+    if (cleanNote.length < 2) return NextResponse.json({ ok: false, error: "Enter a short staff note." }, { status: 422 });
     const [created] = await db
       .insert(memberNotes)
       .values({ userId: id, authorUserId: ctx.user.id, category, note: cleanNote })

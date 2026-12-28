@@ -8,6 +8,8 @@ import {
   Copy,
   Download,
   Edit3,
+  ExternalLink,
+  FileText,
   Heart,
   Loader2,
   Mail,
@@ -22,7 +24,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { COMMUNITY_CANONICAL_MAP, computeAgeFromDob } from "@justshadi/shared";
+import { COMMUNITY_CANONICAL_MAP, COMMUNITY_OPTIONS as SHARED_COMMUNITY_OPTIONS, computeAgeFromDob } from "@justshadi/shared";
 import { useToast } from "@/components/ToastProvider";
 import { generateBiodataPdfBytes, getBiodataPdfFileName } from "@/lib/biodata-pdf";
 import { shareFormattedSummary } from "@/lib/share-summary";
@@ -36,7 +38,9 @@ interface MemberProfileViewModalProps {
   onMemberChanged: () => void;
 }
 
-const COMMUNITY_OPTIONS = Array.from(new Set(Object.values(COMMUNITY_CANONICAL_MAP))).sort();
+const COMMUNITY_OPTIONS = Array.from(
+  new Set([...Object.values(COMMUNITY_CANONICAL_MAP), ...SHARED_COMMUNITY_OPTIONS.map((c) => c.slug)])
+).sort();
 
 function fmtHeight(cm: number | null | undefined): string {
   if (!cm || cm <= 0) return "—";
@@ -989,6 +993,116 @@ export function MemberProfileViewModal({
                   </div>
                 </section>
               )}
+
+              {(() => {
+                const bioDocs = detail.media.filter((m) => m.mediaType === "BIODATA_DOC");
+                const queueDocs = (detail.sourceBiodatas ?? []).filter((d) => d.rawText?.trim() || d.filename);
+                const textNotes = detail.notes.filter((n) => n.category === "BIODATA_SOURCE" && n.note.trim());
+                if (bioDocs.length === 0 && queueDocs.length === 0 && textNotes.length === 0) return null;
+                return (
+                  <section className="bg-cream border border-gold/40 rounded-2xl p-5 space-y-3 print:hidden">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-gold/25">
+                      <h3 className="font-serif text-base font-bold text-maroon-deep flex items-center gap-2">
+                        <FileText className="w-4 h-4 text-[#9A6E1C]" /> Uploaded Source Biodata
+                      </h3>
+                      <span className="text-[11px] font-semibold text-[#5A444B]">
+                        Staff-only · saved permanently with profile
+                      </span>
+                    </div>
+
+                    {bioDocs.length > 0 && (
+                      <div className="grid sm:grid-cols-2 gap-3">
+                        {bioDocs.map((doc) => {
+                          const isImg = Boolean(doc.mimeType?.startsWith("image/"));
+                          return (
+                            <div
+                              key={doc.id}
+                              className="rounded-xl border border-maroon/15 bg-ivory p-3 flex flex-col gap-2.5"
+                            >
+                              {isImg ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setLightboxUrl(doc.previewUrl)}
+                                  className="group relative overflow-hidden rounded-lg border border-gold/30 bg-white block w-full max-h-60"
+                                >
+                                  <img
+                                    src={doc.previewUrl}
+                                    alt="Uploaded source biodata"
+                                    className="w-full h-56 object-contain bg-white group-hover:scale-[1.02] transition-transform"
+                                  />
+                                </button>
+                              ) : (
+                                <div className="flex items-center gap-3 py-2">
+                                  <div className="w-10 h-10 rounded-xl bg-maroon/10 text-maroon-deep flex items-center justify-center shrink-0">
+                                    <FileText className="w-5 h-5" />
+                                  </div>
+                                  <div className="min-w-0">
+                                    <div className="text-xs font-bold text-maroon-deep truncate">
+                                      Saved Biodata PDF ({doc.id.slice(0, 8)})
+                                    </div>
+                                    <div className="text-[11px] text-[#5A444B]">
+                                      Uploaded {formatIstDateTime(doc.createdAt)}
+                                    </div>
+                                  </div>
+                                </div>
+                              )}
+                              <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-maroon/10">
+                                <a
+                                  href={`${doc.previewUrl}?inline=1`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="min-h-[32px] px-3 rounded-lg bg-maroon-deep text-ivory text-[11px] font-bold inline-flex items-center gap-1 hover:bg-maroon"
+                                >
+                                  <ExternalLink className="w-3 h-3" /> Open Original
+                                </a>
+                                <a
+                                  href={doc.previewUrl}
+                                  download
+                                  className="min-h-[32px] px-3 rounded-lg border border-maroon/20 bg-white text-maroon-deep text-[11px] font-semibold inline-flex items-center gap-1 hover:bg-cream"
+                                >
+                                  <Download className="w-3 h-3" /> Download
+                                </a>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {queueDocs.map((qd) => (
+                      <details key={qd.id} className="rounded-xl border border-maroon/15 bg-ivory overflow-hidden">
+                        <summary className="cursor-pointer px-3.5 py-2.5 text-xs font-bold text-maroon-deep flex flex-wrap items-center justify-between gap-2 hover:bg-parchment/50">
+                          <span>
+                            {qd.filename || `Queue #${qd.queueNumber}`} · {qd.sourceFormat}
+                          </span>
+                          <span className="text-[11px] font-normal text-[#5A444B]">
+                            {formatIstDateTime(qd.approvedAt ?? qd.createdAt)}
+                          </span>
+                        </summary>
+                        {qd.rawText && (
+                          <pre className="p-3.5 border-t border-maroon/10 bg-white text-[11.5px] leading-relaxed font-mono whitespace-pre-wrap break-words max-h-72 overflow-y-auto text-[#2F1F24]">
+                            {qd.rawText}
+                          </pre>
+                        )}
+                      </details>
+                    ))}
+
+                    {textNotes.map((tn) => (
+                      <details key={tn.id} className="rounded-xl border border-maroon/15 bg-ivory overflow-hidden">
+                        <summary className="cursor-pointer px-3.5 py-2.5 text-xs font-bold text-maroon-deep flex flex-wrap items-center justify-between gap-2 hover:bg-parchment/50">
+                          <span>Saved Original Biodata Text</span>
+                          <span className="text-[11px] font-normal text-[#5A444B]">
+                            {formatIstDateTime(tn.createdAt)}
+                          </span>
+                        </summary>
+                        <pre className="p-3.5 border-t border-maroon/10 bg-white text-[11.5px] leading-relaxed font-mono whitespace-pre-wrap break-words max-h-72 overflow-y-auto text-[#2F1F24]">
+                          {tn.note}
+                        </pre>
+                      </details>
+                    ))}
+                  </section>
+                );
+              })()}
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5A444B] pt-1 border-t border-maroon/10">
                 <span>

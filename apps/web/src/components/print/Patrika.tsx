@@ -9,6 +9,7 @@ import React, { createContext, useContext, useLayoutEffect, useRef, useState } f
 import { BRAND_INFO } from "@justshadi/shared";
 
 export type PatrikaLang = "en" | "hi";
+export type PatrikaBorderStyle = "classic" | "swastik";
 
 export const INK = "#240A10";
 export const RED = "#9B1420";
@@ -72,15 +73,28 @@ export function Toran() {
 
 /** The Janam Kundli prints no phone or page number, only the blessing in the exact middle. */
 const PlainFooter = createContext(false);
+const BorderStyleCtx = createContext<PatrikaBorderStyle>("classic");
 
-export function PatrikaDocument({ children, label, plainFooter = false }: { children: React.ReactNode; label: string; plainFooter?: boolean }) {
+export function PatrikaDocument({
+  children,
+  label,
+  plainFooter = false,
+  borderStyle = "classic",
+}: {
+  children: React.ReactNode;
+  label: string;
+  plainFooter?: boolean;
+  borderStyle?: PatrikaBorderStyle;
+}) {
   return (
     <PlainFooter.Provider value={plainFooter}>
-      <div className="js-patrika-host">
-        <div className="js-patrika" role="document" aria-label={label}>
-          {children}
+      <BorderStyleCtx.Provider value={borderStyle}>
+        <div className="js-patrika-host">
+          <div className="js-patrika" role="document" aria-label={label} data-border={borderStyle}>
+            {children}
+          </div>
         </div>
-      </div>
+      </BorderStyleCtx.Provider>
     </PlainFooter.Provider>
   );
 }
@@ -105,9 +119,10 @@ export function PatrikaPage({
 }) {
   const { boxRef, contentRef } = useFitToPage(fitKey);
   const plain = useContext(PlainFooter);
+  const borderStyle = useContext(BorderStyleCtx);
   const blessing = <span>{lang === "hi" ? "॥ शुभं भवतु ॥" : "Shubham Bhavatu"}</span>;
   return (
-    <div className="js-page" data-page={page}>
+    <div className="js-page" data-page={page} data-border={borderStyle}>
       <div className="js-page-head">
         <span aria-hidden="true" className="js-page-om">
           ॐ
@@ -152,6 +167,7 @@ export function PatrikaCover({
   notesBox = false,
   preparedBy,
   preparedPhone,
+  preparedAddress,
 }: {
   title: string;
   name: string;
@@ -163,12 +179,16 @@ export function PatrikaCover({
   preparedBy?: string;
   /** Optional admin-entered Pandit Ji phone number printed on the cover. */
   preparedPhone?: string;
+  /** Optional admin-entered Pandit Ji address printed inside the Page 1 white box. */
+  preparedAddress?: string;
 }) {
+  const borderStyle = useContext(BorderStyleCtx);
   const customPandit = preparedBy?.trim() || "";
   const customPhone = preparedPhone?.trim() || "";
-  const hasCustomPandit = Boolean(customPandit || customPhone);
+  const customAddress = preparedAddress?.trim() || "";
+  const hasCustomPandit = Boolean(customPandit || customPhone || customAddress);
   return (
-    <div className="js-page js-page-cover" data-page={1}>
+    <div className="js-page js-page-cover" data-page={1} data-border={borderStyle}>
       <Toran />
       <p style={{ textAlign: "center", fontSize: 20, fontWeight: 700, color: RED, marginTop: 8 }}>
         ॥ श्री गणेशाय नमः ॥
@@ -252,6 +272,11 @@ export function PatrikaCover({
                   {customPhone}
                 </p>
               ) : null}
+              {customAddress ? (
+                <p style={{ fontSize: 15, fontWeight: 600, color: INK, lineHeight: 1.35, maxWidth: "92%", overflowWrap: "anywhere" }}>
+                  {customAddress}
+                </p>
+              ) : null}
             </div>
           ) : (
             // Left empty for Pandit Ji to write in by hand.
@@ -286,7 +311,7 @@ export function Heading({ children }: { children: React.ReactNode }) {
   );
 }
 
-const TINTS = ["#FFF1D6", "#FFE4E1", "#E9F6E4", "#E6F0FF"];
+export const TINTS = ["#FFF1D6", "#FFE4E1", "#E9F6E4", "#E6F0FF"];
 
 /** Label and value cards, tinted in turn so the eye can find each one. */
 export function FactGrid({ items, columns = 3, size = 17.5 }: { items: [string, React.ReactNode][]; columns?: 2 | 3 | 4; size?: number }) {

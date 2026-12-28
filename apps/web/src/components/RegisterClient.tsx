@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, ShieldCheck, CheckCircle2 } from "lucide-react";
-import { Stage0RegisterSchema } from "@justshadi/shared";
+import { COMMUNITY_OPTIONS, Stage0RegisterSchema } from "@justshadi/shared";
 import { useLanguage } from "@/components/LanguageContext";
 import { safeRedirectPath } from "@justshadi/shared/utils";
 import { useToast } from "@/components/ToastProvider";
@@ -318,7 +318,19 @@ export function RegisterClient({ nextPath = "/app" }: { nextPath?: string }) {
               </div>
               <div>
                 <label htmlFor="reg-comm" className="block text-xs font-semibold mb-1">{tr.community} *</label>
-                <input id="reg-comm" name="community" required placeholder="e.g. Agarwal, Jain" className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white" />
+                <input
+                  id="reg-comm"
+                  name="community"
+                  list="js-reg-community-list"
+                  required
+                  placeholder="e.g. Agarwal, Jain Digambar, Brahmin"
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white"
+                />
+                <datalist id="js-reg-community-list">
+                  {COMMUNITY_OPTIONS.map((c) => (
+                    <option key={c.slug} value={c.label} />
+                  ))}
+                </datalist>
               </div>
               <div>
                 <label htmlFor="reg-city" className="block text-xs font-semibold mb-1">{tr.city} *</label>

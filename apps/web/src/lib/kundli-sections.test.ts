@@ -8,11 +8,11 @@ import {
   resolvePageIndexes,
 } from "./kundli-sections.ts";
 
-test("Kundli full sections cover pages 1..24 exactly once in order", () => {
+test("Kundli full sections cover pages 1..25 exactly once in order", () => {
   const all = KUNDLI_FULL_SECTIONS.flatMap((s) => s.pages);
   assert.deepEqual(
     all,
-    Array.from({ length: 24 }, (_, i) => i)
+    Array.from({ length: 25 }, (_, i) => i)
   );
 });
 

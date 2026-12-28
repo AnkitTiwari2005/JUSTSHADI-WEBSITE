@@ -231,6 +231,25 @@ test("enhanceOcrImageData stretches pastel low-contrast scans, auto-inverts dark
   const inverted = enhanceOcrImageData(darkCard, 2, 2, { binarize: true });
   assert.equal(inverted[0], 255, "Dark background should invert to white (255)");
   assert.equal(inverted[12], 0, "Bright text should invert to black (0)");
+
+  // Thick dark maroon wedding border around cream interior must NOT trigger false invert
+  const w = 32;
+  const h = 32;
+  const framed = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const p = (y * w + x) * 4;
+      const isBorder = x < 5 || x >= w - 5 || y < 5 || y >= h - 5;
+      const isInk = x === 16 && y >= 10 && y <= 22;
+      framed[p] = isBorder ? 60 : isInk ? 30 : 245;
+      framed[p + 1] = isBorder ? 12 : isInk ? 20 : 238;
+      framed[p + 2] = isBorder ? 25 : isInk ? 20 : 225;
+      framed[p + 3] = 255;
+    }
+  }
+  const adaptiveOut = enhanceOcrImageData(framed, w, h, { adaptive: true, sharpen: true });
+  const creamPixel = adaptiveOut[(12 * w + 12) * 4];
+  assert.equal(creamPixel, 255, "Cream interior inside dark wedding border must remain white (255)");
 });
 
 test("detectMagicFormat identifies misnamed PDF, DOCX/ZIP, OLE2 DOC, RTF, and image headers", () => {

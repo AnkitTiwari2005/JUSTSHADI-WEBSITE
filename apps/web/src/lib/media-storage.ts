@@ -13,7 +13,7 @@ import { invalidateDirectoryCache } from "@/lib/profile-service";
 import { processPrivateIdImage, processProtectedPortrait } from "@/lib/watermark";
 import { sanitizeIdPdf } from "./id-pdf.ts";
 
-export type AllowedMediaType = "PHOTO" | "VIDEO_60S" | "GOVT_ID";
+export type AllowedMediaType = "PHOTO" | "VIDEO_60S" | "GOVT_ID" | "BIODATA_DOC";
 export type AllowedMediaVisibility = "ALL_SIGNED_IN" | "ACCEPTED_ONLY" | "ON_REQUEST";
 
 export const MAX_MEDIA_FILE_BYTES = 3.5 * 1024 * 1024;
@@ -87,11 +87,14 @@ export async function storeMemberMedia(
   if (mediaType === "GOVT_ID" && (!ALLOWED_ID_MIME.has(declaredMime) || !ALLOWED_ID_MIME.has(detectedMime))) {
     return { ok: false, status: 422, error: "Government ID must be a valid JPG, PNG, WebP, or PDF." };
   }
+  if (mediaType === "BIODATA_DOC" && (!ALLOWED_ID_MIME.has(declaredMime) || !ALLOWED_ID_MIME.has(detectedMime))) {
+    return { ok: false, status: 422, error: "Source biodata must be a valid JPG, PNG, WebP, or PDF." };
+  }
   if (mediaType === "VIDEO_60S" && (!ALLOWED_VIDEO_MIME.has(declaredMime) || !ALLOWED_VIDEO_MIME.has(detectedMime))) {
     return { ok: false, status: 422, error: "Video intro must be MP4, WebM, or MOV (under 3.5 MB)." };
   }
 
-  const maxAllowed = mediaType === "PHOTO" ? 8 : mediaType === "GOVT_ID" ? 3 : 2;
+  const maxAllowed = mediaType === "PHOTO" ? 8 : mediaType === "GOVT_ID" || mediaType === "BIODATA_DOC" ? 3 : 2;
   const [existingCountRow] = await db
     .select({ value: count() })
     .from(profileMedia)
@@ -105,7 +108,9 @@ export async function storeMemberMedia(
   }
 
   const resolvedVisibility: AllowedMediaVisibility =
-    mediaType === "GOVT_ID" ? "ON_REQUEST" : (params.visibility ?? (await resolveDefaultPhotoVisibility(db)));
+    mediaType === "GOVT_ID" || mediaType === "BIODATA_DOC"
+      ? "ON_REQUEST"
+      : (params.visibility ?? (await resolveDefaultPhotoVisibility(db)));
   const makePrimary = mediaType === "PHOTO" && params.setPrimary !== false;
 
   const baseKey = `media-${targetUserId.slice(0, 8)}-${generateRandomHex(8)}`;
@@ -137,7 +142,7 @@ export async function storeMemberMedia(
     }
   }
 
-  const mustEncrypt = mediaType === "GOVT_ID";
+  const mustEncrypt = mediaType === "GOVT_ID" || mediaType === "BIODATA_DOC";
   const encrypted = mustEncrypt || isEncryptionConfigured();
   const seal = (b64: string, key: string) => (encrypted ? encryptAtRest(b64, key) : b64);
   const sealedOriginal = seal(storedOriginalBase64, baseKey);
@@ -152,7 +157,11 @@ export async function storeMemberMedia(
     if (Number(again?.value ?? 0) >= maxAllowed) return null;
 
     const approvalStatus =
-      mediaType === "GOVT_ID" ? (params.autoApproveId ? "APPROVED" : "PENDING") : params.uploadedByStaff ? "APPROVED" : "PENDING";
+      mediaType === "GOVT_ID"
+        ? (params.autoApproveId ? "APPROVED" : "PENDING")
+        : mediaType === "BIODATA_DOC" || params.uploadedByStaff
+          ? "APPROVED"
+          : "PENDING";
 
     await tx.insert(mediaBlobs).values({ mediaKey: baseKey, mimeType: storedMime, dataBase64: sealedOriginal });
     if (mediaType === "PHOTO" && sealedWatermarked) {
@@ -190,7 +199,7 @@ export async function storeMemberMedia(
     };
   }
 
-  if (mediaType === "GOVT_ID") {
+  if (mediaType === "GOVT_ID" || mediaType === "BIODATA_DOC") {
     await db.update(profiles).set({ updatedAt: new Date() }).where(eq(profiles.userId, targetUserId));
   } else {
     invalidateDirectoryCache();

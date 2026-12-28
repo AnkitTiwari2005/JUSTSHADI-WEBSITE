@@ -32,12 +32,15 @@ async function handleGET(req: Request, context: { params: Promise<{ id: string }
   const isOwner = ctx.effectiveUserId === media.userId || ctx.user.id === media.userId;
   const isStaff = isStaffRole(ctx.user.role);
 
-  // ID documents: the owner, or the staff roles that actually perform verification (not every moderator).
+  // ID documents and uploaded source biodatas contain private phone numbers/addresses: never expose to other members.
   if (media.mediaType === "GOVT_ID" && !isOwner && !isBillingOrRmRole(ctx.user.role)) {
     return NextResponse.json({ ok: false, error: "Forbidden: ID verification documents are strictly restricted." }, { status: 403 });
   }
-  // A delegate acting as the owner must not be able to pull the owner's ID document.
-  if (media.mediaType === "GOVT_ID" && isOwner && ctx.actingAsDelegate) {
+  if (media.mediaType === "BIODATA_DOC" && !isOwner && !isStaff) {
+    return NextResponse.json({ ok: false, error: "Forbidden: Source biodata documents are staff-only." }, { status: 403 });
+  }
+  // A delegate acting as the owner must not be able to pull the owner's ID document or source biodata.
+  if ((media.mediaType === "GOVT_ID" || media.mediaType === "BIODATA_DOC") && isOwner && ctx.actingAsDelegate) {
     return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
   }
 
@@ -128,6 +131,7 @@ async function handleGET(req: Request, context: { params: Promise<{ id: string }
     await writeAuditLog(ctx.user.id, "ID_DOCUMENT_VIEWED", "profile_media", media.id, { ownerId: media.userId });
   }
   const isPdf = blob.mimeType === "application/pdf";
+  const wantInline = new URL(req.url).searchParams.get("inline") === "1";
   const safeContentType =
     blob.mimeType.startsWith("image/") || blob.mimeType.startsWith("video/") || isPdf
       ? blob.mimeType
@@ -140,7 +144,7 @@ async function handleGET(req: Request, context: { params: Promise<{ id: string }
       "Cache-Control": "private, no-store, max-age=0",
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; sandbox",
-      "Content-Disposition": `${isPdf ? "attachment" : "inline"}; filename="protected-${media.id.slice(0, 8)}"`,
+      "Content-Disposition": `${isPdf && !wantInline ? "attachment" : "inline"}; filename="protected-${media.id.slice(0, 8)}${isPdf ? ".pdf" : ""}"`,
     },
   });
 }

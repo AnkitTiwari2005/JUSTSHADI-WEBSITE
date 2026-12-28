@@ -415,7 +415,7 @@ export function buildFaladesh(report: FullPersonKundliReport): Faladesh {
   const d9 = report.vargas.find((v) => v.code === "D9");
   const marriageExtra = b(
     `Venus, the significator of marriage, is in ${rashi(venus.signIndex).en}${d9 ? ` and the Navamsa (D9) ascendant is ${rashi(d9.lagnaSignIndex).en}` : ""}. ${report.manglik.summaryEn}`,
-    `विवाह के कारक शुक्र ${rashi(venus.signIndex).hi} राशि में हैं${d9 ? ` और नवांश (D9) लग्न ${rashi(d9.lagnaSignIndex).hi} है` : ""}। ${report.manglik.summaryHi}`,
+    `विवाह के कारक शुक्र ${rashi(venus.signIndex).hi} राशि में हैं${d9 ? ` और नवांश लग्न ${rashi(d9.lagnaSignIndex).hi} है` : ""}। ${report.manglik.summaryHi}`,
   );
 
   const lifeAreas: FaladeshBlock[] = [

@@ -563,6 +563,38 @@ export function StudioIntakeTab({
           }
         }
 
+        // Persist the original uploaded biodata file (PDF/image <= 3.5 MB) and extracted text on the member record
+        if (created.userId) {
+          const src = current.sourceFile;
+          const canStoreBinary =
+            src &&
+            src.size > 0 &&
+            src.size <= 3.5 * 1024 * 1024 &&
+            (/\.(pdf|jpe?g|png|webp)$/i.test(src.name) ||
+              ["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(src.type.toLowerCase()));
+          if (canStoreBinary) {
+            const docFd = new FormData();
+            docFd.append("file", src);
+            docFd.append("mediaType", "BIODATA_DOC");
+            await fetch(`/api/studio/members/${created.userId}`, {
+              method: "POST",
+              body: docFd,
+            }).catch(() => null);
+          }
+          if (!current.queueItemId && current.rawText.trim().length >= 10) {
+            const label = current.filename ? `[${current.filename}]\n` : "";
+            await fetch(`/api/studio/members/${created.userId}`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                action: "add_note",
+                category: "BIODATA_SOURCE",
+                note: `${label}${current.rawText.trim()}`.slice(0, 4000),
+              }),
+            }).catch(() => null);
+          }
+        }
+
         const failedPhotos = current.photos.length - uploadedPhotos;
         if (failedPhotos > 0) {
           toast.error(

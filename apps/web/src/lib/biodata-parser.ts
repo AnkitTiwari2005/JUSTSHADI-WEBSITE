@@ -165,6 +165,28 @@ const KNOWN_AGARWAL_GOTRAS = new Set([
   "garg", "goyal", "goel", "singhal", "singal", "singla", "mittal", "bansal",
   "mangal", "mangla", "kansal", "jindal", "airan", "aeron", "tayal", "bindal",
   "goyan", "kuchhal", "kucchal", "kuchal", "tingal", "dharan", "nagal", "mudgal",
+  "madhukul",
+]);
+
+const KNOWN_JAIN_GOTRAS = new Set([
+  "oswal", "shrimali", "porwal", "parwar", "bagherwal", "humad", "patni", "sethi",
+  "golapurva", "golarare", "saitwal", "gangwal", "kasliwal", "ajmera", "badjatya",
+  "papdiwal", "sogani", "godha", "kala", "chhabra", "barjatya", "tongia", "rara",
+  "choraria", "nahata", "baid", "luniya", "munot", "surana", "bothra", "sankhla",
+  "sanghvi", "doshi", "jhaveri", "vora", "kumbhat", "golecha",
+]);
+
+const KNOWN_BRAHMIN_GOTRAS = new Set([
+  "bhardwaj", "vashistha", "vashishtha", "vishwamitra", "jamadagni", "agastya",
+  "kaushik", "vatsa", "gargya", "shandilya", "sandilya", "parashar", "upamanyu",
+  "harita", "kaundinya", "srivatsa", "maudgalya", "bhrigu", "markandeya", "angiras",
+  "katyayana", "sankritya", "shaunaka", "kanva",
+]);
+
+const KNOWN_RAJPUT_CLANS = new Set([
+  "sisodia", "rathore", "chauhan", "tomar", "tanwar", "parmar", "solanki", "bhati",
+  "kachwaha", "shekhawat", "bundela", "chandel", "baghel", "pundir", "gehlot",
+  "jadon", "hada", "jhala", "jadeja", "sengar", "sikarwar",
 ]);
 
 const FEMALE_FIRST_NAMES = new Set([
@@ -881,8 +903,23 @@ export function parseBirthTimeAndPlace(
 function mapReligion(raw: string): string {
   const l = cleanSpace(raw).toLowerCase();
   if (!l) return "";
-  if (l.includes("jain") || l.includes("shwetambar") || l.includes("digambar") || l.includes("oswal") || l.includes("जैन")) return "jain";
-  if (l.includes("sikh") || l.includes("सिख")) return "sikh";
+  if (
+    l.includes("jain") ||
+    l.includes("shwetambar") ||
+    l.includes("svetambar") ||
+    l.includes("digambar") ||
+    l.includes("terapanth") ||
+    l.includes("sthanakvasi") ||
+    l.includes("murtipujak") ||
+    l.includes("deravasi") ||
+    l.includes("oswal") ||
+    l.includes("shrimali") ||
+    l.includes("जैन") ||
+    l.includes("णमो") ||
+    l.includes("जिनेन्द्र")
+  )
+    return "jain";
+  if (l.includes("sikh") || l.includes("सिख") || l.includes("ੴ")) return "sikh";
   if (l.includes("christian") || l.includes("ईसाई")) return "christian";
   if (l.includes("muslim") || l.includes("islam")) return "muslim";
   if (l.includes("buddh")) return "buddhist";
@@ -913,19 +950,22 @@ function mapCommunityAndGotra(
 
   if (!slug) {
     if (/\b(agarwal|aggarwal|agrawal|bania[-\s]*agarwal)\b/i.test(c)) slug = "agarwal";
-    else if (/\b(jain|digambar|shwetambar|terapanth|oswal)\b/i.test(c) || religion === "jain") slug = "jain";
+    else if (/\b(jain|digambar|shwetambar|svetambar|terapanth|terapanthi|bispanthi|taranpanthi|sthanakvasi|murtipujak|deravasi|oswal|shrimali|porwal|parwar|bagherwal|humad|saitwal)\b/i.test(c) || religion === "jain") slug = "jain";
     else if (/\b(gupta)\b/i.test(c)) slug = "gupta";
-    else if (/\b(agrahari|maheshwari|khandelwal|varshney|vaishya|baniya|bania)\b/i.test(c)) slug = "baniya";
-    else if (/\b(brahmin|brahman|gaur|saraswat|tyagi|bhardwaj|sharma|pandit)\b/i.test(c)) slug = "brahmin";
-    else if (/\b(khatri|arora)\b/i.test(c)) slug = "khatri";
+    else if (/\b(agrahari|maheshwari|khandelwal|varshney|barnwal|kesarwani|rastogi|jaiswal|modh|mahawar|vaishya|baniya|bania)\b/i.test(c)) slug = "baniya";
+    else if (/\b(brahmin|brahman|gaur|saraswat|kanyakubj|saryuparin|sanadhya|tyagi|bhumihar|maithil|kashmiri\s*pandit|pushkarna|nagar|audichya|deshastha|chitpavan|konkanastha|iyer|iyengar|namboodiri|mohyal|gsb|bhardwaj|sharma|pandit)\b/i.test(c)) slug = "brahmin";
+    else if (/\b(jat\s*sikh|ramgarhia|sikh)\b/i.test(c)) slug = "sikh";
+    else if (/\b(khatri|arora|ahluwalia|bhatia|saini|kamboj)\b/i.test(c)) slug = "khatri";
     else if (/\b(punjabi|panjabi)\b/i.test(c)) slug = "punjabi";
-    else if (/\b(rajput|thakur|chauhan|rathore)\b/i.test(c)) slug = "rajput";
-    else if (/\b(kayastha|saxena|srivastava|mathur)\b/i.test(c)) slug = "kayastha";
-    else if (/\b(maratha)\b/i.test(c)) slug = "maratha";
+    else if (/\b(rajput|kshatriya|thakur|sisodia|rathore|chauhan|tomar|tanwar|parmar|solanki|bhati|kachwaha|shekhawat|bundela|chandel|baghel|pundir|gehlot|jadon|dogra)\b/i.test(c)) slug = "rajput";
+    else if (/\b(kayastha|saxena|srivastava|mathur|bhatnagar|nigam|kulshrestha|asthana|johri)\b/i.test(c)) slug = "kayastha";
+    else if (/\b(maratha|deshmukh|bhosale)\b/i.test(c)) slug = "maratha";
     else if (/\b(jat|jaat)\b/i.test(c)) slug = "jat";
     else if (/\b(yadav)\b/i.test(c)) slug = "yadav";
+    else if (/\b(gujjar|gurjar)\b/i.test(c)) slug = "gujjar";
     else if (/\b(sindhi)\b/i.test(c)) slug = "sindhi";
     else if (/\b(marwari)\b/i.test(c)) slug = "marwari";
+    else if (/\b(patel|lohana|gujarati)\b/i.test(c)) slug = "gujarati";
     else if (/\b(caste no bar)\b/i.test(c)) slug = "caste-no-bar";
   }
 
@@ -935,11 +975,15 @@ function mapCommunityAndGotra(
   if (!slug) {
     if (gotraLow && KNOWN_AGARWAL_GOTRAS.has(gotraLow)) slug = "agarwal";
     else if (lnLow && KNOWN_AGARWAL_GOTRAS.has(lnLow)) slug = "agarwal";
+    else if (gotraLow && KNOWN_JAIN_GOTRAS.has(gotraLow)) slug = "jain";
+    else if (lnLow && KNOWN_JAIN_GOTRAS.has(lnLow)) slug = "jain";
     else if (lnLow === "agarwal" || lnLow === "aggarwal" || lnLow === "agrawal") slug = "agarwal";
     else if (lnLow === "jain") slug = "jain";
     else if (lnLow === "gupta") slug = "gupta";
-    else if (/^(sharma|mishra|tiwari|pandey|dubey|shastri|trivedi|joshi)$/.test(lnLow)) slug = "brahmin";
-    else if (/^(kapoor|khanna|malhotra|chopra|arora|sethi|mehra|bhatia|tandon)$/.test(lnLow)) slug = "khatri";
+    else if (/^(sharma|mishra|tiwari|pandey|dubey|shastri|trivedi|joshi|upadhyay|chaturvedi|dixit|dwivedi|pathak|shukla|bhatt|iyer|iyengar|kulkarni)$/.test(lnLow)) slug = "brahmin";
+    else if (gotraLow && KNOWN_BRAHMIN_GOTRAS.has(gotraLow)) slug = "brahmin";
+    else if (/^(kapoor|khanna|malhotra|chopra|arora|sethi|mehra|bhatia|tandon|grover|ahuja|chawla|gulati|kochhar|narang|oberoi|sabharwal|sachdeva|bhalla|bhasin|talwar|wadhwa|saluja)$/.test(lnLow)) slug = "khatri";
+    else if (KNOWN_RAJPUT_CLANS.has(lnLow) || KNOWN_RAJPUT_CLANS.has(gotraLow)) slug = "rajput";
     else if (religion === "sikh") slug = "sikh";
   }
 

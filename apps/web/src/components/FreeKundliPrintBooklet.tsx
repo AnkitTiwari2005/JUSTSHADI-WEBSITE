@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The printed Janam Patrika: 22 A4 sheets in large type, with North Indian charts, 120 years of dasha, a four-page Falādesh and two pages of remedies.
+ * The printed Janam Patrika: 25 A4 sheets in large type, with North Indian charts, 120 years of dasha, a four-page Falādesh and two pages of remedies.
  * Each sheet is a <PatrikaPage>, so the page count does not depend on the printer.
  */
 import React, { useMemo } from "react";
@@ -38,14 +38,16 @@ import {
   RED,
   SAFFRON,
   Stack,
+  TINTS,
+  type PatrikaBorderStyle,
   type PatrikaLang,
 } from "./print/Patrika";
 import { bodies, PatrikaNorthChart, PatrikaSudarshan } from "./print/PatrikaCharts";
-import { date, HINDI, SIGN_SHORT } from "./print/words";
+import { date, HINDI, localizeSyllables, localizeSyllablesInText, localizeTimeForPatrika, SIGN_SHORT, stripLatinParens, VARGA_SHORT_HI } from "./print/words";
 import { getPlanetColor } from "./planetColors";
 import type { KundliPatrikaMeta } from "@/lib/patrika-meta";
 
-const TOTAL_PAGES = 24;
+const TOTAL_PAGES = 25;
 
 interface Props {
   report: FullPersonKundliReport;
@@ -53,10 +55,11 @@ interface Props {
   ayanamsa?: AyanamsaSystem;
   rahuMode?: RahuNodeMode;
   patrikaMeta?: KundliPatrikaMeta;
+  borderStyle?: PatrikaBorderStyle;
 }
 export type { KundliPatrikaMeta };
 
-export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri", rahuMode = "true", patrikaMeta }: Props) {
+export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri", rahuMode = "true", patrikaMeta, borderStyle = "classic" }: Props) {
   const reading = useMemo(() => buildFaladesh(report), [report]);
   const fiveLevel = useMemo(() => getCurrentFiveLevelDasha(report.vimshottari.periods), [report.vimshottari.periods]);
   const hi = lang === "hi";
@@ -70,18 +73,18 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
   const planetName = (key: PlanetKey) => (hi ? PLANET_NAMES[key].hi : PLANET_NAMES[key].en);
   const dot = (key: PlanetKey) => <span style={{ color: getPlanetColor(key).ink, fontWeight: 800 }}>{planetName(key)}</span>;
 
-  const birthLine = `${date(report.dob)} · ${unknown ? t("Time not known", "समय अज्ञात") : report.time} · ${report.place}`;
+  const birthLine = `${date(report.dob)} · ${unknown ? t("Time not known", "समय अज्ञात") : localizeTimeForPatrika(report.time, lang)} · ${report.place}`;
   const metaKey = patrikaMeta
-    ? `${patrikaMeta.fatherName ?? ""}|${patrikaMeta.motherName ?? ""}|${patrikaMeta.grandfatherName ?? ""}|${patrikaMeta.gotra ?? ""}|${patrikaMeta.panditName ?? ""}|${patrikaMeta.panditPhone ?? ""}`
+    ? `${patrikaMeta.fatherName ?? ""}|${patrikaMeta.motherName ?? ""}|${patrikaMeta.grandfatherName ?? ""}|${patrikaMeta.gotra ?? ""}|${patrikaMeta.panditName ?? ""}|${patrikaMeta.panditPhone ?? ""}|${patrikaMeta.panditAddress ?? ""}`
     : "";
-  const fitKey = `${lang}|${report.name}|${report.dob}|${report.time}|${report.place}|${ayanamsa}|${rahuMode}|${unknown}|${report.mode}|${metaKey}`;
+  const fitKey = `${lang}|${borderStyle}|${report.name}|${report.dob}|${report.time}|${report.place}|${ayanamsa}|${rahuMode}|${unknown}|${report.mode}|${metaKey}`;
 
   const coverTitle = t("Janam Patrika", "जन्म पत्रिका");
 
   // Without birth date and time only the Moon sign and star are known, so planets must not be printed.
   if (report.mode !== "birth") {
     return (
-      <PatrikaDocument label={coverTitle} plainFooter>
+      <PatrikaDocument label={coverTitle} plainFooter borderStyle={borderStyle}>
         <PatrikaCover
           lang={lang}
           notesBox
@@ -90,6 +93,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
           lines={[`${t("Moon sign", "चंद्र राशि")}: ${hi ? a.rashiHi : a.rashiEn}`, `${t("Nakshatra", "नक्षत्र")}: ${hi ? a.nakshatraHi : a.nakshatraEn} (${a.pada})`]}
           preparedBy={patrikaMeta?.panditName}
           preparedPhone={patrikaMeta?.panditPhone}
+          preparedAddress={patrikaMeta?.panditAddress}
         />
         <PatrikaPage lang={lang} page={2} total={2} fitKey={fitKey} title={t("Your Rashi and Nakshatra", "आपकी राशि और नक्षत्र")}>
           <Stack>
@@ -101,8 +105,8 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
             ))}
             <Note tone="warn">
               {t(
-                "The full 22-page Janam Kundli, with planetary positions, divisional charts, dashas and Falādesh, needs the date, time and place of birth.",
-                "ग्रह स्थिति, वर्ग कुंडली, दशा और फलादेश सहित 22 पृष्ठ की पूर्ण जन्म कुंडली के लिए जन्म तिथि, समय और स्थान आवश्यक हैं।",
+                "The full 25-page Janam Kundli, with planetary positions, divisional charts, dashas and Falādesh, needs the date, time and place of birth.",
+                "ग्रह स्थिति, वर्ग कुंडली, दशा और फलादेश सहित 25 पृष्ठ की पूर्ण जन्म कुंडली के लिए जन्म तिथि, समय और स्थान आवश्यक हैं।",
               )}
             </Note>
           </Stack>
@@ -144,9 +148,10 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
 
   const varga = (code: string) => report.vargas.find((v) => v.code === code)!;
   const vargaAsc = (code: string) => (unknown ? varga(code).planetSignIndices[1]! : varga(code).lagnaSignIndex);
+  const vargaLabel = (code: string) => (hi ? VARGA_SHORT_HI[code] ?? code : code);
   const vargaChart = (code: string, width: number) => {
     const v = varga(code);
-    const title = `${code} · ${hi ? v.nameHi.replace(/\s*\(D1\)/, "") : v.nameEn}`;
+    const title = `${vargaLabel(code)} · ${hi ? stripLatinParens(v.nameHi, lang) : v.nameEn}`;
     return (
       <div key={code}>
         <p style={{ textAlign: "center", fontSize: 15.5, fontWeight: 800, color: RED, lineHeight: 1.35 }}>{title}</p>
@@ -180,10 +185,11 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
   const aspects = [...report.westernAspects].sort((x, y) => y.strengthPct - x.strengthPct).slice(0, 4);
 
   /** A ruled space to be filled in by hand — or pre-filled crisply when entered in Admin Studio. */
-  const blank = (label: string, salutation?: string, value?: string) => {
+  const blank = (label: string, salutation?: string, value?: string, tintIndex = 0) => {
     const clean = value?.trim() || "";
+    const bg = TINTS[tintIndex % TINTS.length];
     return (
-      <div key={label} style={{ border: `1.5px solid ${GOLD}`, borderRadius: 9, padding: "5px 10px 7px", background: "#FFFDF7" }}>
+      <div key={label} style={{ border: `1.5px solid ${GOLD}`, borderRadius: 9, padding: "5px 10px 7px", background: bg }}>
         <p style={{ fontSize: 15.5, fontWeight: 700, color: RED, lineHeight: 1.3 }}>{label}</p>
         <div style={{ display: "flex", alignItems: "flex-end", gap: 8, minHeight: 36 }}>
           {salutation ? <span style={{ fontSize: 19, fontWeight: 700 }}>{salutation}</span> : null}
@@ -202,18 +208,20 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
   // The whole 120-year Vimshottari life: nine Mahadashas, then the first lord again up to the 120th birthday.
   const life = [...md, report.vimshottari.returning];
   const ageAt = (iso: string) => Math.floor((Date.parse(iso) - Date.parse(report.dob)) / (365.2425 * 86400000) + 0.005);
+  const spanDays = (startIso: string, endIso: string) => Math.max(0, (Date.parse(endIso) - Date.parse(startIso)) / 86400000);
   const mahadashaBlock = (m: (typeof life)[number], n: number) => {
     const key = m.lord as PlanetKey;
     const placed = reading.grahaPhal.find((g) => g.planet === key);
     const mdName = planetName(key);
     const mdColor = getPlanetColor(key).ink;
     const mdHeading = `${mdName} ${t("Mahadasha", "महादशा")}${n === 9 ? t(" again", " पुनः") : ""}`;
+    const mdSpan = formatDashaSpan(spanDays(m.startDate, m.endDate), lang);
     return (
       <Stack key={n} gap={5}>
         <Passage
           size={15.5}
           color={mdColor}
-          title={`${mdHeading} · ${date(m.startDate)} – ${date(m.endDate)} · ${t("age", "आयु")} ${ageAt(m.startDate)}–${ageAt(m.endDate)}`}
+          title={`${mdHeading} (${mdSpan}) · ${date(m.startDate)} – ${date(m.endDate)} · ${t("age", "आयु")} ${ageAt(m.startDate)}–${ageAt(m.endDate)}`}
         >
           {DASHA_MEANING[key][lang]}
           {placed ? (
@@ -224,15 +232,16 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
             </>
           ) : null}
         </Passage>
-        <table className="js-table" style={{ fontSize: 14.5 }}>
+        <table className="js-table" style={{ fontSize: 13.5 }}>
           <thead>
             <tr>
-              <th colSpan={5} style={{ textAlign: "left", background: "#FFF3DA", color: mdColor, borderBottom: `2px solid ${GOLD}`, padding: "4px 8px", fontSize: 15 }}>
-                {`${mdHeading} (${m.years}${t(" yrs", " वर्ष")}) · ${date(m.startDate)} – ${date(m.endDate)}${m.isCurrent ? ` · ★ ${t("RUNNING NOW", "वर्तमान महादशा")}` : ""}`}
+              <th colSpan={6} style={{ textAlign: "left", background: "#FFF3DA", color: mdColor, borderBottom: `2px solid ${GOLD}`, padding: "4px 8px", fontSize: 14.5 }}>
+                {`${mdHeading} (${mdSpan}) · ${date(m.startDate)} – ${date(m.endDate)}${m.isCurrent ? ` · ★ ${t("RUNNING NOW", "वर्तमान महादशा")}` : ""}`}
               </th>
             </tr>
             <tr>
-              <th style={{ textAlign: "left" }}>{t("Mahadasha / Antardasha", "महादशा / अंतर्दशा")}</th>
+              <th style={{ textAlign: "left" }}>{t("MD / Antardasha", "महादशा / अंतर्दशा")}</th>
+              <th style={{ textAlign: "center" }}>{t("Period", "अवधि")}</th>
               <th style={{ textAlign: "center" }}>{t("From", "से")}</th>
               <th style={{ textAlign: "center" }}>{t("To", "तक")}</th>
               <th style={{ textAlign: "center" }}>{t("Age", "आयु")}</th>
@@ -249,6 +258,9 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
                     <span style={{ color: mdColor }}>{mdName}</span>
                     <span style={{ color: "#7A5612" }}> / </span>
                     <span style={{ color: getPlanetColor(adKey).ink }}>{planetName(adKey)}</span>
+                  </td>
+                  <td style={{ textAlign: "center", fontWeight: isNow ? 800 : 600, whiteSpace: "nowrap" }}>
+                    {formatDashaSpan(spanDays(x.startDate, x.endDate), lang)}
                   </td>
                   <td style={{ textAlign: "center", fontWeight: isNow ? 700 : 500, whiteSpace: "nowrap" }}>{date(x.startDate)}</td>
                   <td style={{ textAlign: "center", fontWeight: isNow ? 700 : 500, whiteSpace: "nowrap" }}>{date(x.endDate)}</td>
@@ -298,7 +310,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
   const passages = (blocks: FaladeshBlock[], size?: number) =>
     blocks.map((block) => (
       <Passage key={block.title.en} title={block.title[lang]} size={size} color={block.planet ? getPlanetColor(block.planet).ink : RED}>
-        {block.text[lang]}
+        {localizeSyllablesInText(block.text[lang], a.nakshatraEn, a.syllables, lang)}
       </Passage>
     ));
 
@@ -306,7 +318,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
   const next = () => ({ lang, page: ++page, total: TOTAL_PAGES, fitKey });
 
   return (
-    <PatrikaDocument label={coverTitle} plainFooter>
+    <PatrikaDocument label={coverTitle} plainFooter borderStyle={borderStyle}>
       <PatrikaCover
         lang={lang}
         notesBox
@@ -315,6 +327,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
         lines={[birthLine, `${t("Lagna", "लग्न")}: ${unknown ? "—" : sign(report.lagnaSignIndex)} · ${t("Rashi", "राशि")}: ${hi ? a.rashiHi : a.rashiEn} · ${hi ? a.nakshatraHi : a.nakshatraEn}`]}
         preparedBy={patrikaMeta?.panditName}
         preparedPhone={patrikaMeta?.panditPhone}
+        preparedAddress={patrikaMeta?.panditAddress}
       />
 
       <PatrikaPage {...next()} title={t("Birth Details, Avakahada and Panchang", "जन्म विवरण, अवकहड़ा व पंचांग")}>
@@ -324,17 +337,17 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
             items={[
               [t("Name", "नाम"), report.name],
               [t("Date of birth", "जन्म तिथि"), `${date(report.dob)} (${hi ? p.weekdayHi : p.weekdayEn})`],
-              [t("Time of birth", "जन्म समय"), unknown ? t("Not known", "अज्ञात") : report.time],
+              [t("Time of birth", "जन्म समय"), unknown ? t("Not known", "अज्ञात") : localizeTimeForPatrika(report.time, lang)],
               [t("Place of birth", "जन्म स्थान"), report.place],
               [t("Latitude, longitude", "अक्षांश, रेखांश"), `${report.lat.toFixed(2)}, ${report.lng.toFixed(2)}`],
               [t("Ayanamsa", "अयनांश"), `${ayanamsa === "raman" ? t("Raman", "रमन") : t("Lahiri", "लाहिरी")} ${report.ayanamsaDms}`],
             ]}
           />
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 7 }}>
-            {blank(t("Father's name", "पिता का नाम"), t("Shree", "श्री"), patrikaMeta?.fatherName)}
-            {blank(t("Mother's name", "माता का नाम"), t("Smt.", "श्रीमती"), patrikaMeta?.motherName)}
-            {blank(t("Grandfather's name", "दादा का नाम"), t("Shree", "श्री"), patrikaMeta?.grandfatherName)}
-            {blank(t("Gotra", "गोत्र"), undefined, patrikaMeta?.gotra)}
+            {blank(t("Father's name", "पिता का नाम"), t("Shree", "श्री"), patrikaMeta?.fatherName, 0)}
+            {blank(t("Mother's name", "माता का नाम"), t("Smt.", "श्रीमती"), patrikaMeta?.motherName, 1)}
+            {blank(t("Grandfather's name", "दादा का नाम"), t("Shree", "श्री"), patrikaMeta?.grandfatherName, 2)}
+            {blank(t("Gotra", "गोत्र"), undefined, patrikaMeta?.gotra, 3)}
           </div>
           <Heading>{t("Avakahada Chakra", "अवकहड़ा चक्र")}</Heading>
           <FactGrid size={19} items={avakahadaItems()} />
@@ -343,14 +356,14 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
             size={19}
             items={[
               [t("Tithi", "तिथि"), `${hi ? p.pakshaHi : p.pakshaEn} ${hi ? p.tithiNameHi : p.tithiNameEn}`],
-              [t("Yoga", "योग"), hi ? p.yogaNameHi : p.yogaNameEn],
-              [t("Karana", "करण"), hi ? p.karanaNameHi : p.karanaNameEn],
-              [t("Sunrise and sunset", "सूर्योदय व सूर्यास्त"), `${p.sunrise} · ${p.sunset}`],
-              [t("Lunar month", "चंद्र मास"), hi ? p.masaAmantaHi : p.masaAmantaEn],
+              [t("Yoga", "योग"), hi ? stripLatinParens(p.yogaNameHi, lang) : p.yogaNameEn],
+              [t("Karana", "करण"), hi ? stripLatinParens(p.karanaNameHi, lang) : p.karanaNameEn],
+              [t("Sunrise and sunset", "सूर्योदय व सूर्यास्त"), `${localizeTimeForPatrika(p.sunrise, lang)} · ${localizeTimeForPatrika(p.sunset, lang)}`],
+              [t("Lunar month", "चंद्र मास"), hi ? stripLatinParens(p.masaAmantaHi, lang) : p.masaAmantaEn],
               [t("Samvat", "संवत"), `${t("Vikram", "विक्रम")} ${p.vikramSamvat} · ${t("Shaka", "शक")} ${p.shakaSamvat}`],
               [t("Ishtakaal", "इष्टकाल"), unknown ? "—" : `${p.ishtakaal.ghati}-${p.ishtakaal.pal}-${p.ishtakaal.vipal}`],
-              [t("Name letters", "नामाक्षर"), a.syllables.join(", ")],
-              [t("Gem and deity", "रत्न व इष्टदेव"), `${hi ? a.luckyGemHi : a.luckyGemEn} · ${hi ? a.ishtaDevataHi : a.ishtaDevataEn}`],
+              [t("Name letters", "नामाक्षर"), localizeSyllables(a.nakshatraEn, a.syllables, lang).join(", ")],
+              [t("Gem and deity", "रत्न व इष्टदेव"), `${hi ? stripLatinParens(a.luckyGemHi, lang) : a.luckyGemEn} · ${hi ? stripLatinParens(a.ishtaDevataHi, lang) : a.ishtaDevataEn}`],
             ]}
           />
         </Stack>
@@ -358,7 +371,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
 
       <PatrikaPage
         {...next()}
-        title={unknown ? t("Chandra Lagna Kundli", "चंद्र लग्न कुंडली") : t("Lagna Kundli (D1)", "लग्न कुंडली (D1)")}
+        title={unknown ? t("Chandra Lagna Kundli", "चंद्र लग्न कुंडली") : t("Lagna Kundli (D1)", "लग्न कुंडली")}
         subtitle={unknown ? undefined : `${t("Ascendant", "लग्न")}: ${sign(report.lagnaSignIndex)} ${report.lagnaDms}`}
       >
         <Stack gap={8}>
@@ -381,12 +394,62 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
         </Stack>
       </PatrikaPage>
 
+      <PatrikaPage
+        {...next()}
+        title={`${t("Gochar Kundli (Transit Chart)", "गोचर कुंडली")} · ${date(report.personalGochar.skyDate)}`}
+        subtitle={t(
+          "Current planetary transit from natal Moon sign & Lagna",
+          "जन्म राशि एवं लग्न से वर्तमान ग्रह गोचर स्थिति"
+        )}
+      >
+        <Stack gap={8}>
+          <PatrikaNorthChart
+            items={report.personalGochar.rows.map((r) => ({
+              key: r.planetKey,
+              label: `${hi ? (report.planets.find((pl) => pl.key === r.planetKey)?.shortHi ?? r.planetNameHi) : (report.planets.find((pl) => pl.key === r.planetKey)?.shortEn ?? r.planetNameEn.slice(0, 2))}${r.retrograde && r.planetKey !== "Rahu" && r.planetKey !== "Ketu" ? "*" : ""}`,
+            }))}
+            signIndexes={report.personalGochar.rows.map((r) => r.signIndex)}
+            ascendant={a.rashiIndex}
+            label={t("Gochar (Transit) Kundli", "गोचर कुंडली")}
+            width={490}
+          />
+          <FactGrid
+            columns={3}
+            size={15.5}
+            items={[
+              [t("Transit Date", "गोचर तिथि"), date(report.personalGochar.skyDate)],
+              [t("Tara Bal", "तारा बल"), `${hi ? stripLatinParens(report.personalGochar.taraBal.nameHi, lang) : report.personalGochar.taraBal.nameEn} (${report.personalGochar.taraBal.count})`],
+              [t("Chandra Bal", "चंद्र बल"), `${t("House", "भाव")} ${report.personalGochar.chandraBal.house}`],
+            ]}
+          />
+          <PTable
+            size={14.5}
+            head={[t("Planet", "ग्रह"), t("Transit Sign", "गोचर राशि"), t("Degree", "अंश"), t("From Moon", "चंद्र से भाव"), t("Effect", "फल")]}
+            rows={report.personalGochar.rows.map((r) => [
+              <span key={r.planetKey} style={{ color: getPlanetColor(r.planetKey).ink, fontWeight: 700 }}>
+                {`${hi ? r.planetNameHi : r.planetNameEn}${r.retrograde && r.planetKey !== "Rahu" && r.planetKey !== "Ketu" ? " *" : ""}`}
+              </span>,
+              hi ? r.signNameHi : r.signNameEn,
+              r.dms.slice(0, r.dms.indexOf("'") + 1) || r.dms,
+              String(r.fromMoonHouse),
+              VERDICT[r.verdict],
+            ])}
+          />
+          <p style={{ fontSize: 13.5, textAlign: "center" }}>
+            {t(
+              "Drawn from your natal Moon sign (Chandra Rashi). * marks a retrograde transiting planet.",
+              "यह कुंडली आपकी जन्म चंद्र राशि से बनाई गई है। * वक्री गोचर ग्रह का चिह्न है।"
+            )}
+          </p>
+        </Stack>
+      </PatrikaPage>
+
       <PatrikaPage {...next()} title={t("Navamsa Kundli", "नवांश कुंडली")}>
         <Stack gap={8}>
           <PatrikaNorthChart items={items} signIndexes={signs} ascendant={a.rashiIndex} label={t("Moon chart", "चंद्र कुंडली")} width={388} />
           {chartName(t("Chandra Kundli (from the Moon)", "चंद्र कुंडली (चंद्रमा से)"))}
           <PatrikaNorthChart items={items} signIndexes={d9.planetSignIndices} ascendant={vargaAsc("D9")} ascLabel={ascLabel} label={t("Navamsa chart", "नवांश कुंडली")} width={388} />
-          {chartName(t("Navamsa Kundli (D9): marriage and fortune", "नवांश कुंडली (D9): विवाह व भाग्य"))}
+          {chartName(t("Navamsa Kundli (D9): marriage and fortune", "नवांश कुंडली: विवाह व भाग्य"))}
         </Stack>
       </PatrikaPage>
 
@@ -450,7 +513,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
           <Heading>{t("Sign of each planet in every chart", "सभी वर्गों में ग्रहों की राशि")}</Heading>
           <PTable
             size={13.5}
-            head={[t("Planet", "ग्रह"), ...report.vargas.map((v) => v.code)]}
+            head={[t("Planet", "ग्रह"), ...report.vargas.map((v) => vargaLabel(v.code))]}
             rows={[
               ...(unknown ? [] : [[t("Asc", "लग्न"), ...report.vargas.map((v) => SIGN_SHORT[lang][v.lagnaSignIndex]!)]]),
               ...report.planets.map((x, i) => [planetName(x.key), ...report.vargas.map((v) => SIGN_SHORT[lang][v.planetSignIndices[i]!]!)]),
@@ -489,48 +552,53 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
 
       <PatrikaPage
         {...next()}
-        title={t("Dasha: Planetary Periods", "दशा फल समय")}
-        subtitle={`${t("Balance at birth", "जन्म समय भोग्य दशा")}: ${word(report.vimshottari.balanceLord)} ${report.vimshottari.balanceYears}${t("y", " वर्ष")} ${report.vimshottari.balanceMonths}${t("m", " माह")} ${report.vimshottari.balanceDays}${t("d", " दिन")} · ${t("shaded row: running now", "रंगीन पंक्ति: वर्तमान")}`}
+        title={t("All Dashas: Complete Sequence & Periods", "सभी दशाएँ: संपूर्ण क्रम एवं अवधि")}
+        subtitle={`${t("Balance at birth", "जन्म समय भोग्य दशा")}: ${word(report.vimshottari.balanceLord)} ${report.vimshottari.balanceYears}${t("y", " व")} ${report.vimshottari.balanceMonths}${t("m", " मा")} ${report.vimshottari.balanceDays}${t("d", " दि")} · ${t("shaded row: running now", "रंगीन पंक्ति: वर्तमान")}`}
       >
-        <Stack gap={8}>
-          <Heading>{t("Vimshottari Mahadasha", "विंशोत्तरी महादशा")}</Heading>
+        <Stack gap={7}>
+          {fiveLevel ? (
+            <>
+              <Heading>{t("1. Active 5-Level Dasha Sequence (MD → AD → PD → SD → PrD)", "1. वर्तमान 5-स्तरीय दशा क्रम (महादशा → प्राण दशा)")}</Heading>
+              <PTable
+                size={13.5}
+                highlight={(r) => r === 4}
+                head={[t("Level", "स्तर"), t("Planet Path", "ग्रह क्रम"), t("Period", "अवधि"), t("From (IST)", "प्रारंभ"), t("To (IST)", "समाप्ति")]}
+                rows={[
+                  [t("Mahadasha", "महादशा"), planetName(fiveLevel.mahadasha.lord), formatDashaSpan(fiveLevel.mahadasha.durationDays, lang), fiveLevel.mahadasha.startIst, fiveLevel.mahadasha.endIst],
+                  [t("Antardasha", "अंतर्दशा"), `${planetName(fiveLevel.mahadasha.lord)} / ${planetName(fiveLevel.antardasha.lord)}`, formatDashaSpan(fiveLevel.antardasha.durationDays, lang), fiveLevel.antardasha.startIst, fiveLevel.antardasha.endIst],
+                  [t("Pratyantar", "प्रत्यंतर"), `${planetName(fiveLevel.antardasha.lord)} / ${planetName(fiveLevel.pratyantar.lord)}`, formatDashaSpan(fiveLevel.pratyantar.durationDays, lang), fiveLevel.pratyantar.startIst, fiveLevel.pratyantar.endIst],
+                  [t("Sookshma", "सूक्ष्म"), `${planetName(fiveLevel.pratyantar.lord)} / ${planetName(fiveLevel.sookshma.lord)}`, formatDashaSpan(fiveLevel.sookshma.durationDays, lang), fiveLevel.sookshma.startIst, fiveLevel.sookshma.endIst],
+                  [t("Praana", "प्राण"), `${planetName(fiveLevel.sookshma.lord)} / ${planetName(fiveLevel.praana.lord)}`, formatDashaSpan(fiveLevel.praana.durationDays, lang), fiveLevel.praana.startIst, fiveLevel.praana.endIst],
+                ]}
+              />
+            </>
+          ) : null}
+          <Heading>{t("2. Vimshottari Mahadasha (120-Year Sequence)", "2. विंशोत्तरी महादशा (120 वर्ष क्रम)")}</Heading>
           <PTable
-            size={15}
-            head={[t("Mahadasha", "महादशा"), t("Years", "वर्ष"), t("From", "से"), t("To", "तक"), t("Age", "आयु")]}
+            size={14}
+            head={[t("Mahadasha", "महादशा"), t("Period", "अवधि"), t("From", "से"), t("To", "तक"), t("Age", "आयु")]}
             highlight={(r) => Boolean(life[r]?.isCurrent)}
-            rows={life.map((m) => [word(m.lord), String(m.years), date(m.startDate), date(m.endDate), `${ageAt(m.startDate)}–${ageAt(m.endDate)}`])}
+            rows={life.map((m) => [word(m.lord), formatDashaSpan(spanDays(m.startDate, m.endDate), lang), date(m.startDate), date(m.endDate), `${ageAt(m.startDate)}–${ageAt(m.endDate)}`])}
           />
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
             <div>
-              <Heading>{`${word(currentMd.lord)} ${t("MD / Antardasha", "महादशा / अंतर्दशा")}`}</Heading>
+              <Heading>{t("3. Yogini Dasha (36 Years)", "3. योगिनी दशा (36 वर्ष)")}</Heading>
               <PTable
-                size={14.5}
-                head={[t("MD / AD", "महादशा / अंतर्दशा"), t("Until", "तक")]}
-                highlight={(r) => Boolean(currentMd.antardashas[r]?.isCurrent)}
-                rows={currentMd.antardashas.map((x) => [`${word(currentMd.lord)} / ${word(x.lord)}`, date(x.endDate)])}
-              />
-            </div>
-            <div>
-              <Heading>{t("Yogini Dasha", "योगिनी दशा")}</Heading>
-              <PTable
-                size={14.5}
-                head={[t("Yogini", "योगिनी"), t("Until", "तक")]}
+                size={12.5}
+                head={[t("Yogini", "योगिनी"), t("Period", "अवधि"), t("From", "से"), t("To", "तक")]}
                 highlight={(r) => Boolean(yogini[r]?.isCurrent)}
-                rows={yogini.map((y) => [word(y.yogini), date(y.endDate)])}
+                rows={yogini.map((y) => [word(y.yogini), formatDashaSpan(spanDays(y.startDate, y.endDate), lang), date(y.startDate), date(y.endDate)])}
               />
             </div>
-          </div>
-          <Heading>{t("Jaimini Chara Dasha", "जैमिनी चर दशा")}</Heading>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-            {[chara.slice(0, 6), chara.slice(6, 12)].map((half, n) => (
+            <div>
+              <Heading>{t("4. Jaimini Chara Dasha", "4. जैमिनी चर दशा")}</Heading>
               <PTable
-                key={n}
-                size={14.5}
-                head={[t("Sign", "राशि"), t("Until", "तक")]}
-                highlight={(r) => Boolean(half[r]?.isCurrent)}
-                rows={half.map((c) => [hi ? c.signHi : c.signEn, date(c.endDate)])}
+                size={12.5}
+                head={[t("Sign", "राशि"), t("Period", "अवधि"), t("From", "से"), t("To", "तक")]}
+                highlight={(r) => Boolean(chara[r]?.isCurrent)}
+                rows={chara.map((c) => [hi ? c.signHi : c.signEn, formatDashaSpan(spanDays(c.startDate, c.endDate), lang), date(c.startDate), date(c.endDate)])}
               />
-            ))}
+            </div>
           </div>
         </Stack>
       </PatrikaPage>
@@ -539,25 +607,26 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
         <PatrikaPage
           key={`antardasha-${sheet}`}
           {...next()}
-          title={`${t("Mahadasha & Antardasha", "महादशा व अंतर्दशा")} ${sheet + 1} ${t("of", "/")} 5`}
-          subtitle={t("Combined 120-year Vimshottari Mahadasha / Antardasha tables · shaded row: running now", "संयुक्त 120 वर्ष विंशोत्तरी महादशा व अंतर्दशा तालिका · रंगीन पंक्ति: वर्तमान")}
+          title={`${t("Dasha Sequence · Mahadasha & Antardasha", "दशा क्रम · महादशा व अंतर्दशा")} ${sheet + 1} ${t("of", "/")} 5`}
+          subtitle={t("Complete chronological 120-year sequence with duration · shaded row: running now", "अवधि सहित संपूर्ण 120 वर्ष क्रमिक महादशा व अंतर्दशा तालिका · रंगीन पंक्ति: वर्तमान")}
         >
           <Stack gap={10}>{life.slice(sheet * 2, sheet * 2 + 2).map((m, k) => mahadashaBlock(m, sheet * 2 + k))}</Stack>
         </PatrikaPage>
       ))}
 
-      {/* Page 15: Pratyantar Dasha 3x3 Grid for the Current Mahadasha */}
+      {/* Page 16: Pratyantar Dasha 3x3 Grid for the Current Mahadasha */}
       <PatrikaPage
         {...next()}
-        title={`${t("Pratyantar Dasha", "प्रत्यंतर दशा")} · ${planetName(currentMd.lord as PlanetKey)} ${t("MD", "महादशा")}`}
-        subtitle={`${date(currentMd.startDate)} – ${date(currentMd.endDate)} · ${t("all 9 Antardashas × 9 Pratyantar sub-periods · shaded row: running now", "वर्तमान महादशा के सभी 9 अंतर्दशा व प्रत्यंतर चक्र · रंगीन पंक्ति: वर्तमान")}`}
+        title={`${t("Dasha Sequence · Pratyantar Dasha", "दशा क्रम · प्रत्यंतर दशा")} · ${planetName(currentMd.lord as PlanetKey)} ${t("MD", "महादशा")}`}
+        subtitle={`${date(currentMd.startDate)} – ${date(currentMd.endDate)} (${formatDashaSpan(spanDays(currentMd.startDate, currentMd.endDate), lang)}) · ${t("all 9 Antardashas × 9 Pratyantars in sequence", "सभी 9 अंतर्दशा व 9 प्रत्यंतर क्रमानुसार")}`}
       >
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 7 }}>
           {currentMd.antardashas.map((ad, ai) => {
             const adKey = ad.lord as PlanetKey;
             const pds = getPratyantarDashas(ad);
             const adCol = getPlanetColor(adKey).ink;
             const mdShort = planetName(currentMd.lord as PlanetKey);
+            const adSpan = formatDashaSpan(spanDays(ad.startDate, ad.endDate), lang);
             return (
               <div
                 key={`${adKey}-${ai}`}
@@ -572,20 +641,20 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
                   style={{
                     background: ad.isCurrent ? RED : "#FFF3DA",
                     color: ad.isCurrent ? "#FFF4D6" : adCol,
-                    padding: "4px 7px",
+                    padding: "4px 6px",
                     borderBottom: `1.5px solid ${GOLD}`,
-                    fontSize: 13.5,
+                    fontSize: 13,
                     fontWeight: 800,
                     textAlign: "center",
                     lineHeight: 1.25,
                   }}
                 >
-                  <div>{`${mdShort} / ${planetName(adKey)}${ad.isCurrent ? " ★" : ""}`}</div>
-                  <div style={{ fontSize: 11, fontWeight: 600, opacity: ad.isCurrent ? 0.92 : 0.8 }}>
+                  <div>{`${mdShort} / ${planetName(adKey)} · ${adSpan}${ad.isCurrent ? " ★" : ""}`}</div>
+                  <div style={{ fontSize: 10.5, fontWeight: 600, opacity: ad.isCurrent ? 0.92 : 0.8 }}>
                     {`${date(ad.startDate)} – ${date(ad.endDate)}`}
                   </div>
                 </div>
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11.5, lineHeight: 1.35 }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 10.5, lineHeight: 1.3 }}>
                   <tbody>
                     {pds.map((pd, ri) => (
                       <tr
@@ -596,11 +665,14 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
                           borderBottom: ri < 8 ? "1px solid #EBD6A8" : "none",
                         }}
                       >
-                        <td style={{ padding: "3px 5px", fontWeight: 700, color: getPlanetColor(pd.lord).ink, whiteSpace: "nowrap" }}>
+                        <td style={{ padding: "2.5px 4px", fontWeight: 700, color: getPlanetColor(pd.lord).ink, whiteSpace: "nowrap" }}>
                           {planetName(pd.lord)}
                         </td>
-                        <td style={{ padding: "3px 5px", textAlign: "right", fontWeight: ad.isCurrent && pd.isCurrent ? 800 : 500, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
-                          {`${formatDashaIst(pd.startMs, false)} – ${formatDashaIst(pd.endMs, false)}`}
+                        <td style={{ padding: "2.5px 3px", textAlign: "center", fontWeight: ad.isCurrent && pd.isCurrent ? 800 : 500, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+                          {`${formatDashaIst(pd.startMs, false).slice(0, 5)}–${formatDashaIst(pd.endMs, false)}`}
+                        </td>
+                        <td style={{ padding: "2.5px 4px", textAlign: "right", fontWeight: 700, color: "#7A5612", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+                          {formatDashaSpan(pd.durationDays, lang)}
                         </td>
                       </tr>
                     ))}
@@ -612,32 +684,32 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
         </div>
       </PatrikaPage>
 
-      {/* Page 16: Sookshma & Praana Dasha (5-Level Running Now with IST Timestamps) */}
+      {/* Page 17: Sookshma & Praana Dasha (5-Level Running Now with IST Timestamps & Duration) */}
       <PatrikaPage
         {...next()}
-        title={t("Sookshma & Praana Dasha", "सूक्ष्म एवं प्राण दशा")}
-        subtitle={t("Complete 5-level Vimshottari chain with exact IST date & clock time", "संपूर्ण 5-स्तरीय विंशोत्तरी दशा चक्र (सटीक भारतीय समय अनुसार)")}
+        title={t("Dasha Sequence · Sookshma & Praana Dasha", "दशा क्रम · सूक्ष्म एवं प्राण दशा")}
+        subtitle={t("Complete 5-level Vimshottari sequence with exact IST date, time & period", "संपूर्ण 5-स्तरीय विंशोत्तरी दशा क्रम (सटीक भारतीय समय एवं अवधि सहित)")}
       >
         {fiveLevel ? (
-          <Stack gap={10}>
-            <Heading>{t("Active 5-Level Dasha Chain (Running Now)", "वर्तमान 5-स्तरीय सक्रिय दशा क्रम")}</Heading>
-            <FactGrid
-              columns={3}
-              size={15.5}
-              items={[
-                [t("Mahadasha (MD)", "महादशा"), `${planetName(fiveLevel.mahadasha.lord)} · ${fiveLevel.mahadasha.startIst} – ${fiveLevel.mahadasha.endIst}`],
-                [t("Antardasha (AD)", "अंतर्दशा"), `${planetName(fiveLevel.antardasha.lord)} · ${fiveLevel.antardasha.startIst} – ${fiveLevel.antardasha.endIst}`],
-                [t("Pratyantar (PD)", "प्रत्यंतर दशा"), `${planetName(fiveLevel.pratyantar.lord)} · ${fiveLevel.pratyantar.startIst} – ${fiveLevel.pratyantar.endIst}`],
-                [t("Sookshma (SD)", "सूक्ष्म दशा"), `${planetName(fiveLevel.sookshma.lord)} · ${fiveLevel.sookshma.startIst} – ${fiveLevel.sookshma.endIst}`],
-                [t("Praana (PrD)", "प्राण दशा"), `${planetName(fiveLevel.praana.lord)} · ${fiveLevel.praana.startIst} – ${fiveLevel.praana.endIst}`],
-                [t("Full Key", "संपूर्ण क्रम"), `${planetName(fiveLevel.mahadasha.lord)} / ${planetName(fiveLevel.antardasha.lord)} / ${planetName(fiveLevel.pratyantar.lord)} / ${planetName(fiveLevel.sookshma.lord)} / ${planetName(fiveLevel.praana.lord)}`],
+          <Stack gap={9}>
+            <Heading>{t("Active 5-Level Dasha Sequence (Running Now)", "वर्तमान 5-स्तरीय सक्रिय दशा क्रम")}</Heading>
+            <PTable
+              size={14}
+              highlight={(r) => r === 4}
+              head={[t("Level", "स्तर"), t("Full Sequence Path", "संपूर्ण दशा क्रम"), t("From (IST)", "प्रारंभ (भारतीय समय)"), t("To (IST)", "समाप्ति (भारतीय समय)"), t("Period", "अवधि")]}
+              rows={[
+                [t("1. Mahadasha", "1. महादशा"), planetName(fiveLevel.mahadasha.lord), fiveLevel.mahadasha.startIst, fiveLevel.mahadasha.endIst, formatDashaSpan(fiveLevel.mahadasha.durationDays, lang)],
+                [t("2. Antardasha", "2. अंतर्दशा"), `${planetName(fiveLevel.mahadasha.lord)} / ${planetName(fiveLevel.antardasha.lord)}`, fiveLevel.antardasha.startIst, fiveLevel.antardasha.endIst, formatDashaSpan(fiveLevel.antardasha.durationDays, lang)],
+                [t("3. Pratyantar", "3. प्रत्यंतर"), `${planetName(fiveLevel.mahadasha.lord)} / ${planetName(fiveLevel.antardasha.lord)} / ${planetName(fiveLevel.pratyantar.lord)}`, fiveLevel.pratyantar.startIst, fiveLevel.pratyantar.endIst, formatDashaSpan(fiveLevel.pratyantar.durationDays, lang)],
+                [t("4. Sookshma", "4. सूक्ष्म"), `${planetName(fiveLevel.antardasha.lord)} / ${planetName(fiveLevel.pratyantar.lord)} / ${planetName(fiveLevel.sookshma.lord)}`, fiveLevel.sookshma.startIst, fiveLevel.sookshma.endIst, formatDashaSpan(fiveLevel.sookshma.durationDays, lang)],
+                [t("5. Praana", "5. प्राण"), `${planetName(fiveLevel.pratyantar.lord)} / ${planetName(fiveLevel.sookshma.lord)} / ${planetName(fiveLevel.praana.lord)}`, fiveLevel.praana.startIst, fiveLevel.praana.endIst, formatDashaSpan(fiveLevel.praana.durationDays, lang)],
               ]}
             />
             <Heading>{`${t("Sookshma Dasha inside", "सूक्ष्म दशा ·")} ${planetName(fiveLevel.mahadasha.lord)} / ${planetName(fiveLevel.antardasha.lord)} / ${planetName(fiveLevel.pratyantar.lord)}`}</Heading>
             <PTable
               size={14}
               highlight={(r) => Boolean(fiveLevel.sookshmas[r]?.isCurrent)}
-              head={[t("Sookshma (SD)", "सूक्ष्म दशा"), t("From (IST)", "प्रारंभ (IST)"), t("To (IST)", "समाप्ति (IST)"), t("Duration", "अवधि")]}
+              head={[t("Sookshma (SD)", "सूक्ष्म दशा"), t("From (IST)", "प्रारंभ (भारतीय समय)"), t("To (IST)", "समाप्ति (भारतीय समय)"), t("Period", "अवधि")]}
               rows={fiveLevel.sookshmas.map((sd) => [
                 <span key={sd.lord} style={{ color: getPlanetColor(sd.lord).ink, fontWeight: 700 }}>
                   {`${planetName(fiveLevel.pratyantar.lord)} / ${planetName(sd.lord)}${sd.isCurrent ? " ★" : ""}`}
@@ -651,7 +723,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
             <PTable
               size={14}
               highlight={(r) => Boolean(fiveLevel.praanas[r]?.isCurrent)}
-              head={[t("Praana (PrD)", "प्राण दशा"), t("From (IST)", "प्रारंभ (IST)"), t("To (IST)", "समाप्ति (IST)"), t("Duration", "अवधि")]}
+              head={[t("Praana (PrD)", "प्राण दशा"), t("From (IST)", "प्रारंभ (भारतीय समय)"), t("To (IST)", "समाप्ति (भारतीय समय)"), t("Period", "अवधि")]}
               rows={fiveLevel.praanas.map((prd) => [
                 <span key={prd.lord} style={{ color: getPlanetColor(prd.lord).ink, fontWeight: 700 }}>
                   {`${planetName(fiveLevel.sookshma.lord)} / ${planetName(prd.lord)}${prd.isCurrent ? " ★" : ""}`}
@@ -673,7 +745,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
 
       <PatrikaPage {...next()} title={t("Manglik, Yogas, Sade Sati and Gochar", "मांगलिक, योग, साढ़ेसाती व गोचर")}>
         <Stack gap={8}>
-          <Passage title={`${hi ? report.manglik.labelHi : report.manglik.labelEn}${report.manglik.cancelled ? t(" (cancelled)", " (निरस्त)") : ""}`} size={17}>
+          <Passage title={`${hi ? stripLatinParens(report.manglik.labelHi, lang) : report.manglik.labelEn}${report.manglik.cancelled ? t(" (cancelled)", " (निरस्त)") : ""}`} size={17}>
             {hi ? report.manglik.summaryHi : report.manglik.summaryEn}
             {report.manglik.isManglik && !report.manglik.cancelled
               ? ` ${t("Remedies", "उपाय")}: ${(hi ? report.manglik.remediesHi : report.manglik.remediesEn).slice(0, 2).join(" ")}`
@@ -684,7 +756,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
             .filter((y) => y.present)
             .map((y) => (
               <p key={y.nameEn} style={{ fontSize: 17, lineHeight: 1.4 }}>
-                <b style={{ color: y.category === "dosha" ? SAFFRON : "#166534" }}>✔ {hi ? y.nameHi : y.nameEn}:</b> {hi ? y.summaryHi : y.summaryEn}
+                <b style={{ color: y.category === "dosha" ? SAFFRON : "#166534" }}>✔ {hi ? stripLatinParens(y.nameHi, lang) : y.nameEn}:</b> {hi ? stripLatinParens(y.summaryHi, lang) : y.summaryEn}
               </p>
             ))}
           {report.yogas.some((y) => !y.present) && (
@@ -692,13 +764,13 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
               <b>{t("Not formed in this chart", "इस कुंडली में नहीं")}:</b>{" "}
               {report.yogas
                 .filter((y) => !y.present)
-                .map((y) => (hi ? y.nameHi : y.nameEn))
+                .map((y) => (hi ? stripLatinParens(y.nameHi, lang) : y.nameEn))
                 .join(", ")}
             </p>
           )}
           <Heading>{t("Shani Sade Sati", "शनि साढ़ेसाती")}</Heading>
           <Note>
-            {hi ? report.sadeSati.currentStatusHi : report.sadeSati.currentStatusEn}
+            {hi ? stripLatinParens(report.sadeSati.currentStatusHi, lang) : report.sadeSati.currentStatusEn}
             {report.sadeSati.cycles.length
               ? ` · ${t("Cycles", "चक्र")}: ${report.sadeSati.cycles
                   .slice(0, 3)
@@ -773,7 +845,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
           <Heading>{t("Every day at home", "घर पर प्रतिदिन")}</Heading>
           <div style={{ fontSize: 18, lineHeight: 1.75, padding: "9px 13px", borderRadius: 9, border: `1.5px solid ${GOLD}`, background: "#FFF6DF", fontWeight: 600 }}>
             ❖ {t("Begin the day by bowing to your parents and offering water to the rising Sun.", "दिन का आरंभ माता-पिता को प्रणाम और उगते सूर्य को जल देकर करें।")}
-            <br />❖ {t(`Remember your Ishta Devata, ${a.ishtaDevataEn}, and light a lamp at dusk.`, `इष्टदेव ${a.ishtaDevataHi} का स्मरण करें और संध्या को दीपक जलाएँ।`)}
+            <br />❖ {t(`Remember your Ishta Devata, ${a.ishtaDevataEn}, and light a lamp at dusk.`, `इष्टदेव ${stripLatinParens(a.ishtaDevataHi, lang)} का स्मरण करें और संध्या को दीपक जलाएँ।`)}
             <br />❖ {t("Recite the Gayatri mantra or the Maha Mrityunjaya mantra with a calm mind.", "शांत मन से गायत्री मंत्र या महामृत्युंजय मंत्र का जप करें।")}
             <br />❖ {t(`On ${p.weekdayEn}, your birth weekday, give food to someone in need.`, `अपने जन्म वार ${p.weekdayHi} को किसी ज़रूरतमंद को भोजन कराएँ।`)}
           </div>
