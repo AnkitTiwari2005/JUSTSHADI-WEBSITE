@@ -73,198 +73,162 @@ const THEMES = {
 
 type ThemeConfig = (typeof THEMES)[keyof typeof THEMES];
 
-function buildLatticeTileUrl(accent: string): string {
-  const eAcc = encodeURIComponent(accent);
-  const svg =
-    `<svg xmlns='http://www.w3.org/2000/svg' width='120' height='96' viewBox='0 0 120 96'>` +
-    `<g fill='none' stroke='${eAcc}' stroke-width='0.55' opacity='0.58'>` +
-    `<path d='M0 48L60 0L120 48L60 96Z'/>` +
-    `<path d='M60 39L69 48L60 57L51 48Z' stroke-width='0.45' opacity='0.65'/>` +
-    `<circle cx='60' cy='48' r='1.35' fill='${eAcc}'/>` +
-    `<circle cx='0' cy='0' r='1.2' fill='${eAcc}'/>` +
-    `<circle cx='120' cy='0' r='1.2' fill='${eAcc}'/>` +
-    `<circle cx='0' cy='96' r='1.2' fill='${eAcc}'/>` +
-    `<circle cx='120' cy='96' r='1.2' fill='${eAcc}'/>` +
-    `</g>` +
-    `</svg>`;
-  return `url("data:image/svg+xml,${svg}")`;
-}
-
-function buildBrandMarkTileUrl(ink: string, accent: string): string {
-  const eInk = encodeURIComponent(ink);
-  const eAcc = encodeURIComponent(accent);
-  const svg =
-    `<svg xmlns='http://www.w3.org/2000/svg' width='256' height='184' viewBox='0 0 256 184'>` +
-    `<g transform='rotate(-24 128 92)' text-anchor='middle' font-family='Georgia, serif'>` +
-    `<text x='128' y='91' font-size='11.5' font-weight='700' letter-spacing='3.2' fill='${eInk}'>JUSTSHADI.IN</text>` +
-    `<text x='128' y='103.5' font-size='6.5' font-weight='600' letter-spacing='2.4' fill='${eAcc}'>EST. 2005</text>` +
-    `</g>` +
-    `</svg>`;
-  return `url("data:image/svg+xml,${svg}")`;
-}
-
 function BiodataStationeryWatermark({ theme }: { theme: ThemeConfig }) {
   const uid = useId().replace(/:/g, "");
   const ink = theme.wmInk;
   const accent = theme.wmAccent;
-  const latticeBg = buildLatticeTileUrl(accent);
-  const brandBg = buildBrandMarkTileUrl(ink, accent);
-  const petals = Array.from({ length: 16 }, (_, i) => i * 22.5);
+  const archGradId = `wm-arch-${uid}`;
+  const monoGradId = `wm-mono-${uid}`;
+
+  // Symmetrical Rajasthani Mehrab (Mandap) Arch echoing the official JustShadi logo silhouette
+  const outerArch =
+    "M 42 264 L 42 138 " +
+    "C 42 117 52 106 67 101 " +
+    "C 69 81 83 68 101 63 " +
+    "C 105 45 118 36 130 23 " +
+    "C 142 36 155 45 159 63 " +
+    "C 177 68 191 81 193 101 " +
+    "C 208 106 218 117 218 138 " +
+    "L 218 264";
+
+  const innerArch =
+    "M 51 264 L 51 140 " +
+    "C 51 124 59 113 73 109 " +
+    "C 75 91 88 77 105 73 " +
+    "C 109 56 120 47 130 35 " +
+    "C 140 47 151 56 155 73 " +
+    "C 172 77 185 91 187 109 " +
+    "C 201 113 209 124 209 140 " +
+    "L 209 264";
+
+  const heartPath =
+    "M 124.5 223 " +
+    "C 124.5 223 116 217.6 116 212.5 " +
+    "C 116 209.4 118.4 207.4 120.8 207.4 " +
+    "C 122.6 207.4 123.8 208.5 124.5 209.8 " +
+    "C 125.2 208.5 126.4 207.4 128.2 207.4 " +
+    "C 130.6 207.4 133 209.4 133 212.5 " +
+    "C 133 217.6 124.5 223 124.5 223 Z";
 
   return (
     <div aria-hidden="true" className="pointer-events-none select-none absolute inset-0 z-0 overflow-hidden">
-      {/* Layer 1A: Whisper-fine full-sheet Vedic jali diamond weave */}
-      <div
-        className="absolute inset-0 opacity-[0.09] print:opacity-[0.065]"
-        style={{
-          backgroundImage: latticeBg,
-          backgroundRepeat: "repeat",
-          backgroundSize: "120px 96px",
-          backgroundPosition: "center center",
-        }}
-      />
-
-      {/* Layer 1B: Airy repeating diagonal JUSTSHADI.IN brand watermark */}
-      <div
-        className="absolute inset-0 opacity-[0.072] print:opacity-[0.056]"
-        style={{
-          backgroundImage: brandBg,
-          backgroundRepeat: "repeat",
-          backgroundSize: "256px 184px",
-          backgroundPosition: "center 32%",
-        }}
-      />
-
-      {/* Layer 2: Calm paper veil behind portrait & heading + subtle handmade-paper edge vignette */}
-      <div
-        className="absolute inset-0"
-        style={{
-          background:
-            `linear-gradient(180deg, rgba(${theme.paperHex},0.72) 0%, rgba(${theme.paperHex},0.56) 22%, rgba(${theme.paperHex},0) 40%), ` +
-            `radial-gradient(ellipse at 50% 58%, ${theme.wmGlow} 0%, rgba(${theme.paperHex},0) 58%), ` +
-            `radial-gradient(ellipse at 50% 50%, rgba(${theme.paperHex},0) 58%, ${theme.wmEdge} 100%)`,
-        }}
-      />
-
-      {/* Layer 3: Centered 16-petal heirloom JustShadi medallion seal (sits cleanly below the portrait) */}
-      <div className="absolute left-1/2 top-[60%] -translate-x-1/2 -translate-y-1/2 opacity-[0.105] print:opacity-[0.082]">
+      {/* Single bespoke blind-deboss JustShadi Mandap Arch watermark — clean negative space, zero repeating noise */}
+      <div className="absolute left-1/2 top-[56%] -translate-x-1/2 -translate-y-1/2 opacity-[0.095] print:opacity-[0.08]">
         <svg
-          width="276"
-          height="276"
-          viewBox="0 0 280 280"
+          width="320"
+          height="384"
+          viewBox="0 0 260 312"
           fill="none"
           role="presentation"
-          className="w-[236px] h-[236px] sm:w-[276px] sm:h-[276px] print:w-[264px] print:h-[264px]"
+          className="w-[260px] h-[312px] sm:w-[320px] sm:h-[384px] print:w-[300px] print:h-[360px]"
         >
           <defs>
-            <linearGradient id={`wm-ring-${uid}`} x1="0" y1="0" x2="280" y2="280" gradientUnits="userSpaceOnUse">
+            <linearGradient id={archGradId} x1="42" y1="12" x2="218" y2="268" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor={accent} />
+              <stop offset="50%" stopColor={ink} />
+              <stop offset="100%" stopColor={accent} />
+            </linearGradient>
+            <linearGradient id={monoGradId} x1="88" y1="115" x2="176" y2="195" gradientUnits="userSpaceOnUse">
               <stop offset="0%" stopColor={ink} />
-              <stop offset="50%" stopColor={accent} />
-              <stop offset="100%" stopColor={ink} />
+              <stop offset="100%" stopColor={accent} />
             </linearGradient>
           </defs>
-          {/* Outer lotus petal halo */}
-          {petals.map((deg) => (
-            <path
-              key={deg}
-              d="M140 16 C147.5 34 149.5 48 140 58 C130.5 48 132.5 34 140 16 Z"
-              transform={`rotate(${deg} 140 140)`}
-              stroke={accent}
-              strokeWidth="1.05"
-              fill={accent}
-              fillOpacity="0.14"
-            />
-          ))}
-          {/* Concentric filigree rings */}
-          <circle cx="140" cy="140" r="106" stroke={`url(#wm-ring-${uid})`} strokeWidth="2" />
-          <circle cx="140" cy="140" r="99" stroke={accent} strokeWidth="0.85" strokeDasharray="3 4.5" />
-          <circle cx="140" cy="140" r="90" stroke={ink} strokeWidth="1" />
-          {/* Cardinal diamond studs */}
-          {[0, 90, 180, 270].map((deg) => (
-            <polygon
-              key={`d-${deg}`}
-              points="140,30 143.8,34 140,38 136.2,34"
-              transform={`rotate(${deg} 140 140)`}
-              fill={ink}
-            />
-          ))}
-          {/* Center monogram & brand mark */}
+
+          {/* Subtle translucent paper tint inside arch silhouette */}
+          <path d={`${outerArch} Z`} fill={accent} fillOpacity="0.06" />
+
+          {/* Twin scalloped Rajasthani Mehrab / Mandap arch strokes */}
+          <path d={outerArch} stroke={`url(#${archGradId})`} strokeWidth="2.1" strokeLinejoin="round" />
+          <path d={innerArch} stroke={accent} strokeWidth="0.9" strokeLinejoin="round" opacity="0.8" />
+
+          {/* Delicate lotus kalash finial crowning the arch apex */}
+          <path
+            d="M 130 9 C 126.5 14 126.5 18 130 22 C 133.5 18 133.5 14 130 9 Z"
+            fill={accent}
+            fillOpacity="0.35"
+            stroke={ink}
+            strokeWidth="0.9"
+          />
+          <circle cx="130" cy="6.2" r="1.7" fill={ink} />
+          <circle cx="122.5" cy="18.5" r="1.1" fill={accent} />
+          <circle cx="137.5" cy="18.5" r="1.1" fill={accent} />
+
+          {/* Side pillar base capitals */}
+          <path d="M 32 264 H 228" stroke={`url(#${archGradId})`} strokeWidth="1.6" strokeLinecap="round" />
+          <path d="M 42 269 H 218" stroke={accent} strokeWidth="0.85" strokeLinecap="round" opacity="0.7" />
+          <circle cx="42" cy="264" r="2.2" fill={ink} />
+          <circle cx="218" cy="264" r="2.2" fill={ink} />
+          <circle cx="42" cy="146" r="1.6" fill={accent} />
+          <circle cx="218" cy="146" r="1.6" fill={accent} />
+
+          {/* Custom engraved intertwined JS monogram (echoing the official crest) */}
           <text
-            x="140"
-            y="132"
+            x="110"
+            y="174"
             textAnchor="middle"
-            fill={ink}
+            fill={`url(#${monoGradId})`}
             fontFamily="Georgia, 'Times New Roman', serif"
-            fontSize="58"
-            fontWeight="700"
-            letterSpacing="4"
+            fontSize="82"
+            fontWeight="400"
           >
-            JS
+            J
           </text>
-          <path d="M86 144 H194" stroke={accent} strokeWidth="1.15" />
-          <circle cx="140" cy="144" r="2.6" fill={ink} />
           <text
-            x="140"
-            y="165"
+            x="148"
+            y="182"
+            textAnchor="middle"
+            fill={`url(#${monoGradId})`}
+            fontFamily="Georgia, 'Times New Roman', serif"
+            fontSize="78"
+            fontWeight="400"
+          >
+            S
+          </text>
+
+          {/* Subtle curved gathbandhan ribbon sweep tying J & S together */}
+          <path
+            d="M 86 154 C 102 140 120 144 130 153 C 140 162 158 164 174 150"
+            stroke={accent}
+            strokeWidth="1.25"
+            strokeLinecap="round"
+            opacity="0.72"
+          />
+          <circle cx="130" cy="153" r="3" fill={ink} />
+          <circle cx="130" cy="153" r="1.2" fill={theme.paperHex === "255,255,255" ? "#FFFFFF" : "#FFFDF9"} />
+
+          {/* Signature interlocking twin hearts flanked by crisp hairlines */}
+          <path d="M 68 214.5 H 109" stroke={accent} strokeWidth="0.9" strokeLinecap="round" opacity="0.75" />
+          <path d="M 151 214.5 H 192" stroke={accent} strokeWidth="0.9" strokeLinecap="round" opacity="0.75" />
+          <path d={heartPath} stroke={ink} strokeWidth="1.2" strokeLinejoin="round" />
+          <path d={heartPath} transform="translate(11 0)" stroke={accent} strokeWidth="1.2" strokeLinejoin="round" />
+
+          {/* Single dignified brand wordmark inside the arch pedestal */}
+          <text
+            x="130"
+            y="246"
             textAnchor="middle"
             fill={ink}
             fontFamily="Georgia, 'Times New Roman', serif"
-            fontSize="13.2"
+            fontSize="12"
             fontWeight="700"
-            letterSpacing="3.4"
+            letterSpacing="4.2"
           >
             JUSTSHADI.IN
           </text>
           <text
-            x="140"
-            y="182"
+            x="130"
+            y="286"
             textAnchor="middle"
             fill={accent}
             fontFamily="Georgia, 'Times New Roman', serif"
-            fontSize="9.2"
+            fontSize="8.5"
             fontWeight="600"
-            letterSpacing="2.2"
+            letterSpacing="3.4"
           >
-            EST. 2005 · ROHINI
+            EST. 2005 · NEW DELHI
           </text>
         </svg>
       </div>
-
-      {/* Layer 4: Inner rounded hairline frame matching the card's double border */}
-      <div
-        className="absolute inset-[9px] print:inset-[7px] rounded-[17px] print:rounded-[7px] border"
-        style={{ borderColor: accent, opacity: 0.24 }}
-      />
-
-      {/* Layer 5: Curved lotus fan corner ornaments tucked smoothly inside the rounded frame */}
-      {[
-        "top-[11px] left-[11px] print:top-[9px] print:left-[9px]",
-        "top-[11px] right-[11px] print:top-[9px] print:right-[9px] rotate-90",
-        "bottom-[11px] right-[11px] print:bottom-[9px] print:right-[9px] rotate-180",
-        "bottom-[11px] left-[11px] print:bottom-[9px] print:left-[9px] -rotate-90",
-      ].map((pos) => (
-        <svg
-          key={pos}
-          width="36"
-          height="36"
-          viewBox="0 0 38 38"
-          fill="none"
-          role="presentation"
-          className={`absolute ${pos} opacity-[0.42] print:opacity-[0.34]`}
-        >
-          <path d="M2 28 V14 C2 7.37 7.37 2 14 2 H28" stroke={accent} strokeWidth="1.25" />
-          <path
-            d="M8.5 23 C9.5 14.5 14.5 9.5 23 8.5 C19.4 11.8 19.2 14.8 22.2 17.8 C17.8 16.5 16.5 17.8 17.8 22.2 C14.8 19.2 11.8 19.4 8.5 23 Z"
-            fill={accent}
-            fillOpacity="0.34"
-            stroke={ink}
-            strokeWidth="0.75"
-          />
-          <circle cx="10" cy="10" r="1.75" fill={ink} />
-          <circle cx="30" cy="2" r="1.1" fill={accent} />
-          <circle cx="2" cy="30" r="1.1" fill={accent} />
-        </svg>
-      ))}
     </div>
   );
 }
@@ -785,9 +749,9 @@ export function BiodataMakerClient() {
             )}
             <div
               ref={cardRef}
-              className={`relative overflow-hidden border-4 print:border-[3px] border-double rounded-3xl print:rounded-xl p-6 sm:p-10 print:px-7 print:py-5 shadow-lift space-y-6 print:space-y-3 print-avoid ${activeTheme.shell}`}
+              className={`relative overflow-hidden border-[3px] print:border-[3px] border-double rounded-3xl print:rounded-xl p-6 sm:p-10 print:px-7 print:py-5 shadow-lift space-y-6 print:space-y-3 print-avoid ${activeTheme.shell}`}
             >
-              {/* Royal heirloom stationery watermark — Vedic lattice, airy diagonal brand mark, calm header veil, center medallion seal & curved inner lotus frame */}
+              {/* Single bespoke blind-deboss Mandap Arch watermark — clean negative space, zero clutter */}
               <BiodataStationeryWatermark theme={activeTheme} />
 
               {fields.invocation && (
