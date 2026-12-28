@@ -13,36 +13,76 @@ const DISCIPLINES = [
     icon: BookOpenCheck,
     enTitle: "Vedic Jyotish & Kundli Milan",
     hiTitle: "वैदिक ज्योतिष एवं कुंडली मिलान",
-    enBody: "Deep 36-Guna Ashtakoot, D9 Navamsa, 10-Porutham, Nadi/Bhakoot Parihara and Manglik review going beyond algorithmic totals.",
-    hiBody: "36-गुण अष्टकूट, नवांश (D9), पोरुथम, नाड़ी/भकूट परिहार तथा मांगलिक संतुलन का शास्त्रीय विश्लेषण।",
+    enPoints: [
+      "Deep 36-Guna Ashtakoot & 10-Porutham review",
+      "D9 Navamsa & Nadi/Bhakoot Parihara checks",
+      "Manglik balance beyond algorithmic totals",
+    ],
+    hiPoints: [
+      "36-गुण अष्टकूट व 10-पोरुथम का गहन मिलान",
+      "नवांश (D9) व नाड़ी/भकूट परिहार विश्लेषण",
+      "मांगलिक संतुलन का शास्त्रीय मूल्यांकन",
+    ],
   },
   {
     icon: CalendarHeart,
     enTitle: "Karmkand & Vivah Sanskar",
     hiTitle: "कर्मकांड एवं विवाह संस्कार",
-    enBody: "Exact Panchang-based Roka, Sagai, Tilak, Haldi and Saptapadi Vivah Muhurat selection factoring Surya Bal and Guru Bal.",
-    hiBody: "रोका, सगाई, तिलक और सप्तपदी विवाह हेतु पंचांग एवं सूर्य/गुरु बल आधारित शुभ लग्न-मुहूर्त निर्धारण।",
+    enPoints: [
+      "Panchang-based Roka, Sagai, Tilak & Haldi dates",
+      "Saptapadi Vivah Muhurat selection",
+      "Factored with Surya Bal and Guru Bal",
+    ],
+    hiPoints: [
+      "रोका, सगाई, तिलक व हल्दी के शुभ मुहूर्त",
+      "सप्तपदी विवाह हेतु पंचांग-आधारित लग्न निर्धारण",
+      "सूर्य बल और गुरु बल का सटीक विचार",
+    ],
   },
   {
     icon: Compass,
     enTitle: "Vastu Shastra Consultation",
     hiTitle: "वास्तु शास्त्र परामर्श",
-    enBody: "Practical entrance, directional and kitchen/bedroom harmony reviews for newlywed homes without costly structural demolition.",
-    hiBody: "नवदंपत्ति के घर में बिना तोड़-फोड़ के दिशा संतुलन एवं सुख-शांति हेतु व्यावहारिक वास्तु मार्गदर्शन।",
+    enPoints: [
+      "Entrance & directional harmony reviews",
+      "Kitchen and bedroom alignment for newlywed homes",
+      "Practical remedies without structural demolition",
+    ],
+    hiPoints: [
+      "नवदंपत्ति के घर में प्रवेश व दिशा संतुलन जांच",
+      "रसोई और शयनकक्ष की वास्तु अनुकूलता समीक्षा",
+      "बिना तोड़-फोड़ सुख-शांति हेतु व्यावहारिक मार्गदर्शन",
+    ],
   },
   {
     icon: Hash,
     enTitle: "Numerology (Ank Jyotish)",
     hiTitle: "अंक ज्योतिष (न्यूमेरोलॉजी)",
-    enBody: "Name spelling resonance, Mulank–Bhagyank synergy and auspicious engagement/registration date checks.",
-    hiBody: "मूलांक-भाग्यांक तालमेल, नामाक्षर एवं विवाह पंजीकरण हेतु शुभ अंक विश्लेषण।",
+    enPoints: [
+      "Name spelling resonance checks",
+      "Mulank–Bhagyank synergy analysis",
+      "Auspicious engagement & registration dates",
+    ],
+    hiPoints: [
+      "नामाक्षर व नाम की ध्वनि-अंक अनुकूलता",
+      "मूलांक–भाग्यांक तालमेल विश्लेषण",
+      "सगाई व विवाह पंजीकरण हेतु शुभ तिथि",
+    ],
   },
   {
     icon: Hand,
     enTitle: "Samudrika & Palmistry",
     hiTitle: "सामुद्रिक एवं हस्तरेखा शास्त्र",
-    enBody: "Hand-line vitality, Vivah Rekha and mount strength assessments when exact birth time is uncertain.",
-    hiBody: "जन्म समय अज्ञात होने की स्थिति में हस्तरेखा व विवाह रेखा के माध्यम से सटीक मार्गदर्शन।",
+    enPoints: [
+      "Hand-line vitality & mount strength assessments",
+      "Vivah Rekha reading & marriage insights",
+      "Helpful when exact birth time is uncertain",
+    ],
+    hiPoints: [
+      "हस्तरेखा, जीवन ऊर्जा व पर्वत बल का आकलन",
+      "विवाह रेखा द्वारा दांपत्य मार्गदर्शन",
+      "जन्म समय अज्ञात होने पर उपयोगी विकल्प",
+    ],
   },
 ];
 
@@ -180,9 +220,17 @@ export function PanditJiClient({
                 <h3 className="font-serif text-lg font-bold text-maroon">
                   {lang === "hi" ? item.hiTitle : item.enTitle}
                 </h3>
-                <p className="text-xs sm:text-sm text-maroon/75 leading-relaxed">
-                  {lang === "hi" ? item.hiBody : item.enBody}
-                </p>
+                <ul className="space-y-2 text-xs sm:text-sm text-maroon/80 leading-snug">
+                  {(lang === "hi" ? item.hiPoints : item.enPoints).map((point) => (
+                    <li key={point} className="flex items-start gap-2.5">
+                      <span
+                        aria-hidden="true"
+                        className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-gold-dark"
+                      />
+                      <span>{point}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             );
           })}
