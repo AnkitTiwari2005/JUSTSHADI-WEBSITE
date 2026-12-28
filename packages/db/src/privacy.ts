@@ -33,6 +33,7 @@ const {
   profileViews,
   profiles,
   pushTokens,
+  rateLimitCounters,
   razorpayOrders,
   savedKundlis,
   sessions,
@@ -451,6 +452,13 @@ export async function runRetentionCleanup(db: AnyDb, now: Date = new Date()): Pr
       )
     )
     .returning({ id: consultationBookings.id });
+
+  // Counters only matter for minutes. The table is optional (migration 0009), so its absence must not fail the run.
+  try {
+    await db.delete(rateLimitCounters).where(lt(rateLimitCounters.windowStart, ago(1)));
+  } catch (err) {
+    console.warn("[retention] rate_limit_counters not cleaned:", err instanceof Error ? err.message : err);
+  }
 
   return {
     otpDeleted: otp.length,

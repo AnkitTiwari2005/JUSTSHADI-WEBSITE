@@ -11,6 +11,7 @@ import {
 import type { getDb } from "@/lib/db";
 import { invalidateDirectoryCache } from "@/lib/profile-service";
 import { processPrivateIdImage, processProtectedPortrait } from "@/lib/watermark";
+import { sanitizeIdPdf } from "./id-pdf.ts";
 
 export type AllowedMediaType = "PHOTO" | "VIDEO_60S" | "GOVT_ID";
 export type AllowedMediaVisibility = "ALL_SIGNED_IN" | "ACCEPTED_ONLY" | "ON_REQUEST";
@@ -109,7 +110,13 @@ export async function storeMemberMedia(
 
   const baseKey = `media-${targetUserId.slice(0, 8)}-${generateRandomHex(8)}`;
   const watermarkedKey = `${baseKey}-wm`;
-  let storedOriginalBase64 = rawBuf.toString("base64");
+  let fileBuf = rawBuf;
+  if (detectedMime === "application/pdf") {
+    const checked = await sanitizeIdPdf(rawBuf);
+    if (!checked.ok) return { ok: false, status: 422, error: checked.error };
+    fileBuf = checked.bytes;
+  }
+  let storedOriginalBase64 = fileBuf.toString("base64");
   let storedWatermarkedBase64 = storedOriginalBase64;
   let storedMime = detectedMime;
   let didStripExif = false;

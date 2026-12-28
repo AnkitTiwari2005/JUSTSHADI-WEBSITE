@@ -23,7 +23,7 @@ async function handleGET(req: Request) {
     getSessionContext(req),
   ]);
 
-  let activeSubscription = null;
+  let activeSubscription: Partial<typeof subscriptions.$inferSelect> | null = null;
   let invoices: (typeof gstInvoices.$inferSelect)[] = [];
 
   if (ctx) {
@@ -34,9 +34,11 @@ async function handleGET(req: Request) {
         .where(eq(subscriptions.userId, ctx.effectiveUserId))
         .orderBy(desc(subscriptions.endsAt))
         .limit(1),
-      db.select().from(gstInvoices).where(eq(gstInvoices.userId, ctx.effectiveUserId)).orderBy(desc(gstInvoices.issuedAt)),
+      // Receipts carry the member's payment references and GSTIN, so a family delegate is not shown them.
+      ctx.actingAsDelegate ? [] : db.select().from(gstInvoices).where(eq(gstInvoices.userId, ctx.effectiveUserId)).orderBy(desc(gstInvoices.issuedAt)),
     ]);
-    activeSubscription = sub ?? null;
+    // A delegate sees which plan is running, not the payment reference or the amount.
+    activeSubscription = sub && ctx.actingAsDelegate ? { planCode: sub.planCode, endsAt: sub.endsAt } : (sub ?? null);
     invoices = rows;
   }
 

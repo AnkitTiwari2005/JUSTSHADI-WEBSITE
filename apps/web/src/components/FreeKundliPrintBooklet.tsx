@@ -39,17 +39,9 @@ import {
 import { bodies, PatrikaNorthChart, PatrikaSudarshan } from "./print/PatrikaCharts";
 import { date, HINDI, SIGN_SHORT } from "./print/words";
 import { getPlanetColor } from "./planetColors";
+import type { KundliPatrikaMeta } from "@/lib/patrika-meta";
 
 const TOTAL_PAGES = 22;
-
-export interface KundliPatrikaMeta {
-  fatherName?: string;
-  motherName?: string;
-  grandfatherName?: string;
-  gotra?: string;
-  panditName?: string;
-  panditPhone?: string;
-}
 
 interface Props {
   report: FullPersonKundliReport;
@@ -58,6 +50,7 @@ interface Props {
   rahuMode?: RahuNodeMode;
   patrikaMeta?: KundliPatrikaMeta;
 }
+export type { KundliPatrikaMeta };
 
 export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri", rahuMode = "true", patrikaMeta }: Props) {
   const reading = useMemo(() => buildFaladesh(report), [report]);
@@ -342,9 +335,13 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
           <PatrikaNorthChart items={items} signIndexes={signs} ascendant={asc} ascLabel={ascLabel} label={t("Lagna chart", "लग्न कुंडली")} width={unknown ? 500 : 560} />
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
             {report.planets.map((x, i) => (
-              <p key={x.key} style={{ fontSize: 16, fontWeight: 600, background: "#FFF6DF", border: `1.5px solid ${getPlanetColor(x.key).border}`, borderRadius: 8, padding: "3px 8px" }}>
-                <b style={{ color: getPlanetColor(x.key).ink, fontSize: 18 }}>{items[i]!.label}</b> {planetName(x.key)} · {t("house", "भाव")} {houseFrom(x.signIndex)}
-              </p>
+              <div key={x.key} style={{ fontSize: 16, fontWeight: 600, background: "#FFF6DF", border: `1.5px solid ${getPlanetColor(x.key).border}`, borderRadius: 8, padding: "3px 8px", textAlign: "center" }}>
+                <p>
+                  <b style={{ color: getPlanetColor(x.key).ink, fontSize: 18 }}>{items[i]!.label}</b> {planetName(x.key)} · {t("house", "भाव")} {houseFrom(x.signIndex)}
+                </p>
+                {/* Degrees within the sign, to the minute; the planet table gives seconds. */}
+                <p style={{ fontSize: 18, fontWeight: 800 }}>{x.dms.slice(0, x.dms.indexOf("'") + 1)}</p>
+              </div>
             ))}
           </div>
           <p style={{ fontSize: 14, textAlign: "center" }}>
@@ -353,7 +350,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", ayanamsa = "lahiri
         </Stack>
       </PatrikaPage>
 
-      <PatrikaPage {...next()} title={t("Chandra and Navamsa Kundli", "चंद्र एवं नवांश कुंडली")}>
+      <PatrikaPage {...next()} title={t("Navamsa Kundli", "नवांश कुंडली")}>
         <Stack gap={8}>
           <PatrikaNorthChart items={items} signIndexes={signs} ascendant={a.rashiIndex} label={t("Moon chart", "चंद्र कुंडली")} width={388} />
           {chartName(t("Chandra Kundli (from the Moon)", "चंद्र कुंडली (चंद्रमा से)"))}

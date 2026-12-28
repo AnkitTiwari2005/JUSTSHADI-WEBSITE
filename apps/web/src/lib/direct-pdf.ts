@@ -6,7 +6,7 @@ export type DirectPdfInk = "colour" | "bw";
 
 export function sanitizePdfFilename(raw: string, fallback = "JustShadi-Report.pdf"): string {
   const cleaned = raw
-    .replace(/[^a-zA-Z0-9._-]+/g, "-")
+    .replace(/[^\p{L}\p{M}\p{N}._-]+/gu, "-")
     .replace(/-+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 96);

@@ -5,12 +5,12 @@ import { safeRoute } from "@/lib/api-safe";
 async function handleGET() {
   const manifest = {
     schema_version: "v1",
-    name_for_human: `${BRAND_INFO.brandName} Matrimony & Kundli`,
-    name_for_model: "justshadi_matrimony_and_kundli",
+    name_for_human: `${BRAND_INFO.brandName} Kundli`,
+    name_for_model: "justshadi_kundli",
     description_for_human:
-      "Search Blue-Shield verified Hindu matrimonial profiles by age, community, Gotra exclusion, profession, and city, or compute 36-Guna Ashtakoot Kundli Milan compatibility.",
+      "Compute a Vedic birth chart or 36-Guna Ashtakoot Kundli Milan compatibility.",
     description_for_model:
-      "Use read-only public endpoints on JustShadi to search privacy-redacted matrimonial candidate summaries or compute authentic 36-Guna Ashtakoot Vedic Kundli compatibility scores between two birth charts.",
+      "Use the public JustShadi endpoint to compute a Vedic birth chart or a 36-Guna Ashtakoot compatibility score between two birth charts. Member profiles are not available to automated clients.",
     auth: {
       type: "none",
     },

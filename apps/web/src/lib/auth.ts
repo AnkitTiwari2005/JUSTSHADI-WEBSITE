@@ -457,7 +457,7 @@ export interface SessionContext {
   effectiveUserId: string;
   actingAsDelegate: {
     relationship: string;
-    permissions: { canShortlist: boolean; canChat: boolean; canRespondInterest: boolean };
+    permissions: { canShortlist: boolean; canChat: boolean; canRespondInterest: boolean; canEditProfile?: boolean };
     primaryName: string;
   } | null;
   profile: typeof profiles.$inferSelect | null;

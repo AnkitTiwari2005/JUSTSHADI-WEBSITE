@@ -6,10 +6,10 @@ async function handleGET() {
   const spec = {
     openapi: "3.1.0",
     info: {
-      title: `${BRAND_INFO.brandName} Public Matrimony & Vedic Kundli API`,
+      title: `${BRAND_INFO.brandName} Public Vedic Kundli API`,
       version: "1.0.0",
       description:
-        "Public, privacy-redacted matrimonial search and Vedic 36-Guna Ashtakoot Kundli compatibility APIs operated by Bhagyodya Matrimonial & Astrology Centre.",
+        "Vedic birth chart and 36-Guna Ashtakoot Kundli compatibility API operated by Bhagyodya Matrimonial & Astrology Centre. Member search is for people using the website and is not offered to automated clients.",
       contact: {
         name: BRAND_INFO.brandName,
         email: BRAND_INFO.supportEmail,
@@ -18,29 +18,6 @@ async function handleGET() {
     },
     servers: [{ url: BRAND_INFO.siteUrl, description: "Production Web Origin" }],
     paths: {
-      "/api/profiles": {
-        get: {
-          operationId: "searchProfiles",
-          summary: "Search privacy-redacted verified matrimonial profiles",
-          parameters: [
-            { name: "gender", in: "query", schema: { type: "string", enum: ["bride", "groom"] } },
-            { name: "ageMin", in: "query", schema: { type: "integer", minimum: 18, maximum: 70 } },
-            { name: "ageMax", in: "query", schema: { type: "integer", minimum: 18, maximum: 75 } },
-            { name: "community", in: "query", schema: { type: "string" } },
-            { name: "religion", in: "query", schema: { type: "string" } },
-            { name: "city", in: "query", schema: { type: "string" } },
-            { name: "educationTier", in: "query", schema: { type: "string" } },
-            { name: "maritalStatus", in: "query", schema: { type: "string" } },
-            { name: "verifiedOnly", in: "query", schema: { type: "boolean" } },
-            { name: "q", in: "query", schema: { type: "string" } },
-            { name: "page", in: "query", schema: { type: "integer", minimum: 1 } },
-            { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 48 } },
-          ],
-          responses: {
-            "200": { description: "Paginated array of safe redacted public profile summaries." },
-          },
-        },
-      },
       "/api/kundli": {
         post: {
           operationId: "computeKundliMilan",

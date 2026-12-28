@@ -9,6 +9,7 @@ import { useLanguage } from "@/components/LanguageContext";
 import { useToast } from "@/components/ToastProvider";
 import { BlueShieldHeritageBadge } from "@/components/BespokeSvgElements";
 import { downloadElementPdf } from "@/lib/direct-pdf";
+import { openSaveAsPdf, canOpenSaveAsPdf, saveAsPdfHint, settleBeforePrint } from "@/lib/save-pdf";
 import { printBlackAndWhiteThen, printThenRelease } from "@/lib/print-ink";
 
 export function FamilyMatchCompareModal({
@@ -435,9 +436,15 @@ export function FamilyMatchCompareModal({
                   if (!compareSheetRef.current || downloadingPdf || profiles.length < 2) return;
                   setDownloadingPdf(true);
                   try {
+                    const filename = `JustShadi-Family-Comparison-${profiles.length}-Matches.pdf`;
+                    if (canOpenSaveAsPdf()) toast.info(saveAsPdfHint(lang));
+                    // The same mark the Print button uses, so only the comparison sheet is printed.
+                    document.body.dataset.printCompare = "1";
+                    await settleBeforePrint();
+                    if (openSaveAsPdf(filename, () => delete document.body.dataset.printCompare)) return;
                     await downloadElementPdf({
                       element: compareSheetRef.current,
-                      filename: `JustShadi-Family-Comparison-${profiles.length}-Matches.pdf`,
+                      filename,
                       backgroundColor: "#ffffff",
                       revealOffscreen: true,
                     });

@@ -1,25 +1,10 @@
 import type { NextConfig } from "next";
+import { contentSecurityPolicy } from "./src/lib/csp";
 
 const isProd = process.env.NODE_ENV === "production";
 // Vercel's preview toolbar (vercel.live + its websocket) is only needed on preview/dev builds, never on the live site.
 const allowVercelToolbar = !isProd || process.env.VERCEL_ENV === "preview";
-const VL = allowVercelToolbar ? " https://vercel.live" : "";
-const PUSHER = allowVercelToolbar ? " wss://ws-us3.pusher.com" : "";
-
-const cspHeader = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${isProd ? "" : " 'unsafe-eval'"} https://checkout.razorpay.com https://www.googletagmanager.com${VL}`,
-  "worker-src 'self' blob:",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https:",
-  "font-src 'self' data:",
-  `connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://www.google-analytics.com https://region1.google-analytics.com https://analytics.google.com https://www.googletagmanager.com${VL}${PUSHER}`,
-  `frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com${VL}`,
-  "object-src 'none'",
-  "base-uri 'self'",
-  "frame-ancestors 'self'",
-  "form-action 'self' https://api.razorpay.com",
-].join("; ");
+const cspHeader = contentSecurityPolicy({ isProd, vercelToolbar: allowVercelToolbar });
 
 const nextConfig: NextConfig = {
   images: {
@@ -122,13 +107,17 @@ const nextConfig: NextConfig = {
       {
         source: "/(.*)",
         headers: [
-          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
-          { key: "Content-Security-Policy", value: cspHeader },
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(self)" },
         ],
+      },
+      {
+        // Headers set here replace a route's own, so the two routes with a stricter policy of their own are left out.
+        source: "/((?!api/media/|api/billing/invoice/).*)",
+        headers: [{ key: "Content-Security-Policy", value: cspHeader }],
       },
     ];
   },

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import "@justshadi/shared/schemas"; // zod settings (messages, no eval) must load before any schema is built
 import { isValidIndianMobile, normalizeIndianMobile as sharedNormalizeIndianMobile } from "@justshadi/shared/utils";
 
 export type ConsultationChannel = "voice" | "whatsapp_video";
@@ -222,7 +223,7 @@ export const ConsultationBookSchema = z.object({
     .string()
     .trim()
     .refine((v) => DAILY_IST_SLOTS.some((s) => s.label === v), "Select an available IST slot time."),
-  consent: z.literal(true, { errorMap: () => ({ message: "Please accept the consent to be contacted." }) }),
+  consent: z.literal(true, { error: () => "Please accept the consent to be contacted." }),
   channel: z.enum(["voice", "whatsapp_video"]).default("voice"),
   topic: z
     .string()

@@ -26,9 +26,10 @@ Schema is managed with `drizzle-kit push` for development. For an existing produ
 `0005_studio_admin_v2.sql` (admin v2: the `member_notes` table plus new CRM, careers, consultation and settings columns — deploy it **before** the new code) and
 `0006_value_actor_invoicing.sql` (stored membership value, notification actor, billing state and invoice columns — deploy it
 **before** the new code) and
-`0007_biodata_intake_queue.sql` (the shared office biodata queue — deploy it **before** the new code) and
+`0007_biodata_intake_queue.sql` (the shared office biodata queue — deploy it **before** the new code),
 `0008_interest_send_ledger.sql` (one row per interest sent, used for the monthly allowance and the re-send limit; fills itself
-from existing interests once — deploy it **before** the new code).
+from existing interests once — deploy it **before** the new code) and
+`0009_rate_limit_counters.sql` (request limits shared by all server instances; without it each instance counts on its own).
 
 ## Office biodata intake
 

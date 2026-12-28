@@ -60,7 +60,8 @@ export default async function MyProfilePage() {
             }
           : null
       }
-      canEdit={!ctx.actingAsDelegate || ctx.actingAsDelegate.permissions.canShortlist}
+      familyView={Boolean(ctx.actingAsDelegate)}
+      canEdit={!ctx.actingAsDelegate || ctx.actingAsDelegate.permissions.canEditProfile === true}
     />
   );
 }

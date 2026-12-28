@@ -5,7 +5,7 @@ import { getSessionContext, isBillingOrRmRole } from "@/lib/auth";
 import { isUuid } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 import { renderGstInvoiceHtml } from "@/lib/gst-invoice";
-import { generateInvoicePdfBytes } from "@/lib/invoice-pdf";
+import { generateInvoicePdfBytes, invoicePdfCanShow } from "@/lib/invoice-pdf";
 import { safeRoute } from "@/lib/api-safe";
 
 async function handleGET(req: Request, context: { params: Promise<{ id: string }> }) {
@@ -19,7 +19,9 @@ async function handleGET(req: Request, context: { params: Promise<{ id: string }
   const [inv] = await db.select().from(gstInvoices).where(eq(gstInvoices.id, id)).limit(1);
   if (!inv) return new NextResponse("Invoice not found", { status: 404 });
 
-  if (inv.userId !== ctx.effectiveUserId && !isBillingOrRmRole(ctx.user.role)) {
+  // The signed-in person's own receipts only; a delegate never gets the member's.
+  const ownInvoice = inv.userId === ctx.user.id;
+  if (!ownInvoice && !isBillingOrRmRole(ctx.user.role)) {
     return new NextResponse("Forbidden", { status: 403 });
   }
 
@@ -57,7 +59,12 @@ async function handleGET(req: Request, context: { params: Promise<{ id: string }
     paymentReference: sub?.paymentReference ?? tokenOrder?.razorpayPaymentId,
   };
 
+  const directPdf = invoicePdfCanShow(invoiceParams.memberName, invoiceParams.memberCode, invoiceParams.description, invoiceParams.paymentReference);
   const wantsPdf = new URL(req.url).searchParams.get("format") === "pdf";
+  // A name in Hindi would be missing from the file, so send the person to the page, which they can save as PDF.
+  if (wantsPdf && !directPdf) {
+    return new NextResponse(null, { status: 303, headers: { Location: new URL(req.url).pathname, "Cache-Control": "private, no-store" } });
+  }
   if (wantsPdf) {
     const bytes = await generateInvoicePdfBytes(invoiceParams);
     const safeFile = `JustShadi-Invoice-${inv.invoiceNumber.replace(/[^a-zA-Z0-9_-]+/g, "-")}.pdf`;
@@ -73,7 +80,7 @@ async function handleGET(req: Request, context: { params: Promise<{ id: string }
     });
   }
 
-  const html = renderGstInvoiceHtml(invoiceParams);
+  const html = renderGstInvoiceHtml({ ...invoiceParams, directPdf });
 
   return new NextResponse(html, {
     status: 200,

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import "./messages.ts";
 import { LEGAL_MIN_AGE } from "../constants/directories.ts";
 import {
   isValidIndianMobile,
@@ -45,7 +46,7 @@ export const Stage0RegisterSchema = z
     email: z.string().trim().email("Enter a valid email address").optional().or(z.literal("")),
     password: z.string().min(8, "Password must be at least 8 characters").max(128),
     acceptedTermsPrivacy: z.literal(true, {
-      errorMap: () => ({ message: "You must accept the Terms of Use and Privacy Policy to continue." }),
+      error: () => "You must accept the Terms of Use and Privacy Policy to continue.",
     }),
   })
   .superRefine((data, ctx) => {
@@ -194,7 +195,7 @@ export const LeadEnquirySchema = z
     topic: z.string().trim().max(80).optional(),
     message: z.string().trim().max(2000).optional(),
     acceptedPrivacy: z.literal(true, {
-      errorMap: () => ({ message: "Please confirm you agree to our Privacy Policy." }),
+      error: () => "Please confirm you agree to our Privacy Policy.",
     }),
     website: z.string().max(0, "Spam check triggered.").optional(), // Honeypot must remain empty
   })

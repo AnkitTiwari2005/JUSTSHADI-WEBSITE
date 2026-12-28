@@ -47,6 +47,8 @@ async function handlePOST(req: Request) {
       const sentBySwipe = interest && interest.createdAt.getTime() >= lastSwipe.createdAt.getTime() - 10_000;
       if (interest && sentBySwipe) {
         if (interest.status !== "PENDING") return { kind: "responded" as const };
+        // Taking a sent interest back is an interests action: shortlisting permission alone does not cover it.
+        if (ctx.actingAsDelegate && !ctx.actingAsDelegate.permissions.canRespondInterest) return { kind: "not-allowed" as const };
         await tx.delete(interests).where(eq(interests.id, interest.id));
         // Give the send back: remove only the ledger entry this swipe made.
         await tx.execute(sql`DELETE FROM interest_sends WHERE id = (
@@ -69,6 +71,9 @@ async function handlePOST(req: Request) {
 
   if (outcome.kind === "none") {
     return NextResponse.json({ ok: false, error: "Nothing left to undo." }, { status: 404 });
+  }
+  if (outcome.kind === "not-allowed") {
+    return NextResponse.json({ ok: false, error: "That like sent an interest, which you do not have permission to withdraw." }, { status: 403 });
   }
   if (outcome.kind === "responded") {
     return NextResponse.json({ ok: false, error: "They have already responded to this interest, so it can no longer be undone." }, { status: 409 });

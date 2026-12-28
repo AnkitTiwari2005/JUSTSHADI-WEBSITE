@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import "@justshadi/shared/schemas"; // zod settings (messages, no eval) must load before any schema is built
 import { partnerPreferences } from "@justshadi/db";
 import { getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { forbidStaff } from "@/lib/guards";
@@ -37,8 +38,8 @@ async function handlePATCH(req: Request) {
   if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   const staffBlocked = forbidStaff(ctx);
   if (staffBlocked) return staffBlocked;
-  if (ctx.actingAsDelegate && !ctx.actingAsDelegate.permissions.canShortlist) {
-    return NextResponse.json({ ok: false, error: "Delegate does not have preference update permission." }, { status: 403 });
+  if (ctx.actingAsDelegate && !ctx.actingAsDelegate.permissions.canEditProfile) {
+    return NextResponse.json({ ok: false, error: "The member has not given you permission to edit their profile or partner preferences." }, { status: 403 });
   }
 
   const rawBody = await readJsonBody<Record<string, unknown>>(req);

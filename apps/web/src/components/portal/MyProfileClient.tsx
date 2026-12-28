@@ -240,6 +240,7 @@ export function MyProfileClient({
   prompts,
   preferences,
   canEdit,
+  familyView = false,
 }: {
   profile: MyProfileData;
   memberCode: string;
@@ -247,6 +248,7 @@ export function MyProfileClient({
   prompts: { q: string; a: string }[];
   preferences: { ageMin: number; ageMax: number; heightMinCm: number; heightMaxCm: number; communities: string[]; excludeSameGotra: boolean } | null;
   canEdit: boolean;
+  familyView?: boolean;
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -311,6 +313,11 @@ export function MyProfileClient({
             <div className="shrink-0 w-36 h-44 sm:w-40 sm:h-52 arch overflow-hidden border-4 border-gold/70 bg-ivory flex items-center justify-center">
               {main ? (
                 <img src={main.url} alt={`Your main photo${main.pending ? " (awaiting approval)" : ""}`} className="w-full h-full object-cover object-top" />
+              ) : familyView ? (
+                <span className="flex flex-col items-center gap-2 text-maroon-deep text-sm font-bold p-3">
+                  <Camera className="w-8 h-8 text-gold-dark" />
+                  No photo yet
+                </span>
               ) : (
                 <Link href="/app/settings" className="flex flex-col items-center gap-2 text-maroon-deep text-sm font-bold p-3">
                   <Camera className="w-8 h-8 text-gold-dark" />
@@ -332,7 +339,7 @@ export function MyProfileClient({
               <p className="inline-flex items-center gap-2 text-sm font-semibold text-gold-soft">
                 {profile.blueShieldVerified ? <BadgeCheck className="w-5 h-5" /> : <Lock className="w-4 h-4" />}
                 {profile.blueShieldVerified ? "Blue-Shield identity verified" : "Identity not verified yet"}
-                {!profile.blueShieldVerified && (
+                {!profile.blueShieldVerified && !familyView && (
                   <Link href="/app/settings" className="underline text-ivory">Verify now</Link>
                 )}
               </p>
@@ -589,9 +596,11 @@ export function MyProfileClient({
             ) : (
               <p className="text-base text-ink-muted">Profiles with a photo receive far more attention from families.</p>
             )}
-            <Link href="/app/settings" className="inline-flex min-h-[48px] items-center px-6 rounded-full border-2 border-maroon/25 text-base font-bold text-maroon-deep">
-              Add or change photos →
-            </Link>
+            {!familyView && (
+              <Link href="/app/settings" className="inline-flex min-h-[48px] items-center px-6 rounded-full border-2 border-maroon/25 text-base font-bold text-maroon-deep">
+                Add or change photos →
+              </Link>
+            )}
           </section>
 
           <section aria-labelledby="pref-h" className="rounded-3xl border border-gold/45 bg-cream shadow-card p-5 sm:p-6 space-y-4">

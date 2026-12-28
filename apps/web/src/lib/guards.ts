@@ -30,7 +30,7 @@ export function requireDelegatePermission(ctx: SessionContext, permission: Deleg
   return null;
 }
 
-/** Actions that must only ever be performed by the account owner (billing, uploads, boosts, reports, kundli saves…). */
+/** Actions that must only ever be performed by the account owner (billing, privacy, pause, photos, uploads, export, deletion…). */
 export function forbidDelegate(ctx: SessionContext, message = "Family delegates cannot perform this action."): NextResponse | null {
   if (ctx.actingAsDelegate) return jsonError(403, message, { code: "DELEGATE_FORBIDDEN" });
   return null;

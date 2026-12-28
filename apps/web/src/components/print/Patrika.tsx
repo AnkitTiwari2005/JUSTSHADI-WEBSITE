@@ -218,7 +218,7 @@ export function PatrikaCover({
       <div style={{ margin: "16px auto 0", width: 330, padding: 7, border: `3px solid ${GOLD}`, borderRadius: 18, background: "#FFEFC2" }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/images/ganesha-patrika-cover.webp"
+          src="/images/ganesha-patrika-cover.jpg"
           alt="Shri Ganesha"
           style={{ display: "block", width: "100%", height: 410, objectFit: "cover", objectPosition: "top", borderRadius: 11 }}
         />
@@ -286,7 +286,9 @@ export function PatrikaCover({
         )}
         {!(notesBox && hasCustomPandit) && (
           <p style={{ fontSize: 14 }}>
-            {lang === "hi" ? "परामर्श: पं. संतोष कुमार शास्त्री" : `Advisory: ${BRAND_INFO.advisorName}`}
+            {hasCustomPandit
+              ? `${lang === "hi" ? "निर्माता" : "Created by"}: ${[customPandit, customPhone].filter(Boolean).join(" · ")}`
+              : lang === "hi" ? "परामर्श: पं. संतोष कुमार शास्त्री" : `Advisory: ${BRAND_INFO.advisorName}`}
           </p>
         )}
       </div>

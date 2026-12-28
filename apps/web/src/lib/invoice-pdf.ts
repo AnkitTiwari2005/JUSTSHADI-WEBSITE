@@ -1,4 +1,4 @@
-import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
+import { PDFDocument, rgb, StandardFonts, type PDFFont } from "pdf-lib";
 import { gstStateLabel, resolvePlaceOfSupply } from "./gst-states.ts";
 import { companyIsGstRegistered, istDateString, supplierStateCode } from "./gst-invoice.ts";
 
@@ -29,6 +29,35 @@ function safeWinAnsi(raw: string | null | undefined): string {
     .replace(/[^\x20-\x7E\xA1-\xFF]/g, "")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+/**
+ * The PDF's built-in fonts hold Latin letters only. A name in Hindi (or any other script) would silently vanish
+ * from the file, so such an invoice is not made here: the web page, which shows every script, is printed instead.
+ */
+export function invoicePdfCanShow(...values: (string | null | undefined)[]): boolean {
+  return values.every((v) => !v || !/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF\u2013\u2014\u2018\u2019\u201C\u201D\u2032\u2033\u20B9]/.test(v));
+}
+
+/** Shrinks, then shortens, a line until it fits its space. */
+function fit(text: string, font: PDFFont, size: number, maxWidth: number): { text: string; size: number } {
+  let s = size;
+  while (s > 7 && font.widthOfTextAtSize(text, s) > maxWidth) s -= 0.25;
+  if (font.widthOfTextAtSize(text, s) <= maxWidth) return { text, size: s };
+  let t = text;
+  while (t.length > 1 && font.widthOfTextAtSize(`${t}...`, s) > maxWidth) t = t.slice(0, -1);
+  return { text: `${t}...`, size: s };
+}
+
+/** Breaks a long address into lines no wider than its space. */
+function wrap(text: string, font: PDFFont, size: number, maxWidth: number): string[] {
+  const lines: string[] = [];
+  for (const word of text.split(" ")) {
+    const last = lines.length - 1;
+    if (last >= 0 && font.widthOfTextAtSize(`${lines[last]} ${word}`, size) <= maxWidth) lines[last] += ` ${word}`;
+    else lines.push(fit(word, font, size, maxWidth).text);
+  }
+  return lines;
 }
 
 function fmtInr(n: number): string {
@@ -67,7 +96,10 @@ export async function generateInvoicePdfBytes(params: {
 
   const page = pdf.addPage([PAGE_W, PAGE_H]);
   const cardW = PAGE_W - M * 2;
-  const cardH = 392;
+  const sacLine = "SAC Code: 999799 (Matrimony Portal)";
+  const addressLines = wrap(companyAddr, fontRegular, 9.5, cardW - 60 - fontRegular.widthOfTextAtSize(sacLine, 9));
+  // The frame ends just under the footer: a tax invoice has a place-of-supply line, and CGST + SGST take two rows.
+  const cardH = 343 + (taxInvoice ? 13 + (placeOfSupply === supplierState ? 28 : 0) : 0) + (addressLines.length - 1) * 12;
   const cardY = PAGE_H - M - cardH;
 
   // Card background & double gold frame
@@ -86,9 +118,13 @@ export async function generateInvoicePdfBytes(params: {
   page.drawText(issuedLine, { x: M + cardW - 24 - fontRegular.widthOfTextAtSize(issuedLine, 9.5), y, size: 9.5, font: fontRegular, color: C_MUTED });
 
   y -= 14;
-  page.drawText(companyAddr, { x: M + 24, y, size: 9.5, font: fontRegular, color: C_MUTED });
-  const sacLine = "SAC Code: 999799 (Matrimony Portal)";
+  page.drawText(addressLines[0] ?? "", { x: M + 24, y, size: 9.5, font: fontRegular, color: C_MUTED });
   page.drawText(sacLine, { x: M + cardW - 24 - fontRegular.widthOfTextAtSize(sacLine, 9), y, size: 9, font: fontRegular, color: C_MUTED });
+
+  for (const line of addressLines.slice(1)) {
+    y -= 12;
+    page.drawText(line, { x: M + 24, y, size: 9.5, font: fontRegular, color: C_MUTED });
+  }
 
   y -= 14;
   const gstLine = taxInvoice
@@ -120,14 +156,16 @@ export async function generateInvoicePdfBytes(params: {
   page.drawText(prHeading, { x: M + cardW - 24 - fontBold.widthOfTextAtSize(prHeading, 10), y, size: 10, font: fontBold, color: C_INK });
 
   y -= 15;
-  page.drawText(safeWinAnsi(`${params.memberName} (Ref: ${params.memberCode})`), { x: M + 24, y, size: 10, font: fontRegular, color: C_INK });
-  const refVal = safeWinAnsi(params.paymentReference || "Verified Settlement");
-  page.drawText(refVal, { x: M + cardW - 24 - fontRegular.widthOfTextAtSize(refVal, 9.5), y, size: 9.5, font: fontRegular, color: C_INK });
+  const inner = cardW - 48;
+  const billedTo = fit(safeWinAnsi(params.memberName), fontRegular, 10, inner * 0.56);
+  page.drawText(billedTo.text, { x: M + 24, y, size: billedTo.size, font: fontRegular, color: C_INK });
+  const ref = fit(safeWinAnsi(params.paymentReference || "Verified Settlement"), fontRegular, 9.5, inner * 0.42);
+  page.drawText(ref.text, { x: M + cardW - 24 - fontRegular.widthOfTextAtSize(ref.text, ref.size), y, size: ref.size, font: fontRegular, color: C_INK });
 
   y -= 14;
-  const custLine = params.customerGstin
-    ? `Customer GSTIN: ${safeWinAnsi(params.customerGstin)}`
-    : "Individual / Family Consumer";
+  const custLine = `Ref: ${safeWinAnsi(params.memberCode)} · ${
+    params.customerGstin ? `Customer GSTIN: ${safeWinAnsi(params.customerGstin)}` : "Individual / Family Consumer"
+  }`;
   page.drawText(custLine, { x: M + 24, y, size: 9.5, font: fontRegular, color: C_MUTED });
 
   if (taxInvoice) {
@@ -161,8 +199,9 @@ export async function generateInvoicePdfBytes(params: {
       borderWidth: 0.75,
     });
     const f = isTotal ? fontBold : fontRegular;
-    const clipped = label.length > 52 ? `${label.slice(0, 49)}...` : label;
-    page.drawText(safeWinAnsi(clipped), { x: tblX + 10, y: y - 18, size: 9.5, font: f, color: C_INK });
+    // A consultation line carries its booking number at the end, so shrink to fit before ever cutting.
+    const shown = fit(safeWinAnsi(label), f, 9.5, colCycleX - tblX - 14);
+    page.drawText(shown.text, { x: tblX + 10, y: y - 18, size: shown.size, font: f, color: C_INK });
     if (cycle) page.drawText(safeWinAnsi(cycle), { x: colCycleX + 6, y: y - 18, size: 9, font: fontRegular, color: C_MUTED });
     const val = fmtInr(amount);
     page.drawText(val, { x: tblX + tblW - 10 - f.widthOfTextAtSize(val, 9.5), y: y - 18, size: 9.5, font: f, color: C_INK });

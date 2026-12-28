@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { COMMUNITY_CANONICAL_MAP, LEGAL_MIN_AGE, METRO_CITY_GROUPS } from "@justshadi/shared";
-import { checkRateLimit, getClientIp, getSessionContext } from "@/lib/auth";
+import { getClientIp, getSessionContext } from "@/lib/auth";
 import { defaultLookingFor, failsMustHaves } from "@/lib/looking-for";
 import { getDirectoryProfiles } from "@/lib/profile-service";
 import { toGuestCard, toMemberCard } from "@/lib/profile-cards";
 import { safeRoute } from "@/lib/api-safe";
+import { checkSharedRateLimit } from "@/lib/shared-rate-limit";
 
 function finiteInt(raw: string | null, fallback: number, min: number, max: number): number {
   if (!raw) return fallback;
@@ -19,7 +20,7 @@ const MAX_PAGE_SIZE = 48;
 
 async function handleGET(req: Request) {
   // Scraping guard: each call loads and scores the directory, so it must be cheap to refuse.
-  if (!checkRateLimit(`profiles:${getClientIp(req)}`, 90, 60 * 1000)) {
+  if (!(await checkSharedRateLimit(`profiles:${getClientIp(req)}`, 90, 60 * 1000))) {
     return NextResponse.json({ ok: false, error: "Too many requests. Please slow down." }, { status: 429, headers: { "Retry-After": "60" } });
   }
   const { searchParams } = new URL(req.url);

@@ -13,6 +13,7 @@ import {
   serial,
   uniqueIndex,
   index,
+  primaryKey,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -91,7 +92,7 @@ export const familyDelegates = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     relationship: varchar("relationship", { length: 32 }).notNull(),
     permissions: jsonb("permissions")
-      .$type<{ canShortlist: boolean; canChat: boolean; canRespondInterest: boolean }>()
+      .$type<{ canShortlist: boolean; canChat: boolean; canRespondInterest: boolean; canEditProfile?: boolean }>()
       .default({ canShortlist: true, canChat: false, canRespondInterest: false })
       .notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -829,6 +830,17 @@ export const interestSends = pgTable(
     sentAt: timestamp("sent_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("idx_interest_sends_sender").on(t.senderId, t.sentAt)]
+);
+
+/** Request counts shared by every server instance (see apps/web/src/lib/shared-rate-limit.ts). Keys are hashes. */
+export const rateLimitCounters = pgTable(
+  "rate_limit_counters",
+  {
+    bucketKey: varchar("bucket_key", { length: 64 }).notNull(),
+    windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+    hits: integer("hits").default(1).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.bucketKey, t.windowStart] }), index("idx_rate_limit_counters_window").on(t.windowStart)]
 );
 
 export interface IntakeQueueDraftPayload {

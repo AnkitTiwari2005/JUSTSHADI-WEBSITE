@@ -10,6 +10,7 @@ import { ToolsQuickSwitch } from "@/components/ToolsQuickSwitch";
 import { SacredWeddingRingsEmblem } from "@/components/BespokeSvgElements";
 import { compressPhotoForUpload } from "@/lib/client-photo";
 import { downloadElementPdf } from "@/lib/direct-pdf";
+import { openSaveAsPdf, canOpenSaveAsPdf, saveAsPdfHint, settleBeforePrint } from "@/lib/save-pdf";
 import { printBlackAndWhite } from "@/lib/print-ink";
 
 const THEMES = {
@@ -91,7 +92,7 @@ export function BiodataMakerClient() {
   const tb = SITE_DICTIONARY[lang].biodata;
   const [theme, setTheme] = useState<keyof typeof THEMES>("ivory");
   const [fields, setFields] = useState<BiodataFields>(DEFAULT_FIELDS);
-  const [photoPreview, setPhotoPreview] = useState<string>("/images/biodata-sample-portrait.webp");
+  const [photoPreview, setPhotoPreview] = useState<string>("/images/biodata-sample-portrait.jpg");
   const [hydrated, setHydrated] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -120,7 +121,7 @@ export function BiodataMakerClient() {
 
   function resetDraft() {
     setFields(DEFAULT_FIELDS);
-    setPhotoPreview("/images/biodata-sample-portrait.webp");
+    setPhotoPreview("/images/biodata-sample-portrait.jpg");
     try {
       window.localStorage.removeItem(DRAFT_STORAGE_KEY);
     } catch {}
@@ -414,9 +415,13 @@ export function BiodataMakerClient() {
                   if (!cardRef.current || downloadingPdf) return;
                   setDownloadingPdf(true);
                   try {
+                    const filename = `JustShadi-Biodata-${fields.fullName || "Member"}.pdf`;
+                    if (canOpenSaveAsPdf()) toast.info(saveAsPdfHint(lang));
+                    await settleBeforePrint();
+                    if (openSaveAsPdf(filename)) return;
                     await downloadElementPdf({
                       element: cardRef.current,
-                      filename: `JustShadi-Biodata-${fields.fullName || "Member"}.pdf`,
+                      filename,
                       backgroundColor: "#ffffff",
                       fitOnePage: true,
                     });

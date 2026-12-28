@@ -105,6 +105,8 @@ async function handlePOST(req: Request) {
   }
 
   const ctx = await getSessionContext(req).catch(() => null);
+  // A booking belongs to the person who made it: a family delegate's is not filed under the member.
+  const bookerId = ctx?.user.id ?? null;
   const channelLabel = d.channel === "whatsapp_video" ? "WhatsApp Video" : "Phone Call";
   const topicLine = `${d.topic} (${channelLabel}) · ${d.slotDate} ${d.slotTime} IST`.slice(0, 80);
   const db = getDb();
@@ -200,7 +202,7 @@ async function handlePOST(req: Request) {
               wantsPriorityToken: d.wantsPriorityToken,
               priorityStatus: needsPayment ? "PENDING" : "NONE",
               leadId: lead?.id ?? null,
-              userId: ctx?.effectiveUserId ?? null,
+              userId: bookerId,
               consentAcceptedAt: new Date(),
             })
             .returning({ id: consultationBookings.id });
@@ -276,7 +278,7 @@ async function handlePOST(req: Request) {
   try {
     await db.transaction(async (tx) => {
       await tx.insert(razorpayOrders).values({
-        userId: ctx?.effectiveUserId ?? null,
+        userId: bookerId,
         planCode: "PANDIT_TOKEN",
         billingCycle: "ONCE",
         kind: "CONSULTATION_TOKEN",

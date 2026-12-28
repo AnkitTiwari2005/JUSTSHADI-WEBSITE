@@ -102,7 +102,7 @@ export function PortalNav({
       {effectiveActingAs && (
         <div className="bg-amber-50 border border-amber-300 text-amber-950 rounded-2xl px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
           <span>
-            <strong>Family Mode Active:</strong> Managing profile &amp; shortlists for <strong>{effectiveActingAs}</strong>.
+            <strong>Family Mode Active:</strong> Managing profile &amp; shortlists for <strong>{effectiveActingAs.replace(/\.$/, "")}</strong>.
           </span>
           <button type="button" onClick={handleClear} className="underline font-bold">
             Switch back to own account

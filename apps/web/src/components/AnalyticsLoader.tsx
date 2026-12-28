@@ -71,26 +71,23 @@ export function AnalyticsLoader({ gaIdOverride }: { gaIdOverride?: string | null
     };
   }, [gaId]);
 
+  // Set up the GA queue from code, not from an inline <script>, which a strict policy would refuse.
+  useEffect(() => {
+    if (!gaId || !enabled) return;
+    const w = window as unknown as { dataLayer?: unknown[]; jsGaConfigured?: string };
+    if (w.jsGaConfigured === gaId) return;
+    w.jsGaConfigured = gaId;
+    w.dataLayer = w.dataLayer || [];
+    // gtag.js expects the `arguments` object itself on the queue, not an array of the values.
+    const gtag: (...args: unknown[]) => void = function () {
+      // eslint-disable-next-line prefer-rest-params
+      w.dataLayer!.push(arguments);
+    };
+    gtag("js", new Date());
+    gtag("config", gaId, { anonymize_ip: true, allow_google_signals: false, allow_ad_personalization_signals: false });
+  }, [gaId, enabled]);
+
   if (!gaId || !enabled) return null;
 
-  return (
-    <>
-      <Script
-        src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaId)}`}
-        strategy="afterInteractive"
-      />
-      <Script id="justshadi-ga4-init" strategy="afterInteractive">
-        {`
-          window.dataLayer = window.dataLayer || [];
-          function gtag(){dataLayer.push(arguments);}
-          gtag('js', new Date());
-          gtag('config', ${JSON.stringify(gaId)}, {
-            anonymize_ip: true,
-            allow_google_signals: false,
-            allow_ad_personalization_signals: false
-          });
-        `}
-      </Script>
-    </>
-  );
+  return <Script src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaId)}`} strategy="afterInteractive" />;
 }

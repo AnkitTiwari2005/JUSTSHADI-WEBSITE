@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import { and, eq, or } from "drizzle-orm";
 import { profiles, userBlocks, users } from "@justshadi/db";
 import { calculateAshtakootMatch, type KundliPersonInput } from "@justshadi/kundli";
-import { checkRateLimit, getClientIp, getSessionContext, readJsonBody } from "@/lib/auth";
+import { getClientIp, getSessionContext, readJsonBody } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { discoverableOnly, forbidStaff, isUuid, jsonError, requirePhoneVerified } from "@/lib/guards";
 import { safeRoute } from "@/lib/api-safe";
+import { checkSharedRateLimit } from "@/lib/shared-rate-limit";
 // demo profiles disabled
 
 const MAX_NAME_LENGTH = 80;
@@ -29,7 +30,7 @@ function profileToKundliPerson(p: typeof profiles.$inferSelect): KundliPersonInp
 async function handlePOST(req: Request) {
   try {
     // The ephemeris maths is CPU-heavy and this endpoint is public, so it is rate limited per client.
-    if (!checkRateLimit(`kundli:${getClientIp(req)}`, 40, 10 * 60 * 1000)) {
+    if (!(await checkSharedRateLimit(`kundli:${getClientIp(req)}`, 40, 10 * 60 * 1000))) {
       return jsonError(429, "Too many Kundli calculations. Please try again in a few minutes.");
     }
     const body = await readJsonBody<{

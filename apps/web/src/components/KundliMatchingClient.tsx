@@ -25,6 +25,7 @@ import {
 } from "@justshadi/kundli";
 import { CompatibilityFitArc } from "@/components/BespokeSvgElements";
 import { downloadPatrikaPdf } from "@/lib/direct-pdf";
+import { openSaveAsPdf, canOpenSaveAsPdf, saveAsPdfHint, settleBeforePrint } from "@/lib/save-pdf";
 import { printBlackAndWhite } from "@/lib/print-ink";
 import { GocharAndVivahPanel } from "@/components/GocharAndVivahPanel";
 import { KundliLocationField, type KundliGeoValue } from "@/components/KundliLocationField";
@@ -371,9 +372,14 @@ export function KundliMatchingClient({
     setPdfProgress(lang === "hi" ? "तैयारी..." : "Preparing...");
     try {
       await loadBooklet();
+      const filename = `JustShadi-Milan-${report.groom.name || "Groom"}-${report.bride.name || "Bride"}${ink === "bw" ? "-BW" : ""}.pdf`;
+      if (ink === "colour" && canOpenSaveAsPdf()) toast.info(saveAsPdfHint(lang));
+      await settleBeforePrint();
+      if (ink === "colour" && openSaveAsPdf(filename)) return;
+      // No print window in this browser: build the file here instead.
       const pages = await downloadPatrikaPdf({
         root: rootRef.current,
-        filename: `JustShadi-Milan-${report.groom.name || "Groom"}-${report.bride.name || "Bride"}${ink === "bw" ? "-BW" : ""}.pdf`,
+        filename,
         ink,
         onProgress: (cur, total) => setPdfProgress(`${cur}/${total}`),
       });
@@ -385,8 +391,8 @@ export function KundliMatchingClient({
     } catch {
       toast.error(
         lang === "hi"
-          ? "सीधे PDF नहीं बन सका — प्रिंट / PDF बटन आज़माएं।"
-          : "Could not download PDF directly. Try Print / Save PDF instead."
+          ? "सीधे PDF नहीं बन सका — प्रिंट बटन आज़माएं।"
+          : "Could not download PDF directly. Try the Print button instead."
       );
     } finally {
       setPdfProgress(null);
@@ -837,7 +843,7 @@ export function KundliMatchingClient({
                   className="inline-flex items-center justify-center gap-2 min-h-[42px] rounded-xl border border-gold/40 bg-white/10 px-4 py-2 text-xs font-semibold text-cream hover:bg-white/20 transition-colors"
                 >
                   <Printer className="h-4 w-4" />
-                  <span>{lang === "hi" ? "रिपोर्ट प्रिंट / PDF" : "Print / Save PDF"}</span>
+                  <span>{lang === "hi" ? "रिपोर्ट प्रिंट करें" : "Print report"}</span>
                 </button>
                 <button
                   type="button"

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { checkRateLimit, getClientIp, getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
+import { getClientIp, getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { forbidDelegate, requirePhoneVerified } from "@/lib/guards";
 import {
@@ -11,6 +11,7 @@ import {
   type AllowedMediaVisibility,
 } from "@/lib/media-storage";
 import { safeRoute } from "@/lib/api-safe";
+import { checkSharedRateLimit } from "@/lib/shared-rate-limit";
 
 function parseVisibility(raw: unknown): AllowedMediaVisibility | undefined {
   if (raw === "ALL_SIGNED_IN" || raw === "ACCEPTED_ONLY" || raw === "ON_REQUEST") return raw;
@@ -34,7 +35,7 @@ async function handlePOST(req: Request) {
   }
 
   const ip = getClientIp(req);
-  if (!checkRateLimit(`upload:${ctx.effectiveUserId}:${ip}`, 15, 10 * 60 * 1000)) {
+  if (!(await checkSharedRateLimit(`upload:${ctx.effectiveUserId}:${ip}`, 15, 10 * 60 * 1000))) {
     return NextResponse.json({ ok: false, error: "Too many uploads. Please wait a few minutes." }, { status: 429 });
   }
 

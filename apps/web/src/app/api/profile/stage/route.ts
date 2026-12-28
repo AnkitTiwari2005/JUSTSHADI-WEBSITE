@@ -32,7 +32,7 @@ async function handlePOST(req: Request) {
   if (!ctx) return NextResponse.json({ ok: false, error: "Sign in to update your profile." }, { status: 401 });
   const staffBlocked = forbidStaff(ctx);
   if (staffBlocked) return staffBlocked;
-  if (ctx.actingAsDelegate && !ctx.actingAsDelegate.permissions.canShortlist) {
+  if (ctx.actingAsDelegate && !ctx.actingAsDelegate.permissions.canEditProfile) {
     return NextResponse.json({ ok: false, error: "Your delegate access does not permit profile edits." }, { status: 403 });
   }
 

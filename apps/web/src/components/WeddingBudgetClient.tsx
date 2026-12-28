@@ -6,6 +6,7 @@ import { shareFormattedSummary } from "@/lib/share-summary";
 import { useToast } from "@/components/ToastProvider";
 import { KundliPrintShell } from "@/components/KundliPrintLetterhead";
 import { downloadElementPdf } from "@/lib/direct-pdf";
+import { openSaveAsPdf, canOpenSaveAsPdf, saveAsPdfHint, settleBeforePrint } from "@/lib/save-pdf";
 import { printBlackAndWhite } from "@/lib/print-ink";
 import { ToolsQuickSwitch } from "@/components/ToolsQuickSwitch";
 
@@ -138,9 +139,13 @@ export function WeddingBudgetClient() {
                 if (!exportSheetRef.current || downloadingPdf) return;
                 setDownloadingPdf(true);
                 try {
+                  const filename = `JustShadi-Wedding-Budget-${guests}-Guests.pdf`;
+                  if (canOpenSaveAsPdf()) toast.info(saveAsPdfHint("en"));
+                  await settleBeforePrint();
+                  if (openSaveAsPdf(filename)) return;
                   await downloadElementPdf({
                     element: exportSheetRef.current,
-                    filename: `JustShadi-Wedding-Budget-${guests}-Guests.pdf`,
+                    filename,
                     backgroundColor: "#ffffff",
                     revealOffscreen: true,
                   });

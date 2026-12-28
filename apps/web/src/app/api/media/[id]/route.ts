@@ -108,7 +108,8 @@ async function handleGET(req: Request, context: { params: Promise<{ id: string }
   }
 
   const reqVariant = new URL(req.url).searchParams.get("variant");
-  const wantOwnerOriginal = isOwner && reqVariant === "original";
+  // The clean, unwatermarked original is for the account holder; a family delegate gets the same copy as everyone else.
+  const wantOwnerOriginal = isOwner && (!ctx.actingAsDelegate || ctx.user.id === media.userId) && reqVariant === "original";
   const keyToServe = wantOwnerOriginal ? media.storageKeyOriginal : (media.storageKeyWatermarked ?? media.storageKeyOriginal);
   const [blob] = await db.select().from(mediaBlobs).where(eq(mediaBlobs.mediaKey, keyToServe)).limit(1);
   if (!blob) {

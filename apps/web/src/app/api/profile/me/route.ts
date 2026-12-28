@@ -239,8 +239,13 @@ async function handlePATCH(req: Request) {
     return NextResponse.json({ ok: true, message: "Main photo updated." });
   }
 
-  // Everything below edits the profile owner's data: a family delegate needs the owner's explicit edit permission.
-  const denied = requireDelegatePermission(ctx, "canShortlist");
+  // Who may see the member, and whether they are listed at all, is the member's own consent: never a delegate's.
+  if (body.action === "pause_toggle" || body.hideEmployerPublicly !== undefined || body.photoVisibility !== undefined) {
+    const ownerOnly = forbidDelegate(ctx, "Only the account holder can change privacy settings or pause the profile.");
+    if (ownerOnly) return ownerOnly;
+  }
+  // Biodata text needs the separate edit permission; being allowed to shortlist does not include it.
+  const denied = requireDelegatePermission(ctx, "canEditProfile");
   if (denied) return denied;
 
   if (body.action === "update_basics") {

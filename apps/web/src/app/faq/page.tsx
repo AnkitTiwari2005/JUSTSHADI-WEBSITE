@@ -29,7 +29,7 @@ const FALLBACK_FAQS = [
     id: "faq-fallback-3",
     question: "What is Family Mode co-management?",
     answer:
-      "Parents or siblings receive their own Mobile OTP login linked with scoped permissions (Shortlist only, Respond to Interests, or Safe Chat). Primary accounts can revoke delegate access in one click.",
+      "Parents or siblings receive their own Mobile OTP login. They can view your profile and matches, and you choose what else they may do: shortlist, answer interests, chat or edit your biodata. Privacy, payments and account deletion stay with you, and you can remove their access in one click.",
   },
   {
     id: "faq-fallback-4",

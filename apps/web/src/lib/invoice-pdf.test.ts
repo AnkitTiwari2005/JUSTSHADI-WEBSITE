@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generateInvoicePdfBytes } from "./invoice-pdf.ts";
+import { generateInvoicePdfBytes, invoicePdfCanShow } from "./invoice-pdf.ts";
 
 test("generateInvoicePdfBytes builds a valid PDF binary with rupee and Unicode safety", async () => {
   const bytes = await generateInvoicePdfBytes({
@@ -21,4 +21,10 @@ test("generateInvoicePdfBytes builds a valid PDF binary with rupee and Unicode s
   const header = new TextDecoder().decode(bytes.slice(0, 8));
   assert.ok(header.startsWith("%PDF-"), `Expected PDF header, got ${JSON.stringify(header)}`);
   assert.ok(bytes.byteLength > 1500, `Expected non-trivial PDF size, got ${bytes.byteLength}`);
+});
+
+test("an invoice the PDF fonts cannot show is left to the web page, never printed with a blank name", () => {
+  assert.equal(invoicePdfCanShow("Aarav “Gupta” — O'Brien", "JS-1", "Priority ₹499", null), true);
+  assert.equal(invoicePdfCanShow("आरव गुप्ता", "JS-1"), false);
+  assert.equal(invoicePdfCanShow("Aarav ગુપ્તા"), false);
 });

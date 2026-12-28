@@ -1,11 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { contentSecurityPolicy } from "./lib/csp";
 import { checkCsrf, parseTrustedOrigins } from "./lib/csrf";
 
 /**
- * Runs only for /api/*. Rejects cross-site state-changing requests before they reach a route handler
- * (see lib/csrf.ts).
+ * For /api/*: rejects cross-site state-changing requests before they reach a route handler (see lib/csrf.ts).
+ * For the pages listed below: a nonce-based Content-Security-Policy (see lib/csp.ts).
  */
 export function middleware(req: NextRequest) {
+  if (!req.nextUrl.pathname.startsWith("/api/")) return pageWithNonce(req);
   const decision = checkCsrf({
     method: req.method,
     pathname: req.nextUrl.pathname,
@@ -26,4 +28,30 @@ export function middleware(req: NextRequest) {
   return res;
 }
 
-export const config = { matcher: ["/api/:path*"] };
+function pageWithNonce(req: NextRequest) {
+  const isProd = process.env.NODE_ENV === "production";
+  const nonce = btoa(crypto.randomUUID());
+  const csp = contentSecurityPolicy({ isProd, vercelToolbar: !isProd || process.env.VERCEL_ENV === "preview", nonce });
+  // Next.js reads the nonce from the request's policy and puts it on its own scripts.
+  const headers = new Headers(req.headers);
+  headers.set("Content-Security-Policy", csp);
+  const res = NextResponse.next({ request: { headers } });
+  res.headers.set("Content-Security-Policy", csp);
+  return res;
+}
+
+// Pages here must be rendered per request: a prerendered page has no nonce and its scripts would be blocked.
+export const config = {
+  matcher: [
+    "/api/:path*",
+    "/app",
+    "/app/(chat|family|interests|profile|settings|swipe|upgrade)",
+    "/app/profile/:id",
+    "/studio",
+    "/admin",
+    "/login",
+    "/register",
+    "/search",
+    "/activate/:token",
+  ],
+};

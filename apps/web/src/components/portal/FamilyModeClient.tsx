@@ -12,14 +12,14 @@ interface DelegateRow {
   id: string;
   relationship: string;
   maskedMobile: string;
-  permissions: { canShortlist: boolean; canChat: boolean; canRespondInterest: boolean };
+  permissions: { canShortlist: boolean; canChat: boolean; canRespondInterest: boolean; canEditProfile?: boolean };
 }
 
 interface ManagingRow {
   primaryUserId: string;
   relationship: string;
   displayName: string;
-  permissions: { canShortlist: boolean; canChat: boolean; canRespondInterest: boolean };
+  permissions: { canShortlist: boolean; canChat: boolean; canRespondInterest: boolean; canEditProfile?: boolean };
 }
 
 export default function FamilyModePage() {
@@ -33,6 +33,7 @@ export default function FamilyModePage() {
   const [canShortlist, setCanShortlist] = useState(true);
   const [canRespond, setCanRespond] = useState(false);
   const [canChat, setCanChat] = useState(false);
+  const [canEdit, setCanEdit] = useState(false);
   const [revokeTarget, setRevokeTarget] = useState<DelegateRow | null>(null);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
@@ -84,7 +85,7 @@ export default function FamilyModePage() {
           action: "invite",
           mobile,
           relationship: rel,
-          permissions: { canShortlist, canRespondInterest: canRespond, canChat },
+          permissions: { canShortlist, canRespondInterest: canRespond, canChat, canEditProfile: canEdit },
         }),
       });
       const j = (await res.json()) as { ok?: boolean; message?: string; error?: string };
@@ -187,11 +188,18 @@ export default function FamilyModePage() {
               </div>
             </div>
 
-            <div className="space-y-2 text-xs text-ink-muted">
-              <label className="flex items-center gap-2"><input type="checkbox" checked={canShortlist} onChange={(e) => setCanShortlist(e.target.checked)} className="accent-maroon" /> Allow viewing profiles &amp; Shortlisting</label>
-              <label className="flex items-center gap-2"><input type="checkbox" checked={canRespond} onChange={(e) => setCanRespond(e.target.checked)} className="accent-maroon" /> Allow sending / responding to Interests</label>
-              <label className="flex items-center gap-2"><input type="checkbox" checked={canChat} onChange={(e) => setCanChat(e.target.checked)} className="accent-maroon" /> Allow messaging (labeled as Parent Delegate)</label>
-            </div>
+            <fieldset className="space-y-2 text-xs text-ink-muted">
+              <legend className="mb-2 leading-relaxed">
+                Everyone you add can <strong className="text-maroon-deep">see</strong> your biodata, photos, matches, interests and saved kundlis, and can report a profile. Tick what else they may do:
+              </legend>
+              <label className="flex items-start gap-2"><input type="checkbox" checked={canShortlist} onChange={(e) => setCanShortlist(e.target.checked)} className="accent-maroon mt-0.5" /> Shortlist and pass on profiles</label>
+              <label className="flex items-start gap-2"><input type="checkbox" checked={canRespond} onChange={(e) => setCanRespond(e.target.checked)} className="accent-maroon mt-0.5" /> Send and answer interests</label>
+              <label className="flex items-start gap-2"><input type="checkbox" checked={canChat} onChange={(e) => setCanChat(e.target.checked)} className="accent-maroon mt-0.5" /> Read and send messages (shown as from your family)</label>
+              <label className="flex items-start gap-2"><input type="checkbox" checked={canEdit} onChange={(e) => setCanEdit(e.target.checked)} className="accent-maroon mt-0.5" /> Edit your biodata and partner preferences</label>
+              <p className="pt-1 leading-relaxed">
+                Only you can change photos, privacy or pause your profile, pay, block, download your data, delete the account or invite family. To change these ticks later, add the same number again.
+              </p>
+            </fieldset>
 
             {err && <div className="text-xs text-rose-800 bg-rose-50 p-3 rounded-xl">{err}</div>}
             {msg && <div className="text-xs text-emerald-800 bg-emerald-50 p-3 rounded-xl">{msg}</div>}
@@ -213,9 +221,9 @@ export default function FamilyModePage() {
                       <div>
                         <strong className="text-maroon-deep">{d.relationship}</strong> ({d.maskedMobile})
                         <div className="text-ink-muted">
-                          {[d.permissions.canShortlist && "Shortlist", d.permissions.canRespondInterest && "Interests", d.permissions.canChat && "Chat"]
+                          {[d.permissions.canShortlist && "Shortlist", d.permissions.canRespondInterest && "Interests", d.permissions.canChat && "Chat", d.permissions.canEditProfile && "Edit biodata"]
                             .filter(Boolean)
-                            .join(" · ")}
+                            .join(" · ") || "View only"}
                         </div>
                       </div>
                       <button type="button" onClick={() => setRevokeTarget(d)} aria-label="Revoke delegate" className="p-2 text-rose-700 hover:bg-rose-50 rounded-lg">

@@ -13,7 +13,7 @@ import type { ProfileCardData } from "@/lib/profile-cards";
 interface MeResponse {
   ok: boolean;
   user?: { id: string; role: string; mobile: string; phoneVerified?: boolean };
-  actingAsDelegate?: { primaryName: string; relationship: string } | null;
+  actingAsDelegate?: { primaryName: string; relationship: string; permissions?: { canEditProfile?: boolean } } | null;
   profile?: (StagePrefillData & {
     firstName: string;
     lastName: string;
@@ -296,6 +296,9 @@ export default function MemberDashboardPage() {
 
   const pct = me.profile?.profileCompletionPct ?? 25;
   const stage = me.profile?.onboardingStage ?? 0;
+  // A family member sees only what the account holder allowed; the APIs enforce the same rules.
+  const isFamily = Boolean(me.actingAsDelegate);
+  const canEdit = !isFamily || me.actingAsDelegate?.permissions?.canEditProfile === true;
 
   return (
     <div className="pb-10 bg-ivory min-h-[84vh]">
@@ -312,7 +315,7 @@ export default function MemberDashboardPage() {
                 <span className="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-200 font-semibold inline-flex items-center gap-1">
                   <ShieldCheck className="w-3.5 h-3.5" /> Blue-Shield Verified
                 </span>
-              ) : (
+              ) : isFamily ? null : (
                 <Link href="/app/settings" className="px-3 py-1 rounded-full bg-white/10 text-ivory underline font-semibold">
                   Upload ID for Blue Shield →
                 </Link>
@@ -335,7 +338,7 @@ export default function MemberDashboardPage() {
               <div className="h-2 rounded-full bg-white/15 overflow-hidden">
                 <div className="h-full bg-gold rounded-full transition-all" style={{ width: `${pct}%` }} />
               </div>
-              {stage < 5 && (
+              {stage < 5 && canEdit && (
                 <button
                   type="button"
                   onClick={() => setStageModalOpen(true)}
@@ -360,23 +363,25 @@ export default function MemberDashboardPage() {
                 {me.quotas?.interestsUsedThisMonth ?? 0} / {me.quotas?.monthlyInterestLimit ?? "∞"}
               </div>
             </div>
-            <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-2xl bg-black/25 border border-gold/30">
-              <div className="flex items-center gap-2">
-                <Flame className="w-4 h-4 text-gold-soft" />
-                <span>
-                  {me.quotas?.boostedUntil
-                    ? `Boost active until ${me.quotas.boostedUntil.slice(0, 10)}`
-                    : "Push profile to top for 7 days"}
-                </span>
+            {!isFamily && (
+              <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-2xl bg-black/25 border border-gold/30">
+                <div className="flex items-center gap-2">
+                  <Flame className="w-4 h-4 text-gold-soft" />
+                  <span>
+                    {me.quotas?.boostedUntil
+                      ? `Boost active until ${me.quotas.boostedUntil.slice(0, 10)}`
+                      : "Push profile to top for 7 days"}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={activateBoost}
+                  className="px-3.5 py-1.5 rounded-full bg-gold text-maroon-deep font-bold"
+                >
+                  Boost Now
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={activateBoost}
-                className="px-3.5 py-1.5 rounded-full bg-gold text-maroon-deep font-bold"
-              >
-                Boost Now
-              </button>
-            </div>
+            )}
           </div>
         </div>
 
@@ -509,14 +514,16 @@ export default function MemberDashboardPage() {
                       </div>
                     )}
                   </div>
-                  <button
-                    type="button"
-                    aria-label="Delete saved kundli"
-                    onClick={() => setConfirmDeleteKundliId(k.id)}
-                    className="p-2 text-rose-700 hover:bg-rose-50 rounded-lg"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  {!isFamily && (
+                    <button
+                      type="button"
+                      aria-label="Delete saved kundli"
+                      onClick={() => setConfirmDeleteKundliId(k.id)}
+                      className="p-2 text-rose-700 hover:bg-rose-50 rounded-lg"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
@@ -587,9 +594,13 @@ export default function MemberDashboardPage() {
               </div>
             </div>
 
-            <button type="submit" className="min-h-[44px] px-6 rounded-full bg-maroon-deep text-ivory text-xs font-bold">
-              Save Match Preferences →
-            </button>
+            {canEdit ? (
+              <button type="submit" className="min-h-[44px] px-6 rounded-full bg-maroon-deep text-ivory text-xs font-bold">
+                Save Match Preferences →
+              </button>
+            ) : (
+              <p className="text-xs text-ink-muted">You can view these preferences. Only the member, or a family member they allow to edit, can change them.</p>
+            )}
           </form>
         )}
 

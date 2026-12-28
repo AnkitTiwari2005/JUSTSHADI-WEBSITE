@@ -6,6 +6,8 @@ import { useParams, useRouter } from "next/navigation";
 import { ShieldCheck, Lock, Eye, EyeOff } from "lucide-react";
 import { useToast } from "@/components/ToastProvider";
 
+// Rendered per request so the middleware nonce reaches its scripts.
+export const dynamic = "force-dynamic";
 export default function ActivateOfficeProfilePage() {
   const params = useParams<{ token: string }>();
   const router = useRouter();

@@ -80,7 +80,7 @@ async function handlePOST(req: Request) {
     primaryUserId?: string | null;
     mobile?: string;
     relationship?: string;
-    permissions?: { canShortlist?: boolean; canChat?: boolean; canRespondInterest?: boolean };
+    permissions?: { canShortlist?: boolean; canChat?: boolean; canRespondInterest?: boolean; canEditProfile?: boolean };
   }>(req);
   if (!body) return NextResponse.json({ ok: false, error: "Invalid request payload." }, { status: 400 });
 
@@ -169,6 +169,7 @@ async function handlePOST(req: Request) {
     canShortlist: Boolean(body.permissions?.canShortlist ?? true),
     canChat: Boolean(body.permissions?.canChat ?? false),
     canRespondInterest: Boolean(body.permissions?.canRespondInterest ?? false),
+    canEditProfile: body.permissions?.canEditProfile === true,
   };
 
   await db

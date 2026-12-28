@@ -7,6 +7,7 @@ import { CheckCircle2, Download, Loader2, Printer, Share2, ShieldAlert, ShieldCh
 import { shareFormattedSummary } from "@/lib/share-summary";
 import { useToast } from "@/components/ToastProvider";
 import { downloadPatrikaPdf } from "@/lib/direct-pdf";
+import { openSaveAsPdf, canOpenSaveAsPdf, saveAsPdfHint, settleBeforePrint } from "@/lib/save-pdf";
 import { printBlackAndWhite } from "@/lib/print-ink";
 import {
   computeCompletePersonReport,
@@ -146,9 +147,14 @@ export function ManglikDoshaClient({
     setPdfProgress(lang === "hi" ? "तैयारी..." : "Preparing...");
     try {
       await loadBooklet();
+      const filename = `JustShadi-Manglik-${report.name || "Member"}${ink === "bw" ? "-BW" : ""}.pdf`;
+      if (ink === "colour" && canOpenSaveAsPdf()) toast.info(saveAsPdfHint(lang));
+      await settleBeforePrint();
+      if (ink === "colour" && openSaveAsPdf(filename)) return;
+      // No print window in this browser: build the file here instead.
       const pages = await downloadPatrikaPdf({
         root: rootRef.current,
-        filename: `JustShadi-Manglik-${report.name || "Member"}${ink === "bw" ? "-BW" : ""}.pdf`,
+        filename,
         ink,
         onProgress: (cur, total) => setPdfProgress(`${cur}/${total}`),
       });
@@ -160,8 +166,8 @@ export function ManglikDoshaClient({
     } catch {
       toast.error(
         lang === "hi"
-          ? "सीधे PDF नहीं बन सका — प्रिंट / PDF बटन आज़माएं।"
-          : "Could not download PDF directly. Try Print / PDF instead."
+          ? "सीधे PDF नहीं बन सका — प्रिंट बटन आज़माएं।"
+          : "Could not download PDF directly. Try the Print button instead."
       );
     } finally {
       setPdfProgress(null);
@@ -332,7 +338,7 @@ export function ManglikDoshaClient({
                 className="inline-flex items-center gap-1.5 min-h-[40px] rounded-xl border border-gold/30 bg-ivory px-3.5 py-2 text-xs font-semibold text-maroon hover:bg-gold-soft/20"
               >
                 <Printer className="h-3.5 w-3.5" />
-                <span>{lang === "hi" ? "PDF प्रिंट" : "Print / PDF"}</span>
+                <span>{lang === "hi" ? "प्रिंट" : "Print"}</span>
               </button>
               <button
                 type="button"

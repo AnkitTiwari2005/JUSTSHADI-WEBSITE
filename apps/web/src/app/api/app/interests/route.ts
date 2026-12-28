@@ -86,7 +86,7 @@ async function handlePOST(req: Request) {
 
   if (ctx.actingAsDelegate && !ctx.actingAsDelegate.permissions.canRespondInterest) {
     return NextResponse.json(
-      { ok: false, error: "Your Family Mode delegate permissions allow Shortlisting only, not sending Interests." },
+      { ok: false, error: "The member has not given you permission to send or answer Interests." },
       { status: 403 }
     );
   }

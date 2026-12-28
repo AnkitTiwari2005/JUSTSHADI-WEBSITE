@@ -91,6 +91,8 @@ export function renderGstInvoiceHtml(params: {
   invoiceNumber: string;
   issuedAt: Date;
   memberName: string;
+  /** Offer the ready-made PDF file; off when its fonts cannot show this invoice (see invoicePdfCanShow). */
+  directPdf?: boolean;
   memberCode: string;
   customerGstin?: string | null;
   planName: string;
@@ -160,7 +162,7 @@ export function renderGstInvoiceHtml(params: {
 </head>
 <body>
   <div class="no-print" style="margin-bottom:16px; text-align:right;">
-    <a href="?format=pdf" style="display:inline-block;background:#C8963E;color:#2D0812;text-decoration:none;padding:10px 18px;border-radius:999px;cursor:pointer;font-weight:bold;margin-right:8px;">Download PDF</a>
+    ${params.directPdf ? `<a href="?format=pdf" style="display:inline-block;background:#C8963E;color:#2D0812;text-decoration:none;padding:10px 18px;border-radius:999px;cursor:pointer;font-weight:bold;margin-right:8px;">Download PDF</a>` : ""}
     <button onclick="document.body.classList.remove('bw');window.print()" style="background:#3d0814;color:#fff;border:none;padding:10px 18px;border-radius:999px;cursor:pointer;font-weight:bold;">Print / Save as PDF</button>
     <button onclick="document.body.classList.add('bw');window.print()" style="background:#fff;color:#000;border:1.5px solid #000;padding:9px 18px;border-radius:999px;cursor:pointer;font-weight:bold;margin-left:8px;">Black &amp; White Print</button>
   </div>

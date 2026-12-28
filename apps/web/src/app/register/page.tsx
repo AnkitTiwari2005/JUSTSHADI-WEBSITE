@@ -4,6 +4,8 @@ import { getSessionContext } from "@/lib/auth";
 import { safeRedirectPath } from "@justshadi/shared/utils";
 import { RegisterClient } from "@/components/RegisterClient";
 
+// Rendered per request so the middleware nonce reaches its scripts.
+export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Register Free in 45 Seconds",
   description: "Create your verified JustShadi profile in 45 seconds with explicit DPDP 2023 privacy consent.",

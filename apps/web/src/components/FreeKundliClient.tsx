@@ -6,7 +6,8 @@ import Link from "next/link";
 import { Bookmark, Calendar, CheckCircle2, ChevronDown, Download, HeartHandshake, Loader2, Printer, Share2 } from "lucide-react";
 import { shareFormattedSummary } from "@/lib/share-summary";
 import { downloadPatrikaPdf } from "@/lib/direct-pdf";
-import type { KundliPatrikaMeta } from "@/components/FreeKundliPrintBooklet";
+import { openSaveAsPdf, canOpenSaveAsPdf, saveAsPdfHint, settleBeforePrint } from "@/lib/save-pdf";
+import { chartPersonKey, hasFamilyDetails, metaForChart, type KundliPatrikaMeta } from "@/lib/patrika-meta";
 import {
   computeCompletePersonReport,
   convertVikramSamvatToGregorian,
@@ -152,19 +153,24 @@ export function FreeKundliClient({
     panditName: "",
     panditPhone: "",
   });
+  // Whose family details are in the form: they are not printed on anybody else's chart.
+  const [familyTypedFor, setFamilyTypedFor] = useState({ key: "", name: "" });
   const [pdfProgress, setPdfProgress] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
-
-  const filledMetaCount = Object.values(patrikaMeta).filter((v) => Boolean(v?.trim())).length;
 
   async function handleDownloadDirectPdf(ink: "colour" | "bw" = "colour") {
     if (!report || pdfProgress) return;
     setPdfProgress(lang === "hi" ? "तैयारी..." : "Preparing...");
     try {
       await loadBooklet();
+      const filename = `JustShadi-Kundli-${report.name || "Member"}${ink === "bw" ? "-BW" : ""}.pdf`;
+      if (ink === "colour" && canOpenSaveAsPdf()) toast.info(saveAsPdfHint(lang));
+      await settleBeforePrint();
+      if (ink === "colour" && openSaveAsPdf(filename)) return;
+      // No print window in this browser: build the file here instead.
       const pages = await downloadPatrikaPdf({
         root: rootRef.current,
-        filename: `JustShadi-Kundli-${report.name || "Member"}${ink === "bw" ? "-BW" : ""}.pdf`,
+        filename,
         ink,
         onProgress: (cur, total) => setPdfProgress(`${cur}/${total}`),
       });
@@ -176,8 +182,8 @@ export function FreeKundliClient({
     } catch {
       toast.error(
         lang === "hi"
-          ? "सीधे PDF नहीं बन सका — प्रिंट / PDF बटन आज़माएं।"
-          : "Could not download PDF directly. Try Print / PDF instead."
+          ? "सीधे PDF नहीं बन सका — प्रिंट बटन आज़माएं।"
+          : "Could not download PDF directly. Try the Print button instead."
       );
     } finally {
       setPdfProgress(null);
@@ -315,6 +321,17 @@ export function FreeKundliClient({
   // From a Nakshatra or a name only the Moon sign and star are known. Planets, houses, dashas and
   // the birth panchang need the birth date, time and place, so they are not shown in those modes.
   const full = report?.mode === "birth";
+
+  const chartKey = report ? chartPersonKey(report.name, report.dob) : "";
+  const familyStale = hasFamilyDetails(patrikaMeta) && familyTypedFor.key !== chartKey;
+  const printMeta = metaForChart(patrikaMeta, familyTypedFor.key, chartKey);
+  // The two-page Rashi patrika has no birth page, so only the Pandit Ji's details reach it.
+  const filledMetaCount = Object.values(full ? patrikaMeta : { panditName: patrikaMeta.panditName, panditPhone: patrikaMeta.panditPhone }).filter((v) => Boolean(v?.trim())).length;
+
+  function setFamilyField(field: "fatherName" | "motherName" | "grandfatherName" | "gotra", value: string) {
+    setFamilyTypedFor({ key: chartKey, name: report?.name ?? "" });
+    setPatrikaMeta((prev) => ({ ...prev, [field]: value }));
+  }
   const tab: KundliTab = full || activeTab === "gochar" ? activeTab : "panchang";
 
   async function handleShare() {
@@ -656,7 +673,7 @@ export function FreeKundliClient({
                 </span>
                 {filledMetaCount > 0 && (
                   <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-900">
-                    {filledMetaCount}/6 {lang === "hi" ? "भरे" : "filled"}
+                    {filledMetaCount}/{full ? 6 : 2} {lang === "hi" ? "भरे" : "filled"}
                   </span>
                 )}
               </div>
@@ -666,9 +683,29 @@ export function FreeKundliClient({
               />
             </button>
 
+            {full && familyStale && (
+              <div role="alert" className="mx-4 mb-3 rounded-xl border border-amber-400 bg-amber-50 px-3 py-2.5 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  {lang === "hi"
+                    ? `परिवार का विवरण “${familyTypedFor.name}” के लिए भरा गया था, इसलिए “${report?.name}” की पत्रिका पर नहीं छपेगा।`
+                    : `The family details were typed for “${familyTypedFor.name}”, so they are not printed on “${report?.name}”.`}
+                </span>
+                <span className="flex gap-3">
+                  <button type="button" className="font-bold underline" onClick={() => setFamilyTypedFor({ key: chartKey, name: report?.name ?? "" })}>
+                    {lang === "hi" ? "इन्हीं पर छापें" : "Use for this chart"}
+                  </button>
+                  <button type="button" className="font-bold underline" onClick={() => setPatrikaMeta((prev) => ({ panditName: prev.panditName, panditPhone: prev.panditPhone }))}>
+                    {lang === "hi" ? "साफ करें" : "Clear them"}
+                  </button>
+                </span>
+              </div>
+            )}
+
             {showFamilyMeta && (
               <div className="px-4 pb-4 pt-2 border-t border-gold/20 space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {full && (
+                    <>
                   <div>
                     <label htmlFor="fk-father-name" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/75 mb-1">
                       {lang === "hi" ? "पिता का नाम (श्री)" : "Father's Name (Shree)"}
@@ -678,7 +715,8 @@ export function FreeKundliClient({
                       type="text"
                       maxLength={80}
                       value={patrikaMeta.fatherName ?? ""}
-                      onChange={(e) => setPatrikaMeta((prev) => ({ ...prev, fatherName: e.target.value }))}
+                      disabled={familyStale}
+                      onChange={(e) => setFamilyField("fatherName", e.target.value)}
                       placeholder={lang === "hi" ? "जैसे राजेश कुमार अग्रवाल" : "e.g. Rajesh Kumar Aggarwal"}
                       className="w-full min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 py-2 text-sm text-maroon"
                     />
@@ -692,7 +730,8 @@ export function FreeKundliClient({
                       type="text"
                       maxLength={80}
                       value={patrikaMeta.motherName ?? ""}
-                      onChange={(e) => setPatrikaMeta((prev) => ({ ...prev, motherName: e.target.value }))}
+                      disabled={familyStale}
+                      onChange={(e) => setFamilyField("motherName", e.target.value)}
                       placeholder={lang === "hi" ? "जैसे सुनीता अग्रवाल" : "e.g. Sunita Aggarwal"}
                       className="w-full min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 py-2 text-sm text-maroon"
                     />
@@ -706,7 +745,8 @@ export function FreeKundliClient({
                       type="text"
                       maxLength={80}
                       value={patrikaMeta.grandfatherName ?? ""}
-                      onChange={(e) => setPatrikaMeta((prev) => ({ ...prev, grandfatherName: e.target.value }))}
+                      disabled={familyStale}
+                      onChange={(e) => setFamilyField("grandfatherName", e.target.value)}
                       placeholder={lang === "hi" ? "जैसे रमेश चंद अग्रवाल" : "e.g. Ramesh Chand Aggarwal"}
                       className="w-full min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 py-2 text-sm text-maroon"
                     />
@@ -720,11 +760,14 @@ export function FreeKundliClient({
                       type="text"
                       maxLength={60}
                       value={patrikaMeta.gotra ?? ""}
-                      onChange={(e) => setPatrikaMeta((prev) => ({ ...prev, gotra: e.target.value }))}
+                      disabled={familyStale}
+                      onChange={(e) => setFamilyField("gotra", e.target.value)}
                       placeholder={lang === "hi" ? "जैसे सिंघल" : "e.g. Singhal"}
                       className="w-full min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 py-2 text-sm text-maroon"
                     />
                   </div>
+                    </>
+                  )}
                   <div>
                     <label htmlFor="fk-pandit-name" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/75 mb-1">
                       {lang === "hi" ? "निर्माता (पंडित जी)" : "Created by (Pandit Ji)"}
@@ -905,7 +948,7 @@ export function FreeKundliClient({
                   className="inline-flex items-center gap-2 min-h-[42px] rounded-xl border border-gold/30 px-4 py-2 text-xs font-semibold text-gold-soft hover:bg-white/10"
                 >
                   <Printer className="h-4 w-4" />
-                  <span>{lang === "hi" ? "प्रिंट / PDF" : "Print / PDF"}</span>
+                  <span>{lang === "hi" ? "प्रिंट" : "Print"}</span>
                 </button>
               </div>
             </div>
@@ -1408,7 +1451,7 @@ export function FreeKundliClient({
           lang={lang}
           ayanamsa={ayanamsa}
           rahuMode={rahuMode}
-          patrikaMeta={embedded ? patrikaMeta : undefined}
+          patrikaMeta={embedded ? printMeta : undefined}
         />
       )}
     </div>
