@@ -1,8 +1,26 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Copy, ImagePlus, KeyRound, PauseCircle, PlayCircle, ShieldCheck, ShieldOff, Trash2, X } from "lucide-react";
-import { ALL_GOTRAS, COMMUNITY_CANONICAL_MAP, COMMUNITY_OPTIONS } from "@justshadi/shared";
+import {
+  Briefcase,
+  Check,
+  Compass,
+  Copy,
+  FileText,
+  Image as ImageIcon,
+  ImagePlus,
+  KeyRound,
+  PauseCircle,
+  PlayCircle,
+  Save,
+  ShieldCheck,
+  ShieldOff,
+  Trash2,
+  User,
+  Users,
+  X,
+} from "lucide-react";
+import { ALL_GOTRAS, COMMUNITY_CANONICAL_MAP, COMMUNITY_OPTIONS, computeAgeFromDob } from "@justshadi/shared";
 
 const INSPECTOR_CITIES: readonly [string, string][] = [
   ["new-delhi", "New Delhi"],
@@ -25,6 +43,7 @@ import {
   type StaffRole,
   type StudioMemberDetailResponse,
 } from "./studioTypes";
+import { SavedBiodataPdfViewer } from "./SavedBiodataPdfViewer";
 
 interface MemberInspectorDrawerProps {
   memberId: string | null;
@@ -388,350 +407,500 @@ export function MemberInspectorDrawer({
         onClick={(e) => {
           if (e.target === dialogRef.current) onClose();
         }}
-        className="ml-auto mr-0 my-0 p-0 h-full max-h-none w-full max-w-2xl bg-[#FAF6EF] text-ink border-l border-maroon/20 shadow-2xl backdrop:bg-maroon-deep/55"
+        className="ml-auto mr-0 my-0 p-0 h-full max-h-none w-full max-w-3xl bg-[#FAF6EF] text-ink border-l border-gold/40 shadow-2xl backdrop:bg-maroon-deep/60"
       >
         {memberId && (
           <div className="flex flex-col h-full">
-            {/* Drawer Header */}
-            <div className="bg-[#2D0812] text-[#FAF6EF] px-5 py-4 flex items-start justify-between gap-3 shrink-0">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="font-mono font-bold text-[#F3D283]">{detail?.user.memberCode ?? "Loading..."}</span>
-                  {detail?.user.accountStatus && (
-                    <span className="px-2 py-0.5 rounded-full bg-white/15 font-semibold text-[11px]">
-                      {detail.user.accountStatus}
+            {/* Drawer Header with Portrait Avatar & Quick Chips */}
+            <div className="bg-gradient-to-br from-[#2D0812] via-[#3F0D1B] to-[#561425] text-[#FAF6EF] px-5 py-4 flex items-center justify-between gap-4 shrink-0 border-b border-gold/30">
+              <div className="flex items-center gap-3.5 min-w-0">
+                {(() => {
+                  const primaryPhoto =
+                    detail?.media.find((m) => m.mediaType === "PHOTO" && m.isPrimary) ??
+                    detail?.media.find((m) => m.mediaType === "PHOTO");
+                  const initials = detail?.profile
+                    ? `${detail.profile.firstName?.[0] ?? ""}${detail.profile.lastName?.[0] ?? ""}`.toUpperCase() || "JS"
+                    : "JS";
+                  if (primaryPhoto) {
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => setLightboxUrl(primaryPhoto.previewUrl)}
+                        aria-label="Enlarge member portrait"
+                        className="w-14 h-14 rounded-2xl overflow-hidden border-2 border-[#F3D283]/70 bg-white/10 shrink-0 shadow-md hover:scale-105 transition-transform"
+                      >
+                        <img
+                          src={primaryPhoto.previewUrl}
+                          alt={detail?.profile ? `${detail.profile.firstName} ${detail.profile.lastName}` : "Member portrait"}
+                          className="w-full h-full object-cover object-top"
+                        />
+                      </button>
+                    );
+                  }
+                  return (
+                    <div className="w-14 h-14 rounded-2xl border border-[#F3D283]/45 bg-white/10 flex items-center justify-center font-serif text-lg font-bold text-[#F3D283] shrink-0">
+                      {initials}
+                    </div>
+                  );
+                })()}
+
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                    <span className="font-mono font-bold tracking-wider text-[#F3D283]">
+                      {detail?.user.memberCode ?? "Loading..."}
                     </span>
-                  )}
-                  {detail?.profile?.blueShieldVerified && (
-                    <span className="px-2 py-0.5 rounded-full bg-sky-500/25 border border-sky-300/40 text-sky-100 font-semibold text-[11px]">
-                      Blue-Shield
-                    </span>
-                  )}
+                    {detail?.user.accountStatus && (
+                      <span
+                        className={`px-2 py-0.5 rounded-full font-bold tracking-wide ${
+                          detail.user.accountStatus === "ACTIVE"
+                            ? "bg-emerald-500/25 border border-emerald-300/40 text-emerald-100"
+                            : detail.user.accountStatus === "SUSPENDED"
+                              ? "bg-red-500/25 border border-red-300/40 text-red-100"
+                              : "bg-amber-500/25 border border-amber-300/40 text-amber-100"
+                        }`}
+                      >
+                        {detail.user.accountStatus}
+                      </span>
+                    )}
+                    {detail?.profile?.blueShieldVerified && (
+                      <span className="px-2 py-0.5 rounded-full bg-sky-500/25 border border-sky-300/40 text-sky-100 font-semibold">
+                        Blue-Shield
+                      </span>
+                    )}
+                    {detail?.profile?.officeBiodataVerified && (
+                      <span className="px-2 py-0.5 rounded-full bg-gold/25 border border-gold/50 text-[#F8E2AC] font-semibold">
+                        Office Verified
+                      </span>
+                    )}
+                    {detail?.profile?.isElite && (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-300/25 border border-amber-200/50 text-amber-100 font-semibold">
+                        Elite
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="font-serif text-xl font-bold mt-0.5 truncate leading-tight">
+                    {detail?.profile
+                      ? `${detail.profile.firstName} ${detail.profile.lastName}`
+                      : loading
+                        ? "Loading Dossier..."
+                        : "Member Profile"}
+                  </h2>
+                  <p className="text-[11.5px] text-[#FAF6EF]/80 tabular-nums truncate mt-0.5">
+                    {detail
+                      ? [
+                          detail.profile?.dob ? `${computeAgeFromDob(detail.profile.dob) ?? ""} yrs`.trim() : null,
+                          detail.profile?.citySlug ? detail.profile.citySlug.replace(/-/g, " ") : null,
+                          detail.user.phoneE164,
+                          detail.user.email ?? "No email",
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")
+                      : ""}
+                  </p>
                 </div>
-                <h2 className="font-serif text-xl font-bold mt-1 truncate">
-                  {detail?.profile
-                    ? `${detail.profile.firstName} ${detail.profile.lastName}`
-                    : loading
-                      ? "Loading Dossier..."
-                      : "Member Profile"}
-                </h2>
-                <p className="text-xs text-[#FAF6EF]/80 tabular-nums truncate">
-                  {detail ? `${detail.user.phoneE164} · ${detail.user.email ?? "No email"}` : ""}
-                </p>
               </div>
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Close Member Inspector"
-                className="min-h-[44px] min-w-[44px] rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center shrink-0"
+                className="min-h-[40px] min-w-[40px] rounded-full bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center shrink-0 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Sub-Tabs */}
-            <div role="tablist" className="bg-cream border-b border-maroon/15 px-4 flex gap-1 overflow-x-auto shrink-0">
+            {/* Tactile Pill Sub-Tabs */}
+            <div role="tablist" className="bg-[#F2E9DB] border-b border-maroon/12 px-4 py-2 flex gap-1.5 overflow-x-auto shrink-0">
               {(
                 [
-                  ["profile", "Profile & 6-Matrix"],
-                  ["gallery", `Gallery (${detail?.media.length ?? 0})`],
-                  ["verification", "Verification & Status"],
-                  ["kundli_notes", `Kundli & Notes (${detail?.notes.length ?? 0})`],
+                  ["profile", "Profile & 6-Matrix", User],
+                  ["gallery", `Media (${detail?.media.length ?? 0})`, ImageIcon],
+                  ["verification", "Verification & Status", ShieldCheck],
+                  ["kundli_notes", `Kundli & Notes (${detail?.notes.length ?? 0})`, Compass],
                 ] as const
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={drawerTab === id}
-                  onClick={() => setDrawerTab(id)}
-                  className={`px-3 py-3 text-xs font-semibold whitespace-nowrap border-b-2 transition-colors ${
-                    drawerTab === id
-                      ? "border-maroon-deep text-maroon-deep"
-                      : "border-transparent text-[#5A444B] hover:text-maroon-deep"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
+              ).map(([id, label, Icon]) => {
+                const active = drawerTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setDrawerTab(id)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
+                      active
+                        ? "bg-[#2D0812] text-[#F3D283] shadow-sm"
+                        : "text-[#5A444B] hover:bg-white/70 hover:text-maroon-deep"
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
             </div>
 
             {/* Body */}
-            <div className="flex-1 overflow-y-auto p-5 space-y-5 overscroll-contain">
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 overscroll-contain">
               {loading && !detail ? (
                 <div className="space-y-3 animate-pulse" aria-busy="true">
-                  <div className="h-10 rounded-xl bg-maroon/10" />
-                  <div className="h-32 rounded-xl bg-maroon/10" />
-                  <div className="h-32 rounded-xl bg-maroon/10" />
+                  <div className="h-28 rounded-2xl bg-maroon/10" />
+                  <div className="h-36 rounded-2xl bg-maroon/10" />
+                  <div className="h-36 rounded-2xl bg-maroon/10" />
                 </div>
               ) : detail && drawerTab === "profile" ? (
-                <form onSubmit={handleSaveProfile} className="space-y-4">
-                  <div className="grid sm:grid-cols-2 gap-3 text-xs">
-                    <label className="space-y-1">
-                      <span className="font-semibold text-maroon-deep">First Name</span>
-                      <input
-                        value={form.firstName}
-                        onChange={(e) => setForm({ ...form, firstName: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm"
-                        required
-                      />
-                    </label>
-                    <label className="space-y-1">
-                      <span className="font-semibold text-maroon-deep">Last Name</span>
-                      <input
-                        value={form.lastName}
-                        onChange={(e) => setForm({ ...form, lastName: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm"
-                      />
-                    </label>
-                    <label className="space-y-1">
-                      <span className="font-semibold text-maroon-deep">Gender</span>
-                      <select
-                        value={form.gender}
-                        onChange={(e) => setForm({ ...form, gender: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm"
-                      >
-                        <option value="bride">Bride (18+)</option>
-                        <option value="groom">Groom (21+)</option>
-                      </select>
-                    </label>
-                    <label className="space-y-1">
-                      <span className="font-semibold text-maroon-deep">Date of Birth</span>
-                      <input
-                        type="date"
-                        value={form.dob}
-                        onChange={(e) => setForm({ ...form, dob: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm tabular-nums"
-                      />
-                    </label>
-                    <label className="space-y-1">
-                      <span className="font-semibold text-maroon-deep">Birth Time</span>
-                      <input
-                        value={form.birthTime}
-                        onChange={(e) => setForm({ ...form, birthTime: e.target.value })}
-                        placeholder="e.g. 08:45 AM"
-                        className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm"
-                      />
-                    </label>
-                    <label className="space-y-1">
-                      <span className="font-semibold text-maroon-deep">Birth Place</span>
-                      <input
-                        value={form.birthPlace}
-                        onChange={(e) => setForm({ ...form, birthPlace: e.target.value })}
-                        placeholder="e.g. New Delhi"
-                        className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm"
-                      />
-                    </label>
-                    <label className="space-y-1">
-                      <span className="font-semibold text-maroon-deep">Community / Caste</span>
-                      <input
-                        list="studio-inspector-communities"
-                        value={form.communitySlug}
-                        onChange={(e) => setForm({ ...form, communitySlug: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm"
-                      />
-                      <datalist id="studio-inspector-communities">
-                        {Array.from(
-                          new Set([...Object.values(COMMUNITY_CANONICAL_MAP), ...COMMUNITY_OPTIONS.map((c) => c.slug)])
-                        ).sort().map((c) => (
-                          <option key={c} value={c} />
-                        ))}
-                      </datalist>
-                    </label>
-                    <label className="space-y-1">
-                      <span className="font-semibold text-maroon-deep">Sub-Caste</span>
-                      <input
-                        value={form.subCaste}
-                        onChange={(e) => setForm({ ...form, subCaste: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm"
-                      />
-                    </label>
-                    <label className="space-y-1">
-                      <span className="font-semibold text-maroon-deep">City</span>
-                      <input
-                        list="studio-inspector-cities"
-                        value={form.citySlug}
-                        onChange={(e) => setForm({ ...form, citySlug: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm"
-                      />
-                      <datalist id="studio-inspector-cities">
-                        {INSPECTOR_CITIES.map(([slug, label]) => (
-                          <option key={slug} value={slug}>
-                            {label}
-                          </option>
-                        ))}
-                      </datalist>
-                    </label>
-                    <label className="space-y-1">
-                      <span className="font-semibold text-maroon-deep">Own Gotra</span>
-                      <input
-                        list="studio-inspector-gotras"
-                        value={form.ownGotra}
-                        onChange={(e) => setForm({ ...form, ownGotra: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm"
-                      />
-                      <datalist id="studio-inspector-gotras">
-                        {ALL_GOTRAS.map((g) => (
-                          <option key={g} value={g} />
-                        ))}
-                      </datalist>
-                    </label>
-                    <label className="space-y-1">
-                      <span className="font-semibold text-maroon-deep">Maternal Gotra (Nani)</span>
-                      <input
-                        value={form.maternalGotra}
-                        onChange={(e) => setForm({ ...form, maternalGotra: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm"
-                      />
-                    </label>
-                    <label className="space-y-1">
-                      <span className="font-semibold text-maroon-deep">Grandmother Gotra (Dadi)</span>
-                      <input
-                        value={form.grandmotherGotra}
-                        onChange={(e) => setForm({ ...form, grandmotherGotra: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm"
-                      />
-                    </label>
-                    <label className="space-y-1">
-                      <span className="font-semibold text-maroon-deep">Height (cm)</span>
-                      <input
-                        type="number"
-                        min={120}
-                        max={225}
-                        value={form.heightCm}
-                        onChange={(e) => setForm({ ...form, heightCm: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm tabular-nums"
-                      />
-                    </label>
-                    <label className="space-y-1">
-                      <span className="font-semibold text-maroon-deep">Weight (kg)</span>
-                      <input
-                        type="number"
-                        min={35}
-                        max={160}
-                        value={form.weightKg}
-                        onChange={(e) => setForm({ ...form, weightKg: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm tabular-nums"
-                      />
-                    </label>
-                    <label className="space-y-1">
-                      <span className="font-semibold text-maroon-deep">Education</span>
-                      <input
-                        value={form.educationDetail}
-                        onChange={(e) => setForm({ ...form, educationDetail: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm"
-                      />
-                    </label>
-                    <label className="space-y-1">
-                      <span className="font-semibold text-maroon-deep">Occupation</span>
-                      <input
-                        value={form.occupationTitle}
-                        onChange={(e) => setForm({ ...form, occupationTitle: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm"
-                      />
-                    </label>
-                    <label className="space-y-1">
-                      <span className="font-semibold text-maroon-deep">Diet</span>
-                      <select
-                        value={form.diet}
-                        onChange={(e) => setForm({ ...form, diet: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm"
-                      >
-                        <option value="pure_veg">Pure Veg</option>
-                        <option value="no_onion_garlic">No Onion / No Garlic</option>
-                        <option value="jain">Jain</option>
-                        <option value="eggetarian">Eggetarian</option>
-                        <option value="non_veg">Non-Veg</option>
-                      </select>
-                    </label>
-                    <label className="space-y-1">
-                      <span className="font-semibold text-maroon-deep">Manglik Status</span>
-                      <select
-                        value={form.manglikStatus}
-                        onChange={(e) => setForm({ ...form, manglikStatus: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm"
-                      >
-                        <option value="non_manglik">Non-Manglik</option>
-                        <option value="anshik_manglik">Anshik Manglik</option>
-                        <option value="manglik">Manglik</option>
-                        <option value="dont_know">To Verify</option>
-                      </select>
-                    </label>
-                    <label className="space-y-1">
-                      <span className="font-semibold text-maroon-deep">Rashi</span>
-                      <input
-                        value={form.rashi}
-                        onChange={(e) => setForm({ ...form, rashi: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm"
-                      />
-                    </label>
-                    <label className="space-y-1">
-                      <span className="font-semibold text-maroon-deep">Nakshatra</span>
-                      <input
-                        value={form.nakshatra}
-                        onChange={(e) => setForm({ ...form, nakshatra: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm"
-                      />
-                    </label>
-                  </div>
+                <form id="inspector-profile-form" onSubmit={handleSaveProfile} className="space-y-4">
+                  {/* Card 1: Identity & Physical */}
+                  <fieldset className="rounded-2xl border border-[#D8AE63] bg-[#FFF7E8] p-4 space-y-3 shadow-xs">
+                    <legend className="px-2.5 py-0.5 rounded-full bg-[#F5DDB0] border border-[#D8AE63]/70 text-[10.5px] font-bold uppercase tracking-widest text-[#5C1A1B] inline-flex items-center gap-1.5">
+                      <User className="w-3 h-3" /> Identity &amp; Physical
+                    </legend>
+                    <div className="grid sm:grid-cols-2 gap-3 text-xs">
+                      <label className="space-y-1">
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon/80">First Name</span>
+                        <input
+                          value={form.firstName}
+                          onChange={(e) => setForm({ ...form, firstName: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-[#D8AE63]/75 bg-white text-base sm:text-sm font-medium focus:outline-none focus:border-maroon"
+                          required
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon/80">Last Name</span>
+                        <input
+                          value={form.lastName}
+                          onChange={(e) => setForm({ ...form, lastName: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-[#D8AE63]/75 bg-white text-base sm:text-sm font-medium focus:outline-none focus:border-maroon"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon/80">Gender</span>
+                        <select
+                          value={form.gender}
+                          onChange={(e) => setForm({ ...form, gender: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-[#D8AE63]/75 bg-white text-base sm:text-sm focus:outline-none focus:border-maroon"
+                        >
+                          <option value="bride">Bride (18+)</option>
+                          <option value="groom">Groom (21+)</option>
+                        </select>
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon/80">Date of Birth</span>
+                        <input
+                          type="date"
+                          value={form.dob}
+                          onChange={(e) => setForm({ ...form, dob: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-[#D8AE63]/75 bg-white text-base sm:text-sm tabular-nums focus:outline-none focus:border-maroon"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon/80">Community / Caste</span>
+                        <input
+                          list="studio-inspector-communities"
+                          value={form.communitySlug}
+                          onChange={(e) => setForm({ ...form, communitySlug: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-[#D8AE63]/75 bg-white text-base sm:text-sm capitalize focus:outline-none focus:border-maroon"
+                        />
+                        <datalist id="studio-inspector-communities">
+                          {Array.from(
+                            new Set([...Object.values(COMMUNITY_CANONICAL_MAP), ...COMMUNITY_OPTIONS.map((c) => c.slug)])
+                          ).sort().map((c) => (
+                            <option key={c} value={c} />
+                          ))}
+                        </datalist>
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon/80">Sub-Caste / Sect</span>
+                        <input
+                          value={form.subCaste}
+                          onChange={(e) => setForm({ ...form, subCaste: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-[#D8AE63]/75 bg-white text-base sm:text-sm focus:outline-none focus:border-maroon"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon/80">Living City</span>
+                        <input
+                          list="studio-inspector-cities"
+                          value={form.citySlug}
+                          onChange={(e) => setForm({ ...form, citySlug: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-[#D8AE63]/75 bg-white text-base sm:text-sm capitalize focus:outline-none focus:border-maroon"
+                        />
+                        <datalist id="studio-inspector-cities">
+                          {INSPECTOR_CITIES.map(([slug, label]) => (
+                            <option key={slug} value={slug}>
+                              {label}
+                            </option>
+                          ))}
+                        </datalist>
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon/80">Marital Status</span>
+                        <select
+                          value={form.maritalStatus}
+                          onChange={(e) => setForm({ ...form, maritalStatus: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-[#D8AE63]/75 bg-white text-base sm:text-sm focus:outline-none focus:border-maroon"
+                        >
+                          <option value="never_married">Never Married</option>
+                          <option value="divorced">Divorced</option>
+                          <option value="awaiting_divorce">Awaiting Divorce</option>
+                          <option value="widow_widower">Widow / Widower</option>
+                          <option value="annulled">Annulled</option>
+                        </select>
+                      </label>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                      <label className="space-y-1">
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon/80">Height (cm)</span>
+                        <input
+                          type="number"
+                          min={120}
+                          max={225}
+                          value={form.heightCm}
+                          onChange={(e) => setForm({ ...form, heightCm: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-[#D8AE63]/75 bg-white text-base sm:text-sm tabular-nums focus:outline-none focus:border-maroon"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon/80">Weight (kg)</span>
+                        <input
+                          type="number"
+                          min={35}
+                          max={160}
+                          value={form.weightKg}
+                          onChange={(e) => setForm({ ...form, weightKg: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-[#D8AE63]/75 bg-white text-base sm:text-sm tabular-nums focus:outline-none focus:border-maroon"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon/80">Diet</span>
+                        <select
+                          value={form.diet}
+                          onChange={(e) => setForm({ ...form, diet: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-[#D8AE63]/75 bg-white text-base sm:text-sm focus:outline-none focus:border-maroon"
+                        >
+                          <option value="pure_veg">Pure Veg</option>
+                          <option value="no_onion_garlic">No Onion / No Garlic</option>
+                          <option value="jain">Jain</option>
+                          <option value="eggetarian">Eggetarian</option>
+                          <option value="non_veg">Non-Veg</option>
+                        </select>
+                      </label>
+                    </div>
+                  </fieldset>
 
-                  <label className="block space-y-1 text-xs">
-                    <span className="font-semibold text-maroon-deep">Family Summary / Siblings</span>
-                    <input
-                      value={form.siblingsSummary}
-                      onChange={(e) => setForm({ ...form, siblingsSummary: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm"
-                    />
-                  </label>
+                  {/* Card 2: Education & Career (full-width text fields so titles never clip!) */}
+                  <fieldset className="rounded-2xl border border-[#A5BEDD] bg-[#EFF4FB] p-4 space-y-3 shadow-xs">
+                    <legend className="px-2.5 py-0.5 rounded-full bg-[#D8E5F5] border border-[#A5BEDD]/80 text-[10.5px] font-bold uppercase tracking-widest text-[#1B3A5E] inline-flex items-center gap-1.5">
+                      <Briefcase className="w-3 h-3" /> Education &amp; Career
+                    </legend>
+                    <div className="grid sm:grid-cols-2 gap-3 text-xs">
+                      <label className="space-y-1 sm:col-span-2">
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#1B3A5E]/85">Education</span>
+                        <input
+                          value={form.educationDetail}
+                          onChange={(e) => setForm({ ...form, educationDetail: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-[#A5BEDD]/80 bg-white text-base sm:text-sm focus:outline-none focus:border-[#1B3A5E]"
+                        />
+                      </label>
+                      <label className="space-y-1 sm:col-span-2">
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#1B3A5E]/85">College / University</span>
+                        <input
+                          value={form.college}
+                          onChange={(e) => setForm({ ...form, college: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-[#A5BEDD]/80 bg-white text-base sm:text-sm focus:outline-none focus:border-[#1B3A5E]"
+                        />
+                      </label>
+                      <label className="space-y-1 sm:col-span-2">
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#1B3A5E]/85">Occupation / Designation</span>
+                        <input
+                          value={form.occupationTitle}
+                          onChange={(e) => setForm({ ...form, occupationTitle: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-[#A5BEDD]/80 bg-white text-base sm:text-sm focus:outline-none focus:border-[#1B3A5E]"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#1B3A5E]/85">Employer / Company</span>
+                        <input
+                          value={form.employerName}
+                          onChange={(e) => setForm({ ...form, employerName: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-[#A5BEDD]/80 bg-white text-base sm:text-sm focus:outline-none focus:border-[#1B3A5E]"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#1B3A5E]/85">Annual Income</span>
+                        <input
+                          value={form.incomeBracketPersonal}
+                          onChange={(e) => setForm({ ...form, incomeBracketPersonal: e.target.value })}
+                          placeholder="e.g. ₹20–25 LPA"
+                          className="w-full px-3 py-2 rounded-xl border border-[#A5BEDD]/80 bg-white text-base sm:text-sm focus:outline-none focus:border-[#1B3A5E]"
+                        />
+                      </label>
+                    </div>
+                  </fieldset>
 
-                  <label className="block space-y-1 text-xs">
-                    <span className="font-semibold text-maroon-deep">Editorial Bio Note</span>
-                    <textarea
-                      rows={3}
-                      value={form.bioShort}
-                      onChange={(e) => setForm({ ...form, bioShort: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-cream text-base sm:text-sm"
-                    />
-                  </label>
+                  {/* Card 3: Heritage, Gotra & Kundli */}
+                  <fieldset className="rounded-2xl border border-[#DDA5AD] bg-[#FDEEEF] p-4 space-y-3 shadow-xs">
+                    <legend className="px-2.5 py-0.5 rounded-full bg-[#F7D6DA] border border-[#DDA5AD]/75 text-[10.5px] font-bold uppercase tracking-widest text-[#6B1226] inline-flex items-center gap-1.5">
+                      <Compass className="w-3 h-3" /> Gotra &amp; Kundli
+                    </legend>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                      <label className="space-y-1">
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#6B1226]/85">Own Gotra</span>
+                        <input
+                          list="studio-inspector-gotras"
+                          value={form.ownGotra}
+                          onChange={(e) => setForm({ ...form, ownGotra: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-[#DDA5AD]/80 bg-white text-base sm:text-sm focus:outline-none focus:border-[#9B1420]"
+                        />
+                        <datalist id="studio-inspector-gotras">
+                          {ALL_GOTRAS.map((g) => (
+                            <option key={g} value={g} />
+                          ))}
+                        </datalist>
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#6B1226]/85">Maternal (Nani)</span>
+                        <input
+                          value={form.maternalGotra}
+                          onChange={(e) => setForm({ ...form, maternalGotra: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-[#DDA5AD]/80 bg-white text-base sm:text-sm focus:outline-none focus:border-[#9B1420]"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#6B1226]/85">Grandmother (Dadi)</span>
+                        <input
+                          value={form.grandmotherGotra}
+                          onChange={(e) => setForm({ ...form, grandmotherGotra: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-[#DDA5AD]/80 bg-white text-base sm:text-sm focus:outline-none focus:border-[#9B1420]"
+                        />
+                      </label>
+                    </div>
+                    <div className="grid sm:grid-cols-2 gap-3 text-xs">
+                      <label className="space-y-1">
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#6B1226]/85">Birth Time</span>
+                        <input
+                          value={form.birthTime}
+                          onChange={(e) => setForm({ ...form, birthTime: e.target.value })}
+                          placeholder="e.g. 08:45 AM"
+                          className="w-full px-3 py-2 rounded-xl border border-[#DDA5AD]/80 bg-white text-base sm:text-sm tabular-nums focus:outline-none focus:border-[#9B1420]"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#6B1226]/85">Birth Place</span>
+                        <input
+                          value={form.birthPlace}
+                          onChange={(e) => setForm({ ...form, birthPlace: e.target.value })}
+                          placeholder="e.g. New Delhi"
+                          className="w-full px-3 py-2 rounded-xl border border-[#DDA5AD]/80 bg-white text-base sm:text-sm focus:outline-none focus:border-[#9B1420]"
+                        />
+                      </label>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                      <label className="space-y-1">
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#6B1226]/85">Rashi</span>
+                        <input
+                          value={form.rashi}
+                          onChange={(e) => setForm({ ...form, rashi: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-[#DDA5AD]/80 bg-white text-base sm:text-sm focus:outline-none focus:border-[#9B1420]"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#6B1226]/85">Nakshatra</span>
+                        <input
+                          value={form.nakshatra}
+                          onChange={(e) => setForm({ ...form, nakshatra: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-[#DDA5AD]/80 bg-white text-base sm:text-sm focus:outline-none focus:border-[#9B1420]"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#6B1226]/85">Manglik Status</span>
+                        <select
+                          value={form.manglikStatus}
+                          onChange={(e) => setForm({ ...form, manglikStatus: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-[#DDA5AD]/80 bg-white text-base sm:text-sm focus:outline-none focus:border-[#9B1420]"
+                        >
+                          <option value="non_manglik">Non-Manglik</option>
+                          <option value="anshik_manglik">Anshik Manglik</option>
+                          <option value="manglik">Manglik</option>
+                          <option value="dont_know">To Verify</option>
+                        </select>
+                      </label>
+                    </div>
+                  </fieldset>
+
+                  {/* Card 4: Family & Bio */}
+                  <fieldset className="rounded-2xl border border-[#9DC0A0] bg-[#EEF6EF] p-4 space-y-3 shadow-xs">
+                    <legend className="px-2.5 py-0.5 rounded-full bg-[#D4E9D6] border border-[#9DC0A0]/75 text-[10.5px] font-bold uppercase tracking-widest text-[#174A2B] inline-flex items-center gap-1.5">
+                      <Users className="w-3 h-3" /> Family &amp; Editorial Note
+                    </legend>
+                    <div className="grid sm:grid-cols-2 gap-3 text-xs">
+                      <label className="space-y-1">
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#174A2B]/85">Father&apos;s Occupation</span>
+                        <input
+                          value={form.fatherOccupation}
+                          onChange={(e) => setForm({ ...form, fatherOccupation: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-[#9DC0A0]/85 bg-white text-base sm:text-sm focus:outline-none focus:border-[#174A2B]"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#174A2B]/85">Mother&apos;s Occupation</span>
+                        <input
+                          value={form.motherOccupation}
+                          onChange={(e) => setForm({ ...form, motherOccupation: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-[#9DC0A0]/85 bg-white text-base sm:text-sm focus:outline-none focus:border-[#174A2B]"
+                        />
+                      </label>
+                      <label className="block space-y-1 sm:col-span-2">
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#174A2B]/85">Family Summary / Siblings</span>
+                        <input
+                          value={form.siblingsSummary}
+                          onChange={(e) => setForm({ ...form, siblingsSummary: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-[#9DC0A0]/85 bg-white text-base sm:text-sm focus:outline-none focus:border-[#174A2B]"
+                        />
+                      </label>
+                      <label className="block space-y-1 sm:col-span-2">
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#174A2B]/85">Editorial Bio Note</span>
+                        <textarea
+                          rows={3}
+                          value={form.bioShort}
+                          onChange={(e) => setForm({ ...form, bioShort: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-[#9DC0A0]/85 bg-white text-base sm:text-sm focus:outline-none focus:border-[#174A2B]"
+                        />
+                      </label>
+                    </div>
+                  </fieldset>
 
                   {canManageSensitive && (
-                    <div className="flex flex-wrap gap-4 p-3 rounded-xl bg-cream border border-maroon/15 text-xs">
-                      <label className="inline-flex items-center gap-2 font-semibold text-maroon-deep">
+                    <div className="rounded-2xl border border-gold/45 bg-cream p-3.5 flex flex-wrap gap-2.5 text-xs">
+                      <label className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl border cursor-pointer font-semibold transition-colors ${form.blueShieldVerified ? "bg-sky-50 border-sky-400 text-sky-950" : "bg-white border-maroon/15 text-maroon-deep"}`}>
                         <input
                           type="checkbox"
                           checked={form.blueShieldVerified}
                           onChange={(e) => setForm({ ...form, blueShieldVerified: e.target.checked })}
+                          className="accent-sky-700"
                         />
                         Blue-Shield Verified
                       </label>
-                      <label className="inline-flex items-center gap-2 font-semibold text-maroon-deep">
+                      <label className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl border cursor-pointer font-semibold transition-colors ${form.officeBiodataVerified ? "bg-amber-50 border-amber-400 text-amber-950" : "bg-white border-maroon/15 text-maroon-deep"}`}>
                         <input
                           type="checkbox"
                           checked={form.officeBiodataVerified}
                           onChange={(e) => setForm({ ...form, officeBiodataVerified: e.target.checked })}
+                          className="accent-amber-700"
                         />
                         Office Biodata Verified
                       </label>
-                      <label className="inline-flex items-center gap-2 font-semibold text-maroon-deep">
+                      <label className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl border cursor-pointer font-semibold transition-colors ${form.isElite ? "bg-maroon-deep border-maroon-deep text-[#F3D283]" : "bg-white border-maroon/15 text-maroon-deep"}`}>
                         <input
                           type="checkbox"
                           checked={form.isElite}
                           onChange={(e) => setForm({ ...form, isElite: e.target.checked })}
+                          className="accent-amber-400"
                         />
                         Elite Concierge Tag
                       </label>
                     </div>
                   )}
-
-                  <div className="pt-2 flex justify-end gap-2">
-                    <button
-                      type="submit"
-                      disabled={saving}
-                      className="min-h-[44px] px-5 rounded-full bg-maroon-deep text-ivory text-xs font-semibold hover:bg-maroon-deep/90 disabled:opacity-60"
-                    >
-                      {saving ? "Saving..." : "Save Biodata & Refresh Directory"}
-                    </button>
-                  </div>
                 </form>
               ) : detail && drawerTab === "gallery" ? (
                 <div className="space-y-4">
@@ -739,7 +908,7 @@ export function MemberInspectorDrawer({
                     <div className="bg-cream border border-dashed border-maroon/30 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <div className="text-sm font-bold text-maroon-deep">Upload Watermarked Portrait</div>
-                        <div className="text-xs text-[#5A444B]">Auto EXIF-stripped & watermarked up to 3.5 MB (JPG/PNG/WebP)</div>
+                        <div className="text-xs text-[#5A444B]">Auto EXIF-stripped &amp; watermarked up to 3.5 MB (JPG/PNG/WebP)</div>
                       </div>
                       <label className="inline-flex items-center gap-2 min-h-[40px] px-4 rounded-full bg-maroon-deep text-ivory text-xs font-semibold cursor-pointer">
                         <ImagePlus className="w-4 h-4" />
@@ -760,7 +929,21 @@ export function MemberInspectorDrawer({
                   )}
 
                   <div className="grid sm:grid-cols-2 gap-4">
-                    {detail.media.map((m) => (
+                    {detail.media.map((m) => {
+                      const isPdfDoc = m.mediaType === "BIODATA_DOC" && !m.mimeType?.startsWith("image/");
+                      if (isPdfDoc) {
+                        return (
+                          <div key={m.id} className="sm:col-span-2">
+                            <SavedBiodataPdfViewer
+                              url={m.previewUrl}
+                              label={`Saved Biodata PDF (${m.id.slice(0, 8)})`}
+                              createdAt={m.createdAt}
+                              onEnlarge={(dataUrl) => setLightboxUrl(dataUrl)}
+                            />
+                          </div>
+                        );
+                      }
+                      return (
                       <div key={m.id} className="bg-cream border border-maroon/15 rounded-2xl overflow-hidden flex flex-col">
                         <button
                           type="button"
@@ -775,7 +958,8 @@ export function MemberInspectorDrawer({
                         </button>
                         <div className="p-3 space-y-2 text-xs">
                           <div className="flex flex-wrap items-center justify-between gap-1.5">
-                            <span className="font-bold text-maroon-deep">
+                            <span className="font-bold text-maroon-deep inline-flex items-center gap-1">
+                              {m.mediaType === "BIODATA_DOC" && <FileText className="w-3.5 h-3.5 text-[#9A6E1C]" />}
                               {m.mediaType} {m.isPrimary ? "· Primary" : ""}
                             </span>
                             <span
@@ -833,7 +1017,8 @@ export function MemberInspectorDrawer({
                           )}
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                     {detail.media.length === 0 && (
                       <div className="sm:col-span-2 bg-cream border border-maroon/12 rounded-2xl p-6 text-center text-xs text-[#5A444B]">
                         No portraits or documents uploaded for this account yet.
@@ -1039,6 +1224,33 @@ export function MemberInspectorDrawer({
                 </div>
               ) : null}
             </div>
+
+            {/* Sticky Footer Save Bar on Profile tab */}
+            {detail && drawerTab === "profile" && (
+              <div className="shrink-0 border-t border-gold/35 bg-[#FAF6EF] px-5 py-3 flex flex-wrap items-center justify-between gap-2 shadow-[0_-4px_16px_rgba(45,8,18,0.06)]">
+                <span className="text-[11px] text-[#5A444B]">
+                  Updates profile &amp; refreshes directory immediately
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="min-h-[40px] px-4 rounded-full border border-maroon/20 bg-white text-maroon-deep text-xs font-semibold hover:bg-cream"
+                  >
+                    Close
+                  </button>
+                  <button
+                    type="submit"
+                    form="inspector-profile-form"
+                    disabled={saving}
+                    className="min-h-[40px] px-5 rounded-full bg-maroon-deep text-[#F3D283] text-xs font-bold inline-flex items-center gap-1.5 hover:bg-maroon disabled:opacity-60 shadow-sm"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>{saving ? "Saving..." : "Save Biodata"}</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </dialog>

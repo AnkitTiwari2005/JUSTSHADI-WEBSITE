@@ -8,7 +8,6 @@ import {
   Copy,
   Download,
   Edit3,
-  ExternalLink,
   FileText,
   Heart,
   Loader2,
@@ -30,6 +29,7 @@ import { generateBiodataPdfBytes, getBiodataPdfFileName } from "@/lib/biodata-pd
 import { shareFormattedSummary } from "@/lib/share-summary";
 import { printBlackAndWhite } from "@/lib/print-ink";
 import { formatIstDateTime, type StaffRole, type StudioMemberDetailResponse } from "./studioTypes";
+import { SavedBiodataPdfViewer } from "./SavedBiodataPdfViewer";
 
 interface MemberProfileViewModalProps {
   memberId: string | null;
@@ -1011,59 +1011,49 @@ export function MemberProfileViewModal({
                     </div>
 
                     {bioDocs.length > 0 && (
-                      <div className="grid sm:grid-cols-2 gap-3">
+                      <div className="space-y-3">
                         {bioDocs.map((doc) => {
                           const isImg = Boolean(doc.mimeType?.startsWith("image/"));
-                          return (
-                            <div
-                              key={doc.id}
-                              className="rounded-xl border border-maroon/15 bg-ivory p-3 flex flex-col gap-2.5"
-                            >
-                              {isImg ? (
+                          if (isImg) {
+                            return (
+                              <div
+                                key={doc.id}
+                                className="rounded-xl border border-maroon/15 bg-ivory p-3 flex flex-col gap-2.5"
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-maroon/10">
+                                  <div className="text-xs font-bold text-maroon-deep">
+                                    Uploaded Biodata Image · <span className="font-normal text-[#5A444B]">{formatIstDateTime(doc.createdAt)}</span>
+                                  </div>
+                                  <a
+                                    href={doc.previewUrl}
+                                    download
+                                    className="min-h-[30px] px-2.5 rounded-lg bg-maroon-deep text-ivory text-[11px] font-bold inline-flex items-center gap-1 hover:bg-maroon"
+                                  >
+                                    <Download className="w-3 h-3" /> Download
+                                  </a>
+                                </div>
                                 <button
                                   type="button"
                                   onClick={() => setLightboxUrl(doc.previewUrl)}
-                                  className="group relative overflow-hidden rounded-lg border border-gold/30 bg-white block w-full max-h-60"
+                                  className="group relative overflow-hidden rounded-lg border border-gold/30 bg-white block w-full"
                                 >
                                   <img
                                     src={doc.previewUrl}
                                     alt="Uploaded source biodata"
-                                    className="w-full h-56 object-contain bg-white group-hover:scale-[1.02] transition-transform"
+                                    className="w-full max-h-[560px] object-contain bg-white group-hover:scale-[1.01] transition-transform"
                                   />
                                 </button>
-                              ) : (
-                                <div className="flex items-center gap-3 py-2">
-                                  <div className="w-10 h-10 rounded-xl bg-maroon/10 text-maroon-deep flex items-center justify-center shrink-0">
-                                    <FileText className="w-5 h-5" />
-                                  </div>
-                                  <div className="min-w-0">
-                                    <div className="text-xs font-bold text-maroon-deep truncate">
-                                      Saved Biodata PDF ({doc.id.slice(0, 8)})
-                                    </div>
-                                    <div className="text-[11px] text-[#5A444B]">
-                                      Uploaded {formatIstDateTime(doc.createdAt)}
-                                    </div>
-                                  </div>
-                                </div>
-                              )}
-                              <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-maroon/10">
-                                <a
-                                  href={`${doc.previewUrl}?inline=1`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="min-h-[32px] px-3 rounded-lg bg-maroon-deep text-ivory text-[11px] font-bold inline-flex items-center gap-1 hover:bg-maroon"
-                                >
-                                  <ExternalLink className="w-3 h-3" /> Open Original
-                                </a>
-                                <a
-                                  href={doc.previewUrl}
-                                  download
-                                  className="min-h-[32px] px-3 rounded-lg border border-maroon/20 bg-white text-maroon-deep text-[11px] font-semibold inline-flex items-center gap-1 hover:bg-cream"
-                                >
-                                  <Download className="w-3 h-3" /> Download
-                                </a>
                               </div>
-                            </div>
+                            );
+                          }
+                          return (
+                            <SavedBiodataPdfViewer
+                              key={doc.id}
+                              url={doc.previewUrl}
+                              label={`Saved Biodata PDF (${doc.id.slice(0, 8)})`}
+                              createdAt={doc.createdAt}
+                              onEnlarge={(dataUrl) => setLightboxUrl(dataUrl)}
+                            />
                           );
                         })}
                       </div>
