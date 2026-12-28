@@ -5,8 +5,7 @@ import { Download, Loader2, Printer, RotateCcw, Share2 } from "lucide-react";
 import { shareFormattedSummary } from "@/lib/share-summary";
 import { useToast } from "@/components/ToastProvider";
 import { KundliPrintShell } from "@/components/KundliPrintLetterhead";
-import { downloadElementPdf } from "@/lib/direct-pdf";
-import { openSaveAsPdf, canOpenSaveAsPdf, saveAsPdfHint, settleBeforePrint } from "@/lib/save-pdf";
+import { downloadElementPdf, preloadDirectPdf } from "@/lib/direct-pdf";
 import { printBlackAndWhite } from "@/lib/print-ink";
 import { ToolsQuickSwitch } from "@/components/ToolsQuickSwitch";
 
@@ -135,14 +134,13 @@ export function WeddingBudgetClient() {
             <button
               type="button"
               disabled={downloadingPdf}
+              onPointerEnter={preloadDirectPdf}
+              onFocus={preloadDirectPdf}
               onClick={async () => {
                 if (!exportSheetRef.current || downloadingPdf) return;
                 setDownloadingPdf(true);
                 try {
                   const filename = `JustShadi-Wedding-Budget-${guests}-Guests.pdf`;
-                  if (canOpenSaveAsPdf()) toast.info(saveAsPdfHint("en"));
-                  await settleBeforePrint();
-                  if (openSaveAsPdf(filename)) return;
                   await downloadElementPdf({
                     element: exportSheetRef.current,
                     filename,

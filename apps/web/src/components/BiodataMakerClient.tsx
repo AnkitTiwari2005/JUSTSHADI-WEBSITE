@@ -9,8 +9,7 @@ import { SITE_DICTIONARY } from "@/lib/i18n";
 import { ToolsQuickSwitch } from "@/components/ToolsQuickSwitch";
 import { SacredWeddingRingsEmblem } from "@/components/BespokeSvgElements";
 import { compressPhotoForUpload } from "@/lib/client-photo";
-import { downloadElementPdf } from "@/lib/direct-pdf";
-import { openSaveAsPdf, canOpenSaveAsPdf, saveAsPdfHint, settleBeforePrint } from "@/lib/save-pdf";
+import { downloadElementPdf, preloadDirectPdf } from "@/lib/direct-pdf";
 import { printBlackAndWhite } from "@/lib/print-ink";
 
 const THEMES = {
@@ -411,14 +410,13 @@ export function BiodataMakerClient() {
               <button
                 type="button"
                 disabled={downloadingPdf}
+                onPointerEnter={preloadDirectPdf}
+                onFocus={preloadDirectPdf}
                 onClick={async () => {
                   if (!cardRef.current || downloadingPdf) return;
                   setDownloadingPdf(true);
                   try {
                     const filename = `JustShadi-Biodata-${fields.fullName || "Member"}.pdf`;
-                    if (canOpenSaveAsPdf()) toast.info(saveAsPdfHint(lang));
-                    await settleBeforePrint();
-                    if (openSaveAsPdf(filename)) return;
                     await downloadElementPdf({
                       element: cardRef.current,
                       filename,

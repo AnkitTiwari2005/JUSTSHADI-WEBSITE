@@ -24,64 +24,50 @@ function useFitToPage(dependency: unknown) {
   const contentRef = useRef<HTMLDivElement>(null);
   const [fontLoads, setFontLoads] = useState(0);
   useLayoutEffect(() => {
-    // A script's font (Devanagari, say) may only start loading once this text exists.
-    const remeasure = () => setFontLoads((n) => n + 1);
-    document.fonts?.addEventListener("loadingdone", remeasure);
-    void document.fonts?.ready.then(remeasure);
-    return () => document.fonts?.removeEventListener("loadingdone", remeasure);
+    const fonts = document.fonts;
+    if (!fonts || fonts.status === "loaded") return;
+    let raf = 0;
+    let active = true;
+    const remeasure = () => {
+      if (!active || raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        if (active) setFontLoads((n) => n + 1);
+      });
+    };
+    fonts.addEventListener("loadingdone", remeasure);
+    void fonts.ready.then(remeasure);
+    return () => {
+      active = false;
+      if (raf) cancelAnimationFrame(raf);
+      fonts.removeEventListener("loadingdone", remeasure);
+    };
   }, []);
   useLayoutEffect(() => {
     const box = boxRef.current;
     const content = contentRef.current;
     if (!box || !content) return;
+    const room = box.clientHeight;
+    if (!room) return;
+    if (content.style.zoom) content.style.zoom = "";
     let zoom = 1;
-    content.style.zoom = "";
-    for (let pass = 0; pass < 6; pass++) {
-      const needed = content.getBoundingClientRect().height;
-      const room = box.clientHeight;
-      if (!needed || !room || needed <= room + 0.5) break;
-      zoom = Math.max(0.7, zoom * (room / needed) * 0.995);
-      content.style.zoom = String(zoom);
+    let needed = content.getBoundingClientRect().height;
+    if (needed > room + 0.5) {
+      for (let pass = 0; pass < 5; pass++) {
+        zoom = Math.max(0.7, zoom * (room / needed) * 0.995);
+        content.style.zoom = String(zoom);
+        needed = content.getBoundingClientRect().height;
+        if (needed <= room + 0.5) break;
+      }
     }
     content.dataset.fit = zoom.toFixed(3);
   }, [dependency, fontLoads]);
   return { boxRef, contentRef };
 }
 
-function CornerMotif({ position }: { position: "tl" | "tr" | "bl" | "br" }) {
-  const rotate = { tl: 0, tr: 90, br: 180, bl: 270 }[position];
-  const place = {
-    tl: { top: 3, left: 3 },
-    tr: { top: 3, right: 3 },
-    bl: { bottom: 3, left: 3 },
-    br: { bottom: 3, right: 3 },
-  }[position];
-  return (
-    <svg aria-hidden="true" className="js-ornament" width="34" height="34" viewBox="0 0 34 34" style={{ position: "absolute", ...place, transform: `rotate(${rotate}deg)` }}>
-      <path d="M2 32V2h30" fill="none" stroke={RED} strokeWidth="2.5" />
-      <path d="M7 24C7 14 14 7 24 7C20 12 20 15 24 18C18 17 17 18 18 24C15 20 12 20 7 24Z" fill="#E8890C" stroke={RED} strokeWidth="1" />
-      <circle cx="10" cy="10" r="3" fill={RED} />
-    </svg>
-  );
-}
-
-/** Mango-leaf and marigold toran, the garland hung over a doorway on auspicious days. */
+/** Mango-leaf and marigold toran rendered as a repeating vector CSS background (zero inline SVG DOM bloat). */
 export function Toran() {
-  return (
-    <svg aria-hidden="true" className="js-ornament" width="100%" height="20" viewBox="0 0 680 20" preserveAspectRatio="none" style={{ display: "block" }}>
-      <path d="M0 3H680" stroke={GOLD} strokeWidth="2" />
-      {Array.from({ length: 24 }, (_, i) => {
-        const x = 14 + i * 28.3;
-        return (
-          <g key={i}>
-            <path d={`M${x} 3q-7 8 0 16q7-8 0-16Z`} fill={i % 2 ? "#2F7D32" : "#1B5E20"} />
-            <circle cx={x + 14} cy="7" r="5" fill={i % 2 ? "#F59E0B" : "#EA580C"} />
-            <circle cx={x + 14} cy="7" r="1.8" fill="#FDE68A" />
-          </g>
-        );
-      })}
-    </svg>
-  );
+  return <div aria-hidden="true" className="js-toran" />;
 }
 
 /** The Janam Kundli prints no phone or page number, only the blessing in the exact middle. */
@@ -122,10 +108,6 @@ export function PatrikaPage({
   const blessing = <span>{lang === "hi" ? "॥ शुभं भवतु ॥" : "Shubham Bhavatu"}</span>;
   return (
     <div className="js-page" data-page={page}>
-      <CornerMotif position="tl" />
-      <CornerMotif position="tr" />
-      <CornerMotif position="bl" />
-      <CornerMotif position="br" />
       <div className="js-page-head">
         <span aria-hidden="true" className="js-page-om">
           ॐ
@@ -187,10 +169,6 @@ export function PatrikaCover({
   const hasCustomPandit = Boolean(customPandit || customPhone);
   return (
     <div className="js-page js-page-cover" data-page={1}>
-      <CornerMotif position="tl" />
-      <CornerMotif position="tr" />
-      <CornerMotif position="bl" />
-      <CornerMotif position="br" />
       <Toran />
       <p style={{ textAlign: "center", fontSize: 20, fontWeight: 700, color: RED, marginTop: 8 }}>
         ॥ श्री गणेशाय नमः ॥

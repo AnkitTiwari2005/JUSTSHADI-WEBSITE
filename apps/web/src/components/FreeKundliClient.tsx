@@ -5,8 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Bookmark, Calendar, CheckCircle2, ChevronDown, Download, HeartHandshake, Loader2, Printer, Share2 } from "lucide-react";
 import { shareFormattedSummary } from "@/lib/share-summary";
-import { downloadPatrikaPdf } from "@/lib/direct-pdf";
-import { openSaveAsPdf, canOpenSaveAsPdf, saveAsPdfHint, settleBeforePrint } from "@/lib/save-pdf";
+import { downloadPatrikaPdf, preloadDirectPdf } from "@/lib/direct-pdf";
 import { chartPersonKey, hasFamilyDetails, metaForChart, type KundliPatrikaMeta } from "@/lib/patrika-meta";
 import {
   computeCompletePersonReport,
@@ -164,10 +163,6 @@ export function FreeKundliClient({
     try {
       await loadBooklet();
       const filename = `JustShadi-Kundli-${report.name || "Member"}${ink === "bw" ? "-BW" : ""}.pdf`;
-      if (ink === "colour" && canOpenSaveAsPdf()) toast.info(saveAsPdfHint(lang));
-      await settleBeforePrint();
-      if (ink === "colour" && openSaveAsPdf(filename)) return;
-      // No print window in this browser: build the file here instead.
       const pages = await downloadPatrikaPdf({
         root: rootRef.current,
         filename,
@@ -922,6 +917,8 @@ export function FreeKundliClient({
                 <button
                   type="button"
                   disabled={Boolean(pdfProgress)}
+                  onPointerEnter={preloadDirectPdf}
+                  onFocus={preloadDirectPdf}
                   onClick={() => void handleDownloadDirectPdf("colour")}
                   className="inline-flex items-center gap-2 min-h-[42px] rounded-xl bg-white text-maroon-deep px-4 py-2 text-xs font-bold hover:bg-ivory transition-colors disabled:opacity-70"
                 >

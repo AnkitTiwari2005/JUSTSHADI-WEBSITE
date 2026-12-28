@@ -7,7 +7,6 @@ import { CheckCircle2, Download, Loader2, Printer, Share2, ShieldAlert, ShieldCh
 import { shareFormattedSummary } from "@/lib/share-summary";
 import { useToast } from "@/components/ToastProvider";
 import { downloadPatrikaPdf } from "@/lib/direct-pdf";
-import { openSaveAsPdf, canOpenSaveAsPdf, saveAsPdfHint, settleBeforePrint } from "@/lib/save-pdf";
 import { printBlackAndWhite } from "@/lib/print-ink";
 import {
   computeCompletePersonReport,
@@ -148,10 +147,6 @@ export function ManglikDoshaClient({
     try {
       await loadBooklet();
       const filename = `JustShadi-Manglik-${report.name || "Member"}${ink === "bw" ? "-BW" : ""}.pdf`;
-      if (ink === "colour" && canOpenSaveAsPdf()) toast.info(saveAsPdfHint(lang));
-      await settleBeforePrint();
-      if (ink === "colour" && openSaveAsPdf(filename)) return;
-      // No print window in this browser: build the file here instead.
       const pages = await downloadPatrikaPdf({
         root: rootRef.current,
         filename,

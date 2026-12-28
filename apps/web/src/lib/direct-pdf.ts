@@ -4,6 +4,20 @@ const MM_TO_PT = 72 / 25.4;
 
 export type DirectPdfInk = "colour" | "bw";
 
+// Reuse embedded @font-face data URLs across PDF exports in the same tab so repeat downloads skip font fetching & base64 work.
+const persistentFontCssTexts = new Map<string, string>();
+let preloadPromise: Promise<unknown> | null = null;
+
+/** Warms up pdf-lib and modern-screenshot on button hover/focus without adding to initial page JS. */
+export function preloadDirectPdf(): void {
+  if (typeof window === "undefined") return;
+  if (!preloadPromise) {
+    preloadPromise = Promise.all([import("pdf-lib"), import("modern-screenshot")]).catch(() => {
+      preloadPromise = null;
+    });
+  }
+}
+
 export function sanitizePdfFilename(raw: string, fallback = "JustShadi-Report.pdf"): string {
   const cleaned = raw
     .replace(/[^\p{L}\p{M}\p{N}._-]+/gu, "-")
@@ -14,10 +28,19 @@ export function sanitizePdfFilename(raw: string, fallback = "JustShadi-Report.pd
   return base.toLowerCase().endsWith(".pdf") ? base : `${base}.pdf`;
 }
 
-function dataUrlToUint8Array(dataUrl: string): Uint8Array {
+function isChromiumBrowser(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /\b(Chrome|Chromium|Edg)\//.test(navigator.userAgent);
+}
+
+async function canvasToJpegBytes(canvas: HTMLCanvasElement, quality: number): Promise<Uint8Array> {
+  if (typeof canvas.toBlob === "function") {
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+    if (blob) return new Uint8Array(await blob.arrayBuffer());
+  }
+  const dataUrl = canvas.toDataURL("image/jpeg", quality);
   const comma = dataUrl.indexOf(",");
-  const b64 = comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl;
-  const bin = atob(b64);
+  const bin = atob(comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return bytes;
@@ -44,10 +67,32 @@ async function waitTwoFrames(): Promise<void> {
   );
 }
 
+async function yieldToPaint(): Promise<void> {
+  await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+}
+
+function seedFontCache(target: Map<string, string>): void {
+  persistentFontCssTexts.forEach((value, key) => target.set(key, value));
+}
+
+function saveFontCache(source: Map<string, string>): void {
+  source.forEach((value, key) => {
+    if (!persistentFontCssTexts.has(key)) persistentFontCssTexts.set(key, value);
+  });
+}
+
+function hasIncompleteImages(root: HTMLElement): boolean {
+  const imgs = root.querySelectorAll("img");
+  for (let i = 0; i < imgs.length; i++) {
+    if (!imgs[i]!.complete) return true;
+  }
+  return false;
+}
+
 /**
  * Generates and downloads a multi-page A4 PDF directly from a rendered `.js-patrika-host`
  * (Janam Kundli 22p, Kundli Matching 14p, Manglik 2p) without opening the browser print dialog.
- * Preserves Devanagari ligatures, North Indian SVG charts, and exact per-page breaks.
+ * Reuses a single capture context and cached fonts across all pages for fast exports.
  */
 export async function downloadPatrikaPdf(params: {
   root?: HTMLElement | null;
@@ -68,9 +113,10 @@ export async function downloadPatrikaPdf(params: {
   const marginPt = marginMm * MM_TO_PT;
   const maxW = A4_W_PT - marginPt * 2;
   const maxH = A4_H_PT - marginPt * 2;
+  const chromium = isChromiumBrowser();
 
   try {
-    const [{ PDFDocument }, { domToJpeg, waitUntilLoad }] = await Promise.all([
+    const [{ PDFDocument }, { createContext, destroyContext, domToCanvas, waitUntilLoad }] = await Promise.all([
       import("pdf-lib"),
       import("modern-screenshot"),
     ]);
@@ -80,7 +126,9 @@ export async function downloadPatrikaPdf(params: {
     else host.removeAttribute("data-pdf-ink");
 
     await document.fonts?.ready;
-    await waitUntilLoad(host, { timeout: 15000 }).catch(() => undefined);
+    if (hasIncompleteImages(host)) {
+      await waitUntilLoad(host, { timeout: 15000 }).catch(() => undefined);
+    }
     await waitTwoFrames();
 
     const pages = Array.from(host.querySelectorAll<HTMLElement>(".js-page"));
@@ -91,34 +139,52 @@ export async function downloadPatrikaPdf(params: {
     const pdf = await PDFDocument.create();
     const bgColor = ink === "bw" ? "#ffffff" : "#fffaec";
 
-    for (let i = 0; i < pages.length; i++) {
-      onProgress?.(i + 1, pages.length);
-      const pageEl = pages[i]!;
-      const jpegUrl = await domToJpeg(pageEl, {
-        scale: 1.55,
-        quality: 0.78,
-        backgroundColor: bgColor,
-        font: { preferredFormat: "woff2" },
-        fetch: { requestInit: { cache: "force-cache" } },
-      });
-      const jpg = await pdf.embedJpg(dataUrlToUint8Array(jpegUrl));
-      const scale = Math.min(maxW / jpg.width, maxH / jpg.height);
-      const drawW = jpg.width * scale;
-      const drawH = jpg.height * scale;
-      const page = pdf.addPage([A4_W_PT, A4_H_PT]);
-      page.drawRectangle({
-        x: 0,
-        y: 0,
-        width: A4_W_PT,
-        height: A4_H_PT,
-        color: undefined,
-      });
-      page.drawImage(jpg, {
-        x: (A4_W_PT - drawW) / 2,
-        y: A4_H_PT - marginPt - drawH,
-        width: drawW,
-        height: drawH,
-      });
+    // Create ONE capture context for the entire booklet so sandbox iframe, computed-style defaults,
+    // fetched assets, and embedded @font-face data URLs are built once instead of once per page.
+    const context = await createContext(pages[0]!, {
+      scale: 1.55,
+      backgroundColor: bgColor,
+      font: { preferredFormat: "woff2" },
+      fetch: { requestInit: { cache: "force-cache" } },
+      drawImageInterval: chromium ? 0 : 40,
+      features: {
+        copyScrollbar: false,
+        fixSvgXmlDecode: !chromium,
+      },
+      autoDestruct: false,
+    });
+    seedFontCache(context.fontCssTexts);
+
+    try {
+      for (let i = 0; i < pages.length; i++) {
+        onProgress?.(i + 1, pages.length);
+        const pageEl = pages[i]!;
+        const rect = pageEl.getBoundingClientRect();
+        context.node = pageEl;
+        context.width = rect.width;
+        context.height = rect.height;
+        context.fontFamilies.clear();
+        context.drawImageCount = 0;
+
+        const canvas = await domToCanvas(context);
+        const jpgBytes = await canvasToJpegBytes(canvas, 0.78);
+        const jpg = await pdf.embedJpg(jpgBytes);
+        const scale = Math.min(maxW / jpg.width, maxH / jpg.height);
+        const drawW = jpg.width * scale;
+        const drawH = jpg.height * scale;
+        const page = pdf.addPage([A4_W_PT, A4_H_PT]);
+        page.drawImage(jpg, {
+          x: (A4_W_PT - drawW) / 2,
+          y: A4_H_PT - marginPt - drawH,
+          width: drawW,
+          height: drawH,
+        });
+        if (i === 0) saveFontCache(context.fontCssTexts);
+        if (i + 1 < pages.length) await yieldToPaint();
+      }
+      saveFontCache(context.fontCssTexts);
+    } finally {
+      destroyContext(context);
     }
 
     const bytes = await pdf.save();
@@ -163,9 +229,10 @@ export async function downloadElementPdf(params: {
   const marginPt = marginMm * MM_TO_PT;
   const maxW = A4_W_PT - marginPt * 2;
   const maxH = A4_H_PT - marginPt * 2;
+  const chromium = isChromiumBrowser();
 
   try {
-    const [{ PDFDocument }, { domToCanvas, waitUntilLoad }] = await Promise.all([
+    const [{ PDFDocument }, { createContext, destroyContext, domToCanvas, waitUntilLoad }] = await Promise.all([
       import("pdf-lib"),
       import("modern-screenshot"),
     ]);
@@ -175,16 +242,33 @@ export async function downloadElementPdf(params: {
     else element.removeAttribute("data-pdf-ink");
 
     await document.fonts?.ready;
-    await waitUntilLoad(element, { timeout: 15000 }).catch(() => undefined);
+    if (hasIncompleteImages(element)) {
+      await waitUntilLoad(element, { timeout: 15000 }).catch(() => undefined);
+    }
     await waitTwoFrames();
 
     onProgress?.(1, 1);
-    const fullCanvas = await domToCanvas(element, {
+    const context = await createContext(element, {
       scale: 1.65,
       backgroundColor: ink === "bw" ? "#ffffff" : backgroundColor,
       font: { preferredFormat: "woff2" },
       fetch: { requestInit: { cache: "force-cache" } },
+      drawImageInterval: chromium ? 0 : 40,
+      features: {
+        copyScrollbar: false,
+        fixSvgXmlDecode: !chromium,
+      },
+      autoDestruct: false,
     });
+    seedFontCache(context.fontCssTexts);
+
+    let fullCanvas: HTMLCanvasElement;
+    try {
+      fullCanvas = await domToCanvas(context);
+      saveFontCache(context.fontCssTexts);
+    } finally {
+      destroyContext(context);
+    }
 
     if (fullCanvas.width === 0 || fullCanvas.height === 0) {
       throw new Error("Could not render PDF snapshot.");
@@ -197,8 +281,8 @@ export async function downloadElementPdf(params: {
 
     // Fit gently onto 1 A4 page when requested or within 1.25x of a single sheet; otherwise paginate cleanly by width.
     if (fitOnePage || heightAtFullWidth <= maxH * 1.25) {
-      const jpegUrl = fullCanvas.toDataURL("image/jpeg", 0.91);
-      const jpg = await pdf.embedJpg(dataUrlToUint8Array(jpegUrl));
+      const jpgBytes = await canvasToJpegBytes(fullCanvas, 0.91);
+      const jpg = await pdf.embedJpg(jpgBytes);
       const drawW = jpg.width * fitOnePageScale;
       const drawH = jpg.height * fitOnePageScale;
       const page = pdf.addPage([A4_W_PT, A4_H_PT]);
@@ -229,7 +313,7 @@ export async function downloadElementPdf(params: {
       ctx.fillRect(0, 0, sliceCanvas.width, sh);
       ctx.drawImage(fullCanvas, 0, sy, fullCanvas.width, sh, 0, 0, fullCanvas.width, sh);
 
-      const jpg = await pdf.embedJpg(dataUrlToUint8Array(sliceCanvas.toDataURL("image/jpeg", 0.9)));
+      const jpg = await pdf.embedJpg(await canvasToJpegBytes(sliceCanvas, 0.9));
       const drawW = jpg.width * byWidthScale;
       const drawH = jpg.height * byWidthScale;
       const page = pdf.addPage([A4_W_PT, A4_H_PT]);

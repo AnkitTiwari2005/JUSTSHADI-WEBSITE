@@ -25,7 +25,6 @@ import {
 } from "@justshadi/kundli";
 import { CompatibilityFitArc } from "@/components/BespokeSvgElements";
 import { downloadPatrikaPdf } from "@/lib/direct-pdf";
-import { openSaveAsPdf, canOpenSaveAsPdf, saveAsPdfHint, settleBeforePrint } from "@/lib/save-pdf";
 import { printBlackAndWhite } from "@/lib/print-ink";
 import { GocharAndVivahPanel } from "@/components/GocharAndVivahPanel";
 import { KundliLocationField, type KundliGeoValue } from "@/components/KundliLocationField";
@@ -373,10 +372,6 @@ export function KundliMatchingClient({
     try {
       await loadBooklet();
       const filename = `JustShadi-Milan-${report.groom.name || "Groom"}-${report.bride.name || "Bride"}${ink === "bw" ? "-BW" : ""}.pdf`;
-      if (ink === "colour" && canOpenSaveAsPdf()) toast.info(saveAsPdfHint(lang));
-      await settleBeforePrint();
-      if (ink === "colour" && openSaveAsPdf(filename)) return;
-      // No print window in this browser: build the file here instead.
       const pages = await downloadPatrikaPdf({
         root: rootRef.current,
         filename,

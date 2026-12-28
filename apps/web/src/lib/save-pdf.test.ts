@@ -25,12 +25,11 @@ test("the suggested file name keeps Hindi names and drops path characters", () =
   assert.equal(Array.from(pdfTitle("क".repeat(200))).length, 96);
 });
 
-test("every Download PDF button tries the print window before building a picture file", () => {
+test("every Download PDF button generates a file directly without opening the print dialog", () => {
   const screens = ["FreeKundliClient", "KundliMatchingClient", "ManglikDoshaClient", "BiodataMakerClient", "WeddingBudgetClient", "FamilyMatchCompareModal"];
   for (const name of screens) {
     const source = readFileSync(new URL(`../components/${name}.tsx`, import.meta.url), "utf8");
-    const print = source.indexOf("openSaveAsPdf(");
-    const picture = source.search(/await download(Patrika|Element)Pdf\(/);
-    assert.ok(print > 0 && picture > print, `${name} must try openSaveAsPdf first`);
+    assert.ok(!source.includes("openSaveAsPdf("), `${name} must not open the print dialog on Download PDF`);
+    assert.match(source, /await download(Patrika|Element)Pdf\(/, `${name} must call direct PDF download`);
   }
 });
