@@ -324,3 +324,129 @@ test("strips OCR icon prefixes ([2], (©), ®) and maps Haryana/Rajasthan region
     assert.equal(abhishekLike.citySlug, "gohana");
     assert.equal(abhishekLike.stateSlug, "haryana");
 });
+
+test("space-separated Name/Gotra, wrapped Father parens, belongs-to origin, LL.M. and Jain sect", () => {
+  const sample = [
+    "BIODATA",
+    "Personal Information",
+    "Name Ankit Jain",
+    "Date of Birth 28th February 1993",
+    "Time and Place of Birth 10:22 AM, Delhi",
+    "Height 5.8 Feet",
+    "Gotra Singhal",
+    "Educational Qualification",
+    "LL.M. from Delhi University, Delhi",
+    "LL.B. from Delhi University, Delhi",
+    "Profession",
+    "Advocate, High Court, Delhi.",
+    "Family Details",
+    "Our family belongs to Narnaul (Haryana)",
+    "Father Mr. Mahesh Jain (Book Publishing and Distribution",
+    "Business)",
+    "Mother Mrs. Anita Jain (Homemaker)",
+    "Paternal Uncle Mr. Ashok Jain",
+    "(Manager, Digambar Jain Mandir, Tri Nagar)",
+    "Contact Number Mr. Mahesh Jain (9811100001)",
+  ].join("\n");
+  const p = parseBiodataText(sample);
+  assert.equal(p.firstName, "Ankit");
+  assert.equal(p.lastName, "Jain");
+  assert.equal(p.gender, "groom");
+  assert.equal(p.ownGotra, "Singhal");
+  assert.equal(p.religion, "jain");
+  assert.equal(p.subCaste, "Digambar");
+  assert.equal(p.nativeCity, "Narnaul (Haryana)");
+  assert.equal(p.educationTier, "masters");
+  assert.equal(p.college, "Delhi University, Delhi");
+  assert.equal(p.fatherOccupation, "Book Publishing and Distribution Business (Mr. Mahesh Jain)");
+  assert.equal(p.unmappedLines.length, 0);
+});
+
+test("parenthetical DOB time+place, Complex alias, centered Word table labels and extended family guards", () => {
+  const sample = [
+    "BIO DATA",
+    "Name\tMeera Gupta",
+    "Date of Birth\tApril 18 th, 1998 (8:25am; Gangapur City, Rajasthan)",
+    "Height\t5 ft 3 inches",
+    "Gotra\tMangal (Agarwal)",
+    "Complex\tFair",
+    "Qualification\tChartered Accountant, B.Com.",
+    "Working with Acme Capital Limited, Gurugram",
+    "Occupation",
+    "Since April 2022, presently as Executive",
+    "Grand Father\tLate Sh. Mohan Gupta",
+    "Er. Ramesh Gupta, Assistant Engineer, Jaipur",
+    "Father\tExecutive Member, Samaj Samiti",
+    "Mother\tSmt. Sunita Gupta (Homemaker)",
+    "Sibling\tDr. Aman Gupta (MBBS)",
+    "1. Sh. Rajesh Gupta",
+    "Uncle",
+    "56, Sundar Nagar, Mansarovar, Jaipur 302020",
+    "Address",
+    "+91 98111 00002",
+    "Contact us\t+91 98111 00003",
+    "sample@example.com",
+  ].join("\n");
+  const p = parseBiodataText(sample);
+  assert.equal(p.dob, "1998-04-18");
+  assert.equal(p.birthTime, "08:25");
+  assert.equal(p.birthPlace, "Gangapur City, Rajasthan");
+  assert.equal(p.complexion, "Fair");
+  assert.equal(p.employerName, "Acme Capital Limited, Gurugram");
+  assert.equal(p.occupation, "Since April 2022, presently as Executive");
+  assert.equal(p.fatherOccupation, "Assistant Engineer, Jaipur (Er. Ramesh Gupta)");
+  assert.equal(p.siblingsSummary, "Dr. Aman Gupta (MBBS)");
+  assert.equal(p.bioShort.includes("98111"), false);
+  assert.equal(p.email, "sample@example.com");
+});
+
+test("Education & Profession / Hobbies & Interests headings, Brother-in-law, Residence Own House and garbled ₹ glyph", () => {
+  const sample = [
+    "BIODATA",
+    "Name: Rohan Goyal",
+    "Date of Birth: 29 September 1991",
+    "Height: 5'8\"",
+    "Residence: Own House (Independent Floor)",
+    "Education & Profession",
+    "Education: Graduate from Delhi University",
+    "Occupation: General Manager in a Private Firm (Noida)",
+    "Annual Income: n20–25 Lakhs",
+    "Hobbies & Interests",
+    "Traveling, Fitness, and Music; enjoys an active lifestyle",
+    "Family Details",
+    "Brother: Mayank Goyal (MNC)",
+    "Brother-in-law: Keshav Aggarwal (Builder)",
+    "Mobile: +91 98111 00004",
+  ].join("\n");
+  const p = parseBiodataText(sample);
+  assert.equal(p.ownHouse, true);
+  assert.equal(p.education, "Graduate from Delhi University");
+  assert.equal(p.college, "Delhi University");
+  assert.equal(p.professionSector, "mba");
+  assert.equal(p.incomeBracketPersonal, "₹20–25 Lakhs");
+  assert.deepEqual(p.hobbies, ["Traveling", "Fitness", "Music"]);
+  assert.doesNotMatch(p.siblingsSummary, /in-law/i);
+});
+
+test("dotted ft./in. height, M.A masters tier, Vaishy baniya mapping and Gan ignore", () => {
+  assert.equal(parseHeightToCm("5 ft. 5 in."), 165);
+  const p = parseBiodataText(
+    [
+      "|| SHREE GANESHAYA NAMAH ||",
+      "Name : Kabir Agarwal",
+      "Date of Birth : 18/02/1993",
+      "Caste : Vaishy",
+      "Gotra : Goyal",
+      "Gan : Manushya",
+      "Height : 5 ft. 5 in.",
+      "Education : B.Com LL.B. M.A (Sociology,Hindi)",
+      "Occupation : Advocate",
+      "Contact No. : 07599000005",
+    ].join("\n")
+  );
+  assert.equal(p.heightCm, "165");
+  assert.equal(p.communitySlug, "baniya");
+  assert.equal(p.educationTier, "masters");
+  assert.equal(p.mobile, "7599000005");
+  assert.equal(p.unmappedLines.length, 0);
+});

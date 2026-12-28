@@ -95,6 +95,7 @@ type SectionKind =
   | "education_career"
   | "astro"
   | "family"
+  | "hobbies"
   | "contact_address"
   | "expectations";
 
@@ -145,6 +146,7 @@ type FieldKey =
   | "brother"
   | "sister"
   | "uncle"
+  | "relative"
   | "familyType"
   | "city"
   | "state"
@@ -254,7 +256,7 @@ const MONTHS: Record<string, string> = {
 };
 
 const NON_NAME_HEADER_RE =
-  /^(bio[\s-]?data|curriculum[\s-]?vitae|resume|profile|shri\s+ganesh|om|ganeshay|shubh\s+vivah|personal\s+details|personal\s+information|basic\s+details|family\s+details|contact\s+details|education|profession|horoscope|kundli|page\s+\d+|justshadi|jeevansathi|shaadi\.com|bharatmatrimony)/i;
+  /^(?:[|\s*]*)(bio[\s-]?data|curriculum[\s-]?vitae|resume|profile|shri\s+ganesh|shree\s+ganesh|om\b|ganeshay|shubh\s+vivah|personal\s+details|personal\s+information|basic\s+details|family\s+details|contact\s+details|education|profession|horoscope|kundli|page\s+\d+|justshadi|jeevansathi|shaadi\.com|bharatmatrimony)/i;
 
 const KEY_ALIASES: Array<[string, FieldKey]> = [
   // Multi-word aliases first (matched longest-first)
@@ -374,6 +376,31 @@ const KEY_ALIASES: Array<[string, FieldKey]> = [
   ["sisters", "sister"],
   ["paternal uncle", "uncle"],
   ["maternal uncle", "uncle"],
+  ["grand father", "relative"],
+  ["grandfather", "relative"],
+  ["grand mother", "relative"],
+  ["grandmother", "relative"],
+  ["brother-in-law", "relative"],
+  ["brother in law", "relative"],
+  ["sister-in-law", "relative"],
+  ["sister in law", "relative"],
+  ["nanaji & nani", "relative"],
+  ["nana & nani", "relative"],
+  ["nanaji", "relative"],
+  ["nana", "relative"],
+  ["nani", "relative"],
+  ["bua's", "relative"],
+  ["buas", "relative"],
+  ["bua", "relative"],
+  ["mama's", "relative"],
+  ["mamas", "relative"],
+  ["mama", "relative"],
+  ["chacha", "relative"],
+  ["tau", "relative"],
+  ["uncle", "uncle"],
+  ["uncles", "uncle"],
+  ["aunt", "relative"],
+  ["contact us", "mobile"],
   ["family type", "familyType"],
   ["native place", "nativePlace"],
   ["ancestral place", "nativePlace"],
@@ -420,6 +447,13 @@ const KEY_ALIASES: Array<[string, FieldKey]> = [
   ["language", "spokenLanguages"],
   ["nationality", "ignore"],
   ["category", "ignore"],
+  ["gan", "ignore"],
+  ["gana", "ignore"],
+  ["nadi", "ignore"],
+  ["yoni", "ignore"],
+  ["varna", "ignore"],
+  ["vashya", "ignore"],
+  ["charan", "ignore"],
   ["skills", "skills"],
   // Short English / Hinglish / Typo aliases
   ["name", "fullName"],
@@ -442,6 +476,7 @@ const KEY_ALIASES: Array<[string, FieldKey]> = [
   ["weight", "weight"],
   ["wt", "weight"],
   ["complexion", "complexion"],
+  ["complex", "complexion"],
   ["colour", "complexion"],
   ["color", "complexion"],
   ["religion", "religion"],
@@ -585,7 +620,7 @@ function splitCandidateName(rawName: string): {
 } {
   let cleaned = cleanSpace(rawName)
     .replace(/\([^)]*\)/g, " ")
-    .replace(/^(name|cand\.?\s*name)\s*[:\-–—_]\s*/i, "")
+    .replace(/^(?:name|cand\.?\s*name)(?:\s*[:\-–—_]\s*|\s+)/i, "")
     .trim();
 
   let salutationCue: GenderValue | null = null;
@@ -670,8 +705,11 @@ function detectSectionHeading(line: string): SectionKind | null {
   if (/^(personal\s+(details|information|info|profile)|basic\s+details|candidate\s+details|व्यक्तिगत\s+विवरण)/.test(norm)) {
     return "personal";
   }
-  if (/^(education\s*(&|and)?\s*career|career\s*(&|and)?\s*education|educational\s+details|professional\s+details|career\s+details|शिक्षा\s+एवं\s+व्यवसाय)/.test(norm)) {
+  if (/^(education\s*(&|and)?\s*(career|profession|occupation)|career\s*(&|and)?\s*education|educational\s+details|professional\s+details|career\s+details|शिक्षा\s+एवं\s+व्यवसाय)/.test(norm)) {
     return "education_career";
+  }
+  if (/^(hobbies\s*(&|and)\s*interests?|interests?\s*(&|and)\s*hobbies|रुचि)/.test(norm)) {
+    return "hobbies";
   }
   if (/^(horoscope|kundli|astro|astrological|birth\s+details|कुंडली)/.test(norm)) {
     return "astro";
@@ -694,16 +732,31 @@ interface KeyValueHit {
   value: string;
 }
 
+const UNAMBIGUOUS_SINGLE_SPACE_KEYS = new Set([
+  "name", "gotra", "gothra", "gorta", "gotr", "gotram", "caste", "religion",
+  "height", "weight", "complexion", "complex", "income", "salary", "mobile",
+  "email", "manglik", "rashi", "nakshatra", "father", "mother", "city", "state",
+]);
+
 function matchKeyValueLine(line: string): KeyValueHit | null {
   const trimmed = line.trim();
   if (!trimmed) return null;
 
-  // 1. Explicit delimiter split: ":-", ":", "—", "–", "=", "|", "->", "\t", "_", or " - " / " -"
-  const delimMatch = trimmed.match(/^([^\t:=|]{1,42}?)\s*(?::-|\t|:=|[:—–=|]|->|_+|\s+-\s*|-\s+)(.*)$/);
-  if (delimMatch) {
-    const candKey = canonicalKeyLookup(delimMatch[1]!);
+  // 1a. Strong explicit delimiter split first so hyphenated keys like "Brother-in-law: Name" stay intact.
+  const strongDelimMatch = trimmed.match(/^([^\t:=|]{1,42}?)\s*(?::-|\t|:=|[:—–=|]|->)(.*)$/);
+  if (strongDelimMatch) {
+    const candKey = canonicalKeyLookup(strongDelimMatch[1]!);
     if (candKey) {
-      return { key: candKey, rawKey: cleanSpace(delimMatch[1]), value: cleanSpace(delimMatch[2]) };
+      return { key: candKey, rawKey: cleanSpace(strongDelimMatch[1]), value: cleanSpace(strongDelimMatch[2]) };
+    }
+  }
+
+  // 1b. Hyphen / underscore delimiter split (e.g. "Weight_80", "Cast - Agarwal")
+  const softDelimMatch = trimmed.match(/^([^\t:=|]{1,42}?)\s*(?:_+|\s+-\s*|-\s+)(.*)$/);
+  if (softDelimMatch) {
+    const candKey = canonicalKeyLookup(softDelimMatch[1]!);
+    if (candKey) {
+      return { key: candKey, rawKey: cleanSpace(softDelimMatch[1]), value: cleanSpace(softDelimMatch[2]) };
     }
   }
 
@@ -722,14 +775,15 @@ function matchKeyValueLine(line: string): KeyValueHit | null {
     }
   }
 
-  // 4. Single-space prefix against known multi-word or unambiguous keys (e.g. "Time and Place of Birth 10:22 AM, Delhi")
+  // 4. Single-space prefix against known multi-word or unambiguous keys (e.g. "Name Arpit Jain", "Gotra Singhal")
   const lower = trimmed.toLowerCase();
   for (const [alias, fk] of SORTED_KEY_ALIASES) {
-    if (!alias.includes(" ") && alias.length < 6) continue;
+    if (!alias.includes(" ") && alias.length < 6 && !UNAMBIGUOUS_SINGLE_SPACE_KEYS.has(alias)) continue;
     if (lower.startsWith(alias)) {
       const rest = trimmed.slice(alias.length);
       if (/^(?:\s+|[:\-–—_]+)(.+)$/.test(rest)) {
         const cleanedVal = cleanSpace(rest.replace(/^[:\-–—_\s]+/, ""));
+        if (alias === "name" && /^(?:of|is|and|to|for)\b/i.test(cleanedVal)) continue;
         return { key: fk, rawKey: trimmed.slice(0, alias.length), value: cleanedVal };
       }
     }
@@ -741,7 +795,7 @@ function matchKeyValueLine(line: string): KeyValueHit | null {
 export function parseDobFlexible(raw: string): string {
   const s = cleanSpace(raw)
     .replace(/\([^)]*\)/g, " ")
-    .replace(/\b(\d{1,2})(st|nd|rd|th)\b/gi, "$1")
+    .replace(/\b(\d{1,2})\s*(st|nd|rd|th)\b/gi, "$1")
     .trim();
   if (!s) return "";
 
@@ -805,7 +859,7 @@ export function parseHeightToCm(raw: string): number | null {
     if (n >= 120 && n <= 225) return n;
   }
 
-  const ftInExplicit = s.match(/([4-7])\s*(?:ft|feet|'|’|′)\s*(\d{1,2})?\s*(?:in|inch|inches|"|”|″)?/i);
+  const ftInExplicit = s.match(/([4-7])\s*(?:ft\.?|feet|'|’|′)\s*(\d{1,2})?\s*(?:in\.?|inch|inches|"|”|″)?/i);
   if (ftInExplicit) {
     const ft = Number(ftInExplicit[1]);
     const inch = Number(ftInExplicit[2] ?? 0);
@@ -952,7 +1006,7 @@ function mapCommunityAndGotra(
     if (/\b(agarwal|aggarwal|agrawal|bania[-\s]*agarwal)\b/i.test(c)) slug = "agarwal";
     else if (/\b(jain|digambar|shwetambar|svetambar|terapanth|terapanthi|bispanthi|taranpanthi|sthanakvasi|murtipujak|deravasi|oswal|shrimali|porwal|parwar|bagherwal|humad|saitwal)\b/i.test(c) || religion === "jain") slug = "jain";
     else if (/\b(gupta)\b/i.test(c)) slug = "gupta";
-    else if (/\b(agrahari|maheshwari|khandelwal|varshney|barnwal|kesarwani|rastogi|jaiswal|modh|mahawar|vaishya|baniya|bania)\b/i.test(c)) slug = "baniya";
+    else if (/\b(agrahari|maheshwari|khandelwal|varshney|barnwal|kesarwani|rastogi|jaiswal|modh|mahawar|vaishya|vaishy|vaish|baniya|bania)\b/i.test(c)) slug = "baniya";
     else if (/\b(brahmin|brahman|gaur|saraswat|kanyakubj|saryuparin|sanadhya|tyagi|bhumihar|maithil|kashmiri\s*pandit|pushkarna|nagar|audichya|deshastha|chitpavan|konkanastha|iyer|iyengar|namboodiri|mohyal|gsb|bhardwaj|sharma|pandit)\b/i.test(c)) slug = "brahmin";
     else if (/\b(jat\s*sikh|ramgarhia|sikh)\b/i.test(c)) slug = "sikh";
     else if (/\b(khatri|arora|ahluwalia|bhatia|saini|kamboj)\b/i.test(c)) slug = "khatri";
@@ -1034,7 +1088,7 @@ function mapEducationTier(eduRaw: string): string {
   if (/\b(mbbs|md|ms\b|bds|mds|dm\b|mch)\b/.test(e)) return "md_ms";
   if (/\b(chartered\s*accountant|company\s*secretary|\bca\b|\bcs\b|\bcma\b|\bicwa\b|\bcfa\b)\b/.test(e)) return "ca_cs_cma";
   if (/\b(iit|iim|nit|bits|aiims|isi|xlri)\b/.test(e)) return "iit_iim";
-  if (/\b(mba|pgdm|m\.?tech|m\.?e\.|m\.?sc|mca|m\.?com|ma\b|m\.a\.|ll\.?m|master|post\s*grad|pg[-\s]*d)\b/.test(e)) return "masters";
+  if (/\b(mba|pgdm|m\.?tech|m\.?e\.|m\.?sc|mca|m\.?com|ma|m\.a\.?|ll\.?m|master|post\s*grad|pg[-\s]*d)(?=$|[\s,;)(/.])/i.test(e)) return "masters";
   if (/\b(b\.?tech|b\.?e\.?|bca|bba|b\.?com|ba\b|b\.a\.|b\.?sc|ll\.?b|graduate|bachelor)\b/.test(e)) return "bachelors";
   if (/\b(diploma|polytechnic)\b/.test(e)) return "diploma";
   return "other";
@@ -1053,7 +1107,7 @@ function mapProfessionSector(occRaw: string, eduRaw: string): string {
   if (/\b(teacher|professor|lecturer|faculty|school\s*teacher|educator|principal)\b/.test(s)) return "teachers";
   if (/\b(pilot|aviation|commercial\s*pilot|airline)\b/.test(s)) return "pilots";
   if (/\b(business|entrepreneur|director|founder|partner|proprietor|trader|export|import|manufacturing|textile|jewel|family\s*business|industrialist|dealer|self[\s-]employed)\b/.test(s)) return "business";
-  if (/\b(mba|consulting|consultant|management|strategy|marketing|hr|sales|operations)\b/.test(s)) return "mba";
+  if (/\b(mba|consulting|consultant|management|strategy|marketing|hr|sales|operations|general\s*manager|senior\s*manager|vice\s*president|\bgm\b)\b/.test(s)) return "mba";
   if (/\b(engineer|architect|mechanical|civil|electrical)\b/.test(s)) return "engineers";
   return "other";
 }
@@ -1315,6 +1369,8 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
   let ownHouse: boolean | null = null;
   const aboutParts: string[] = [];
   const unmappedLines: string[] = [];
+  let lastUnmappedIdx = -99;
+  let lastOpenParenKey: "father" | "mother" | "uncle" | null = null;
 
   for (let i = 0; i < lines.length; i++) {
     const rawLine = lines[i]!;
@@ -1343,7 +1399,8 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
       if (sec) {
         section = sec;
         entityCtx = "candidate";
-        activeMultiKey = null;
+        activeMultiKey = sec === "hobbies" ? "hobbies" : null;
+        lastOpenParenKey = null;
         continue;
       }
 
@@ -1351,7 +1408,35 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
       const hit = matchKeyValueLine(seg);
     if (hit) {
       activeMultiKey = hit.value ? null : hit.key;
+      lastOpenParenKey = null;
       const val = hit.value;
+
+      // If a centered table label ("Uncle") appears right after a numbered line ("1. Sh. ..."), move it out of siblings.
+      if (hit.key === "uncle" && siblingParts.length > 0 && /^\d+[.)]\s*(?:sh\.?|shri|mr\.?|smt\.?|mrs\.?)/i.test(siblingParts[siblingParts.length - 1]!)) {
+        const moved = siblingParts.pop()!;
+        aboutParts.push(`Uncle: ${moved}`);
+      }
+
+      // Recover wrapped first line above vertically-centered PDF table labels (e.g. Occupation / Father / Address)
+      const prevUnmapped = lastUnmappedIdx === i - 1 && unmappedLines.length > 0 ? unmappedLines[unmappedLines.length - 1]! : null;
+      let fatherNamePreFilled = false;
+      if (prevUnmapped) {
+        if (hit.key === "occupation" && entityCtx === "candidate" && !val && /^working\s+(?:with|at|in|for)\b/i.test(prevUnmapped)) {
+          const emp = cleanSpace(prevUnmapped.replace(/^working\s+(?:with|at|in|for)\s+/i, ""));
+          if (!employerName) employerName = emp.slice(0, 120);
+          else occupationParts.push(prevUnmapped);
+          unmappedLines.pop();
+        } else if (hit.key === "fatherName" && !fatherName && /^(?:mr\.?|sh\.?|shri|er\.?|dr\.?|ca|adv\.?|late)\s+/i.test(prevUnmapped)) {
+          const parts = prevUnmapped.split(/,\s*/);
+          fatherName = cleanSpace(parts[0]);
+          if (parts.length > 1) fatherOcc = cleanSpace(parts.slice(1).join(", "));
+          fatherNamePreFilled = true;
+          unmappedLines.pop();
+        } else if (hit.key === "address" && !val && (/\b[1-9]\d{5}\b/.test(prevUnmapped) || /\b(nagar|road|marg|colony|sector|vihar|extension|ext\.?|block|house|flat|plot)\b/i.test(prevUnmapped))) {
+          addressParts.push(prevUnmapped);
+          unmappedLines.pop();
+        }
+      }
 
       switch (hit.key) {
         case "fullName":
@@ -1377,6 +1462,11 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
             if (parsed) dob = parsed;
             const ageInVal = val.match(/\(?\b(1[89]|[2-6]\d)\s*(?:yrs|years|yr)\b/i);
             if (ageInVal && ageVal === null) ageVal = Number(ageInVal[1]);
+            // Also extract parenthetical birth time & place e.g. "April 18th, 1998 (8:25am; Gangapur City, Rajasthan)"
+            const parenMatch = val.match(/\(([^)]+)\)/);
+            if (parenMatch?.[1] && (/\d{1,2}[:.]\d{2}\s*(?:am|pm)?/i.test(parenMatch[1]) || /[,;]/.test(parenMatch[1]))) {
+              birthRaw = `${birthRaw} ${parenMatch[1]}`.trim();
+            }
           }
           break;
         case "age": {
@@ -1506,7 +1596,10 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
           if (val) employerName = val.slice(0, 120);
           break;
         case "income":
-          if (val) incomeBracketPersonal = val.slice(0, 60);
+          if (val) {
+            const normalizedInc = cleanSpace(val).replace(/^(?:[n£¥¢□■?]|\uFFFD|rs\.?|inr)\s*(?=\d)/i, "₹");
+            incomeBracketPersonal = normalizedInc.slice(0, 60);
+          }
           break;
         case "diet":
           dietRaw = val;
@@ -1517,13 +1610,19 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
         case "fatherName":
           entityCtx = "father";
           if (val) {
-            if (/\b(business|service|advocate|doctor|engineer|govt|teacher|retired)\b/i.test(val) && !fatherOcc) {
+            if (fatherNamePreFilled) {
+              // Extra line beside a vertically-centered Father label belongs to additional details/notes, not overwriting fatherName.
+              aboutParts.push(`Father info: ${val}`);
+            } else if (val.includes("(") || (/\b(business|service|advocate|doctor|engineer|govt|teacher|retired|farmer|agriculturist)\b/i.test(val) && !fatherOcc)) {
               const parts = val.split(/[,(\-–]/);
               fatherName = cleanSpace(parts[0]);
               if (parts.length > 1) fatherOcc = cleanSpace(parts.slice(1).join(" ").replace(/\)/g, ""));
             } else {
               fatherName = val;
             }
+            const opens = (val.match(/\(/g) ?? []).length;
+            const closes = (val.match(/\)/g) ?? []).length;
+            if (opens > closes) lastOpenParenKey = "father";
           }
           break;
         case "fatherOccupation":
@@ -1558,7 +1657,15 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
           break;
         case "uncle":
           entityCtx = "uncle";
-          if (val) aboutParts.push(`${smartNameCase(hit.rawKey)}: ${val}`);
+          if (val) {
+            aboutParts.push(`${smartNameCase(hit.rawKey)}: ${val}`);
+            lastOpenParenKey = "uncle";
+          }
+          break;
+        case "relative":
+          entityCtx = "uncle";
+          activeMultiKey = null;
+          lastOpenParenKey = null;
           break;
         case "familyType":
           if (/joint/i.test(val)) familyType = "joint";
@@ -1566,7 +1673,13 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
           else if (/extended/i.test(val)) familyType = "extended";
           break;
         case "city":
-          if (val) cityRaw = val;
+          if (val) {
+            if (/\b(own\s*house|self[\s-]*owned|independent\s*(?:house|floor)|rented|rental)\b/i.test(val)) {
+              ownHouse = /\brent(?:ed|al)?\b/i.test(val) ? false : true;
+            } else {
+              cityRaw = val;
+            }
+          }
           break;
         case "state":
           if (val) stateRaw = val;
@@ -1643,14 +1756,44 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
         continue;
       }
 
+      // Continuation of unclosed parenthetical in Father/Mother/Uncle lines (e.g. "(Book Publishing\nBusiness)")
+      if (lastOpenParenKey === "father" && (segTrimmed.includes(")") || segTrimmed.length <= 48)) {
+        const piece = cleanSpace(segTrimmed.replace(/\)+$/g, ""));
+        if (piece) fatherOcc = cleanSpace(`${fatherOcc} ${piece}`);
+        if (segTrimmed.includes(")")) lastOpenParenKey = null;
+        continue;
+      }
+      if (lastOpenParenKey === "uncle" && /^\([^)]+\)$/.test(segTrimmed)) {
+        const prevIdx = aboutParts.length - 1;
+        if (prevIdx >= 0) aboutParts[prevIdx] = `${aboutParts[prevIdx]} ${segTrimmed}`;
+        lastOpenParenKey = null;
+        continue;
+      }
+
+      // Natural-language family origin line (e.g. "Our family belongs to Narnaul (Haryana)")
+      const originMatch = segTrimmed.match(/\b(?:our\s+family\s+)?belongs?\s+to\s+([A-Za-z\s(),.'-]{3,60})/i);
+      if (originMatch?.[1]) {
+        nativeParts.push(cleanSpace(originMatch[1].replace(/[.,]+$/, "")));
+        continue;
+      }
+
+      // Standalone email already captured by global regex — don't clutter unmapped notes
+      if (/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(segTrimmed)) {
+        continue;
+      }
+
       // Phone continuation lines (e.g. "7062444745" after "Contact No :- 8562862823,")
       if (
-        (activeMultiKey === "mobile" || activeMultiKey === "fatherMobile" || activeMultiKey === "motherMobile") &&
+        (activeMultiKey === "mobile" || activeMultiKey === "fatherMobile" || activeMultiKey === "motherMobile" || activeMultiKey === "address") &&
         /^[+0\d\s\-(),]{8,}$/.test(segTrimmed)
       ) {
         continue;
       }
 
+      if (activeMultiKey === "hobbies") {
+        hobbiesRaw = hobbiesRaw ? `${hobbiesRaw}, ${segTrimmed}` : segTrimmed.split(";")[0]!;
+        continue;
+      }
       if (activeMultiKey === "education") {
         educationParts.push(segTrimmed);
         continue;
@@ -1660,7 +1803,7 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
         continue;
       }
       if (activeMultiKey === "address") {
-        addressParts.push(segTrimmed);
+        if (!/^(?:contact|mobile|phone|email)\b/i.test(segTrimmed)) addressParts.push(segTrimmed);
         continue;
       }
       if (activeMultiKey === "nativePlace") {
@@ -1678,6 +1821,7 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
 
       if (segTrimmed.length >= 4 && !NON_NAME_HEADER_RE.test(segTrimmed)) {
         unmappedLines.push(segTrimmed);
+        lastUnmappedIdx = i;
       }
     }
   }
@@ -1747,14 +1891,23 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
 
   // Education & Career (sized cleanly to Postgres profiles varchar caps: 140 / 120)
   const education = cleanSpace(educationParts.join("; ")).slice(0, 140);
+  if (!college && education) {
+    const colFrom = education.match(/\bfrom\s+([A-Z][A-Za-z0-9.,&\s'-]{2,60}?(?:University|College|Institute|IIT|IIM|NIT|AIIMS|BITS|School)(?:,\s*[A-Za-z]+)?)(?=[;.\n]|$)/i);
+    if (colFrom?.[1]) college = cleanSpace(colFrom[1]).slice(0, 120);
+  }
   const occupation = cleanSpace(occupationParts.join("; ")).slice(0, 120);
   const educationTier = mapEducationTier(education);
   const professionSector = mapProfessionSector(occupation, education);
 
   // Religion / Community / Gotra
   const religion = mapReligion(religionRaw) || (/jain/i.test(`${casteRaw} ${lastName}`) ? "jain" : "hindu");
+  let effectiveSubCaste = subCasteRaw;
+  if (religion === "jain" && !effectiveSubCaste) {
+    const sectM = rawText.match(/\b(Digambar|Shwetambar|Svetambar|Terapanth|Sthanakvasi|Murtipujak|Deravasi)\b/i);
+    if (sectM?.[1]) effectiveSubCaste = smartNameCase(sectM[1]);
+  }
   const { communitySlug, subCaste, ownGotra } = mapCommunityAndGotra(
-    `${casteRaw} ${subCasteRaw}`.trim(),
+    `${casteRaw} ${effectiveSubCaste}`.trim(),
     ownGotraRaw,
     religion,
     lastName
@@ -1795,8 +1948,8 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
   // Lifestyle & Bio
   const diet = mapDiet(dietRaw);
   const hobbies = hobbiesRaw
-    .split(/[,/&]+/)
-    .map((h) => cleanSpace(h))
+    .split(/[,/&]+|\band\b/i)
+    .map((h) => cleanSpace(h.replace(/[.;]+$/, "")))
     .filter((h) => h.length >= 2 && h.length <= 40)
     .slice(0, 8);
 

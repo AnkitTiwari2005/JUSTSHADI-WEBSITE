@@ -11,7 +11,7 @@ export interface PdfTextLikeItem {
 }
 
 const SCANNER_NOISE_RE =
-  /\b(scanned\s+(?:with|by)\s+(?:camscanner|adobe\s*scan|microsoft\s*lens|tapscanner|kaagaz|vflat)|created\s+(?:with|by)\s+canva|powered\s+by\s+[a-z]+|page\s+\d+\s+of\s+\d+)\b/gi;
+  /\b(scanned\s+(?:with|by)\s+(?:camscanner|adobe\s*scan|microsoft\s*lens|tapscanner|kaagaz|vflat)|created\s+(?:with|by)\s+canva|this\s+(?:hindu|jain|sikh|muslim|christian)?\s*marriage\s+biodata\s+is\s+created\s+using(?:\s+the\s+website)?\s*[\w.-]*|englishbiodata\.com|mybiodata\.in|biodatamaker\.\w+|powered\s+by\s+[a-z]+|page\s+\d+\s+of\s+\d+)\b/gi;
 const BIODATA_CUE_RE =
   /\b(name|dob|birth|age|height|weight|gotra|caste|community|religion|father|mother|sibling|brother|sister|mobile|phone|contact|education|qualification|occupation|income|salary|address|complexion|manglik|rashi|nakshatra|जन्म|नाम|गोत्र|पिता|माता|मोबाइल|शिक्षा)\b|\b[6-9]\d{9}\b/i;
 

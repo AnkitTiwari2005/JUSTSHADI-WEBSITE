@@ -1,5 +1,5 @@
 const SCANNER_FOOTER_LINE_RE =
-  /^\s*(?:scanned\s+(?:with|by)\s+(?:camscanner|adobe\s*scan|microsoft\s*lens|tapscanner|kaagaz|vflat|doc\s*scanner)|created\s+(?:with|by)\s+canva|powered\s+by\s+\w+|page\s+\d+\s*(?:of|\/)\s*\d+)\s*$/i;
+  /^\s*(?:scanned\s+(?:with|by)\s+(?:camscanner|adobe\s*scan|microsoft\s*lens|tapscanner|kaagaz|vflat|doc\s*scanner)|created\s+(?:with|by)\s+canva|this\s+(?:hindu|jain|sikh|muslim|christian)?\s*marriage\s+biodata\s+is\s+created\s+using.*|.*englishbiodata\.com.*|powered\s+by\s+\w+|page\s+\d+\s*(?:of|\/)\s*\d+)\s*$/i;
 
 const ORNAMENT_GLYPH_RE = /[©®™¢§¦«»¤¶†‡•◦▪▫◆◇✦✧❖►▸➤➔→←↑↓■□●○★☆✓✔✘✕✗]+/g;
 
@@ -127,6 +127,11 @@ export function normalizeOcrText(raw: string): string {
 
     // Normalize spaced colons (`Name   :   Value` -> `Name: Value`)
     line = line.replace(/^([A-Za-z][A-Za-z\s/&.'’-]{1,32}?)\s+:\s*/, "$1: ");
+
+    // Normalize garbled currency glyphs from exported PDFs/OCR before Lakhs/LPA/Cr (e.g. `n20-25 Lakhs` -> `₹20-25 Lakhs`)
+    if (/lakhs?|lpa|cr|crore/i.test(line)) {
+      line = line.replace(/(:\s*|\t)[n£¥¢□■?]\s*(?=\d)/i, "$1₹");
+    }
 
     line = repairDatesAndPhonesInLine(line);
 
