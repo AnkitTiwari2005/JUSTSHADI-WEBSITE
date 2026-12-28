@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useId, useMemo, useState } from "react";
-import { MapPin, Clock, ChevronDown, Globe2, Loader2, Search } from "lucide-react";
+import { MapPin, Clock, ChevronDown, Loader2, Search } from "lucide-react";
 import { searchKundliCities, type KundliCity, convertGhatiPalToTime } from "@justshadi/kundli";
 import { getCachedIndiaLocations, loadIndiaLocations, type LocationDirectoryIndex } from "@/lib/india-locations";
 
@@ -60,7 +60,6 @@ export function KundliLocationField({
   const [activeIndex, setActiveIndex] = useState(-1);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [showGhati, setShowGhati] = useState(false);
-  const [inputMode, setInputMode] = useState<"search" | "browse">("search");
 
   const [selectedCountry, setSelectedCountry] = useState("India");
   const [selectedState, setSelectedState] = useState("Delhi");
@@ -87,11 +86,11 @@ export function KundliLocationField({
   };
 
   useEffect(() => {
-    if (inputMode === "browse" && !dirIdx) {
+    if (enableBrowseMode && !dirIdx) {
       ensureLocations();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inputMode]);
+  }, [enableBrowseMode]);
 
   const matches = useMemo(
     () => (dirIdx ? dirIdx.search(query, 15) : searchKundliCities(query, 12)),
@@ -166,43 +165,16 @@ export function KundliLocationField({
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <label htmlFor={inputId} className="block text-xs font-semibold uppercase tracking-wider text-maroon/70">
+        <label htmlFor={inputId} className="block text-[11px] font-bold uppercase tracking-wider text-maroon/80">
           {label ?? (lang === "hi" ? "जन्म स्थान (शहर / देश)" : "Birth City / Country")}
         </label>
-        <div className="flex flex-wrap items-center gap-2">
-          {enableBrowseMode && (
-            <div className="inline-flex rounded-lg border border-gold/30 bg-ivory p-0.5 text-[10.5px] font-semibold" role="group" aria-label="Location input mode">
-              <button
-                type="button"
-                aria-pressed={inputMode === "search"}
-                onClick={() => setInputMode("search")}
-                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 transition-colors ${
-                  inputMode === "search" ? "bg-maroon text-gold-soft shadow-xs" : "text-maroon/75 hover:text-maroon"
-                }`}
-              >
-                <Search className="h-3 w-3" /> {lang === "hi" ? "खोजें" : "Search"}
-              </button>
-              <button
-                type="button"
-                aria-pressed={inputMode === "browse"}
-                onClick={() => {
-                  setInputMode("browse");
-                  ensureLocations();
-                }}
-                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 transition-colors ${
-                  inputMode === "browse" ? "bg-maroon text-gold-soft shadow-xs" : "text-maroon/75 hover:text-maroon"
-                }`}
-              >
-                <Globe2 className="h-3 w-3" /> {lang === "hi" ? "देश / राज्य" : "Dropdown"}
-              </button>
-            </div>
-          )}
+        <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={() => setShowAdvanced((v) => !v)}
-            className="text-[11px] font-semibold text-maroon underline decoration-gold/50 underline-offset-2 hover:text-gold-dark"
+            className="text-[11px] font-semibold text-maroon underline decoration-gold/60 underline-offset-2 hover:text-gold-dark"
           >
             {lang === "hi" ? "अक्षांश / रेखांश" : "Lat/Lng/TZ"}
           </button>
@@ -210,7 +182,7 @@ export function KundliLocationField({
             <button
               type="button"
               onClick={() => setShowGhati((v) => !v)}
-              className="text-[11px] font-semibold text-maroon underline decoration-gold/50 underline-offset-2 hover:text-gold-dark"
+              className="text-[11px] font-semibold text-maroon underline decoration-gold/60 underline-offset-2 hover:text-gold-dark"
             >
               {lang === "hi" ? "घटी-पल से समय" : "Ghati·Pal"}
             </button>
@@ -218,156 +190,166 @@ export function KundliLocationField({
         </div>
       </div>
 
-      {inputMode === "search" ? (
-        <div className="relative">
+      {/* Always-visible Search combobox */}
+      <div className="relative">
+        {enableBrowseMode ? (
+          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-maroon/65" />
+        ) : (
           <MapPin className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-maroon/70" />
-          <input
-            id={inputId}
-            aria-label={label ?? (lang === "hi" ? "जन्म स्थान" : "Birth City / Country")}
-            type="text"
-            role="combobox"
-            aria-expanded={open}
-            aria-controls={listId}
-            aria-autocomplete="list"
-            aria-activedescendant={open && activeIndex >= 0 && matches[activeIndex] ? `${listId}-opt-${matches[activeIndex]!.id}` : undefined}
-            value={query}
-            onKeyDown={(e) => {
-              if (!open || matches.length === 0) return;
-              if (e.key === "ArrowDown") {
-                e.preventDefault();
-                setActiveIndex((i) => (i + 1) % matches.length);
-              } else if (e.key === "ArrowUp") {
-                e.preventDefault();
-                setActiveIndex((i) => (i <= 0 ? matches.length - 1 : i - 1));
-              } else if (e.key === "Enter" && activeIndex >= 0 && matches[activeIndex]) {
-                e.preventDefault();
-                pickCity(matches[activeIndex]!);
-              } else if (e.key === "Escape") {
-                setOpen(false);
-                setActiveIndex(-1);
-              }
-            }}
-            onFocus={() => {
-              setOpen(true);
-              ensureLocations();
-            }}
-            onBlur={() => setTimeout(() => setOpen(false), 180)}
-            onChange={(e) => {
-              setQuery(e.target.value);
+        )}
+        <input
+          id={inputId}
+          aria-label={label ?? (lang === "hi" ? "जन्म स्थान" : "Birth City / Country")}
+          type="text"
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-activedescendant={open && activeIndex >= 0 && matches[activeIndex] ? `${listId}-opt-${matches[activeIndex]!.id}` : undefined}
+          value={query}
+          onKeyDown={(e) => {
+            if (!open || matches.length === 0) return;
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              setActiveIndex((i) => (i + 1) % matches.length);
+            } else if (e.key === "ArrowUp") {
+              e.preventDefault();
+              setActiveIndex((i) => (i <= 0 ? matches.length - 1 : i - 1));
+            } else if (e.key === "Enter" && activeIndex >= 0 && matches[activeIndex]) {
+              e.preventDefault();
+              pickCity(matches[activeIndex]!);
+            } else if (e.key === "Escape") {
+              setOpen(false);
               setActiveIndex(-1);
-              setOpen(true);
-              ensureLocations();
-              onChange({ ...value, place: e.target.value });
-            }}
-            placeholder={lang === "hi" ? "जैसे Delhi, Mumbai, London, Toronto, Dubai..." : "Type Delhi, Mumbai, London, Toronto, Dubai, Tokyo..."}
-            className="w-full min-h-[44px] rounded-xl border border-gold/25 bg-cream pl-9 pr-8 py-2 text-sm text-maroon focus:outline-none focus:border-maroon"
-          />
-          <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-maroon/40" />
+            }
+          }}
+          onFocus={() => {
+            setOpen(true);
+            ensureLocations();
+          }}
+          onBlur={() => setTimeout(() => setOpen(false), 180)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setActiveIndex(-1);
+            setOpen(true);
+            ensureLocations();
+            onChange({ ...value, place: e.target.value });
+          }}
+          placeholder={lang === "hi" ? "शहर, ज़िला या देश खोजें (Delhi, London, Dubai)..." : "Search city, district or country (Delhi, London, Dubai...)"}
+          className="w-full min-h-[42px] rounded-xl border border-gold/40 bg-white pl-9 pr-8 py-2 text-sm text-maroon focus:outline-none focus:border-maroon"
+        />
+        <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-maroon/40" />
 
-          {open && matches.length > 0 && (
-            <ul
-              id={listId}
-              role="listbox"
-              className="absolute z-40 mt-1 max-h-72 w-full overflow-auto rounded-xl border border-gold/25 bg-cream py-1 shadow-xl editorial-scroll"
-            >
-              <li role="presentation" className="px-3 py-1.5 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-maroon/65 border-b border-gold/15">
-                <span>
-                  {dirIdx
-                    ? `${dirIdx.count.toLocaleString("en-IN")} locations · ${dirIdx.countryCount} countries`
-                    : lang === "hi" ? "भारत व विश्व के शहर लोड हो रहे हैं..." : "Loading India & world locations..."}
-                </span>
-                {loadingPlaces && <Loader2 className="h-3 w-3 animate-spin text-gold-dark" />}
-              </li>
-              {matches.map((city, index) => (
-                <li key={city.id} role="presentation">
-                  <button
-                    type="button"
-                    role="option"
-                    id={`${listId}-opt-${city.id}`}
-                    tabIndex={-1}
-                    aria-selected={index === activeIndex}
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      pickCity(city);
-                    }}
-                    className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs text-maroon hover:bg-ivory transition-colors ${index === activeIndex ? "bg-ivory" : ""}`}
-                  >
-                    <span className="min-w-0 truncate">
-                      <strong className="font-semibold">{city.name}</strong>{" "}
-                      <span className="text-maroon/70">
-                        {city.state}
-                        {city.country !== "India" ? `, ${city.country}` : ""}
-                      </span>
+        {open && matches.length > 0 && (
+          <ul
+            id={listId}
+            role="listbox"
+            className="absolute z-40 mt-1 max-h-72 w-full overflow-auto rounded-xl border border-gold/30 bg-cream py-1 shadow-xl editorial-scroll"
+          >
+            <li role="presentation" className="px-3 py-1.5 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-maroon/65 border-b border-gold/15">
+              <span>
+                {dirIdx
+                  ? `${dirIdx.count.toLocaleString("en-IN")} locations · ${dirIdx.countryCount} countries`
+                  : lang === "hi" ? "भारत व विश्व के शहर लोड हो रहे हैं..." : "Loading India & world locations..."}
+              </span>
+              {loadingPlaces && <Loader2 className="h-3 w-3 animate-spin text-gold-dark" />}
+            </li>
+            {matches.map((city, index) => (
+              <li key={city.id} role="presentation">
+                <button
+                  type="button"
+                  role="option"
+                  id={`${listId}-opt-${city.id}`}
+                  tabIndex={-1}
+                  aria-selected={index === activeIndex}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    pickCity(city);
+                  }}
+                  className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs text-maroon hover:bg-ivory transition-colors ${index === activeIndex ? "bg-ivory" : ""}`}
+                >
+                  <span className="min-w-0 truncate">
+                    <strong className="font-semibold">{city.name}</strong>{" "}
+                    <span className="text-maroon/70">
+                      {city.state}
+                      {city.country !== "India" ? `, ${city.country}` : ""}
                     </span>
-                    <span className="shrink-0 font-mono text-[10px] text-maroon/70 tabular-nums">
-                      {city.lat.toFixed(2)}°, {city.lng.toFixed(2)}° · {city.tzOffsetHours >= 0 ? `+${city.tzOffsetHours}` : city.tzOffsetHours}h
-                    </span>
-                  </button>
-                </li>
-              ))}
-              <li role="presentation" className="px-3 py-1 text-[9.5px] text-ink-muted border-t border-gold/10 text-right">
-                Location index: GeoNames (CC BY 4.0)
+                  </span>
+                  <span className="shrink-0 font-mono text-[10px] text-maroon/70 tabular-nums">
+                    {city.lat.toFixed(2)}°, {city.lng.toFixed(2)}° · {city.tzOffsetHours >= 0 ? `+${city.tzOffsetHours}` : city.tzOffsetHours}h
+                  </span>
+                </button>
               </li>
-            </ul>
-          )}
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 rounded-xl border border-gold/30 bg-ivory/60 p-2.5">
-          <div>
-            <label htmlFor={countryId} className="block text-[10px] font-bold uppercase tracking-wider text-maroon/70 mb-1">
-              {lang === "hi" ? "देश" : "Country"}
-            </label>
-            <select
-              id={countryId}
-              value={selectedCountry}
-              onChange={(e) => handleCountryChange(e.target.value)}
-              disabled={loadingPlaces && !dirIdx}
-              className="w-full min-h-[38px] rounded-lg border border-gold/30 bg-white px-2 py-1.5 text-xs text-maroon"
-            >
-              {countries.map((c) => (
-                <option key={c} value={c}>{c}</option>
-              ))}
-            </select>
+            ))}
+            <li role="presentation" className="px-3 py-1 text-[9.5px] text-ink-muted border-t border-gold/10 text-right">
+              Location index: GeoNames (CC BY 4.0)
+            </li>
+          </ul>
+        )}
+      </div>
+
+      {/* Always-visible cascading dropdowns alongside Search in Admin Studio */}
+      {enableBrowseMode && (
+        <div className="rounded-xl border border-[#D8AE63]/55 bg-white/75 p-2.5 space-y-2">
+          <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-maroon/65 px-0.5">
+            <span>{lang === "hi" ? "या देश / राज्य / शहर चुनें" : "Or browse by Country · State · City"}</span>
+            {dirIdx ? (
+              <span className="font-mono tabular-nums">{dirIdx.countryCount} {lang === "hi" ? "देश" : "countries"}</span>
+            ) : loadingPlaces ? (
+              <span className="inline-flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" /> Loading...</span>
+            ) : null}
           </div>
-          <div>
-            <label htmlFor={stateId} className="block text-[10px] font-bold uppercase tracking-wider text-maroon/70 mb-1">
-              {lang === "hi" ? "राज्य / प्रांत" : "State / Region"}
-            </label>
-            <select
-              id={stateId}
-              value={selectedState}
-              onChange={(e) => handleStateChange(e.target.value)}
-              disabled={loadingPlaces && !dirIdx}
-              className="w-full min-h-[38px] rounded-lg border border-gold/30 bg-white px-2 py-1.5 text-xs text-maroon"
-            >
-              {states.length === 0 ? <option value="">Loading...</option> : null}
-              {states.map((s) => (
-                <option key={s} value={s}>{s}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor={cityId} className="block text-[10px] font-bold uppercase tracking-wider text-maroon/70 mb-1">
-              {lang === "hi" ? "ज़िला / शहर" : "District / City"}
-            </label>
-            <select
-              id={cityId}
-              value={selectedCityId}
-              onChange={(e) => handleCitySelect(e.target.value)}
-              disabled={loadingPlaces && !dirIdx}
-              className="w-full min-h-[38px] rounded-lg border border-gold/30 bg-white px-2 py-1.5 text-xs text-maroon"
-            >
-              <option value="">{loadingPlaces && !dirIdx ? "Loading..." : lang === "hi" ? "शहर चुनें..." : "Select city..."}</option>
-              {citiesInState.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
-          </div>
-          <div className="sm:col-span-3 flex items-center justify-between text-[10.5px] text-maroon/70 px-0.5">
-            <span className="truncate font-medium">
-              {loadingPlaces && !dirIdx ? "Loading 10,000+ India & world locations..." : `Selected: ${value.place || "—"}`}
-            </span>
-            {dirIdx && <span className="shrink-0 font-mono tabular-nums">{dirIdx.countryCount} countries</span>}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div>
+              <label htmlFor={countryId} className="block text-[10px] font-bold uppercase tracking-wider text-maroon/70 mb-1">
+                {lang === "hi" ? "देश" : "Country"}
+              </label>
+              <select
+                id={countryId}
+                value={selectedCountry}
+                onChange={(e) => handleCountryChange(e.target.value)}
+                disabled={loadingPlaces && !dirIdx}
+                className="w-full min-h-[38px] rounded-lg border border-gold/35 bg-white px-2 py-1.5 text-xs text-maroon focus:outline-none focus:border-maroon"
+              >
+                {countries.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor={stateId} className="block text-[10px] font-bold uppercase tracking-wider text-maroon/70 mb-1">
+                {lang === "hi" ? "राज्य / प्रांत" : "State / Region"}
+              </label>
+              <select
+                id={stateId}
+                value={selectedState}
+                onChange={(e) => handleStateChange(e.target.value)}
+                disabled={loadingPlaces && !dirIdx}
+                className="w-full min-h-[38px] rounded-lg border border-gold/35 bg-white px-2 py-1.5 text-xs text-maroon focus:outline-none focus:border-maroon"
+              >
+                {states.length === 0 ? <option value="">Loading...</option> : null}
+                {states.map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor={cityId} className="block text-[10px] font-bold uppercase tracking-wider text-maroon/70 mb-1">
+                {lang === "hi" ? "ज़िला / शहर" : "District / City"}
+              </label>
+              <select
+                id={cityId}
+                value={selectedCityId}
+                onChange={(e) => handleCitySelect(e.target.value)}
+                disabled={loadingPlaces && !dirIdx}
+                className="w-full min-h-[38px] rounded-lg border border-gold/35 bg-white px-2 py-1.5 text-xs text-maroon focus:outline-none focus:border-maroon"
+              >
+                <option value="">{loadingPlaces && !dirIdx ? "Loading..." : lang === "hi" ? "शहर चुनें..." : "Select city..."}</option>
+                {citiesInState.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
       )}

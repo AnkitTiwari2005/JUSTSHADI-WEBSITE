@@ -3,7 +3,7 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { Bookmark, Calendar, CheckCircle2, ChevronDown, ChevronRight, Download, Eye, HeartHandshake, Loader2, Printer, Share2 } from "lucide-react";
+import { Bookmark, Calendar, Check, CheckCircle2, ChevronDown, ChevronRight, Download, Eye, HeartHandshake, Loader2, Printer, Share2 } from "lucide-react";
 import { shareFormattedSummary } from "@/lib/share-summary";
 import { downloadPatrikaPdf, preloadDirectPdf } from "@/lib/direct-pdf";
 import { KUNDLI_FULL_PRESETS, KUNDLI_FULL_SECTIONS, KUNDLI_SHORT_SECTIONS } from "@/lib/kundli-sections";
@@ -42,7 +42,7 @@ import { VedicChartCard } from "@/components/VedicChartCard";
 import { VedicReportTabs } from "@/components/VedicReportTabs";
 import { WesternAspectsCard } from "@/components/WesternAspectsCard";
 
-// The 22-page printed Patrika is large and only needed on paper, so it loads after the screen is usable.
+// The 25-page printed Patrika is large and only needed on paper, so it loads after the screen is usable.
 const loadBooklet = () => import("@/components/FreeKundliPrintBooklet");
 const FreeKundliPrintBooklet = dynamic(() => loadBooklet().then((m) => m.FreeKundliPrintBooklet), { ssr: false });
 
@@ -379,16 +379,6 @@ export function FreeKundliClient({
   const chartKey = report ? chartPersonKey(report.name, report.dob) : "";
   const familyStale = hasFamilyDetails(patrikaMeta) && familyTypedFor.key !== chartKey;
   const printMeta = metaForChart(patrikaMeta, familyTypedFor.key, chartKey);
-  // The two-page Rashi patrika has no birth page, so only the Pandit Ji's details reach it.
-  const filledMetaCount = Object.values(
-    full
-      ? patrikaMeta
-      : {
-          panditName: patrikaMeta.panditName,
-          panditPhone: patrikaMeta.panditPhone,
-          panditAddress: patrikaMeta.panditAddress,
-        }
-  ).filter((v) => Boolean(v?.trim())).length;
 
   function setFamilyField(field: "fatherName" | "motherName" | "grandfatherName" | "gotra", value: string) {
     setFamilyTypedFor({ key: chartKey, name: report?.name ?? "" });
@@ -613,17 +603,17 @@ export function FreeKundliClient({
           </div>
         )}
 
-        {/* Classic Side-by-Side Pandit Desk Form: Birth Details (Left) | Family & Pandit Ji (Right, Admin only) */}
-        <div className={embedded ? "grid grid-cols-1 xl:grid-cols-[minmax(0,1.22fr)_minmax(0,1fr)] gap-4 items-stretch" : "space-y-4"}>
-          {/* Left Panel: Birth Details */}
-          <fieldset className="rounded-2xl border border-gold/30 bg-ivory/55 p-4 space-y-3.5 min-w-0">
-            <legend className="px-2 text-[11px] font-bold uppercase tracking-widest text-maroon">
-              {lang === "hi" ? "जन्म विवरण (Birth Details)" : "Birth Details"}
+        {/* 3 Distinct Coloured Heritage Cards: Birth Details (Left) | Family Details (Right Top) + Pandit Ji Details (Right Bottom) */}
+        <div className={embedded ? "grid grid-cols-1 xl:grid-cols-[minmax(0,1.22fr)_minmax(0,1fr)] gap-4 items-start" : "space-y-4"}>
+          {/* Box 1 (Left): Birth Details — Warm Saffron-Parchment */}
+          <fieldset className="rounded-2xl border border-[#D8AE63] bg-[#FFF7E8] p-4 space-y-3.5 min-w-0 shadow-xs">
+            <legend className="px-2.5 py-0.5 rounded-full bg-[#F5DDB0] border border-[#D8AE63]/70 text-[10.5px] font-bold uppercase tracking-widest text-[#5C1A1B]">
+              {lang === "hi" ? "1. जन्म विवरण" : "1. Birth Details"}
             </legend>
 
             <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-3">
               <div>
-                <label htmlFor="fk-full-name" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/75 mb-1">
+                <label htmlFor="fk-full-name" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/80 mb-1">
                   {lang === "hi" ? "पूरा नाम" : "Full Name"}
                 </label>
                 <input
@@ -633,12 +623,12 @@ export function FreeKundliClient({
                   maxLength={80}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 py-2 text-sm font-medium text-maroon focus:outline-none focus:border-maroon"
+                  className="w-full min-h-[42px] rounded-xl border border-[#D8AE63]/75 bg-white px-3 py-2 text-sm font-medium text-maroon focus:outline-none focus:border-maroon"
                 />
               </div>
 
               <div>
-                <label htmlFor="fk-gender" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/75 mb-1">
+                <label htmlFor="fk-gender" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/80 mb-1">
                   {lang === "hi" ? "लिंग (विवाह बल)" : "Gender (Vivah Bal)"}
                 </label>
                 <select
@@ -646,7 +636,7 @@ export function FreeKundliClient({
                   aria-label={lang === "hi" ? "लिंग (विवाह बल हेतु)" : "Gender (For Vivah Timing)"}
                   value={gender}
                   onChange={(e) => setGender(e.target.value as "male" | "female")}
-                  className="w-full min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 py-2 text-sm text-maroon focus:outline-none focus:border-maroon"
+                  className="w-full min-h-[42px] rounded-xl border border-[#D8AE63]/75 bg-white px-3 py-2 text-sm text-maroon focus:outline-none focus:border-maroon"
                 >
                   <option value="male">{lang === "hi" ? "वर / पुरुष (Surya Bal)" : "Male / Groom (Surya Bal)"}</option>
                   <option value="female">{lang === "hi" ? "वधू / महिला (Guru Bal)" : "Female / Bride (Guru Bal)"}</option>
@@ -658,7 +648,7 @@ export function FreeKundliClient({
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label htmlFor="fk-dob" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/75 mb-1">
+                    <label htmlFor="fk-dob" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/80 mb-1">
                       {lang === "hi" ? "जन्म तिथि" : "Birth Date"}
                     </label>
                     <input
@@ -673,11 +663,11 @@ export function FreeKundliClient({
                         setLoadedFromProfile(false);
                         setDob(e.target.value);
                       }}
-                      className="w-full min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 py-2 text-sm tabular-nums text-maroon focus:outline-none focus:border-maroon"
+                      className="w-full min-h-[42px] rounded-xl border border-[#D8AE63]/75 bg-white px-3 py-2 text-sm tabular-nums text-maroon focus:outline-none focus:border-maroon"
                     />
                   </div>
                   <div>
-                    <label htmlFor="fk-time" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/75 mb-1">
+                    <label htmlFor="fk-time" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/80 mb-1">
                       {lang === "hi" ? "जन्म समय" : "Birth Time"}
                     </label>
                     <input
@@ -690,7 +680,7 @@ export function FreeKundliClient({
                         userEditedRef.current = true;
                         setTime(e.target.value);
                       }}
-                      className="w-full min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 py-2 text-sm tabular-nums text-maroon disabled:opacity-50 focus:outline-none focus:border-maroon"
+                      className="w-full min-h-[42px] rounded-xl border border-[#D8AE63]/75 bg-white px-3 py-2 text-sm tabular-nums text-maroon disabled:opacity-50 focus:outline-none focus:border-maroon"
                     />
                   </div>
                 </div>
@@ -730,17 +720,17 @@ export function FreeKundliClient({
 
             {mode === "nakshatra" && (
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-                <select aria-label="Rashi (Moon sign)" value={rashiIndex} onChange={(e) => setRashiIndex(Number(e.target.value))} className="min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 text-sm text-maroon">
+                <select aria-label="Rashi (Moon sign)" value={rashiIndex} onChange={(e) => setRashiIndex(Number(e.target.value))} className="min-h-[42px] rounded-xl border border-[#D8AE63]/75 bg-white px-3 text-sm text-maroon">
                   {RASHIS.map((r) => (
                     <option key={r.index} value={r.index}>{lang === "hi" ? r.hi : r.en}</option>
                   ))}
                 </select>
-                <select aria-label="Nakshatra" value={nakshatraIndex} onChange={(e) => setNakshatraIndex(Number(e.target.value))} className="min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 text-sm text-maroon">
+                <select aria-label="Nakshatra" value={nakshatraIndex} onChange={(e) => setNakshatraIndex(Number(e.target.value))} className="min-h-[42px] rounded-xl border border-[#D8AE63]/75 bg-white px-3 text-sm text-maroon">
                   {NAKSHATRAS.map((n) => (
                     <option key={n.index} value={n.index}>{lang === "hi" ? n.hi : n.en}</option>
                   ))}
                 </select>
-                <select aria-label="Charan (pada)" value={charan} onChange={(e) => setCharan(Number(e.target.value))} className="min-h-[42px] rounded-xl border border-gold/30 bg-white px-3 text-sm text-maroon">
+                <select aria-label="Charan (pada)" value={charan} onChange={(e) => setCharan(Number(e.target.value))} className="min-h-[42px] rounded-xl border border-[#D8AE63]/75 bg-white px-3 text-sm text-maroon">
                   {[1, 2, 3, 4].map((p) => (
                     <option key={p} value={p}>Pada {p}</option>
                   ))}
@@ -748,227 +738,290 @@ export function FreeKundliClient({
               </div>
             )}
 
-            <div className="pt-2 border-t border-gold/20 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-maroon/75">
-                {lang === "hi" ? "पत्रिका PDF बॉर्डर" : "Patrika PDF Border"}
-              </span>
-              <div className="inline-flex rounded-xl border border-gold/30 bg-ivory p-0.5 text-xs font-semibold" role="group" aria-label={lang === "hi" ? "कुंडली बॉर्डर चुनें" : "Select Kundli border style"}>
-                <button
-                  type="button"
-                  aria-pressed={borderStyle === "classic"}
-                  onClick={() => setBorderStyle("classic")}
-                  className={`px-3 py-1 rounded-lg transition-colors ${
-                    borderStyle === "classic" ? "bg-maroon text-gold-soft shadow-xs" : "text-maroon/75 hover:text-maroon"
-                  }`}
-                >
-                  {lang === "hi" ? "पारंपरिक तोरण" : "Classic Toran"}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={borderStyle === "swastik"}
-                  onClick={() => setBorderStyle("swastik")}
-                  className={`px-3 py-1 rounded-lg transition-colors ${
-                    borderStyle === "swastik" ? "bg-maroon text-gold-soft shadow-xs" : "text-maroon/75 hover:text-maroon"
-                  }`}
-                >
-                  {lang === "hi" ? "卐 स्वस्तिक बॉर्डर" : "卐 Swastik Border"}
-                </button>
+            {/* Visual Border Design Preview Picker */}
+            <div className="pt-3 border-t border-[#D8AE63]/45 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-maroon/80">
+                  {lang === "hi" ? "पत्रिका PDF बॉर्डर डिज़ाइन चुनें" : "Choose Patrika PDF Border Design"}
+                </span>
+                <span className="text-[10.5px] font-medium text-maroon/65">
+                  {borderStyle === "swastik"
+                    ? lang === "hi" ? "चयनित: स्वस्तिक" : "Selected: Swastik"
+                    : lang === "hi" ? "चयनित: पारंपरिक तोरण" : "Selected: Classic Toran"}
+                </span>
+              </div>
+              <div
+                className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
+                role="group"
+                aria-label={lang === "hi" ? "कुंडली बॉर्डर चुनें" : "Select Kundli border style"}
+              >
+                {([
+                  {
+                    id: "classic" as const,
+                    title: lang === "hi" ? "पारंपरिक तोरण" : "Classic Toran",
+                    desc: lang === "hi" ? "कमल कोने व सुनहरी दोहरी रेखा" : "Lotus corners & double gold rule",
+                    thumbClass: "js-border-thumb-classic",
+                  },
+                  {
+                    id: "swastik" as const,
+                    title: lang === "hi" ? "स्वस्तिक बॉर्डर" : "Swastik Border",
+                    desc: lang === "hi" ? "चारों ओर लाल-सुनहरा स्वस्तिक फ़्रेम" : "Repeating red & gold Swastik frame",
+                    thumbClass: "js-border-thumb-swastik",
+                  },
+                ]).map((opt) => {
+                  const active = borderStyle === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setBorderStyle(opt.id)}
+                      className={`group relative flex items-center gap-3 rounded-xl border-2 p-2 text-left transition-all ${
+                        active
+                          ? "border-maroon bg-white shadow-sm ring-2 ring-gold/40"
+                          : "border-[#D8AE63]/55 bg-white/65 hover:bg-white hover:border-maroon/45"
+                      }`}
+                    >
+                      {/* Miniature live A4 sheet preview */}
+                      <div className={`js-border-thumb ${opt.thumbClass} w-[44px] h-[58px] shrink-0`} aria-hidden="true">
+                        <div className="w-full h-[9px] rounded-[1px] bg-[#9B1420]" />
+                        <div className="w-full h-[3px] mt-[2px] bg-[#E8890C]/70 rounded-full" />
+                        <div className="w-[78%] h-[16px] mt-[3px] rounded-[1px] border border-[#B8860B]/60 bg-[#FFF3D6]" />
+                        <div className="w-[78%] h-[2px] mt-[3px] bg-[#9B1420]/30 rounded-full" />
+                        <div className="w-[60%] h-[2px] mt-[2px] bg-[#9B1420]/20 rounded-full" />
+                      </div>
+                      <div className="min-w-0 flex-1 pr-5">
+                        <div className={`text-xs font-bold leading-snug ${active ? "text-maroon" : "text-maroon/85"}`}>
+                          {opt.title}
+                        </div>
+                        <div className="text-[10.5px] leading-snug text-ink-muted mt-0.5">
+                          {opt.desc}
+                        </div>
+                      </div>
+                      {active ? (
+                        <span className="absolute top-2 right-2 flex h-5 w-5 items-center justify-center rounded-full bg-maroon text-gold-soft shadow-xs" aria-hidden="true">
+                          <Check className="h-3 w-3" strokeWidth={3} />
+                        </span>
+                      ) : (
+                        <span className="absolute top-2 right-2 h-5 w-5 rounded-full border border-[#D8AE63]/70 bg-white/80" aria-hidden="true" />
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
             {computed.error && <p className="text-xs font-semibold text-rose-700">{computed.error}</p>}
           </fieldset>
 
-          {/* Right Panel: Always-Visible Family & Pandit Ji Details (Admin / Embedded Desk Only) */}
+          {/* Right Column: Two Separate Coloured Boxes (Family Details + Pandit Ji Details, Admin Only) */}
           {embedded && (
-            <fieldset className="rounded-2xl border border-gold/40 bg-parchment/55 p-4 flex flex-col gap-3 min-w-0">
-              <legend className="px-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-maroon">
-                <span>{lang === "hi" ? "पारिवारिक व पंडित जी विवरण" : "Family & Pandit Ji Details"}</span>
-                <span className="rounded-full bg-maroon/10 px-2 py-0.5 text-[9.5px] font-bold tracking-wide text-maroon">
-                  {lang === "hi" ? "केवल एडमिन" : "Admin"}
-                </span>
-              </legend>
+            <div className="flex flex-col gap-4 min-w-0">
+              {/* Box 2 (Right Top): Family Details — Soft Kumkum-Rose */}
+              {full && (
+                <fieldset className="rounded-2xl border border-[#DDA5AD] bg-[#FDEEEF] p-4 space-y-3 min-w-0 shadow-xs">
+                  <legend className="px-2.5 py-0.5 rounded-full bg-[#F7D6DA] border border-[#DDA5AD]/70 flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-widest text-[#6B1226]">
+                    <span>{lang === "hi" ? "2. पारिवारिक विवरण" : "2. Family Details"}</span>
+                    <span className="text-[9px] font-semibold opacity-80">{lang === "hi" ? "· वैकल्पिक" : "· Admin"}</span>
+                  </legend>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted -mt-1">
-                <span>
-                  {filledMetaCount > 0
-                    ? lang === "hi"
-                      ? `${filledMetaCount}/${full ? 7 : 3} फ़ील्ड भरे (पत्रिका पर छपेंगे)`
-                      : `${filledMetaCount}/${full ? 7 : 3} filled · prints on Patrika`
-                    : lang === "hi"
-                      ? "वैकल्पिक · खाली छोड़ने पर लिखने की रेखाएँ छपेंगी"
-                      : "Optional · blank keeps handwritten dotted lines"}
-                </span>
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setPatrikaMeta((prev) => ({
-                        ...prev,
-                        panditName: DEFAULT_PANDIT_META.panditName,
-                        panditPhone: DEFAULT_PANDIT_META.panditPhone,
-                        panditAddress: DEFAULT_PANDIT_META.panditAddress,
-                      }))
-                    }
-                    className="font-semibold text-gold-dark underline hover:text-maroon"
-                  >
-                    {lang === "hi" ? "डिफ़ॉल्ट पंडित जी" : "Default Pandit Ji"}
-                  </button>
-                  {filledMetaCount > 0 && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#6B1226]/75 -mt-0.5">
+                    <span>
+                      {lang === "hi" ? "पृष्ठ 2 पर नाम व गोत्र छपेंगे (खाली = बिंदु रेखा)" : "Prints on Page 2 · blank keeps dotted lines"}
+                    </span>
+                    {(patrikaMeta.fatherName || patrikaMeta.motherName || patrikaMeta.grandfatherName || patrikaMeta.gotra) && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPatrikaMeta((prev) => ({
+                            ...prev,
+                            fatherName: "",
+                            motherName: "",
+                            grandfatherName: "",
+                            gotra: "",
+                          }))
+                        }
+                        className="font-semibold text-[#6B1226] underline hover:text-maroon-deep"
+                      >
+                        {lang === "hi" ? "साफ करें" : "Clear"}
+                      </button>
+                    )}
+                  </div>
+
+                  {familyStale && (
+                    <div role="alert" className="rounded-xl border border-amber-400 bg-amber-50 px-3 py-2 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2">
+                      <span>
+                        {lang === "hi"
+                          ? `विवरण “${familyTypedFor.name}” का है, इसलिए “${report?.name}” पर नहीं छपेगा।`
+                          : `Typed for “${familyTypedFor.name}” — won't print on “${report?.name}”.`}
+                      </span>
+                      <span className="flex gap-3">
+                        <button type="button" className="font-bold underline" onClick={() => setFamilyTypedFor({ key: chartKey, name: report?.name ?? "" })}>
+                          {lang === "hi" ? "इन्हीं पर छापें" : "Use here"}
+                        </button>
+                        <button type="button" className="font-bold underline" onClick={() => setPatrikaMeta((prev) => ({ panditName: prev.panditName, panditPhone: prev.panditPhone, panditAddress: prev.panditAddress }))}>
+                          {lang === "hi" ? "साफ करें" : "Clear"}
+                        </button>
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label htmlFor="fk-father-name" className="block text-[11px] font-semibold uppercase tracking-wider text-[#6B1226]/85 mb-1">
+                        {lang === "hi" ? "पिता का नाम (श्री)" : "Father's Name (Shree)"}
+                      </label>
+                      <input
+                        id="fk-father-name"
+                        type="text"
+                        maxLength={80}
+                        value={patrikaMeta.fatherName ?? ""}
+                        disabled={familyStale}
+                        onChange={(e) => setFamilyField("fatherName", e.target.value)}
+                        placeholder={lang === "hi" ? "राजेश कुमार अग्रवाल" : "Rajesh Kumar Aggarwal"}
+                        className="w-full min-h-[40px] rounded-xl border border-[#DDA5AD]/80 bg-white px-3 py-1.5 text-sm text-maroon disabled:opacity-60 focus:outline-none focus:border-[#9B1420]"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="fk-mother-name" className="block text-[11px] font-semibold uppercase tracking-wider text-[#6B1226]/85 mb-1">
+                        {lang === "hi" ? "माता का नाम (श्रीमती)" : "Mother's Name (Smt.)"}
+                      </label>
+                      <input
+                        id="fk-mother-name"
+                        type="text"
+                        maxLength={80}
+                        value={patrikaMeta.motherName ?? ""}
+                        disabled={familyStale}
+                        onChange={(e) => setFamilyField("motherName", e.target.value)}
+                        placeholder={lang === "hi" ? "सुनीता अग्रवाल" : "Sunita Aggarwal"}
+                        className="w-full min-h-[40px] rounded-xl border border-[#DDA5AD]/80 bg-white px-3 py-1.5 text-sm text-maroon disabled:opacity-60 focus:outline-none focus:border-[#9B1420]"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="fk-grandfather-name" className="block text-[11px] font-semibold uppercase tracking-wider text-[#6B1226]/85 mb-1">
+                        {lang === "hi" ? "दादा का नाम (श्री)" : "Grandfather's Name"}
+                      </label>
+                      <input
+                        id="fk-grandfather-name"
+                        type="text"
+                        maxLength={80}
+                        value={patrikaMeta.grandfatherName ?? ""}
+                        disabled={familyStale}
+                        onChange={(e) => setFamilyField("grandfatherName", e.target.value)}
+                        placeholder={lang === "hi" ? "रमेश चंद अग्रवाल" : "Ramesh Chand Aggarwal"}
+                        className="w-full min-h-[40px] rounded-xl border border-[#DDA5AD]/80 bg-white px-3 py-1.5 text-sm text-maroon disabled:opacity-60 focus:outline-none focus:border-[#9B1420]"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="fk-gotra" className="block text-[11px] font-semibold uppercase tracking-wider text-[#6B1226]/85 mb-1">
+                        {lang === "hi" ? "गोत्र" : "Gotra"}
+                      </label>
+                      <input
+                        id="fk-gotra"
+                        type="text"
+                        maxLength={60}
+                        value={patrikaMeta.gotra ?? ""}
+                        disabled={familyStale}
+                        onChange={(e) => setFamilyField("gotra", e.target.value)}
+                        placeholder={lang === "hi" ? "सिंघल / भारद्वाज" : "Singhal / Bhardwaj"}
+                        className="w-full min-h-[40px] rounded-xl border border-[#DDA5AD]/80 bg-white px-3 py-1.5 text-sm text-maroon disabled:opacity-60 focus:outline-none focus:border-[#9B1420]"
+                      />
+                    </div>
+                  </div>
+                </fieldset>
+              )}
+
+              {/* Box 3 (Right Bottom): Pandit Ji Details — Calm Tulsi-Sage */}
+              <fieldset className="rounded-2xl border border-[#9DC0A0] bg-[#EEF6EF] p-4 space-y-3 min-w-0 shadow-xs">
+                <legend className="px-2.5 py-0.5 rounded-full bg-[#D4E9D6] border border-[#9DC0A0]/70 flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-widest text-[#174A2B]">
+                  <span>{lang === "hi" ? `${full ? "3. " : "2. "}पंडित जी विवरण` : `${full ? "3. " : "2. "}Pandit Ji Details`}</span>
+                  <span className="text-[9px] font-semibold opacity-80">{lang === "hi" ? "· मुखपृष्ठ" : "· Cover Box"}</span>
+                </legend>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#174A2B]/80 -mt-0.5">
+                  <span>
+                    {lang === "hi" ? "पृष्ठ 1 के सफेद बॉक्स में छपता है" : "Prints inside the white box on Page 1"}
+                  </span>
+                  <div className="flex items-center gap-3">
                     <button
                       type="button"
                       onClick={() =>
-                        setPatrikaMeta({
-                          fatherName: "",
-                          motherName: "",
-                          grandfatherName: "",
-                          gotra: "",
-                          panditName: "",
-                          panditPhone: "",
-                          panditAddress: "",
-                        })
+                        setPatrikaMeta((prev) => ({
+                          ...prev,
+                          panditName: DEFAULT_PANDIT_META.panditName,
+                          panditPhone: DEFAULT_PANDIT_META.panditPhone,
+                          panditAddress: DEFAULT_PANDIT_META.panditAddress,
+                        }))
                       }
-                      className="font-semibold text-maroon underline hover:text-maroon-deep"
+                      className="font-semibold text-[#174A2B] underline hover:text-maroon"
                     >
-                      {lang === "hi" ? "साफ करें" : "Clear all"}
+                      {lang === "hi" ? "डिफ़ॉल्ट भरें" : "Default Pandit Ji"}
                     </button>
-                  )}
+                    {(patrikaMeta.panditName || patrikaMeta.panditPhone || patrikaMeta.panditAddress) && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPatrikaMeta((prev) => ({
+                            ...prev,
+                            panditName: "",
+                            panditPhone: "",
+                            panditAddress: "",
+                          }))
+                        }
+                        className="font-semibold text-maroon underline hover:text-maroon-deep"
+                      >
+                        {lang === "hi" ? "साफ करें" : "Clear"}
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
 
-              {full && familyStale && (
-                <div role="alert" className="rounded-xl border border-amber-400 bg-amber-50 px-3 py-2 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2">
-                  <span>
-                    {lang === "hi"
-                      ? `विवरण “${familyTypedFor.name}” का है, इसलिए “${report?.name}” पर नहीं छपेगा।`
-                      : `Typed for “${familyTypedFor.name}” — won't print on “${report?.name}”.`}
-                  </span>
-                  <span className="flex gap-3">
-                    <button type="button" className="font-bold underline" onClick={() => setFamilyTypedFor({ key: chartKey, name: report?.name ?? "" })}>
-                      {lang === "hi" ? "इन्हीं पर छापें" : "Use here"}
-                    </button>
-                    <button type="button" className="font-bold underline" onClick={() => setPatrikaMeta((prev) => ({ panditName: prev.panditName, panditPhone: prev.panditPhone, panditAddress: prev.panditAddress }))}>
-                      {lang === "hi" ? "साफ करें" : "Clear"}
-                    </button>
-                  </span>
-                </div>
-              )}
-
-              {full && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] gap-2.5">
                   <div>
-                    <label htmlFor="fk-father-name" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/75 mb-1">
-                      {lang === "hi" ? "पिता का नाम (श्री)" : "Father's Name (Shree)"}
+                    <label htmlFor="fk-pandit-name" className="block text-[11px] font-semibold uppercase tracking-wider text-[#174A2B]/85 mb-1">
+                      {lang === "hi" ? "निर्माता (पंडित जी)" : "Created by (Pandit Ji)"}
                     </label>
                     <input
-                      id="fk-father-name"
+                      id="fk-pandit-name"
                       type="text"
                       maxLength={80}
-                      value={patrikaMeta.fatherName ?? ""}
-                      disabled={familyStale}
-                      onChange={(e) => setFamilyField("fatherName", e.target.value)}
-                      placeholder={lang === "hi" ? "राजेश कुमार अग्रवाल" : "e.g. Rajesh Kumar Aggarwal"}
-                      className="w-full min-h-[40px] rounded-xl border border-gold/30 bg-white px-3 py-1.5 text-sm text-maroon disabled:opacity-60"
+                      value={patrikaMeta.panditName ?? ""}
+                      onChange={(e) => setPatrikaMeta((prev) => ({ ...prev, panditName: e.target.value }))}
+                      placeholder={lang === "hi" ? "पं. संतोष कुमार शास्त्री" : "Pt. Santosh Kumar Shastri"}
+                      className="w-full min-h-[40px] rounded-xl border border-[#9DC0A0]/85 bg-white px-3 py-1.5 text-sm text-maroon focus:outline-none focus:border-[#174A2B]"
                     />
                   </div>
                   <div>
-                    <label htmlFor="fk-mother-name" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/75 mb-1">
-                      {lang === "hi" ? "माता का नाम (श्रीमती)" : "Mother's Name (Smt.)"}
+                    <label htmlFor="fk-pandit-phone" className="block text-[11px] font-semibold uppercase tracking-wider text-[#174A2B]/85 mb-1">
+                      {lang === "hi" ? "पंडित जी का नंबर" : "Pandit Ji's Number"}
                     </label>
                     <input
-                      id="fk-mother-name"
-                      type="text"
-                      maxLength={80}
-                      value={patrikaMeta.motherName ?? ""}
-                      disabled={familyStale}
-                      onChange={(e) => setFamilyField("motherName", e.target.value)}
-                      placeholder={lang === "hi" ? "सुनीता अग्रवाल" : "e.g. Sunita Aggarwal"}
-                      className="w-full min-h-[40px] rounded-xl border border-gold/30 bg-white px-3 py-1.5 text-sm text-maroon disabled:opacity-60"
+                      id="fk-pandit-phone"
+                      type="tel"
+                      maxLength={24}
+                      value={patrikaMeta.panditPhone ?? ""}
+                      onChange={(e) => setPatrikaMeta((prev) => ({ ...prev, panditPhone: e.target.value }))}
+                      placeholder={lang === "hi" ? "92502 31375" : "e.g. 92502 31375"}
+                      className="w-full min-h-[40px] rounded-xl border border-[#9DC0A0]/85 bg-white px-3 py-1.5 text-sm tabular-nums text-maroon focus:outline-none focus:border-[#174A2B]"
                     />
                   </div>
-                  <div>
-                    <label htmlFor="fk-grandfather-name" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/75 mb-1">
-                      {lang === "hi" ? "दादा का नाम (श्री)" : "Grandfather's Name (Shree)"}
+                  <div className="sm:col-span-2">
+                    <label htmlFor="fk-pandit-address" className="block text-[11px] font-semibold uppercase tracking-wider text-[#174A2B]/85 mb-1">
+                      {lang === "hi" ? "पंडित जी का पता (वैकल्पिक)" : "Address of Pandit Ji (Optional)"}
                     </label>
                     <input
-                      id="fk-grandfather-name"
+                      id="fk-pandit-address"
                       type="text"
-                      maxLength={80}
-                      value={patrikaMeta.grandfatherName ?? ""}
-                      disabled={familyStale}
-                      onChange={(e) => setFamilyField("grandfatherName", e.target.value)}
-                      placeholder={lang === "hi" ? "रमेश चंद अग्रवाल" : "e.g. Ramesh Chand Aggarwal"}
-                      className="w-full min-h-[40px] rounded-xl border border-gold/30 bg-white px-3 py-1.5 text-sm text-maroon disabled:opacity-60"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="fk-gotra" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/75 mb-1">
-                      {lang === "hi" ? "गोत्र" : "Gotra"}
-                    </label>
-                    <input
-                      id="fk-gotra"
-                      type="text"
-                      maxLength={60}
-                      value={patrikaMeta.gotra ?? ""}
-                      disabled={familyStale}
-                      onChange={(e) => setFamilyField("gotra", e.target.value)}
-                      placeholder={lang === "hi" ? "सिंघल / भारद्वाज" : "e.g. Singhal / Bhardwaj"}
-                      className="w-full min-h-[40px] rounded-xl border border-gold/30 bg-white px-3 py-1.5 text-sm text-maroon disabled:opacity-60"
+                      maxLength={140}
+                      value={patrikaMeta.panditAddress ?? ""}
+                      onChange={(e) => setPatrikaMeta((prev) => ({ ...prev, panditAddress: e.target.value }))}
+                      placeholder={lang === "hi" ? "कार्यालय A7/14, सेक्टर 15, रोहिणी, दिल्ली 110089" : "Office A7/14, Sector 15, Rohini, Delhi 110089"}
+                      className="w-full min-h-[40px] rounded-xl border border-[#9DC0A0]/85 bg-white px-3 py-1.5 text-sm text-maroon focus:outline-none focus:border-[#174A2B]"
                     />
                   </div>
                 </div>
-              )}
-
-              <div className={`${full ? "pt-2.5 border-t border-gold/25 mt-auto" : ""} grid grid-cols-1 sm:grid-cols-2 gap-2.5`}>
-                <div>
-                  <label htmlFor="fk-pandit-name" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/75 mb-1">
-                    {lang === "hi" ? "निर्माता (पंडित जी)" : "Created by (Pandit Ji)"}
-                  </label>
-                  <input
-                    id="fk-pandit-name"
-                    type="text"
-                    maxLength={80}
-                    value={patrikaMeta.panditName ?? ""}
-                    onChange={(e) => setPatrikaMeta((prev) => ({ ...prev, panditName: e.target.value }))}
-                    placeholder={lang === "hi" ? "पं. संतोष कुमार शास्त्री" : "Pt. Santosh Kumar Shastri"}
-                    className="w-full min-h-[40px] rounded-xl border border-gold/30 bg-white px-3 py-1.5 text-sm text-maroon"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="fk-pandit-phone" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/75 mb-1">
-                    {lang === "hi" ? "पंडित जी का नंबर" : "Pandit Ji's Number"}
-                  </label>
-                  <input
-                    id="fk-pandit-phone"
-                    type="tel"
-                    maxLength={24}
-                    value={patrikaMeta.panditPhone ?? ""}
-                    onChange={(e) => setPatrikaMeta((prev) => ({ ...prev, panditPhone: e.target.value }))}
-                    placeholder={lang === "hi" ? "9811XXXXXX" : "e.g. 9811XXXXXX"}
-                    className="w-full min-h-[40px] rounded-xl border border-gold/30 bg-white px-3 py-1.5 text-sm tabular-nums text-maroon"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label htmlFor="fk-pandit-address" className="block text-[11px] font-semibold uppercase tracking-wider text-maroon/75 mb-1">
-                    {lang === "hi" ? "पंडित जी का पता (वैकल्पिक)" : "Address of Pandit Ji (Optional)"}
-                  </label>
-                  <input
-                    id="fk-pandit-address"
-                    type="text"
-                    maxLength={140}
-                    value={patrikaMeta.panditAddress ?? ""}
-                    onChange={(e) => setPatrikaMeta((prev) => ({ ...prev, panditAddress: e.target.value }))}
-                    placeholder={lang === "hi" ? "कार्यालय A7/14, सेक्टर 15, रोहिणी, दिल्ली 110089" : "e.g. Office A7/14, Sector 15, Rohini, Delhi 110089"}
-                    className="w-full min-h-[40px] rounded-xl border border-gold/30 bg-white px-3 py-1.5 text-sm text-maroon"
-                  />
-                </div>
-              </div>
-              <p className="text-[10.5px] text-ink-muted">
-                {lang === "hi"
-                  ? "पंडित जी का नाम, नंबर व पता मुखपृष्ठ के सफेद बॉक्स में छपते हैं।"
-                  : "Pandit Ji's name, number & address print inside the white box on Page 1."}
-              </p>
-            </fieldset>
+              </fieldset>
+            </div>
           )}
         </div>
       </div>

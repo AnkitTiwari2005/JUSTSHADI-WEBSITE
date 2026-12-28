@@ -633,26 +633,28 @@ export function PatrikaPreviewModal({
 
               {/* Border Style Switch (Classic Toran | Swastik) */}
               {borderStyle && onBorderStyleChange && (
-                <div className="hidden md:inline-flex rounded-xl border border-gold/25 bg-black/25 p-0.5 text-[11px] font-bold" role="group" aria-label={t("PDF Border Style", "बॉर्डर शैली")}>
+                <div className="hidden md:inline-flex items-center gap-1 rounded-xl border border-gold/25 bg-black/25 p-0.5 text-[11px] font-bold" role="group" aria-label={t("PDF Border Style", "बॉर्डर शैली")}>
                   <button
                     type="button"
                     aria-pressed={borderStyle === "classic"}
                     onClick={() => onBorderStyleChange("classic")}
-                    className={`px-2 py-1 rounded-lg transition-colors ${
-                      borderStyle === "classic" ? "bg-gold-soft text-maroon-deep" : "text-ivory/65 hover:text-ivory"
+                    className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg transition-colors ${
+                      borderStyle === "classic" ? "bg-gold-soft text-maroon-deep" : "text-ivory/75 hover:text-ivory"
                     }`}
                   >
-                    {t("Classic", "पारंपरिक")}
+                    <span className="js-border-thumb js-border-thumb-classic w-[14px] h-[18px] shrink-0" aria-hidden="true" />
+                    <span>{t("Classic", "पारंपरिक")}</span>
                   </button>
                   <button
                     type="button"
                     aria-pressed={borderStyle === "swastik"}
                     onClick={() => onBorderStyleChange("swastik")}
-                    className={`px-2 py-1 rounded-lg transition-colors ${
-                      borderStyle === "swastik" ? "bg-gold-soft text-maroon-deep" : "text-ivory/65 hover:text-ivory"
+                    className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg transition-colors ${
+                      borderStyle === "swastik" ? "bg-gold-soft text-maroon-deep" : "text-ivory/75 hover:text-ivory"
                     }`}
                   >
-                    {t("Swastik", "स्वस्तिक")}
+                    <span className="js-border-thumb js-border-thumb-swastik js-border-thumb-swastik-xs w-[14px] h-[18px] shrink-0" aria-hidden="true" />
+                    <span>{t("Swastik", "स्वस्तिक")}</span>
                   </button>
                 </div>
               )}
