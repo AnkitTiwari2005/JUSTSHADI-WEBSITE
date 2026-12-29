@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 export const MAX_SERVER_PDF_BYTES = 12 * 1024 * 1024;
 export const MAX_SERVER_PDF_PAGE = 50;
 export const MIN_PREVIEW_WIDTH = 400;
-export const MAX_PREVIEW_WIDTH = 1600;
+export const MAX_PREVIEW_WIDTH = 2000;
 export const DEFAULT_PREVIEW_WIDTH = 1100;
 const JPEG_QUALITY = 86;
 

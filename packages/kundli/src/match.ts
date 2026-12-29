@@ -33,7 +33,7 @@ export interface KootaItem {
 
 function isValidCalendarDate(year: number, month: number, day: number): boolean {
   if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return false;
-  if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1) return false;
+  if (year < 1850 || year > 2200 || month < 1 || month > 12 || day < 1) return false;
   const dt = new Date(Date.UTC(year, month - 1, day));
   return dt.getUTCFullYear() === year && dt.getUTCMonth() === month - 1 && dt.getUTCDate() === day;
 }
@@ -120,8 +120,8 @@ export function computePersonChart(person: KundliPersonInput) {
   const year = Number(dobMatch[1]);
   const month = Number(dobMatch[2]);
   const day = Number(dobMatch[3]);
-  if (year < 1900 || year > 2100) {
-    throw new Error(`Birth year for ${person.name} must be between 1900 and 2100.`);
+  if (year < 1850 || year > 2200) {
+    throw new Error(`Birth year for ${person.name} must be between 1850 and 2200.`);
   }
   if (!isValidCalendarDate(year, month, day)) {
     throw new Error(`Calendar date "${person.dob}" for ${person.name} does not exist.`);

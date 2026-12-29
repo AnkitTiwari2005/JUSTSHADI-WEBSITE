@@ -30,6 +30,7 @@ import { PatrikaPreviewModal } from "@/components/PatrikaPreviewModal";
 import { getPlanetColor } from "@/components/planetColors";
 import { GocharAndVivahPanel } from "@/components/GocharAndVivahPanel";
 import { printBlackAndWhite } from "@/lib/print-ink";
+import { primarySyllable } from "@/components/print/words";
 import { KundliLocationField, type KundliGeoValue } from "@/components/KundliLocationField";
 import { PlanetaryTable } from "@/components/PlanetaryTable";
 import { SudarshanChakraSvg } from "@/components/SudarshanChakraSvg";
@@ -42,7 +43,7 @@ import { VedicChartCard } from "@/components/VedicChartCard";
 import { VedicReportTabs } from "@/components/VedicReportTabs";
 import { WesternAspectsCard } from "@/components/WesternAspectsCard";
 
-// The 25-page printed Patrika is large and only needed on paper, so it loads after the screen is usable.
+// The 26-page printed Patrika is large and only needed on paper, so it loads after the screen is usable.
 const loadBooklet = () => import("@/components/FreeKundliPrintBooklet");
 const FreeKundliPrintBooklet = dynamic(() => loadBooklet().then((m) => m.FreeKundliPrintBooklet), { ssr: false });
 
@@ -111,6 +112,22 @@ export interface FreeKundliClientProps {
   onSendToMatch?: (person: KundliPersonPrefill) => void;
 }
 
+function getCurrentLocalDateTimeAndBounds() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = now.getMonth() + 1;
+  const d = now.getDate();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const isLeap = (yr: number) => (yr % 4 === 0 && yr % 100 !== 0) || yr % 400 === 0;
+  const safeDay = (yr: number) => (m === 2 && d === 29 && !isLeap(yr) ? 28 : d);
+  return {
+    today: `${y}-${pad(m)}-${pad(d)}`,
+    nowTime: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
+    minDate: `${y - 120}-${pad(m)}-${pad(safeDay(y - 120))}`,
+    maxDate: `${y + 120}-${pad(m)}-${pad(safeDay(y + 120))}`,
+  };
+}
+
 export function FreeKundliClient({
   embedded = false,
   defaultAyanamsa,
@@ -125,8 +142,12 @@ export function FreeKundliClient({
   const [mode, setMode] = useState<"birth" | "nakshatra" | "name">("birth");
   const [gender, setGender] = useState<"male" | "female">("male");
   const [name, setName] = useState("Sample Chart");
-  const [dob, setDob] = useState("1993-08-20");
-  const [time, setTime] = useState("14:15");
+  const [dob, setDob] = useState("2000-01-01");
+  const [time, setTime] = useState("12:00");
+  const [dateBounds, setDateBounds] = useState<{ min: string; max: string }>({
+    min: "1906-01-01",
+    max: "2146-12-31",
+  });
   const [timeUnknown, setTimeUnknown] = useState(false);
   const [geo, setGeo] = useState<KundliGeoValue>({
     place: "New Delhi, Delhi",
@@ -212,6 +233,16 @@ export function FreeKundliClient({
       setPdfProgress(null);
     }
   }
+
+  useEffect(() => {
+    const cur = getCurrentLocalDateTimeAndBounds();
+    setDateBounds({ min: cur.minDate, max: cur.maxDate });
+    if (!prefill && !userEditedRef.current) {
+      setDob(cur.today);
+      setTime(cur.nowTime);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (defaultAyanamsa) setAyanamsa(defaultAyanamsa);
@@ -451,7 +482,7 @@ export function FreeKundliClient({
               : "Pre-filled from your saved JustShadi profile birth details."}
           </p>
         ) : (
-          name === "Sample Chart" && (mode !== "birth" || (dob === "1993-08-20" && time === "14:15")) && <SampleDataNotice lang={lang} />
+          name === "Sample Chart" && <SampleDataNotice lang={lang} />
         )}
 
       {/* Header */}
@@ -656,8 +687,8 @@ export function FreeKundliClient({
                       aria-label={lang === "hi" ? "जन्म तिथि" : "Birth Date"}
                       type="date"
                       value={dob}
-                      min="1930-01-01"
-                      max="2025-12-31"
+                      min={dateBounds.min}
+                      max={dateBounds.max}
                       onChange={(e) => {
                         userEditedRef.current = true;
                         setLoadedFromProfile(false);
@@ -1178,8 +1209,8 @@ export function FreeKundliClient({
             {/* 4 Avakahada Key Strip */}
             <div className="mt-6 print:mt-3 pt-5 print:pt-3 border-t border-white/15 print:border-[#C8963E]/40 grid grid-cols-2 sm:grid-cols-4 print:grid-cols-4 gap-4 text-xs">
               <div>
-                <p className="text-ivory/65 print:text-[#5C3A21]">{lang === "hi" ? "नामाक्षर" : "Lucky Syllables"}</p>
-                <p className="mt-0.5 font-serif text-base font-bold text-gold-soft print:text-[#2D0812] uppercase">{report.avakahada.syllables.join(" · ")}</p>
+                <p className="text-ivory/65 print:text-[#5C3A21]">{lang === "hi" ? "नामाक्षर" : "Name Letter"}</p>
+                <p className="mt-0.5 font-serif text-base font-bold text-gold-soft print:text-[#2D0812] uppercase">{primarySyllable(report.avakahada.nakshatraEn, report.avakahada.syllables, report.avakahada.pada, lang)}</p>
               </div>
               <div>
                 <p className="text-ivory/65 print:text-[#5C3A21]">{lang === "hi" ? "भाग्य रत्न" : "Lucky Ratna"}</p>
@@ -1347,7 +1378,7 @@ export function FreeKundliClient({
                     [lang === "hi" ? "गण / नाड़ी / योनि" : "Gana / Nadi / Yoni", `${report.avakahada.ganaEn} · ${report.avakahada.nadiEn} · ${report.avakahada.yoniEn}`],
                     [lang === "hi" ? "तत्व / पाया" : "Tatva / Paya", `${lang === "hi" ? report.avakahada.tatvaHi : report.avakahada.tatvaEn} · ${lang === "hi" ? report.avakahada.payaHi : report.avakahada.payaEn}`],
                     [lang === "hi" ? "रज्जु" : "Rajju", lang === "hi" ? report.avakahada.rajjuHi : report.avakahada.rajjuEn],
-                    [lang === "hi" ? "नामाक्षर" : "Name Letters", report.avakahada.syllables.join(", ").toUpperCase()],
+                    [lang === "hi" ? "नामाक्षर" : "Name Letter", primarySyllable(report.avakahada.nakshatraEn, report.avakahada.syllables, report.avakahada.pada, lang).toUpperCase()],
                   ].map(([k, v]) => (
                     <div key={k} className="rounded-2xl border border-gold/20 bg-cream p-3.5">
                       <p className="text-[10px] font-semibold uppercase tracking-wider text-maroon/70">{k}</p>
@@ -1959,11 +1990,12 @@ export function FreeKundliClient({
       )}
       </div>
 
-      {/* Printed Janam Patrika: 25 A4 pages in large type */}
+      {/* Printed Janam Patrika: 36 A4 pages in large type */}
       {printedReport && (
         <FreeKundliPrintBooklet
           report={printedReport}
           lang={lang}
+          gender={gender}
           ayanamsa={ayanamsa}
           rahuMode={rahuMode}
           patrikaMeta={embedded ? printMeta : undefined}

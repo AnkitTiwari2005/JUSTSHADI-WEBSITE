@@ -90,10 +90,27 @@ export function localizeSyllables(nakshatraEn: string, fallback: string[], lang:
   return NAKSHATRA_SYLLABLES_HI[nakshatraEn] ?? fallback;
 }
 
+/** Returns the single auspicious Naamakshar (name letter) matching the computed Nakshatra pada (1–4). */
+export function primarySyllable(
+  nakshatraEn: string,
+  fallback: string[],
+  pada: number,
+  lang: "en" | "hi"
+): string {
+  const list = localizeSyllables(nakshatraEn, fallback, lang);
+  if (list.length === 0) return "";
+  const idx = Math.max(0, Math.min(list.length - 1, (pada || 1) - 1));
+  return list[idx] ?? list[0] ?? "";
+}
+
 /** Replaces embedded Roman Nakshatra syllables in Hindi prose passages with Devanagari equivalents. */
 export function localizeSyllablesInText(text: string, nakshatraEn: string, rawSyllables: string[], lang: "en" | "hi"): string {
   if (lang !== "hi" || !text) return text;
   const hiList = NAKSHATRA_SYLLABLES_HI[nakshatraEn];
   if (!hiList) return text;
-  return text.replace(rawSyllables.join(", "), hiList.join(", "));
+  let out = text.replace(rawSyllables.join(", "), hiList.join(", "));
+  for (let i = 0; i < rawSyllables.length && i < hiList.length; i++) {
+    out = out.replace(`"${rawSyllables[i]}"`, `"${hiList[i]}"`);
+  }
+  return out;
 }

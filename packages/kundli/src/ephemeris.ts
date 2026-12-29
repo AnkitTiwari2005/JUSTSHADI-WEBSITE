@@ -102,7 +102,7 @@ export interface GocharSkySnapshot {
 const DEG2RAD = Math.PI / 180;
 const RAD2DEG = 180 / Math.PI;
 
-function wrapDeg(deg: number): number {
+export function wrapDeg(deg: number): number {
   const m = deg % 360;
   return m < 0 ? m + 360 : m;
 }
@@ -200,7 +200,7 @@ function solveKepler(Mdeg: number, e: number): number {
   return E;
 }
 
-function sunHeliocentricEarthPos(d: number): { sunTropicalLon: number; xe: number; ye: number; rSun: number; M_sun: number } {
+export function sunHeliocentricEarthPos(d: number): { sunTropicalLon: number; xe: number; ye: number; rSun: number; M_sun: number } {
   const T = d / 36525.0;
   const L0 = wrapDeg(280.46646 + 36000.76983 * T + 0.0003032 * T * T);
   const M = wrapDeg(357.52911 + 35999.05029 * T - 0.0001537 * T * T);
@@ -241,7 +241,7 @@ const MOON_LONGITUDE_TERMS: ReadonlyArray<readonly [number, number, number, numb
 
 /** Seconds by which uniform (ephemeris) time runs ahead of clock (universal) time, linearly interpolated by year. */
 function deltaTSeconds(year: number): number {
-  const table: ReadonlyArray<readonly [number, number]> = [[1900, -3], [1920, 21], [1940, 24], [1960, 33], [1980, 51], [2000, 64], [2020, 69], [2100, 93]];
+  const table: ReadonlyArray<readonly [number, number]> = [[1850, 7], [1900, -3], [1920, 21], [1940, 24], [1960, 33], [1980, 51], [2000, 64], [2020, 69], [2100, 93], [2200, 120]];
   const hi = table.findIndex(([y]) => year < y);
   if (hi === 0) return table[0]![1];
   if (hi < 0) return table[table.length - 1]![1];
@@ -251,7 +251,7 @@ function deltaTSeconds(year: number): number {
 }
 
 /** Moon's mean-equinox ecliptic longitude. `d` is days of universal time from J2000. */
-function moonTropicalLon(d: number): number {
+export function moonTropicalLon(d: number): number {
   const T = (d + deltaTSeconds(2000 + d / 365.25) / 86400) / 36525.0;
   const Lp = wrapDeg(218.3164477 + 481267.88123421 * T - 0.0015786 * T * T + (T * T * T) / 538841);
   const D = wrapDeg(297.8501921 + 445267.1114034 * T - 0.0018819 * T * T + (T * T * T) / 545868) * DEG2RAD;

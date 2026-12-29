@@ -795,7 +795,8 @@ function matchKeyValueLine(line: string): KeyValueHit | null {
 export function parseDobFlexible(raw: string): string {
   const s = cleanSpace(raw)
     .replace(/\([^)]*\)/g, " ")
-    .replace(/\b(\d{1,2})\s*(st|nd|rd|th)\b/gi, "$1")
+    // Strip ordinals & OCR-garbled superscript suffixes (e.g. `18th`, `18"`, `18°`, `18’`, `18*`, `18™`, `18ᵗʰ`)
+    .replace(/\b(\d{1,2})\s*(?:st|nd|rd|th|t[hln]|ᵗʰ|ˢᵗ|ⁿᵈ|ʳᵈ|["'“”’`°*™^]+)/gi, "$1")
     .trim();
   if (!s) return "";
 

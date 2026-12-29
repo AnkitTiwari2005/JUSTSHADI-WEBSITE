@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { isLegacyPdfBrowser } from "./browser-pdf-compat.ts";
+import { fetchServerPdfPreview, getCachedServerPdfPreview } from "./client-pdf-preview-cache.ts";
 import { hasPdfMagicHeader, renderPdfPageToJpeg } from "./server-pdf-preview.ts";
 
 test("isLegacyPdfBrowser flags Windows 7/8 and older Chrome, Edge, Firefox, Safari", () => {
@@ -82,4 +83,53 @@ test("renderPdfPageToJpeg accepts a Node Buffer and returns a valid JPEG", async
   assert.equal(rendered.jpeg[1], 0xd8);
   assert.equal(rendered.jpeg[2], 0xff);
   assert.ok(rendered.jpeg.byteLength > 2000);
+
+  // Confirm high-res OCR width (<=2000px) renders cleanly too
+  const hi = await renderPdfPageToJpeg(nodeBuf, { page: 1, width: 1500 });
+  assert.equal(hi.width, 1500);
+  assert.equal(hi.jpeg[0], 0xff);
+});
+
+test("fetchServerPdfPreview deduplicates concurrent requests and reuses cached entries", async () => {
+  const origFetch = globalThis.fetch;
+  const origCreate = URL.createObjectURL;
+  const origRevoke = URL.revokeObjectURL;
+  let calls = 0;
+  URL.createObjectURL = () => `blob:mock-${++calls}`;
+  URL.revokeObjectURL = () => {};
+  globalThis.fetch = (async () => {
+    calls++;
+    await new Promise((r) => setTimeout(r, 25));
+    return new Response(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), {
+      status: 200,
+      headers: { "Content-Type": "image/jpeg", "X-PDF-Page-Count": "2" },
+    });
+  }) as typeof fetch;
+
+  try {
+    const sample = new TextEncoder().encode("%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n%%EOF");
+    const [a, b] = await Promise.all([
+      fetchServerPdfPreview({ bytes: sample, page: 1, width: 1500 }),
+      fetchServerPdfPreview({ bytes: sample, page: 1, width: 1500 }),
+    ]);
+    assert.equal(calls, 2); // 1 fetch + 1 createObjectURL
+    assert.equal(a.objectUrl, b.objectUrl);
+    assert.equal(a.pageCount, 2);
+    const cached = getCachedServerPdfPreview(sample, 1, 1500);
+    assert.equal(cached?.objectUrl, a.objectUrl);
+
+    // Caller aborting its own wait does not corrupt cached fetch
+    const ctrl = new AbortController();
+    const other = new TextEncoder().encode("%PDF-1.7\n2 0 obj\n<<>>\nendobj\ntrailer\n%%EOF");
+    const p1 = fetchServerPdfPreview({ bytes: other, page: 1, width: 1500, signal: ctrl.signal });
+    const p2 = fetchServerPdfPreview({ bytes: other, page: 1, width: 1500 });
+    ctrl.abort();
+    await assert.rejects(() => p1, { name: "AbortError" });
+    const ok = await p2;
+    assert.equal(ok.pageCount, 2);
+  } finally {
+    globalThis.fetch = origFetch;
+    URL.createObjectURL = origCreate;
+    URL.revokeObjectURL = origRevoke;
+  }
 });

@@ -91,6 +91,15 @@ export interface YoginiPeriod {
   sub: { yogini: string; startDate: string; endDate: string; isCurrent: boolean }[];
 }
 
+export interface CharaSubPeriod {
+  signEn: string;
+  signHi: string;
+  lord: PlanetKey;
+  startDate: string;
+  endDate: string;
+  isCurrent: boolean;
+}
+
 export interface CharaDashaPeriod {
   signEn: string;
   signHi: string;
@@ -99,6 +108,7 @@ export interface CharaDashaPeriod {
   startDate: string;
   endDate: string;
   isCurrent: boolean;
+  sub: CharaSubPeriod[];
 }
 
 export interface AshtakavargaSummary {
@@ -598,7 +608,7 @@ function buildYoginiDashas(dob: string, moonSiderealLon: number): FullPersonKund
     cursorMs = en;
   }
 
-  return { balanceYogini: first.yogini, periods: periods.slice(0, 12) };
+  return { balanceYogini: first.yogini, periods: periods.slice(0, 15) };
 }
 
 function buildCharaDashas(
@@ -628,6 +638,24 @@ function buildCharaDashas(
     const years = Math.max(1, Math.min(12, dist));
     const endMs = addYearsExact(cursorMs, years);
 
+    // 12 proportional Rashi Antardashas inside each Chara Mahadasha (K.N. Rao rule)
+    const sub: CharaSubPeriod[] = [];
+    let subCursor = cursorMs;
+    const subStep = isDirect ? 1 : -1;
+    for (let j = 0; j < 12; j++) {
+      const subSignIdx = (signIdx + (j + 1) * subStep + 24) % 12;
+      const subEnd = j === 11 ? endMs : addYearsExact(subCursor, years / 12);
+      sub.push({
+        signEn: rashiShortEn(subSignIdx),
+        signHi: RASHIS[subSignIdx]!.hi,
+        lord: RASHI_LORDS[subSignIdx]!,
+        startDate: fmtIso(subCursor),
+        endDate: fmtIso(subEnd),
+        isCurrent: nowMs >= subCursor && nowMs < subEnd,
+      });
+      subCursor = subEnd;
+    }
+
     periods.push({
       signEn: rashiShortEn(signIdx),
       signHi: RASHIS[signIdx]!.hi,
@@ -636,6 +664,7 @@ function buildCharaDashas(
       startDate: fmtIso(cursorMs),
       endDate: fmtIso(endMs),
       isCurrent: nowMs >= cursorMs && nowMs < endMs,
+      sub,
     });
     cursorMs = endMs;
   }
@@ -795,10 +824,12 @@ function computeSadeSatiAndDhaiya(
   const dhaiya: SadeSatiAnalysis["dhaiya"] = [];
 
   const transitions: { sign: number; date: string; ms: number }[] = [];
-  const endYear = Math.min(2075, birthYear + 88);
+  // Scan far enough (~185y capped at 2195) to yield 6+ lifetime Sade Sati cycles cleanly.
+  const endYear = Math.min(2195, birthYear + 185);
   let prevSign = -1;
   for (let yr = birthYear; yr <= endYear; yr++) {
-    for (let m = 1; m <= 12; m += 2) {
+    const stepM = yr <= birthYear + 95 ? 2 : 3;
+    for (let m = 1; m <= 12; m += stepM) {
       const scanDate = `${yr}-${String(m).padStart(2, "0")}-15`;
       const pState = computePlanetaryState({ dob: scanDate, time: "12:00", ayanamsa });
       const satSign = pState.planets[6]!.signIndex;
@@ -912,8 +943,8 @@ function computeSadeSatiAndDhaiya(
     inSadeSati,
     phaseNameEn,
     phaseNameHi,
-    cycles: cycles.slice(0, 4),
-    dhaiya: dhaiya.slice(0, 6),
+    cycles: cycles.slice(0, 7),
+    dhaiya: dhaiya.slice(0, 12),
   };
 }
 

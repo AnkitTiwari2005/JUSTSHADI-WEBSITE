@@ -752,23 +752,23 @@ export function PatrikaPreviewModal({
               {/* Floating Prev / Next Controls */}
               {totalPages > 1 && (
                 <>
-                  <button
+                    <button
                     type="button"
                     aria-label="Previous page"
                     disabled={activePage === 0}
                     onClick={goPrev}
-                    className="fixed left-3 lg:left-[calc(18rem+1rem)] xl:left-[calc(20rem+1rem)] top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-maroon-deep/90 border border-gold/40 text-gold-soft flex items-center justify-center shadow-lg hover:bg-maroon disabled:opacity-30 transition-opacity"
+                    className="fixed left-3 lg:left-[calc(18rem+1rem)] xl:left-[calc(20rem+1rem)] top-1/2 -translate-y-1/2 h-12 w-12 rounded-full bg-gold-soft border-2 border-gold text-maroon-deep flex items-center justify-center shadow-[0_8px_24px_rgba(0,0,0,0.5)] hover:bg-cream hover:scale-105 active:scale-95 disabled:bg-white/15 disabled:border-gold/50 disabled:text-gold-soft/75 disabled:shadow-none disabled:cursor-not-allowed disabled:hover:scale-100 transition-all"
                   >
-                    <ChevronLeft className="h-5 w-5" />
+                    <ChevronLeft className="h-6 w-6 stroke-[2.5]" />
                   </button>
                   <button
                     type="button"
                     aria-label="Next page"
                     disabled={activePage >= totalPages - (effectiveSpread ? 2 : 1)}
                     onClick={goNext}
-                    className="fixed right-3 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-maroon-deep/90 border border-gold/40 text-gold-soft flex items-center justify-center shadow-lg hover:bg-maroon disabled:opacity-30 transition-opacity"
+                    className="fixed right-3 top-1/2 -translate-y-1/2 h-12 w-12 rounded-full bg-gold-soft border-2 border-gold text-maroon-deep flex items-center justify-center shadow-[0_8px_24px_rgba(0,0,0,0.5)] hover:bg-cream hover:scale-105 active:scale-95 disabled:bg-white/15 disabled:border-gold/50 disabled:text-gold-soft/75 disabled:shadow-none disabled:cursor-not-allowed disabled:hover:scale-100 transition-all"
                   >
-                    <ChevronRight className="h-5 w-5" />
+                    <ChevronRight className="h-6 w-6 stroke-[2.5]" />
                   </button>
                 </>
               )}

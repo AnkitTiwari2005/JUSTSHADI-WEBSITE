@@ -262,12 +262,16 @@ export async function extractBiodataFromFile(
     mime.startsWith("image/") ||
     ["jpg", "jpeg", "png", "webp", "bmp", "heic", "heif"].includes(ext)
   ) {
-    options.onProgress?.({ phase: "running_ocr", message: "Loading full-resolution image for local OCR...", percent: 18 });
+    options.onProgress?.({ phase: "running_ocr", message: "Reading biodata image...", percent: 18 });
 
-    // Decode the ORIGINAL image losslessly at high resolution (up to 2800px) so JPEG recompression
-    // never blurs thin letters, colons, digits, or Devanagari matras before Tesseract runs.
+    // Run portrait thumbnail compression in parallel with lossless image decoding for faster uploads.
+    // Decode the ORIGINAL image up to 2200px so thin letters, colons, digits, & Devanagari stay razor-sharp.
     const isHeic = ["heic", "heif"].includes(ext) || mime.includes("heic") || mime.includes("heif");
+    const preparedPromise = compressPhotoForUpload(file, { maxSide: 1400, targetBytes: 900 * 1024 });
+
     let ocrCanvas: HTMLCanvasElement | null = null;
+    let origWidth = 0;
+    let origHeight = 0;
     if (!isHeic && typeof document !== "undefined") {
       const objUrl = URL.createObjectURL(file);
       try {
@@ -277,10 +281,12 @@ export async function extractBiodataFromFile(
           el.onerror = () => reject(new Error("Native image decode failed"));
           el.src = objUrl;
         });
-        const maxSide = 2800;
-        const scale = Math.min(1, maxSide / Math.max(1, Math.max(origImg.naturalWidth, origImg.naturalHeight)));
-        const cw = Math.max(1, Math.round(origImg.naturalWidth * scale));
-        const ch = Math.max(1, Math.round(origImg.naturalHeight * scale));
+        origWidth = origImg.naturalWidth;
+        origHeight = origImg.naturalHeight;
+        const maxSide = 2200;
+        const scale = Math.min(1, maxSide / Math.max(1, Math.max(origWidth, origHeight)));
+        const cw = Math.max(1, Math.round(origWidth * scale));
+        const ch = Math.max(1, Math.round(origHeight * scale));
         const c = document.createElement("canvas");
         c.width = cw;
         c.height = ch;
@@ -300,19 +306,20 @@ export async function extractBiodataFromFile(
       }
     }
 
-    // Prepare portrait candidate thumbnail separately (compressed JPEG for upload/preview)
-    const prepared = await compressPhotoForUpload(file, { maxSide: 1400, targetBytes: 900 * 1024 });
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error("Could not decode biodata image."));
-      el.src = prepared.dataUrl;
-    });
+    const prepared = await preparedPromise;
 
     if (!ocrCanvas) {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error("Could not decode biodata image."));
+        el.src = prepared.dataUrl;
+      });
+      origWidth = img.naturalWidth;
+      origHeight = img.naturalHeight;
       const fallbackCanvas = document.createElement("canvas");
-      fallbackCanvas.width = img.naturalWidth;
-      fallbackCanvas.height = img.naturalHeight;
+      fallbackCanvas.width = origWidth;
+      fallbackCanvas.height = origHeight;
       const ctx = fallbackCanvas.getContext("2d");
       if (!ctx) throw new Error("Canvas unavailable in this browser.");
       ctx.fillStyle = "#ffffff";
@@ -339,8 +346,8 @@ export async function extractBiodataFromFile(
           id: `img-scan-${Math.random().toString(36).slice(2, 8)}`,
           file: prepared.file,
           dataUrl: prepared.dataUrl,
-          width: img.naturalWidth,
-          height: img.naturalHeight,
+          width: origWidth,
+          height: origHeight,
           sizeBytes: prepared.file.size,
           sourceLabel: "Uploaded image (check only if portrait)",
           autoSelected: false,

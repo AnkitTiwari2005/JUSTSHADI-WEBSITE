@@ -21,6 +21,7 @@ import {
 import type { ExtractedImageCandidate, OcrLanguageMode } from "@/lib/biodata-extract/types";
 import { ensurePdfjsPolyfills } from "@/lib/pdfjs-polyfills";
 import { isLegacyPdfBrowser, MAX_POST_PDF_PREVIEW_BYTES } from "@/lib/browser-pdf-compat";
+import { fetchServerPdfPreview, getCachedServerPdfPreview } from "@/lib/client-pdf-preview-cache";
 import { preparePortraitFileCandidate } from "@/lib/biodata-extract/index";
 import { downloadFile, openViewableInNewTab, viewableCopy } from "@/lib/safe-file";
 import type { BiodataWorkspaceTab } from "./biodataWorkspaceTypes";
@@ -134,22 +135,11 @@ export function BiodataDocumentPane({
   const [serverPageCount, setServerPageCount] = useState<number>(0);
   const [serverImageError, setServerImageError] = useState<string | null>(null);
   const [detectedLegacy, setDetectedLegacy] = useState(false);
-  const serverCacheRef = useRef<Map<string, { url: string; pageCount: number }>>(new Map());
 
   useEffect(() => {
     const legacy = isLegacyPdfBrowser();
     setDetectedLegacy(legacy);
     if (legacy) setPreferImagePreview(true);
-  }, []);
-
-  useEffect(() => {
-    const cache = serverCacheRef.current;
-    return () => {
-      for (const entry of cache.values()) {
-        URL.revokeObjectURL(entry.url);
-      }
-      cache.clear();
-    };
   }, []);
 
   const canUseServerPreview = Boolean(tab.pdfBytes && tab.pdfBytes.byteLength <= MAX_POST_PDF_PREVIEW_BYTES);
@@ -198,14 +188,8 @@ export function BiodataDocumentPane({
     setServerPageCount(0);
     // Keep server image mode enabled on legacy browsers; allow modern browsers to stay in instant canvas mode per tab.
     setPreferImagePreview(detectedLegacy);
-    if (!tab.pdfBytes && !tab.imagePreviewUrl && !tab.rawText.trim()) {
-      setViewMode("document");
-    } else if (!tab.pdfBytes && !tab.imagePreviewUrl && tab.rawText.trim()) {
-      setViewMode("document");
-    } else {
-      setViewMode("document");
-    }
-  }, [tab.id, tab.pdfBytes, tab.imagePreviewUrl, tab.rawText, detectedLegacy]);
+    setViewMode("document");
+  }, [tab.id, tab.pdfBytes, tab.imagePreviewUrl, detectedLegacy]);
 
   useEffect(() => {
     if (cropSignal > 0 && (tab.pdfBytes || tab.imagePreviewUrl)) {
@@ -216,14 +200,14 @@ export function BiodataDocumentPane({
   }, [cropSignal, tab.pdfBytes, tab.imagePreviewUrl]);
 
   // Universal server-side PDF -> JPEG rendering (100% immune to Chrome 109 / Win 7 FontFace & Canvas2D bugs).
+  // Reuses the shared in-flight/LRU cache with scanned-PDF OCR so page 1 is only rendered ONCE.
   useEffect(() => {
     if (viewMode !== "document" || !tab.pdfBytes || !usingServerImg) return;
     const bytes = tab.pdfBytes;
     const targetPage = Math.max(1, Math.min(pageNum, Math.max(1, effectivePageCount || 1)));
-    const cacheKey = `${tab.id}:${bytes.byteLength}:p${targetPage}`;
-    const cached = serverCacheRef.current.get(cacheKey);
+    const cached = getCachedServerPdfPreview(bytes, targetPage, 1500);
     if (cached && renderRetryKey === 0) {
-      setServerImageUrl(cached.url);
+      setServerImageUrl(cached.objectUrl);
       setServerPageCount(cached.pageCount);
       setServerImageError(null);
       setRenderingPdf(false);
@@ -237,32 +221,17 @@ export function BiodataDocumentPane({
       setServerImageError(null);
       setPdfRenderError(null);
       try {
-        const res = await fetch(`/api/studio/pdf-preview?page=${targetPage}&width=1100`, {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/pdf" },
-          body: new Uint8Array(bytes.slice(0)),
+        const entry = await fetchServerPdfPreview({
+          bytes,
+          page: targetPage,
+          width: 1500,
           signal: controller.signal,
+          fallbackPageCount: tab.pageCount || 1,
+          forceRefresh: renderRetryKey > 0,
         });
-        if (!res.ok) {
-          let errText = `Server preview failed (HTTP ${res.status})`;
-          try {
-            const j = (await res.json()) as { error?: string };
-            if (j?.error) errText = j.error;
-          } catch {
-            // keep default status text
-          }
-          throw new Error(errText);
-        }
-        const total = Number(res.headers.get("X-PDF-Page-Count") || 0) || tab.pageCount || 1;
-        const blob = await res.blob();
         if (!active || controller.signal.aborted) return;
-        const objUrl = URL.createObjectURL(blob);
-        const prev = serverCacheRef.current.get(cacheKey);
-        if (prev) URL.revokeObjectURL(prev.url);
-        serverCacheRef.current.set(cacheKey, { url: objUrl, pageCount: total });
-        setServerPageCount(total);
-        setServerImageUrl(objUrl);
+        setServerPageCount(entry.pageCount);
+        setServerImageUrl(entry.objectUrl);
       } catch (err) {
         if (!active || controller.signal.aborted) return;
         const msg = err instanceof Error ? err.message : "Could not render PDF image preview.";
@@ -637,12 +606,13 @@ export function BiodataDocumentPane({
           {canVisualCrop && (
             <button
               type="button"
+              disabled={tab.loading}
               aria-label={cropMode ? "Exit photo crop mode" : "Crop photo from document"}
               onClick={() => {
                 setCropMode((c) => !c);
                 setCropRect(null);
               }}
-              className={`min-h-[30px] px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
+              className={`min-h-[30px] px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors disabled:opacity-50 ${
                 cropMode
                   ? "bg-gold text-maroon-deep font-bold"
                   : "bg-maroon-deep text-ivory hover:bg-maroon"
@@ -706,10 +676,18 @@ export function BiodataDocumentPane({
         ref={scrollWrapRef}
         className="relative bg-parchment/70 flex-1 min-h-[380px] lg:min-h-0 overflow-auto p-3"
       >
-        {tab.loading && (
+        {/* Show centered spinner only for non-visual docs (.docx/.doc/etc.); visual PDFs & photos render immediately with a slim top status banner */}
+        {tab.loading && !hasVisualCanvas && (
           <div className="h-full flex flex-col items-center justify-center text-center space-y-2 p-6">
             <Loader2 className="w-6 h-6 animate-spin text-maroon mx-auto" aria-hidden="true" />
             <p className="text-xs font-semibold text-maroon-deep">{tab.loadingMessage || "Reading biodata..."}</p>
+          </div>
+        )}
+
+        {tab.loading && hasVisualCanvas && (
+          <div className="sticky top-0 z-20 mb-2.5 mx-auto w-fit max-w-full rounded-full border border-gold/60 bg-cream/95 backdrop-blur-sm shadow-sm px-3.5 py-1.5 flex items-center gap-2 text-xs font-semibold text-maroon-deep">
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-maroon shrink-0" aria-hidden="true" />
+            <span className="truncate">{tab.loadingMessage || "Reading text & filling fields..."}</span>
           </div>
         )}
 
@@ -750,7 +728,7 @@ export function BiodataDocumentPane({
           </div>
         )}
 
-        {!tab.loading && viewMode === "document" && hasVisualCanvas && (
+        {viewMode === "document" && hasVisualCanvas && (
           <div
             ref={surfaceRef}
             onPointerDown={(e) => {

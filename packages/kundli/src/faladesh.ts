@@ -379,10 +379,14 @@ export function buildFaladesh(report: FullPersonKundliReport): Faladesh {
     { title: b("Your mind (Moon sign)", "आपका मन (चंद्र राशि)"), text: MOON[moonSign]!, planet: "Moon" },
     {
       title: b("Your birth star (Nakshatra)", "आपका जन्म नक्षत्र"),
-      text: b(
-        `Born in ${report.avakahada.nakshatraEn} Nakshatra, pada ${report.avakahada.pada}, you are by tradition ${NAKSHATRA[nak]!.en}. Its lord is ${report.avakahada.nakshatraLord}, and your auspicious name sounds are ${report.avakahada.syllables.join(", ")}.`,
-        `${report.avakahada.nakshatraHi} नक्षत्र के ${report.avakahada.pada} चरण में जन्म होने से परंपरा के अनुसार आप ${NAKSHATRA[nak]!.hi} होते हैं। आपके लिए शुभ नामाक्षर हैं: ${report.avakahada.syllables.join(", ")}।`,
-      ),
+      text: (() => {
+        const sList = report.avakahada.syllables;
+        const single = sList[Math.max(0, Math.min(sList.length - 1, (report.avakahada.pada || 1) - 1))] ?? sList[0] ?? "";
+        return b(
+          `Born in ${report.avakahada.nakshatraEn} Nakshatra, pada ${report.avakahada.pada}, you are by tradition ${NAKSHATRA[nak]!.en}. Its lord is ${report.avakahada.nakshatraLord}, and your auspicious name sound is "${single}".`,
+          `${report.avakahada.nakshatraHi} नक्षत्र के ${report.avakahada.pada} चरण में जन्म होने से परंपरा के अनुसार आप ${NAKSHATRA[nak]!.hi} होते हैं। इस चरण के अनुसार आपका शुभ नामाक्षर "${single}" है।`,
+        );
+      })(),
     },
     {
       title: b("The ruler of your chart", "आपकी कुंडली का स्वामी"),

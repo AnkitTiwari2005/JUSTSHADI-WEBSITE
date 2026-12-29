@@ -450,3 +450,10 @@ test("dotted ft./in. height, M.A masters tier, Vaishy baniya mapping and Gan ign
   assert.equal(p.mobile, "7599000005");
   assert.equal(p.unmappedLines.length, 0);
 });
+
+test("parseDobFlexible handles OCR-garbled superscript ordinals cleanly", () => {
+  assert.equal(parseDobFlexible('April 18", 1998 (8:25am; Gangapur City, Rajasthan)'), "1998-04-18");
+  assert.equal(parseDobFlexible("April 18°, 1998"), "1998-04-18");
+  assert.equal(parseDobFlexible("April 18ᵗʰ, 1998"), "1998-04-18");
+  assert.equal(parseDobFlexible("18™ April 1998"), "1998-04-18");
+});

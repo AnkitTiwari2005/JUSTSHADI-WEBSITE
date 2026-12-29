@@ -90,7 +90,7 @@ test("computeCompletePersonReport produces full Vargas, Ashtakavarga 337 bindus,
   assert.equal(report.vargas.find((v) => v.code === "D9")?.divisor, 9);
   assert.equal(report.ashtakavarga.grandTotal, 337);
   assert.equal(report.vimshottari.periods.length, 9);
-  assert.equal(report.yogini.periods.length, 12);
+  assert.equal(report.yogini.periods.length, 15);
   assert.equal(report.charaDasha.periods.length, 12);
   assert.ok(report.sadeSati.cycles.length >= 2);
   assert.ok(report.personalGochar.rows.length === 9);

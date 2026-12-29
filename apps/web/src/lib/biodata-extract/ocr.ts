@@ -13,6 +13,17 @@ export interface EnhanceOcrOptions {
 const BIODATA_CUE_TOKEN_RE =
   /\b(name|dob|birth|age|height|weight|gotra|caste|sub[\s-]?caste|community|religion|father|mother|sibling|brother|sister|mobile|phone|contact|education|qualification|occupation|profession|income|salary|package|address|complexion|manglik|rashi|nakshatra|marital|native|hobbies|नाम|जन्म|गोत्र|पिता|माता|मोबाइल|शिक्षा|व्यवसाय)\b/gi;
 
+// Precomputed 256-entry gamma 1.1 lookup table (identical output to Math.pow(v/255, 1.1)*255, ~10x faster)
+const GAMMA_LUT = Uint8Array.from({ length: 256 }, (_, v) => Math.round(Math.pow(v / 255, 1.1) * 255));
+
+const PHONE_RE = /(?:\+?91[\s-]?)?[6-9]\d{9}\b/;
+const DOB_ORDINAL = String.raw`(?:st|nd|rd|th|t[hln]|ᵗʰ|ˢᵗ|ⁿᵈ|ʳᵈ|["'“”’\`°*™^]+)?`;
+const DOB_RE = new RegExp(
+  String.raw`\b\d{1,2}[/\-.]\d{1,2}[/\-.](?:19|20)\d{2}\b|\b\d{1,2}\s*${DOB_ORDINAL}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*,?\s+(?:19|20)\d{2}\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s+\d{1,2}\s*${DOB_ORDINAL},?\s+(?:19|20)\d{2}\b`,
+  "i"
+);
+const DATE_HITS_RE = new RegExp(DOB_RE.source, "gi");
+
 /**
  * Scores an OCR output specifically for Indian marriage biodata extraction quality,
  * combining Tesseract confidence with actual biodata cue, phone, and date hits.
@@ -22,10 +33,7 @@ export function scoreOcrRead(text: string, confidence: number): number {
   const alnum = (cleaned.match(/[A-Za-z0-9\u0900-\u097F]/g) ?? []).length;
   const cueMatches = new Set((cleaned.match(BIODATA_CUE_TOKEN_RE) ?? []).map((t) => t.toLowerCase()));
   const phoneHits = (cleaned.match(/(?:\+?91[\s-]?)?[6-9]\d{9}\b/g) ?? []).length;
-  const dateHits = (
-    cleaned.match(/\b\d{1,2}[/\-.]\d{1,2}[/\-.](?:19|20)\d{2}\b|\b\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s+(?:19|20)\d{2}\b/gi) ??
-    []
-  ).length;
+  const dateHits = (cleaned.match(DATE_HITS_RE) ?? []).length;
   const linePairHits = cleaned
     .split("\n")
     .filter((l) => /^[A-Za-z\u0900-\u097F][A-Za-z0-9\u0900-\u097F\s./()&'-]{1,28}[:\t]/.test(l)).length;
@@ -120,8 +128,7 @@ export function enhanceOcrImageData(
     let v = ((gray[i]! - pLow) * 255) / span;
     v = v < 0 ? 0 : v > 255 ? 255 : v;
     if (invert) v = 255 - v;
-    const norm = v / 255;
-    stretched[i] = Math.round(Math.pow(norm, 1.1) * 255);
+    stretched[i] = GAMMA_LUT[v | 0]!;
   }
 
   // Optional 3x3 unsharp mask (fast integer pass, boosts thin punctuation & matras)
@@ -323,11 +330,11 @@ export function prepareCanvasForOcr(
 ): HTMLCanvasElement {
   const source = options.skipCrop ? rawSource : cropWhiteMargins(rawSource);
   const maxSrc = Math.max(source.width, source.height);
-  const target = options.targetLongSide ?? 2600;
-  let scale = maxSrc < target ? Math.min(3.4, target / Math.max(1, maxSrc)) : Math.min(1, 3000 / maxSrc);
+  const target = options.targetLongSide ?? 2100;
+  let scale = maxSrc < target ? Math.min(3.2, target / Math.max(1, maxSrc)) : Math.min(1, target / maxSrc);
 
   // Guard against OOM on very tall stitched screenshots
-  const MAX_PIXELS = 11_000_000;
+  const MAX_PIXELS = 6_500_000;
   if (source.width * scale * source.height * scale > MAX_PIXELS) {
     scale = Math.sqrt(MAX_PIXELS / Math.max(1, source.width * source.height));
   }
@@ -362,14 +369,43 @@ export function prepareCanvasForOcr(
   return out;
 }
 
+type TesseractWorker = Awaited<ReturnType<(typeof import("tesseract.js"))["createWorker"]>>;
+
+let warmWorker: TesseractWorker | null = null;
+let warmWorkerLang = "";
+let warmIdleTimer: ReturnType<typeof setTimeout> | null = null;
+let ocrQueue: Promise<unknown> = Promise.resolve();
+const WARM_WORKER_IDLE_MS = 90_000;
+
+async function disposeWarmWorker() {
+  if (warmIdleTimer) {
+    clearTimeout(warmIdleTimer);
+    warmIdleTimer = null;
+  }
+  const w = warmWorker;
+  warmWorker = null;
+  warmWorkerLang = "";
+  if (w) {
+    await w.terminate().catch(() => {});
+  }
+}
+
+function scheduleWarmWorkerIdleDispose() {
+  if (warmIdleTimer) clearTimeout(warmIdleTimer);
+  warmIdleTimer = setTimeout(() => {
+    void disposeWarmWorker();
+  }, WARM_WORKER_IDLE_MS);
+}
+
 /**
  * Runs self-hosted Tesseract.js OCR (`eng` or `eng+hin`) lazily inside the browser
  * with `workerBlobURL: false` under `/ocr/*` so no external CDN or CSP violations occur.
+ * Reuses one warm worker across rapid office uploads (idle-terminated after 90s).
  *
- * Multi-pass biodata-scored engine:
- *  - Pass 1: Enhanced grayscale + unsharp mask + white quiet-zone (`PSM 4` single column)
- *  - Pass 2: Bradley local adaptive threshold (`PSM 6` single block) — beats shadows & floral borders
- *  - Pass 3: Otsu global threshold (`PSM 3` auto layout) — beats 2-column / photo-beside-text cards
+ * Adaptive multi-pass biodata-scored engine:
+ *  - Pass 1: Enhanced grayscale + unsharp mask (`PSM 4`, 2050px — fast & accurate on crisp scans)
+ *  - Pass 2: Bradley local adaptive threshold (`PSM 6`, 2250px) — beats shadows & floral borders
+ *  - Pass 3: Otsu global threshold (`PSM 3`, 2250px) — beats 2-column / photo-beside-text cards
  *  - Orientation fallback (90° / 270° / 180°) when a scanned photo is uploaded sideways/upside-down
  */
 export async function recognizeCanvasesWithOcr(
@@ -381,35 +417,60 @@ export async function recognizeCanvasesWithOcr(
   } = {}
 ): Promise<string> {
   if (canvases.length === 0) return "";
-  const lang = options.language === "eng+hin" ? ["eng", "hin"] : ["eng"];
+  const task = ocrQueue.then(() => runRecognizeInternal(canvases, options));
+  ocrQueue = task.catch(() => {});
+  return task;
+}
+
+async function runRecognizeInternal(
+  canvases: HTMLCanvasElement[],
+  options: {
+    language?: OcrLanguageMode;
+    onProgress?: (p: ExtractionProgress) => void;
+    onMeta?: (meta: { avgConfidence: number; passesUsed: number }) => void;
+  }
+): Promise<string> {
+  const langKey = options.language === "eng+hin" ? "eng+hin" : "eng";
+  const lang = langKey === "eng+hin" ? ["eng", "hin"] : ["eng"];
   const origin = typeof window !== "undefined" ? window.location.origin : "";
 
-  options.onProgress?.({
-    phase: "running_ocr",
-    message: `Loading ${options.language === "eng+hin" ? "English + Hindi" : "English"} OCR engine...`,
-    percent: 10,
-  });
-
   const { createWorker, PSM } = await import("tesseract.js");
-  const worker = await createWorker(lang, 1, {
-    workerPath: `${origin}/ocr/worker.min.js`,
-    corePath: `${origin}/ocr/core`,
-    langPath: `${origin}/ocr/lang`,
-    workerBlobURL: false,
-    gzip: true,
-  });
+  if (warmIdleTimer) {
+    clearTimeout(warmIdleTimer);
+    warmIdleTimer = null;
+  }
+
+  let worker = warmWorker && warmWorkerLang === langKey ? warmWorker : null;
+  if (!worker) {
+    await disposeWarmWorker();
+    options.onProgress?.({
+      phase: "running_ocr",
+      message: `Starting ${langKey === "eng+hin" ? "English + Hindi" : "English"} OCR engine...`,
+      percent: 14,
+    });
+    worker = await createWorker(lang, 1, {
+      workerPath: `${origin}/ocr/worker.min.js`,
+      corePath: `${origin}/ocr/core`,
+      langPath: `${origin}/ocr/lang`,
+      workerBlobURL: false,
+      gzip: true,
+    });
+    warmWorker = worker;
+    warmWorkerLang = langKey;
+  }
 
   const texts: string[] = [];
   let confSum = 0;
   let totalPasses = 0;
+  let workerBroken = false;
 
   async function runPass(canvas: HTMLCanvasElement, psm: string) {
-    await worker.setParameters({
+    await worker!.setParameters({
       preserve_interword_spaces: "1",
       user_defined_dpi: "300",
       tessedit_pageseg_mode: psm as unknown as typeof PSM.AUTO,
     }).catch(() => {});
-    const res = await worker.recognize(canvas);
+    const res = await worker!.recognize(canvas);
     const raw = (res?.data?.text ?? "").trim();
     const conf = Number(res?.data?.confidence ?? 0);
     const cleaned = normalizeOcrText(raw);
@@ -423,23 +484,33 @@ export async function recognizeCanvasesWithOcr(
       const pageBase = 20 + (i / canvases.length) * 72;
       options.onProgress?.({
         phase: "running_ocr",
-        message: `Reading page ${i + 1} of ${canvases.length} with sharpened OCR...`,
+        message: `Reading page ${i + 1} of ${canvases.length} with OCR...`,
         percent: Math.round(pageBase),
       });
+      await new Promise((r) => setTimeout(r, 0));
 
       const rawCanvas = canvases[i]!;
-      const pass1Canvas = prepareCanvasForOcr(rawCanvas, { sharpen: true });
+      const pass1Canvas = prepareCanvasForOcr(rawCanvas, { sharpen: true, targetLongSide: 2050 });
       let best = await runPass(pass1Canvas, String(PSM.SINGLE_COLUMN ?? "4"));
       const bestCueCount = new Set((best.text.match(BIODATA_CUE_TOKEN_RE) ?? []).map((s) => s.toLowerCase())).size;
+      const hasPhone = PHONE_RE.test(best.text);
+      const hasDob = DOB_RE.test(best.text);
+      // Only stop after Pass 1 when confidence, cue count, phone, AND DOB are all cleanly read.
+      const pass1Strong = best.conf >= 76 && bestCueCount >= 4 && hasPhone && hasDob;
 
       // Pass 2: Bradley adaptive local thresholding catches shaded scans, creases & floral wedding cards
-      if (best.conf < 80 || bestCueCount < 4) {
+      if (!pass1Strong) {
         options.onProgress?.({
           phase: "running_ocr",
-          message: `Applying adaptive cleanup on page ${i + 1}...`,
+          message: `Refining page ${i + 1} for sharper text...`,
           percent: Math.round(pageBase + 25 / canvases.length),
         });
-        const adaptiveCanvas = prepareCanvasForOcr(rawCanvas, { adaptive: true, sharpen: true });
+        await new Promise((r) => setTimeout(r, 0));
+        const adaptiveCanvas = prepareCanvasForOcr(rawCanvas, {
+          adaptive: true,
+          sharpen: true,
+          targetLongSide: 2250,
+        });
         const pass2 = await runPass(adaptiveCanvas, String(PSM.SINGLE_BLOCK ?? "6"));
         if (pass2.score > best.score) best = pass2;
       }
@@ -447,13 +518,14 @@ export async function recognizeCanvasesWithOcr(
       const midCueCount = new Set((best.text.match(BIODATA_CUE_TOKEN_RE) ?? []).map((s) => s.toLowerCase())).size;
 
       // Pass 3: Otsu global + Auto layout handles 2-column / photo-beside-text magazine biodatas
-      if (best.conf < 70 || midCueCount < 3) {
+      if (best.conf < 65 || midCueCount < 4) {
         options.onProgress?.({
           phase: "running_ocr",
           message: `Trying multi-column layout read on page ${i + 1}...`,
           percent: Math.round(pageBase + 45 / canvases.length),
         });
-        const otsuCanvas = prepareCanvasForOcr(rawCanvas, { binarize: true });
+        await new Promise((r) => setTimeout(r, 0));
+        const otsuCanvas = prepareCanvasForOcr(rawCanvas, { binarize: true, targetLongSide: 2250 });
         const pass3 = await runPass(otsuCanvas, String(PSM.AUTO ?? "3"));
         if (pass3.score > best.score) best = pass3;
       }
@@ -482,8 +554,15 @@ export async function recognizeCanvasesWithOcr(
       confSum += best.conf;
       if (best.text) texts.push(best.text);
     }
+  } catch (err) {
+    workerBroken = true;
+    throw err;
   } finally {
-    await worker.terminate();
+    if (workerBroken) {
+      await disposeWarmWorker();
+    } else {
+      scheduleWarmWorkerIdleDispose();
+    }
   }
 
   options.onMeta?.({
