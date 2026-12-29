@@ -515,8 +515,13 @@ dialog::backdrop {
   fill: #000 !important;
   stroke: none !important;
 }
-[data-pdf-ink="bw"] svg :not(text):not(tspan)[fill]:not([fill="none"]) {
+[data-pdf-ink="bw"] svg :not(text):not(tspan):not([data-ink="bar"])[fill]:not([fill="none"]) {
   fill: #fff !important;
+}
+[data-pdf-ink="bw"] svg rect[data-ink="bar"] {
+  fill: #a3a3a3 !important;
+  stroke: #000 !important;
+  stroke-width: 1px;
 }
 [data-pdf-ink="bw"] svg [stroke]:not([stroke="none"]) {
   stroke: #000 !important;
@@ -1147,8 +1152,13 @@ html:not([data-viewer="member"]):not([data-viewer="staff"]) [data-member-only] {
     fill: #000 !important;
     stroke: none !important;
   }
-  html[data-ink="bw"] svg :not(text):not(tspan)[fill]:not([fill="none"]) {
+  html[data-ink="bw"] svg :not(text):not(tspan):not([data-ink="bar"])[fill]:not([fill="none"]) {
     fill: #fff !important;
+  }
+  html[data-ink="bw"] svg rect[data-ink="bar"] {
+    fill: #a3a3a3 !important;
+    stroke: #000 !important;
+    stroke-width: 1px;
   }
   html[data-ink="bw"] svg [stroke]:not([stroke="none"]) {
     stroke: #000 !important;

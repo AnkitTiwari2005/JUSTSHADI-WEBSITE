@@ -968,10 +968,10 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
           title={t("Krishnamurti Paddhati (KP System)", "कृष्णमूर्ति पद्धति (के.पी. कुंडली)")}
           subtitle={`${t("KP Ayanamsa", "के.पी. अयनांश")}: ${kpSystem.ayanamsaDms} · ${t("Placidus House Cusps & Vimshottari Sub-Sub Lords", "प्लेसिडस भाव कस्प व उप-उप स्वामी तालिका")}`}
         >
-          <Stack gap={6}>
+          <Stack gap={4}>
             <Heading>{t("1. Planetary Positions with KP Lords", "1. ग्रह स्थिति (राशि, नक्षत्र, उप व उप-उप स्वामी)")}</Heading>
             <PTable
-              size={10.8}
+              size={10.1}
               highlight={(r) => r === 0}
               colWidths={["17%", "12%", "13%", "24%", "8%", "8%", "9%", "9%"]}
               head={[
@@ -1002,20 +1002,20 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
               })}
             />
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, alignItems: "center", paddingTop: 2 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, alignItems: "center", paddingTop: 1 }}>
               <div style={{ textAlign: "center" }}>
-                <PatrikaNorthChart items={items} signIndexes={signs} ascendant={asc} ascLabel={ascLabel} label={t("Janam Kundli", "जन्म कुंडली")} width={196} />
-                <p style={{ fontSize: 11.8, fontWeight: 800, color: RED, marginTop: 2 }}>{t("Janam Kundli (D1 Rashi)", "जन्म कुंडली (राशि)")}</p>
+                <PatrikaNorthChart items={items} signIndexes={signs} ascendant={asc} ascLabel={ascLabel} label={t("Janam Kundli", "जन्म कुंडली")} width={174} />
+                <p style={{ fontSize: 11, fontWeight: 800, color: RED, marginTop: 1 }}>{t("Janam Kundli (D1 Rashi)", "जन्म कुंडली (राशि)")}</p>
               </div>
               <div style={{ textAlign: "center" }}>
-                <PatrikaNorthChart items={items} signIndexes={kpSystem.planetKpHouseSigns} ascendant={kpSystem.lagnaSignIndex} ascLabel={ascLabel} label={t("KP Cusp Kundli", "कस्प कुंडली")} width={196} />
-                <p style={{ fontSize: 11.8, fontWeight: 800, color: RED, marginTop: 2 }}>{t("KP Bhava Cusp Kundli (Placidus)", "कस्प कुंडली (प्लेसिडस भाव)")}</p>
+                <PatrikaNorthChart items={items} signIndexes={kpSystem.planetKpHouseSigns} ascendant={kpSystem.lagnaSignIndex} ascLabel={ascLabel} label={t("KP Cusp Kundli", "कस्प कुंडली")} width={174} />
+                <p style={{ fontSize: 11, fontWeight: 800, color: RED, marginTop: 1 }}>{t("KP Bhava Cusp Kundli (Placidus)", "कस्प कुंडली (प्लेसिडस भाव)")}</p>
               </div>
             </div>
 
             <Heading>{t("2. Bhava Cusps Details (Placidus)", "2. भाव विवरण (कस्प व स्वामी)")}</Heading>
             <PTable
-              size={10.8}
+              size={10.1}
               highlight={(r) => r === 0 || r === 6 || r === 9}
               colWidths={["17%", "12%", "13%", "24%", "8%", "8%", "9%", "9%"]}
               head={[
@@ -1073,7 +1073,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
               const H = 195;
               const padL = 34;
               const padR = 8;
-              const padT = 16;
+              const padT = 20;
               const padB = 34;
               const plotW = W - padL - padR;
               const plotH = H - padT - padB;
@@ -1102,9 +1102,17 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                       const y = padT + plotH - h;
                       return (
                         <g key={pk}>
-                          <rect x={x} y={y} width={barW} height={Math.max(0, h)} rx={2} fill={i === 0 ? "#E5D3B3" : accent} />
+                          <rect
+                            data-ink={pct > 0 ? "bar" : undefined}
+                            x={x}
+                            y={y}
+                            width={barW}
+                            height={Math.max(0, h)}
+                            rx={2}
+                            fill={i === 0 ? "#E5D3B3" : accent}
+                          />
                           {pct > 0 && (
-                            <text x={x + barW / 2} y={Math.max(padT + 8, y - 3)} fontSize={7.5} textAnchor="middle" fill={INK} fontWeight={700}>
+                            <text x={x + barW / 2} y={Math.max(10, y - 4)} fontSize={7.8} textAnchor="middle" fill={INK} fontWeight={700}>
                               {pct}
                             </text>
                           )}
@@ -1124,7 +1132,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                 <table className="js-table" style={{ fontSize: 12.2, tableLayout: "fixed" }}>
                   <thead>
                     <tr>
-                      <th style={{ textAlign: "left", width: "13%" }}>{t("Aspected ↓ / By →", "दृष्ट ↓ / द्वारा →")}</th>
+                      <th style={{ textAlign: "left", width: "16%", whiteSpace: "nowrap" }}>{t("Aspected ↓ / By →", "दृष्ट ↓ / द्वारा →")}</th>
                       {drishtiMatrix.planets.map((pk) => (
                         <th key={pk} style={{ textAlign: "center", padding: "5px 2px" }}>{planetName(pk)}</th>
                       ))}
@@ -1843,12 +1851,12 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
               ? { bg: "#FFEDD5", fg: "#9A3412", label: t("Extra Patience", "धैर्य व उपाय") }
               : { bg: "#FEF3C7", fg: "#92400E", label: t("Balanced", "संतुलित") };
           return (
-            <Stack gap={5.5}>
-              <div style={{ border: `1.5px solid ${GOLD}`, borderRadius: 9, background: "#FFF6DF", padding: "6px 12px", textAlign: "center" }}>
-                <p lang="sa" className="font-serif" style={{ fontSize: 13.2, fontWeight: 700, color: RED, lineHeight: 1.48 }}>
+            <Stack gap={4.5}>
+              <div style={{ border: `1.5px solid ${GOLD}`, borderRadius: 9, background: "#FFF6DF", padding: "5px 11px", textAlign: "center" }}>
+                <p lang="sa" className="font-serif" style={{ fontSize: 12.6, fontWeight: 700, color: RED, lineHeight: 1.42 }}>
                   द्वादशे जन्मगे राशौ द्वितीये च शनैश्चरः । सार्धानि सप्त वर्षाणि तथा दुःखैर्युतो भवेत् ॥
                 </p>
-                <p style={{ fontSize: 11, color: "#4A2511", marginTop: 2 }}>
+                <p style={{ fontSize: 10.6, color: "#4A2511", marginTop: 1 }}>
                   <b>{t("Your Moon Sign:", "आपकी जन्म राशि:")}</b> {hi ? a.rashiHi : a.rashiEn} —{" "}
                   {t(
                     `Saturn transiting ${sign(s12)}, ${sign(s1)} & ${sign(s2)} forms your Sade Sati (~7.5 yrs).`,
@@ -1864,18 +1872,18 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                 )}
               </Note>
               <Heading>{t("Ashtakavarga Strength During Sade Sati (Shani BAV & SAV)", "साढ़ेसाती अष्टकवर्ग बल (शनि व सर्वाष्टक बिंदु)")}</Heading>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 7 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
                 {phaseCards.map((pc) => {
                   const bd = toneBadge(pc.bav, pc.savVal);
                   return (
-                    <div key={pc.title} style={{ border: `1.5px solid ${GOLD}`, borderRadius: 8, background: "#FFFCF4", padding: "5px 8px", textAlign: "center" }}>
-                      <p style={{ fontSize: 10.6, fontWeight: 700, color: RED }}>{pc.title}</p>
-                      <p style={{ fontSize: 13.5, fontWeight: 800, color: INK, marginTop: 1 }}>{sign(pc.signIdx)}</p>
-                      <div style={{ display: "flex", justifyContent: "center", gap: 10, fontSize: 11.4, fontWeight: 700, marginTop: 2, fontVariantNumeric: "tabular-nums" }}>
+                    <div key={pc.title} style={{ border: `1.5px solid ${GOLD}`, borderRadius: 8, background: "#FFFCF4", padding: "4px 7px", textAlign: "center" }}>
+                      <p style={{ fontSize: 10.2, fontWeight: 700, color: RED }}>{pc.title}</p>
+                      <p style={{ fontSize: 12.8, fontWeight: 800, color: INK, marginTop: 1 }}>{sign(pc.signIdx)}</p>
+                      <div style={{ display: "flex", justifyContent: "center", gap: 10, fontSize: 10.8, fontWeight: 700, marginTop: 1, fontVariantNumeric: "tabular-nums" }}>
                         <span>{t("Shani:", "शनि:")} <b>{pc.bav}/8</b></span>
                         <span>{t("SAV:", "सर्व:")} <b>{pc.savVal}</b></span>
                       </div>
-                      <span style={{ display: "inline-block", marginTop: 3, fontSize: 10, fontWeight: 800, background: bd.bg, color: bd.fg, borderRadius: 999, padding: "1px 8px" }}>
+                      <span style={{ display: "inline-block", marginTop: 2, fontSize: 9.6, fontWeight: 800, background: bd.bg, color: bd.fg, borderRadius: 999, padding: "1px 7px" }}>
                         {bd.label}
                       </span>
                     </div>
@@ -1885,7 +1893,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
               <Heading>{t("Lifetime Sade Sati Cycles (Period, Duration & 3 Phases)", "आजीवन शनि साढ़ेसाती चक्र (अवधि, अंतराल व तीन चरण)")}</Heading>
               {report.sadeSati.cycles.length > 0 && (
                 <PTable
-                  size={11.5}
+                  size={10.8}
                   highlight={(r) => Boolean(report.sadeSati.cycles[r]?.isCurrent)}
                   head={[t("Cycle", "चक्र"), t("Period", "अवधि"), t("Span", "अंतराल"), t("Rising (12th)", "उदय (12वाँ)"), t("Peak (1st)", "शिखर (1ला)"), t("Setting (2nd)", "अस्त (2रा)")]}
                   rows={report.sadeSati.cycles.slice(0, 7).map((cy) => [
@@ -1902,10 +1910,10 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                 <>
                   <Heading>{t("Shani Dhaiya (Kantak 4th & Ashtama 8th)", "शनि ढैय्या (कंटक 4था व अष्टम 8वाँ)")}</Heading>
                   <PTable
-                    size={11.2}
+                    size={10.6}
                     highlight={(r) => Boolean(report.sadeSati.dhaiya[r]?.isCurrent)}
                     head={[t("Phase", "चरण"), t("Sign", "राशि"), t("From", "से"), t("To", "तक"), t("Span", "अंतराल")]}
-                    rows={report.sadeSati.dhaiya.slice(0, 5).map((dh) => [
+                    rows={report.sadeSati.dhaiya.slice(0, 4).map((dh) => [
                       hi ? dh.phaseHi : dh.phaseEn,
                       hi ? dh.signHi : dh.signEn,
                       date(dh.startDate),
@@ -1917,7 +1925,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
               )}
               <Heading>{`${t("Current Planetary Transit (Gochar)", "वर्तमान ग्रह गोचर")} · ${date(report.personalGochar.skyDate)}`}</Heading>
               <PTable
-                size={11.5}
+                size={10.8}
                 head={[t("Planet", "ग्रह"), t("Now in", "वर्तमान राशि"), t("House from Moon", "चंद्र से भाव"), t("Effect", "फल")]}
                 rows={report.personalGochar.rows.map((r) => [hi ? r.planetNameHi : r.planetNameEn, hi ? r.signNameHi : r.signNameEn, String(r.fromMoonHouse), VERDICT[r.verdict]])}
               />
@@ -1937,8 +1945,8 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
         title={t("Sudarshan Chakra", "सुदर्शन चक्र")}
         subtitle={t("Inner ring: from Lagna · middle: from Moon · outer: from Sun", "भीतरी वृत्त: लग्न से · मध्य: चंद्र से · बाहरी: सूर्य से")}
       >
-        <Stack gap={14}>
-          <PatrikaSudarshan report={report.sudarshan} lang={lang} width={700} />
+        <Stack gap={10}>
+          <PatrikaSudarshan report={report.sudarshan} lang={lang} width={625} />
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
             {allPlanets.map((key) => (
               <p key={key} style={{ fontSize: 19, fontWeight: 700, background: "#FFF6DF", border: `1.5px solid ${getPlanetColor(key).border}`, borderRadius: 8, padding: "3px 10px" }}>
