@@ -30,21 +30,25 @@ export const KUNDLI_FULL_SECTIONS: PatrikaSectionDef[] = [
   { id: "ashtakavarga", labelEn: "Ashtakavarga & 12 Houses", labelHi: "अष्टकवर्ग व भाव विषय", descriptionEn: "SAV 337 bindus & house significations", descriptionHi: "337 बिंदु व बारह भावों के विषय", pages: [10] },
   { id: "graha_maitri", labelEn: "Graha Maitri (All 3 Chakras)", labelHi: "ग्रह मैत्री चक्र (तीनों मैत्री)", descriptionEn: "Natural, temporary & five-fold matrices", descriptionHi: "नैसर्गिक, तात्कालिक व पंचधा मैत्री", pages: [11] },
   { id: "jaimini", labelEn: "Jaimini Paddhati (1-Page)", labelHi: "जैमिनी पद्धति (संपूर्ण पृष्ठ)", descriptionEn: "Karakas, Pad, KL, Swansh, UL & Drishti", descriptionHi: "कारक, पद, कारकांश, स्वांश, उपपद व दृष्टि", pages: [12] },
-  { id: "lucky_guide", labelEn: "Lucky & Avoid Guide (Shubh)", labelHi: "शुभ विचार (दिन, रंग, रत्न)", descriptionEn: "Lucky/avoid days, colours, numbers & gem", descriptionHi: "शुभ दिन, रंग, अंक, धातु व रत्न", pages: [13] },
-  { id: "dashas", labelEn: "Vimshottari Dashas (incl. 3×3)", labelHi: "विंशोत्तरी दशा (3×3 सहित)", descriptionEn: "Overview, 3×3 MD/AD, 4p PD & SD/PrD", descriptionHi: "सारांश, 3×3 महादशा/अंतर्दशा व प्रत्यंतर", pages: [14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25] },
-  { id: "yogini_chara", labelEn: "Yogini & Chara Antardashas", labelHi: "योगिनी व चर अंतर्दशा", descriptionEn: "15 Yogini cycles + 12 Chara MDs full", descriptionHi: "15 योगिनी चक्र व 12 चर महादशा विस्तार", pages: [26, 27, 28, 29] },
-  { id: "manglik", labelEn: "Manglik Dosha & Yogas", labelHi: "मांगलिक दोष व योग", descriptionEn: "Dedicated Manglik & Yoga page", descriptionHi: "मांगलिक विश्लेषण, परिहार व योग", pages: [30] },
-  { id: "sade_sati", labelEn: "Shani Sade Sati & Dhaiya", labelHi: "शनि साढ़ेसाती व ढैय्या", descriptionEn: "Lifetime cycles, Dhaiya & Gochar", descriptionHi: "आजीवन साढ़ेसाती चक्र, ढैय्या व गोचर", pages: [31] },
-  { id: "sudarshan", labelEn: "Sudarshan Chakra", labelHi: "सुदर्शन चक्र", descriptionEn: "Lagna, Moon & Sun rings + legend", descriptionHi: "लग्न, चंद्र व सूर्य चक्र", pages: [32] },
-  { id: "faladesh", labelEn: "Falādesh Reading (5p)", labelHi: "फलादेश (5 पृष्ठ)", descriptionEn: "Nature, planets, wealth, lifestyle & love", descriptionHi: "स्वभाव, ग्रह, धन, रहन-सहन व प्रेम प्रसंग", pages: [33, 34, 35, 36, 37] },
-  { id: "remedies", labelEn: "Remedies & Navagraha Upay", labelHi: "उपाय व नवग्रह शांति", descriptionEn: "Mantras, charity & daily guidance", descriptionHi: "मंत्र, दान व दैनिक मार्गदर्शन", pages: [38, 39] },
+  { id: "kp_paddhati", labelEn: "KP Paddhati (Placidus Cusps)", labelHi: "कृष्णमूर्ति पद्धति (के.पी.)", descriptionEn: "KP planets, cusp chart & Sub-Sub lords", descriptionHi: "कस्प कुंडली, उप व उप-उप स्वामी तालिका", pages: [13] },
+  { id: "graha_drishti", labelEn: "Planetary Aspects (Virupas)", labelHi: "ग्रह दृष्टि चक्र (विरूप)", descriptionEn: "9×9 Sphuta Drishti matrix & Sun aspect charts", descriptionHi: "9×9 स्फुट दृष्टि व सूर्य दृष्टि आरेख", pages: [14] },
+  { id: "lucky_guide", labelEn: "Lucky Guide & Trikona Ratnas", labelHi: "शुभ विचार व त्रिकोण रत्न", descriptionEn: "Days, colours, Jeevan/Punya/Bhagya gems & rituals", descriptionHi: "शुभ दिन, रंग, जीवन/पुण्य/भाग्य रत्न व निर्देश", pages: [15] },
+  { id: "dashas", labelEn: "Vimshottari Dashas (incl. 3×3)", labelHi: "विंशोत्तरी दशा (3×3 सहित)", descriptionEn: "Overview, 3×3 MD/AD, 4p PD & SD/PrD", descriptionHi: "सारांश, 3×3 महादशा/अंतर्दशा व प्रत्यंतर", pages: [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27] },
+  { id: "yogini_chara", labelEn: "Yogini & Chara Antardashas", labelHi: "योगिनी व चर अंतर्दशा", descriptionEn: "15 Yogini cycles + 12 Chara MDs full", descriptionHi: "15 योगिनी चक्र व 12 चर महादशा विस्तार", pages: [28, 29, 30, 31] },
+  { id: "manglik", labelEn: "Manglik Dosha & Yogas", labelHi: "मांगलिक दोष व योग", descriptionEn: "Kuja Samya, Mangalwar Vrat, Stotra & Yogas", descriptionHi: "कुज साम्य, मंगलवार व्रत, चंडिका स्तोत्र व योग", pages: [32] },
+  { id: "sade_sati", labelEn: "Shani Sade Sati & Dhaiya", labelHi: "शनि साढ़ेसाती व ढैय्या", descriptionEn: "Ashtakavarga bindus, cycles, Dhaiya & Gochar", descriptionHi: "अष्टकवर्ग बल, साढ़ेसाती चक्र, ढैय्या व गोचर", pages: [33] },
+  { id: "sudarshan", labelEn: "Sudarshan Chakra", labelHi: "सुदर्शन चक्र", descriptionEn: "Lagna, Moon & Sun rings + legend", descriptionHi: "लग्न, चंद्र व सूर्य चक्र", pages: [34] },
+  { id: "faladesh", labelEn: "Falādesh Reading (5p)", labelHi: "फलादेश (5 पृष्ठ)", descriptionEn: "Nature, planets, wealth, lifestyle & love", descriptionHi: "स्वभाव, ग्रह, धन, रहन-सहन व प्रेम प्रसंग", pages: [35, 36, 37, 38, 39] },
+  { id: "bhava_faladesh", labelEn: "12 Houses Falādesh (2p)", labelHi: "12 भाव फलादेश (2 पृष्ठ)", descriptionEn: "Personalized readings for Houses 1 to 12", descriptionHi: "प्रथम से द्वादश भाव का विस्तृत फल", pages: [40, 41] },
+  { id: "nakshatra_faladesh", labelEn: "27 Nakshatras & Gandamool (2p)", labelHi: "27 नक्षत्र व गण्डमूल फल (2 पृष्ठ)", descriptionEn: "Ashwini–Revati, birth star & Gandamool 4-pada table", descriptionHi: "अश्विनी से रेवती, जन्म नक्षत्र व गण्डमूल चरण फल", pages: [42, 43] },
+  { id: "remedies", labelEn: "Remedies & Navagraha Upay", labelHi: "उपाय व नवग्रह शांति", descriptionEn: "Mantras, charity & daily guidance", descriptionHi: "मंत्र, दान व दैनिक मार्गदर्शन", pages: [44, 45] },
 ];
 
 export const KUNDLI_FULL_PRESETS: PatrikaPresetDef[] = [
-  { id: "full", labelEn: "Full (40p)", labelHi: "पूर्ण (40 पृष्ठ)", sectionIds: KUNDLI_FULL_SECTIONS.map((s) => s.id) },
-  { id: "essentials", labelEn: "Essentials (10p)", labelHi: "मुख्य (10 पृष्ठ)", sectionIds: ["cover", "birth", "deep_panchang", "charts", "planets", "jaimini", "lucky_guide"] },
-  { id: "charts_dashas", labelEn: "Charts & Dashas (28p)", labelHi: "कुंडली व दशा (28 पृष्ठ)", sectionIds: ["cover", "birth", "deep_panchang", "charts", "planets", "jaimini", "dashas", "yogini_chara", "manglik", "sade_sati"] },
-  { id: "remedies_pack", labelEn: "Falādesh & Upay (10p)", labelHi: "फलादेश व उपाय (10 पृष्ठ)", sectionIds: ["cover", "lucky_guide", "manglik", "sade_sati", "faladesh", "remedies"] },
+  { id: "full", labelEn: "Full (46p)", labelHi: "पूर्ण (46 पृष्ठ)", sectionIds: KUNDLI_FULL_SECTIONS.map((s) => s.id) },
+  { id: "essentials", labelEn: "Essentials (12p)", labelHi: "मुख्य (12 पृष्ठ)", sectionIds: ["cover", "birth", "deep_panchang", "charts", "planets", "jaimini", "kp_paddhati", "graha_drishti", "lucky_guide"] },
+  { id: "charts_dashas", labelEn: "Charts & Dashas (30p)", labelHi: "कुंडली व दशा (30 पृष्ठ)", sectionIds: ["cover", "birth", "deep_panchang", "charts", "planets", "jaimini", "kp_paddhati", "graha_drishti", "dashas", "yogini_chara", "manglik", "sade_sati"] },
+  { id: "remedies_pack", labelEn: "Falādesh & Upay (14p)", labelHi: "फलादेश व उपाय (14 पृष्ठ)", sectionIds: ["cover", "lucky_guide", "manglik", "sade_sati", "faladesh", "bhava_faladesh", "nakshatra_faladesh", "remedies"] },
 ];
 
 export const KUNDLI_SHORT_SECTIONS: PatrikaSectionDef[] = [
@@ -105,12 +109,12 @@ export function formatPageRanges(zeroBased: number[]): string {
   return parts.join(", ");
 }
 
-/** Estimates PDF download size (MB) and seconds proportionally from the benchmarked 22p Kundli (~5.7 MB / ~9.5s). */
+/** Estimates PDF download size (MB) and seconds proportionally using the optimized 1.40x tiered Patrika export (~0.21 MB/page). */
 export function estimatePatrikaExport(pageCount: number): { sizeLabel: string; secondsLabel: string } {
   const safe = Math.max(0, pageCount);
   if (safe === 0) return { sizeLabel: "0 MB", secondsLabel: "0s" };
-  const mb = Math.max(0.2, safe * 0.25);
-  const secs = Math.max(1, Math.round(safe * 0.45));
+  const mb = Math.max(0.2, safe * 0.21);
+  const secs = Math.max(1, Math.round(safe * 0.38));
   return {
     sizeLabel: `~${mb.toFixed(1)} MB`,
     secondsLabel: `~${secs}s`,

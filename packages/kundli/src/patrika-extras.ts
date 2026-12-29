@@ -2,9 +2,11 @@ import { RASHIS, NAKSHATRAS } from "./tables.ts";
 import {
   computeBaladiAvastha,
   computeSunriseSunsetHours,
+  computeTropicalLagnaAndMc,
   formatDms,
   getAyanamsaDeg,
   moonTropicalLon,
+  PLANET_META,
   RASHI_LORDS,
   sunHeliocentricEarthPos,
   toJulianDayExact,
@@ -1000,5 +1002,626 @@ export function computeJaiminiPaddhati(report: FullPersonKundliReport): JaiminiP
     d9LagnaSignIndex,
     drishtiRows,
     specialPoints,
+  };
+}
+
+// ==========================================
+// 8. TRIKONA RATNA ADVISORY (Jeevan 1st, Punya 5th, Bhagya 9th)
+// ==========================================
+export interface TrikonaRatnaCard {
+  kind: "jeevan" | "punya" | "bhagya";
+  houseNumber: 1 | 5 | 9;
+  titleEn: string;
+  titleHi: string;
+  lordRoleEn: string;
+  lordRoleHi: string;
+  purposeEn: string;
+  purposeHi: string;
+  signIndex: number;
+  signEn: string;
+  signHi: string;
+  lordKey: PlanetKey;
+  primaryEn: string;
+  primaryHi: string;
+  alternatesEn: string;
+  alternatesHi: string;
+  metalEn: string;
+  metalHi: string;
+  fingerEn: string;
+  fingerHi: string;
+  dayTimeEn: string;
+  dayTimeHi: string;
+  mantra: string;
+  caution: boolean;
+}
+
+interface RatnaDetail {
+  primaryEn: string;
+  primaryHi: string;
+  alternatesEn: string;
+  alternatesHi: string;
+  metalEn: string;
+  metalHi: string;
+  fingerEn: string;
+  fingerHi: string;
+  dayTimeEn: string;
+  dayTimeHi: string;
+  mantra: string;
+  caution: boolean;
+}
+
+const RATNA_GUIDE: Record<PlanetKey, RatnaDetail> = {
+  Sun: {
+    primaryEn: "Ruby (Manikya)",
+    primaryHi: "माणिक्य",
+    alternatesEn: "Red Garnet, Red Spinel, Sunstone",
+    alternatesHi: "तामड़ा, लाल स्पाइनल, सूर्यकांत मणि",
+    metalEn: "Gold or Copper",
+    metalHi: "सोना अथवा ताँबा",
+    fingerEn: "Ring finger",
+    fingerHi: "अनामिका",
+    dayTimeEn: "Sunday, within 1 hour of sunrise",
+    dayTimeHi: "रविवार, सूर्योदय के एक घंटे के भीतर",
+    mantra: "ॐ ह्रां ह्रीं ह्रौं सः सूर्याय नमः",
+    caution: false,
+  },
+  Moon: {
+    primaryEn: "Pearl (Moti)",
+    primaryHi: "मोती",
+    alternatesEn: "Moonstone, White Agate",
+    alternatesHi: "चंद्रकांत मणि, सफ़ेद हकीक",
+    metalEn: "Silver",
+    metalHi: "चाँदी",
+    fingerEn: "Little finger",
+    fingerHi: "कनिष्ठा",
+    dayTimeEn: "Monday morning (Shukla Paksha)",
+    dayTimeHi: "सोमवार प्रातः (शुक्ल पक्ष)",
+    mantra: "ॐ श्रां श्रीं श्रौं सः चंद्राय नमः",
+    caution: false,
+  },
+  Mars: {
+    primaryEn: "Red Coral (Moonga)",
+    primaryHi: "मूंगा",
+    alternatesEn: "Carnelian, Red Jasper",
+    alternatesHi: "हकीक, लाल जेस्पर",
+    metalEn: "Gold or Copper",
+    metalHi: "सोना अथवा ताँबा",
+    fingerEn: "Ring finger",
+    fingerHi: "अनामिका",
+    dayTimeEn: "Tuesday, 1 hour after sunrise",
+    dayTimeHi: "मंगलवार, सूर्योदय के एक घंटे पश्चात्",
+    mantra: "ॐ क्रां क्रीं क्रौं सः भौमाय नमः",
+    caution: true,
+  },
+  Mercury: {
+    primaryEn: "Emerald (Panna)",
+    primaryHi: "पन्ना",
+    alternatesEn: "Peridot, Green Jade, Onyx",
+    alternatesHi: "पेरिडॉट, हरा जेड, ओनिक्स",
+    metalEn: "Gold or Silver",
+    metalHi: "सोना अथवा चाँदी",
+    fingerEn: "Little finger",
+    fingerHi: "कनिष्ठा",
+    dayTimeEn: "Wednesday, 2 hours after sunrise",
+    dayTimeHi: "बुधवार, सूर्योदय के दो घंटे पश्चात्",
+    mantra: "ॐ ब्रां ब्रीं ब्रौं सः बुधाय नमः",
+    caution: false,
+  },
+  Jupiter: {
+    primaryEn: "Yellow Sapphire (Pukhraj)",
+    primaryHi: "पुखराज",
+    alternatesEn: "Citrine, Yellow Topaz, Golden Beryl",
+    alternatesHi: "सुनहला, पीला टोपाज़, हेलियोडोर",
+    metalEn: "Gold",
+    metalHi: "सोना",
+    fingerEn: "Index finger",
+    fingerHi: "तर्जनी",
+    dayTimeEn: "Thursday, within 1 hour of sunrise",
+    dayTimeHi: "गुरुवार, सूर्योदय के एक घंटे के भीतर",
+    mantra: "ॐ ग्रां ग्रीं ग्रौं सः गुरवे नमः",
+    caution: false,
+  },
+  Venus: {
+    primaryEn: "Diamond / White Sapphire",
+    primaryHi: "हीरा / सफ़ेद पुखराज",
+    alternatesEn: "White Zircon, White Topaz, Opal, Quartz",
+    alternatesHi: "सफ़ेद ज़रकन, सफ़ेद टोपाज़, ओपल, स्फटिक",
+    metalEn: "Platinum, White Gold or Silver",
+    metalHi: "प्लेटिनम, सफ़ेद स्वर्ण अथवा चाँदी",
+    fingerEn: "Middle or Little finger",
+    fingerHi: "मध्यमा अथवा कनिष्ठा",
+    dayTimeEn: "Friday at sunrise",
+    dayTimeHi: "शुक्रवार, सूर्योदय के समय",
+    mantra: "ॐ द्रां द्रीं द्रौं सः शुक्राय नमः",
+    caution: false,
+  },
+  Saturn: {
+    primaryEn: "Blue Sapphire (Neelam)",
+    primaryHi: "नीलम",
+    alternatesEn: "Blue Spinel, Lapis Lazuli, Amethyst",
+    alternatesHi: "नीला स्पाइनल, लाजवर्त मणि, जमुनिया",
+    metalEn: "Silver, Panchdhatu or Iron",
+    metalHi: "चाँदी, पंचधातु अथवा लोहा",
+    fingerEn: "Middle finger",
+    fingerHi: "मध्यमा",
+    dayTimeEn: "Saturday evening (after trial)",
+    dayTimeHi: "शनिवार, सायंकाल (परीक्षण उपरांत)",
+    mantra: "ॐ प्रां प्रीं प्रौं सः शनैश्चराय नमः",
+    caution: true,
+  },
+  Rahu: {
+    primaryEn: "Hessonite (Gomed)",
+    primaryHi: "गोमेद",
+    alternatesEn: "Honey Zircon, Agate",
+    alternatesHi: "शहद ज़रकन, अकीक",
+    metalEn: "Silver or Ashtadhatu",
+    metalHi: "चाँदी अथवा अष्टधातु",
+    fingerEn: "Middle finger",
+    fingerHi: "मध्यमा",
+    dayTimeEn: "Saturday evening",
+    dayTimeHi: "शनिवार सायंकाल",
+    mantra: "ॐ भ्रां भ्रीं भ्रौं सः राहवे नमः",
+    caution: true,
+  },
+  Ketu: {
+    primaryEn: "Cat's Eye (Lehsunia)",
+    primaryHi: "लहसुनिया",
+    alternatesEn: "Tiger Eye, Tourmaline",
+    alternatesHi: "टाइगर आई, टूरमैलीन",
+    metalEn: "Silver or Panchdhatu",
+    metalHi: "चाँदी अथवा पंचधातु",
+    fingerEn: "Middle or Ring finger",
+    fingerHi: "मध्यमा अथवा अनामिका",
+    dayTimeEn: "Thursday or Tuesday morning",
+    dayTimeHi: "गुरुवार अथवा मंगलवार प्रातः",
+    mantra: "ॐ स्रां स्रीं स्रौं सः केतवे नमः",
+    caution: true,
+  },
+};
+
+export const TRIKONA_RATNA_GUIDELINES = {
+  en: [
+    "Choose natural, untreated gemstones; affordable upratnas also work well in slightly larger weight.",
+    "Before wearing, gently rinse the ring in raw milk and clean water, hold it with calm focus, and chant its mantra 108 times.",
+    "Traditionally men wear rings on the right hand and women on the left hand (or whichever suits family custom).",
+    "Set the stone open-backed as a ring or armlet so it maintains gentle skin contact.",
+  ],
+  hi: [
+    "सदा प्राकृतिक व स्वच्छ रत्न चुनें; कम मूल्य के उपरत्न भी थोड़े बड़े आकार में अच्छा फल देते हैं।",
+    "धारण से पूर्व रत्न को कच्चे दूध और शुद्ध जल से धोकर हाथ में रखें तथा दिए गए मंत्र का 108 बार शांत मन से जप करें।",
+    "परंपरा अनुसार पुरुष दाएँ हाथ तथा स्त्रियाँ बाएँ हाथ में धारण करती हैं (या पारिवारिक रीति अनुसार)।",
+    "रत्न को अँगूठी या बाजूबंद में इस प्रकार जड़वाएँ कि उसका त्वचा से हल्का संपर्क बना रहे।",
+  ],
+} as const;
+
+export function computeTrikonaRatnas(report: FullPersonKundliReport): TrikonaRatnaCard[] {
+  const asc = report.timeUnknown ? report.avakahada.rashiIndex : report.lagnaSignIndex;
+  const specs: {
+    kind: "jeevan" | "punya" | "bhagya";
+    houseNumber: 1 | 5 | 9;
+    titleEn: string;
+    titleHi: string;
+    lordRoleEn: string;
+    lordRoleHi: string;
+    purposeEn: string;
+    purposeHi: string;
+    offset: number;
+  }[] = [
+    {
+      kind: "jeevan",
+      houseNumber: 1,
+      titleEn: "Jeevan Ratna",
+      titleHi: "जीवन रत्न",
+      lordRoleEn: "1st Lord (Lagnesh)",
+      lordRoleHi: "लग्नेश (प्रथम भाव)",
+      purposeEn: "Vitality, confidence & overall balance",
+      purposeHi: "ऊर्जा, आत्मविश्वास व समग्र संतुलन",
+      offset: 0,
+    },
+    {
+      kind: "punya",
+      houseNumber: 5,
+      titleEn: "Punya Ratna",
+      titleHi: "पुण्य रत्न",
+      lordRoleEn: "5th Lord (Panchamesh)",
+      lordRoleHi: "पंचमेश (पंचम भाव)",
+      purposeEn: "Wisdom, creativity & family joy",
+      purposeHi: "बुद्धि, रचनात्मकता व पारिवारिक सुख",
+      offset: 4,
+    },
+    {
+      kind: "bhagya",
+      houseNumber: 9,
+      titleEn: "Bhagya Ratna",
+      titleHi: "भाग्य रत्न",
+      lordRoleEn: "9th Lord (Navamesh)",
+      lordRoleHi: "नवमेश (नवम भाव)",
+      purposeEn: "Good fortune, dharma & progress",
+      purposeHi: "सौभाग्य, धर्म व निरंतर प्रगति",
+      offset: 8,
+    },
+  ];
+
+  return specs.map((s) => {
+    const signIndex = (asc + s.offset + 12) % 12;
+    const lordKey = RASHI_LORDS[signIndex]!;
+    const detail = RATNA_GUIDE[lordKey];
+    return {
+      kind: s.kind,
+      houseNumber: s.houseNumber,
+      titleEn: s.titleEn,
+      titleHi: s.titleHi,
+      lordRoleEn: s.lordRoleEn,
+      lordRoleHi: s.lordRoleHi,
+      purposeEn: s.purposeEn,
+      purposeHi: s.purposeHi,
+      signIndex,
+      signEn: RASHIS[signIndex]!.en.split(" ")[0]!,
+      signHi: RASHIS[signIndex]!.hi,
+      lordKey,
+      ...detail,
+    };
+  });
+}
+
+// ==========================================
+// 9. PARASHARI GRAHA DRISHTI MATRIX (BPHS Ch. 26 Sphuta Drishti in Virupas)
+// ==========================================
+export interface GrahaDrishtiCell {
+  virupas: number; // 0..60
+  fractionLabel: "" | "1/4" | "1/2" | "3/4" | "4/4";
+  pct: number; // 0..100
+}
+
+export interface GrahaDrishtiMatrixReport {
+  planets: PlanetKey[];
+  /** rows[aspectedIdx][aspectingIdx] — row is the aspected planet, column is the aspecting planet. */
+  cells: GrahaDrishtiCell[][];
+  /** Aspects cast BY the Sun onto each planet (indexed 0..8). */
+  sunCastsPct: number[];
+  /** Aspects cast ONTO the Sun by each planet (indexed 0..8). */
+  sunReceivesPct: number[];
+}
+
+function baseBphsVirupas(dDeg: number): number {
+  const d = wrapDeg(dDeg);
+  if (d <= 30) return 0;
+  if (d <= 60) return (d - 30) / 2;
+  if (d <= 90) return 15 + (d - 60);
+  if (d <= 120) return 45 - (d - 90) / 2;
+  if (d <= 150) return 30 - (d - 120);
+  if (d <= 180) return (d - 150) * 2;
+  if (d <= 300) return 60 - (d - 180) / 2;
+  return 0;
+}
+
+function specialAspectVirupas(aspecting: PlanetKey, dDeg: number): number {
+  const d = wrapDeg(dDeg);
+  let v = baseBphsVirupas(d);
+  // Classical full special aspects (60 virupas at exact house center, triangularly interpolated ±30°):
+  const peak = (center: number) => {
+    const diff = Math.abs(d - center);
+    return diff < 30 ? 60 * (1 - diff / 30) : 0;
+  };
+  if (aspecting === "Mars") {
+    v = Math.max(v, peak(90), peak(210)); // 4th & 8th full aspects
+  } else if (aspecting === "Jupiter" || aspecting === "Rahu" || aspecting === "Ketu") {
+    v = Math.max(v, peak(120), peak(240)); // 5th & 9th full aspects
+  } else if (aspecting === "Saturn") {
+    v = Math.max(v, peak(60), peak(270)); // 3rd & 10th full aspects
+  }
+  return Math.max(0, Math.min(60, Math.round(v)));
+}
+
+function virupasFraction(v: number): GrahaDrishtiCell["fractionLabel"] {
+  if (v >= 45) return "4/4";
+  if (v >= 30) return "3/4";
+  if (v >= 15) return "1/2";
+  if (v >= 8) return "1/4";
+  return "";
+}
+
+export function computeGrahaDrishtiMatrix(report: FullPersonKundliReport): GrahaDrishtiMatrixReport {
+  const planets = PLANET_META.map((m) => m.key);
+  const lons = planets.map((k) => report.planets.find((p) => p.key === k)?.siderealLon ?? 0);
+
+  const cells: GrahaDrishtiCell[][] = planets.map((aspectedKey, r) =>
+    planets.map((aspectingKey, c) => {
+      if (r === c) return { virupas: 0, fractionLabel: "", pct: 0 };
+      const dist = wrapDeg(lons[r]! - lons[c]!);
+      const v = specialAspectVirupas(aspectingKey, dist);
+      void aspectedKey;
+      return {
+        virupas: v,
+        fractionLabel: virupasFraction(v),
+        pct: Math.round((v / 60) * 100),
+      };
+    })
+  );
+
+  // Sun is index 0
+  const sunCastsPct = cells.map((row) => row[0]!.pct);
+  const sunReceivesPct = cells[0]!.map((cell) => cell.pct);
+
+  return { planets, cells, sunCastsPct, sunReceivesPct };
+}
+
+// ==========================================
+// 10. KRISHNAMURTI PADDHATI (KP SYSTEM: Placidus Cusps + Sign/Star/Sub/Sub-Sub Lords)
+// ==========================================
+const KP_VIM_LORDS: readonly PlanetKey[] = [
+  "Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury",
+];
+const KP_VIM_YEARS: readonly number[] = [7, 20, 6, 10, 7, 18, 16, 19, 17];
+const KP_SHORT_EN: Record<PlanetKey, string> = {
+  Sun: "Su", Moon: "Mo", Mars: "Ma", Mercury: "Me", Jupiter: "Ju", Venus: "Ve", Saturn: "Sa", Rahu: "Ra", Ketu: "Ke",
+};
+const KP_SHORT_HI: Record<PlanetKey, string> = {
+  Sun: "सू", Moon: "चं", Mars: "मं", Mercury: "बु", Jupiter: "गु", Venus: "शु", Saturn: "श", Rahu: "रा", Ketu: "के",
+};
+
+export interface KpLordChain {
+  signIndex: number;
+  signEn: string;
+  signHi: string;
+  dms: string;
+  nakshatraEn: string;
+  nakshatraHi: string;
+  pada: number;
+  signLord: PlanetKey;
+  starLord: PlanetKey;
+  subLord: PlanetKey;
+  subSubLord: PlanetKey;
+  signLordShortEn: string;
+  signLordShortHi: string;
+  starLordShortEn: string;
+  starLordShortHi: string;
+  subLordShortEn: string;
+  subLordShortHi: string;
+  subSubLordShortEn: string;
+  subSubLordShortHi: string;
+}
+
+export interface KpPlanetRow extends KpLordChain {
+  key: string;
+  nameEn: string;
+  nameHi: string;
+  statusTagEn: string;
+  statusTagHi: string;
+  siderealLon: number;
+  kpHouse: number;
+}
+
+export interface KpCuspRow extends KpLordChain {
+  house: number;
+  labelEn: string;
+  labelHi: string;
+  siderealLon: number;
+}
+
+export interface KpSystemReport {
+  ayanamsaDeg: number;
+  ayanamsaDms: string;
+  planets: KpPlanetRow[];
+  cusps: KpCuspRow[];
+  /** Planet sign indexes in standard KP Bhava placement (0..11, matching REPORT.planets[0..8]). */
+  planetKpHouseSigns: number[];
+  lagnaSignIndex: number;
+}
+
+/** Standard KP New Ayanamsa (Krishnamurti 1962 epoch ≈ Lahiri − 0°06'00"). */
+export function getKpAyanamsaDeg(jd: number): number {
+  return getAyanamsaDeg(jd, "lahiri") - 5.95 / 60;
+}
+
+export function computeKpLordChain(siderealLon: number): KpLordChain {
+  const lon = wrapDeg(siderealLon);
+  const signIndex = Math.floor(lon / 30) % 12;
+  const nakSpan = 360 / 27;
+  const nakIdx = Math.floor(lon / nakSpan) % 27;
+  const nak = NAKSHATRAS[nakIdx]!;
+  const offsetInNak = lon - nakIdx * nakSpan;
+  const pada = (Math.floor(offsetInNak / (nakSpan / 4)) % 4) + 1;
+
+  const signLord = RASHI_LORDS[signIndex]!;
+  const starLordIdx = nakIdx % 9;
+  const starLord = KP_VIM_LORDS[starLordIdx]!;
+
+  // Sub-lord subdivision inside Nakshatra starting at Star Lord
+  let subCursor = 0;
+  let subLordIdx = starLordIdx;
+  let subSpan = nakSpan * (KP_VIM_YEARS[starLordIdx]! / 120);
+  let offsetInSub = 0;
+  for (let i = 0; i < 9; i++) {
+    const lIdx = (starLordIdx + i) % 9;
+    const span = nakSpan * (KP_VIM_YEARS[lIdx]! / 120);
+    if (offsetInNak < subCursor + span || i === 8) {
+      subLordIdx = lIdx;
+      subSpan = span;
+      offsetInSub = Math.max(0, offsetInNak - subCursor);
+      break;
+    }
+    subCursor += span;
+  }
+  const subLord = KP_VIM_LORDS[subLordIdx]!;
+
+  // Sub-sub-lord subdivision inside Sub starting at Sub Lord
+  let ssCursor = 0;
+  let ssLordIdx = subLordIdx;
+  for (let i = 0; i < 9; i++) {
+    const lIdx = (subLordIdx + i) % 9;
+    const span = subSpan * (KP_VIM_YEARS[lIdx]! / 120);
+    if (offsetInSub < ssCursor + span || i === 8) {
+      ssLordIdx = lIdx;
+      break;
+    }
+    ssCursor += span;
+  }
+  const subSubLord = KP_VIM_LORDS[ssLordIdx]!;
+
+  return {
+    signIndex,
+    signEn: RASHIS[signIndex]!.en.split(" ")[0]!,
+    signHi: RASHIS[signIndex]!.hi,
+    dms: formatDms(lon % 30),
+    nakshatraEn: nak.en,
+    nakshatraHi: nak.hi,
+    pada,
+    signLord,
+    starLord,
+    subLord,
+    subSubLord,
+    signLordShortEn: KP_SHORT_EN[signLord],
+    signLordShortHi: KP_SHORT_HI[signLord],
+    starLordShortEn: KP_SHORT_EN[starLord],
+    starLordShortHi: KP_SHORT_HI[starLord],
+    subLordShortEn: KP_SHORT_EN[subLord],
+    subLordShortHi: KP_SHORT_HI[subLord],
+    subSubLordShortEn: KP_SHORT_EN[subSubLord],
+    subSubLordShortHi: KP_SHORT_HI[subSubLord],
+  };
+}
+
+/** Exact iterative Placidus tropical cusps (Houses 1..12) for latitudes within ±65°. */
+export function computePlacidusTropicalCusps(jd: number, lat: number, lng: number): number[] {
+  const d = jd - 2451545.0;
+  const T = d / 36525.0;
+  const gmst = wrapDeg(280.46061837 + 360.98564736629 * d + 0.000387933 * T * T);
+  const ramcRad = wrapDeg(gmst + lng) * DEG2RAD;
+  const epsRad = (23.439291 - 0.0130042 * T) * DEG2RAD;
+  const clampedLat = Math.max(-65, Math.min(65, lat));
+  const phiRad = clampedLat * DEG2RAD;
+
+  const { lagnaTropical, mcTropical } = computeTropicalLagnaAndMc(jd, clampedLat, lng);
+  const raToEcl = (raRad: number) => wrapDeg(Math.atan2(Math.sin(raRad), Math.cos(raRad) * Math.cos(epsRad)) * RAD2DEG);
+
+  // Solve Placidus semi-arc trisection for diurnal (11, 12) and nocturnal (2, 3) cusps.
+  const solveCusp = (isUpper: boolean, f: number): number => {
+    const initialOffset = isUpper ? f * 90 : 90 + f * 90;
+    let ra = ramcRad + initialOffset * DEG2RAD;
+    for (let i = 0; i < 16; i++) {
+      const decl = Math.atan(Math.tan(epsRad) * Math.sin(ra));
+      const sinAd = Math.max(-0.9999, Math.min(0.9999, Math.tan(phiRad) * Math.tan(decl)));
+      const ad = Math.asin(sinAd);
+      // Diurnal semi-arc = 90° + AD; Nocturnal semi-arc = 90° − AD
+      ra = isUpper
+        ? ramcRad + f * (Math.PI / 2 + ad)
+        : ramcRad + Math.PI - (1 - f) * (Math.PI / 2 - ad);
+    }
+    return raToEcl(ra);
+  };
+
+  const c1 = lagnaTropical;
+  const c10 = mcTropical;
+  const c11 = solveCusp(true, 1 / 3);
+  const c12 = solveCusp(true, 2 / 3);
+  const c2 = solveCusp(false, 1 / 3);
+  const c3 = solveCusp(false, 2 / 3);
+
+  return [
+    c1,
+    c2,
+    c3,
+    wrapDeg(c10 + 180),
+    wrapDeg(c11 + 180),
+    wrapDeg(c12 + 180),
+    wrapDeg(c1 + 180),
+    wrapDeg(c2 + 180),
+    wrapDeg(c3 + 180),
+    c10,
+    c11,
+    c12,
+  ];
+}
+
+function kpHouseOfLon(lon: number, cusps: number[]): number {
+  const l = wrapDeg(lon);
+  for (let i = 0; i < 12; i++) {
+    const start = cusps[i]!;
+    const end = cusps[(i + 1) % 12]!;
+    const span = wrapDeg(end - start);
+    if (wrapDeg(l - start) < span) return i + 1;
+  }
+  return 1;
+}
+
+const HOUSE_ORD_EN = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th", "11th", "12th"];
+const HOUSE_ORD_HI = ["प्रथम", "द्वितीय", "तृतीय", "चतुर्थ", "पंचम", "षष्ठ", "सप्तम", "अष्टम", "नवम", "दशम", "एकादश", "द्वादश"];
+
+export function computeKpSystem(report: FullPersonKundliReport): KpSystemReport {
+  const effTime = report.timeUnknown || !report.time ? "12:00" : report.time;
+  const jd = toJulianDayExact(report.dob, effTime, report.tzOffsetHours);
+  const kpAy = getKpAyanamsaDeg(jd);
+  const ayDiff = kpAy - getAyanamsaDeg(jd, report.ayanamsa); // negative ≈ −0.099° vs Lahiri
+
+  const tropCusps = computePlacidusTropicalCusps(jd, report.lat, report.lng);
+  const sidCusps = tropCusps.map((c) => wrapDeg(c - kpAy));
+
+  const cusps: KpCuspRow[] = sidCusps.map((sidLon, idx) => ({
+    house: idx + 1,
+    labelEn: `${idx + 1}. ${HOUSE_ORD_EN[idx]!}`,
+    labelHi: `${idx + 1}. ${HOUSE_ORD_HI[idx]!}`,
+    siderealLon: sidLon,
+    ...computeKpLordChain(sidLon),
+  }));
+
+  const lagnaRow: KpPlanetRow = {
+    key: "Lagna",
+    nameEn: "Lagna",
+    nameHi: "लग्न",
+    statusTagEn: "",
+    statusTagHi: "",
+    siderealLon: sidCusps[0]!,
+    kpHouse: 1,
+    ...computeKpLordChain(sidCusps[0]!),
+  };
+
+  const classicRows: KpPlanetRow[] = report.planets.map((p) => {
+    const sid = wrapDeg(p.siderealLon - ayDiff);
+    const flagsEn = `${p.retrograde && p.key !== "Rahu" && p.key !== "Ketu" ? "(R)" : ""}${p.combust ? "(C)" : ""}`;
+    const flagsHi = `${p.retrograde && p.key !== "Rahu" && p.key !== "Ketu" ? "(व)" : ""}${p.combust ? "(अ)" : ""}`;
+    return {
+      key: p.key,
+      nameEn: p.nameEn,
+      nameHi: p.nameHi,
+      statusTagEn: flagsEn,
+      statusTagHi: flagsHi,
+      siderealLon: sid,
+      kpHouse: kpHouseOfLon(sid, sidCusps),
+      ...computeKpLordChain(sid),
+    };
+  });
+
+  const outerRows: KpPlanetRow[] = computeOuterPlanets(report).map((op, i) => {
+    const el = OUTER_ELEMENTS[i]!;
+    const sid = wrapDeg(outerGeocentricTropicalLon(el, jd - 2451545.0) - kpAy);
+    return {
+      key: op.key,
+      nameEn: op.nameEn,
+      nameHi: op.nameHi,
+      statusTagEn: op.retrograde ? "(R)" : "",
+      statusTagHi: op.retrograde ? "(व)" : "",
+      siderealLon: sid,
+      kpHouse: kpHouseOfLon(sid, sidCusps),
+      ...computeKpLordChain(sid),
+    };
+  });
+
+  const lagnaSignIndex = cusps[0]!.signIndex;
+  // For PatrikaNorthChart rendering of Cusp Kundli, map each planet's KP house to `(lagnaSignIndex + kpHouse - 1) % 12`.
+  const planetKpHouseSigns = classicRows.map((pr) => (lagnaSignIndex + pr.kpHouse - 1) % 12);
+
+  const ayD = Math.floor(kpAy);
+  const ayM = Math.floor((kpAy - ayD) * 60);
+  const ayS = Math.round(((kpAy - ayD) * 60 - ayM) * 60);
+  const ayanamsaDms = `${ayD}°${String(ayM).padStart(2, "0")}'${String(ayS === 60 ? 59 : ayS).padStart(2, "0")}"`;
+
+  return {
+    ayanamsaDeg: Number(kpAy.toFixed(5)),
+    ayanamsaDms,
+    planets: [lagnaRow, ...classicRows, ...outerRows],
+    cusps,
+    planetKpHouseSigns,
+    lagnaSignIndex,
   };
 }

@@ -7,13 +7,22 @@ import {
   computeDeepPanchang,
   computeExtraFaladesh,
   computeGocharSky,
+  computeGrahaDrishtiMatrix,
   computeJaiminiKarakas,
   computeJaiminiPaddhati,
+  computeKpSystem,
   computeOuterPlanets,
   computePlanetaryState,
   computeShubhVichar,
+  computeTrikonaRatnas,
+  computeTwelveBhavaFaladesh,
   getJaiminiRashiAspects,
+  GANDAMOOL_NAKSHATRAS,
+  NAKSHATRA_FALADESH_27,
+  NAKSHATRAS,
   nowIstDateTime,
+  RASHI_LORDS,
+  TRIKONA_RATNA_GUIDELINES,
 } from "./index.ts";
 
 test("patrika extras compute outer planets, Jaimini Karakas, Deep Panchang, Shubh, and 5 Faladesh themes cleanly", () => {
@@ -220,4 +229,112 @@ test("Graha Maitri 3 matrices & Jaimini Paddhati (Arudha, Exception Rule, Karaka
   assert.equal(jp.specialPoints.find((p) => p.code === "HL")?.signIndex !== null, true);
   assert.equal(jp.specialPoints.find((p) => p.code === "GL")?.signIndex !== null, true);
   assert.equal(jp.specialPoints.find((p) => p.code === "BL")?.signIndex !== null, true);
+});
+
+test("Trikona Ratnas, Parashari Graha Drishti (Virupas) & KP Placidus cusps match Parashara's Light reference", () => {
+  // Exact chart from Parashara's Light 7.0.1 reference sheet (2042-12-29 15:51 IST, Delhi 28°40'N 77°13'E)
+  const ref = computeCompletePersonReport({
+    name: "Reference",
+    mode: "birth",
+    dob: "2042-12-29",
+    time: "15:51",
+    lat: 28 + 40 / 60,
+    lng: 77 + 13 / 60,
+    tzOffsetHours: 5.5,
+    ayanamsa: "lahiri",
+    rahuMode: "true",
+    gender: "male",
+  });
+
+  // 1. Trikona Ratnas (1st, 5th, 9th lords; dignified copy free of medical/death claims)
+  const ratnas = computeTrikonaRatnas(ref);
+  assert.equal(ratnas.length, 3);
+  assert.deepEqual(ratnas.map((r) => r.kind), ["jeevan", "punya", "bhagya"]);
+  assert.deepEqual(ratnas.map((r) => r.houseNumber), [1, 5, 9]);
+  assert.equal(ratnas[0]!.lordKey, RASHI_LORDS[ref.lagnaSignIndex]);
+  assert.equal(ratnas[1]!.lordKey, RASHI_LORDS[(ref.lagnaSignIndex + 4) % 12]);
+  assert.equal(ratnas[2]!.lordKey, RASHI_LORDS[(ref.lagnaSignIndex + 8) % 12]);
+  for (const r of ratnas) {
+    assert.ok(r.primaryEn && r.primaryHi && r.alternatesEn && r.alternatesHi && r.mantra.includes("ॐ"));
+    assert.doesNotMatch(`${r.primaryEn} ${r.purposeEn} ${r.dayTimeEn}`, /\b(death|die|disease|cure|ghost|spirit|poison)\b/i);
+  }
+  assert.equal(TRIKONA_RATNA_GUIDELINES.en.length, 4);
+  assert.equal(TRIKONA_RATNA_GUIDELINES.hi.length, 4);
+
+  // 2. Graha Drishti 9x9 matrix (Virupas 0..60)
+  const dm = computeGrahaDrishtiMatrix(ref);
+  assert.equal(dm.cells.length, 9);
+  for (let r = 0; r < 9; r++) {
+    assert.equal(dm.cells[r]!.length, 9);
+    assert.equal(dm.cells[r]![r]!.virupas, 0);
+    for (let c = 0; c < 9; c++) {
+      const cell = dm.cells[r]![c]!;
+      assert.ok(cell.virupas >= 0 && cell.virupas <= 60);
+      assert.ok(cell.pct >= 0 && cell.pct <= 100);
+    }
+  }
+  // Photo #7 shows Mars casting 4/4 aspect on Moon (dist ~202° -> 8th special) & Saturn casting 44 virupas (~3/4–4/4, 3rd special) on Sun
+  assert.equal(dm.cells[1]![2]!.fractionLabel, "4/4"); // Mars (2) -> Moon (1)
+  assert.equal(dm.cells[0]![6]!.virupas, 44); // Saturn (6) -> Sun (0) matches Parashara's Light (44)
+  assert.equal(dm.cells[0]![6]!.fractionLabel, "3/4");
+  assert.ok(dm.cells[1]![6]!.virupas >= 52); // Saturn (6) -> Moon (1) 10th special
+
+  // 3. KP Placidus cusps verified against Photo #8 (exact within 0.02° / ~1 arcminute!)
+  const kp = computeKpSystem(ref);
+  assert.equal(kp.planets.length, 13); // Lagna + 9 + 3 outer
+  assert.equal(kp.cusps.length, 12);
+  const expectedCusps: [number, string, string[]][] = [
+    [30 + 20.55, "Vrishabha", ["Ve", "Mo", "Ve", "Ve"]], // Cusp 1: Taurus 20°33'02"
+    [60 + 14.36, "Mithuna",   ["Me", "Ra", "Me", "Sa"]], // Cusp 2: Gemini 14°21'48"
+    [90 + 7.63,  "Karka",     ["Mo", "Sa", "Ke", "Ma"]], // Cusp 3: Cancer 07°37'54"
+    [120 + 3.96, "Simha",     ["Su", "Ke", "Mo", "Ra"]], // Cusp 4: Leo    03°57'43"
+    [150 + 6.21, "Kanya",     ["Me", "Su", "Me", "Ra"]], // Cusp 5: Virgo  06°12'37"
+    [180 + 13.80,"Tula",      ["Ve", "Ra", "Me", "Ra"]], // Cusp 6: Libra  13°48'07"
+  ];
+  for (let i = 0; i < expectedCusps.length; i++) {
+    const [expLon, expSign, expLords] = expectedCusps[i]!;
+    const got = kp.cusps[i]!;
+    assert.equal(got.signEn, expSign, `Cusp ${i + 1} sign mismatch: got ${got.signEn} (${got.dms})`);
+    assert.deepEqual(
+      [got.signLordShortEn, got.starLordShortEn, got.subLordShortEn, got.subSubLordShortEn],
+      expLords,
+      `Cusp ${i + 1} KP lords mismatch`
+    );
+    let err = Math.abs(got.siderealLon - expLon);
+    if (err > 180) err = 360 - err;
+    assert.ok(err < 0.02, `Cusp ${i + 1} error ${err.toFixed(4)}° (got ${got.siderealLon.toFixed(4)}°, exp ${expLon.toFixed(4)}°)`);
+  }
+
+  // 4. 12 Bhava Faladesh & 27 Nakshatra Faladesh
+  const bhavas = computeTwelveBhavaFaladesh(ref);
+  assert.equal(bhavas.length, 12);
+  for (let i = 0; i < 12; i++) {
+    const b = bhavas[i]!;
+    assert.equal(b.house, i + 1);
+    assert.equal(b.lordKey, RASHI_LORDS[(ref.lagnaSignIndex + i) % 12]);
+    assert.ok(b.readingEn.length > 40 && b.readingHi.length > 40);
+    assert.doesNotMatch(`${b.readingEn} ${b.themeEn}`, /\b(death|die|lifespan|disease|widow|murder)\b/i);
+  }
+  assert.equal(NAKSHATRA_FALADESH_27.length, 27);
+  for (let i = 0; i < 27; i++) {
+    const n = NAKSHATRA_FALADESH_27[i]!;
+    assert.equal(n.number, i + 1);
+    assert.equal(n.nameEn, NAKSHATRAS[i]!.en);
+    assert.equal(n.nameHi, NAKSHATRAS[i]!.hi);
+    assert.ok(n.deityEn && n.deityHi && n.symbolEn && n.symbolHi && n.faladeshEn.length > 30 && n.faladeshHi.length > 30);
+    assert.doesNotMatch(`${n.faladeshEn} ${n.natureEn}`, /\b(death|die|lifespan|disease|widow|murder)\b/i);
+  }
+
+  // 5. Gandamool 6 Nakshatras & 4-pada table
+  assert.deepEqual(
+    GANDAMOOL_NAKSHATRAS.map((g) => g.nakshatraIndex),
+    [0, 8, 9, 17, 18, 26]
+  );
+  for (const gm of GANDAMOOL_NAKSHATRAS) {
+    assert.equal(gm.padas.length, 4);
+    for (const pd of gm.padas) {
+      assert.ok(pd.en.length > 5 && pd.hi.length > 3);
+      assert.doesNotMatch(pd.en, /\b(death|die|destroy|harm|evil|curse)\b/i);
+    }
+  }
 });

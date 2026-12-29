@@ -213,74 +213,72 @@ export function PatrikaCover({
           </div>
         </div>
       )}
-      <div style={{ margin: "16px auto 0", width: 330, padding: 7, border: `3px solid ${GOLD}`, borderRadius: 18, background: "#FFEFC2" }}>
+      <div style={{ margin: "12px auto 0", width: 300, padding: 6, border: `3px solid ${GOLD}`, borderRadius: 16, background: "#FFEFC2" }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/images/ganesha-patrika-cover.jpg"
           alt="Shri Ganesha"
-          style={{ display: "block", width: "100%", height: 410, objectFit: "cover", objectPosition: "top", borderRadius: 11 }}
+          style={{ display: "block", width: "100%", height: 356, objectFit: "cover", objectPosition: "top", borderRadius: 10 }}
         />
       </div>
-      <div style={{ textAlign: "center", marginTop: 18, padding: "0 28px" }}>
+      <div style={{ textAlign: "center", marginTop: 12, padding: "0 28px" }}>
         <p
           data-ink="pill"
           className="font-serif"
-          style={{ display: "inline-block", whiteSpace: "nowrap", background: RED, color: "#FFF4D6", borderRadius: 999, padding: "6px 32px", fontSize: 26, fontWeight: 700, lineHeight: 1.25 }}
+          style={{ display: "inline-block", whiteSpace: "nowrap", background: RED, color: "#FFF4D6", borderRadius: 999, padding: "5px 30px", fontSize: 25, fontWeight: 700, lineHeight: 1.25 }}
         >
           {title}
         </p>
-        <p className="font-serif" style={{ fontSize: name.length > 28 ? 30 : 38, fontWeight: 700, marginTop: 10, lineHeight: 1.2, overflowWrap: "anywhere" }}>
+        <p className="font-serif" style={{ fontSize: name.length > 28 ? 28 : 36, fontWeight: 700, marginTop: 8, lineHeight: 1.2, overflowWrap: "anywhere" }}>
           {name}
         </p>
         {lines.map((line) => (
-          <p key={line} style={{ fontSize: 19, fontWeight: 600, marginTop: 4 }}>
+          <p key={line} style={{ fontSize: 17.5, fontWeight: 600, marginTop: 3, lineHeight: 1.32, overflowWrap: "anywhere" }}>
             {line}
           </p>
         ))}
       </div>
-      <div style={{ marginTop: "auto", textAlign: "center", paddingBottom: 14 }}>
-        <p className="font-serif" style={{ fontSize: 17, color: RED, fontWeight: 600 }}>
+      <div style={{ marginTop: "auto", textAlign: "center", paddingBottom: 8 }}>
+        <p className="font-serif" style={{ fontSize: 16.5, color: RED, fontWeight: 600 }}>
           शुभं करोति कल्याणम् आरोग्यं धनसम्पदाम्
         </p>
         {notesBox ? (
           hasCustomPandit ? (
             <div
               style={{
-                margin: "10px 34px 10px",
-                minHeight: 150,
-                padding: "16px 24px",
+                margin: "8px 34px 6px",
+                minHeight: 126,
+                padding: "14px 24px",
                 border: `2.5px solid ${GOLD}`,
                 borderRadius: 14,
                 background: "#FFFDF7",
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 6,
+                boxSizing: "border-box",
+                display: "block",
+                textAlign: "center",
               }}
             >
-              <p style={{ fontSize: 14, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: SAFFRON }}>
+              <p style={{ display: "block", fontSize: 13, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: SAFFRON, lineHeight: 1.35, margin: 0 }}>
                 {lang === "hi" ? "निर्माता" : "Created by"}
               </p>
               {customPandit ? (
-                <p className="font-serif" style={{ fontSize: 25, fontWeight: 700, color: INK, lineHeight: 1.25, overflowWrap: "anywhere" }}>
+                <p className="font-serif" style={{ display: "block", fontSize: customPandit.length > 34 ? 19 : 22, fontWeight: 700, color: INK, lineHeight: 1.38, margin: "6px 0 0", overflowWrap: "break-word" }}>
                   {customPandit}
                 </p>
               ) : null}
               {customPhone ? (
-                <p style={{ fontSize: 20, fontWeight: 700, color: RED, letterSpacing: "0.03em", fontVariantNumeric: "tabular-nums" }}>
+                <p style={{ display: "block", fontSize: 19, fontWeight: 700, color: RED, letterSpacing: "0.03em", lineHeight: 1.38, margin: "6px 0 0", fontVariantNumeric: "tabular-nums" }}>
                   {customPhone}
                 </p>
               ) : null}
               {customAddress ? (
-                <p style={{ fontSize: 15, fontWeight: 600, color: INK, lineHeight: 1.35, maxWidth: "92%", overflowWrap: "anywhere" }}>
+                <p style={{ display: "block", fontSize: 14.5, fontWeight: 600, color: INK, lineHeight: 1.42, margin: "6px auto 0", maxWidth: "92%", overflowWrap: "break-word" }}>
                   {customAddress}
                 </p>
               ) : null}
             </div>
           ) : (
             // Left empty for Pandit Ji to write in by hand.
-            <div aria-hidden="true" style={{ margin: "10px 34px 10px", height: 150, border: `2.5px solid ${GOLD}`, borderRadius: 14, background: "#FFFDF7" }} />
+            <div aria-hidden="true" style={{ margin: "8px 34px 6px", height: 126, border: `2.5px solid ${GOLD}`, borderRadius: 14, background: "#FFFDF7" }} />
           )
         ) : (
           <p style={{ fontSize: 14, marginTop: 6 }}>

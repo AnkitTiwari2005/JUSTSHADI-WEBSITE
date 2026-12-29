@@ -8,11 +8,11 @@ import {
   resolvePageIndexes,
 } from "./kundli-sections.ts";
 
-test("Kundli full sections cover pages 1..40 exactly once in order", () => {
+test("Kundli full sections cover pages 1..46 exactly once in order", () => {
   const all = KUNDLI_FULL_SECTIONS.flatMap((s) => s.pages);
   assert.deepEqual(
     all,
-    Array.from({ length: 40 }, (_, i) => i)
+    Array.from({ length: 46 }, (_, i) => i)
   );
 });
 
@@ -41,6 +41,6 @@ test("estimatePatrikaExport scales cleanly with page count", () => {
   assert.deepEqual(estimatePatrikaExport(0), { sizeLabel: "0 MB", secondsLabel: "0s" });
   const full = estimatePatrikaExport(22);
   const part = estimatePatrikaExport(5);
-  assert.equal(full.sizeLabel, "~5.5 MB");
-  assert.equal(part.sizeLabel, "~1.3 MB");
+  assert.equal(full.sizeLabel, "~4.6 MB");
+  assert.equal(part.sizeLabel, "~1.1 MB");
 });
