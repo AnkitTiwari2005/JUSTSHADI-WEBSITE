@@ -30,6 +30,7 @@
     "@justshadi/kundli": "*",
     "@justshadi/matching": "*",
     "@justshadi/shared": "*",
+    "@napi-rs/canvas": "^1.2.1",
     "@tesseract.js-data/eng": "^1.0.0",
     "@tesseract.js-data/hin": "^1.0.0",
     "cfb": "^1.2.2",

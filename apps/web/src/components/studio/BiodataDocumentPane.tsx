@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import type { ExtractedImageCandidate, OcrLanguageMode } from "@/lib/biodata-extract/types";
 import { ensurePdfjsPolyfills } from "@/lib/pdfjs-polyfills";
+import { isLegacyPdfBrowser, MAX_POST_PDF_PREVIEW_BYTES } from "@/lib/browser-pdf-compat";
 import { preparePortraitFileCandidate } from "@/lib/biodata-extract/index";
 import { downloadFile, openViewableInNewTab, viewableCopy } from "@/lib/safe-file";
 import type { BiodataWorkspaceTab } from "./biodataWorkspaceTypes";
@@ -127,6 +128,33 @@ export function BiodataDocumentPane({
   const [pdfRenderError, setPdfRenderError] = useState<string | null>(null);
   const [imgRenderError, setImgRenderError] = useState(false);
   const [renderRetryKey, setRenderRetryKey] = useState(0);
+  // Automatically use crisp server-rendered JPEG <img> pages on Windows 7 / 8 / old Chrome (<120) / old Firefox / old Safari.
+  const [preferImagePreview, setPreferImagePreview] = useState(false);
+  const [serverImageUrl, setServerImageUrl] = useState<string | null>(null);
+  const [serverPageCount, setServerPageCount] = useState<number>(0);
+  const [serverImageError, setServerImageError] = useState<string | null>(null);
+  const [detectedLegacy, setDetectedLegacy] = useState(false);
+  const serverCacheRef = useRef<Map<string, { url: string; pageCount: number }>>(new Map());
+
+  useEffect(() => {
+    const legacy = isLegacyPdfBrowser();
+    setDetectedLegacy(legacy);
+    if (legacy) setPreferImagePreview(true);
+  }, []);
+
+  useEffect(() => {
+    const cache = serverCacheRef.current;
+    return () => {
+      for (const entry of cache.values()) {
+        URL.revokeObjectURL(entry.url);
+      }
+      cache.clear();
+    };
+  }, []);
+
+  const canUseServerPreview = Boolean(tab.pdfBytes && tab.pdfBytes.byteLength <= MAX_POST_PDF_PREVIEW_BYTES);
+  const usingServerImg = Boolean(tab.pdfBytes && preferImagePreview && canUseServerPreview);
+  const effectivePageCount = serverPageCount > 0 ? serverPageCount : tab.pageCount;
 
   const [cropMode, setCropMode] = useState(false);
   const [isDrawingCrop, setIsDrawingCrop] = useState(false);
@@ -165,6 +193,11 @@ export function BiodataDocumentPane({
     setCropRect(null);
     setPdfRenderError(null);
     setImgRenderError(false);
+    setServerImageError(null);
+    setServerImageUrl(null);
+    setServerPageCount(0);
+    // Keep server image mode enabled on legacy browsers; allow modern browsers to stay in instant canvas mode per tab.
+    setPreferImagePreview(detectedLegacy);
     if (!tab.pdfBytes && !tab.imagePreviewUrl && !tab.rawText.trim()) {
       setViewMode("document");
     } else if (!tab.pdfBytes && !tab.imagePreviewUrl && tab.rawText.trim()) {
@@ -172,7 +205,7 @@ export function BiodataDocumentPane({
     } else {
       setViewMode("document");
     }
-  }, [tab.id, tab.pdfBytes, tab.imagePreviewUrl, tab.rawText]);
+  }, [tab.id, tab.pdfBytes, tab.imagePreviewUrl, tab.rawText, detectedLegacy]);
 
   useEffect(() => {
     if (cropSignal > 0 && (tab.pdfBytes || tab.imagePreviewUrl)) {
@@ -182,9 +215,72 @@ export function BiodataDocumentPane({
     }
   }, [cropSignal, tab.pdfBytes, tab.imagePreviewUrl]);
 
-  // Render active PDF page onto canvas whenever tab/page/zoom/width changes
+  // Universal server-side PDF -> JPEG rendering (100% immune to Chrome 109 / Win 7 FontFace & Canvas2D bugs).
   useEffect(() => {
-    if (viewMode !== "document" || !tab.pdfBytes) return;
+    if (viewMode !== "document" || !tab.pdfBytes || !usingServerImg) return;
+    const bytes = tab.pdfBytes;
+    const targetPage = Math.max(1, Math.min(pageNum, Math.max(1, effectivePageCount || 1)));
+    const cacheKey = `${tab.id}:${bytes.byteLength}:p${targetPage}`;
+    const cached = serverCacheRef.current.get(cacheKey);
+    if (cached && renderRetryKey === 0) {
+      setServerImageUrl(cached.url);
+      setServerPageCount(cached.pageCount);
+      setServerImageError(null);
+      setRenderingPdf(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    let active = true;
+    (async () => {
+      setRenderingPdf(true);
+      setServerImageError(null);
+      setPdfRenderError(null);
+      try {
+        const res = await fetch(`/api/studio/pdf-preview?page=${targetPage}&width=1100`, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/pdf" },
+          body: new Uint8Array(bytes.slice(0)),
+          signal: controller.signal,
+        });
+        if (!res.ok) {
+          let errText = `Server preview failed (HTTP ${res.status})`;
+          try {
+            const j = (await res.json()) as { error?: string };
+            if (j?.error) errText = j.error;
+          } catch {
+            // keep default status text
+          }
+          throw new Error(errText);
+        }
+        const total = Number(res.headers.get("X-PDF-Page-Count") || 0) || tab.pageCount || 1;
+        const blob = await res.blob();
+        if (!active || controller.signal.aborted) return;
+        const objUrl = URL.createObjectURL(blob);
+        const prev = serverCacheRef.current.get(cacheKey);
+        if (prev) URL.revokeObjectURL(prev.url);
+        serverCacheRef.current.set(cacheKey, { url: objUrl, pageCount: total });
+        setServerPageCount(total);
+        setServerImageUrl(objUrl);
+      } catch (err) {
+        if (!active || controller.signal.aborted) return;
+        const msg = err instanceof Error ? err.message : "Could not render PDF image preview.";
+        setServerImageError(msg);
+      } finally {
+        if (active && !controller.signal.aborted) setRenderingPdf(false);
+      }
+    })();
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [viewMode, tab.id, tab.pdfBytes, tab.pageCount, effectivePageCount, pageNum, usingServerImg, renderRetryKey]);
+
+  // Render active PDF page onto canvas whenever tab/page/zoom/width changes (modern browser fast path)
+  useEffect(() => {
+    if (viewMode !== "document" || !tab.pdfBytes || usingServerImg) return;
     let cancelled = false;
     let renderTask: { cancel?: () => void; promise: Promise<unknown> } | null = null;
     const activeTasks: Array<{ destroy?: () => Promise<void> }> = [];
@@ -204,13 +300,25 @@ export function BiodataDocumentPane({
         const origin = typeof window !== "undefined" ? window.location.origin : "";
         const renderWithOptions = async (safeMode: boolean) => {
           const loadingTask = pdfjs.getDocument({
-            data: new Uint8Array(bytes),
+            data: bytes.slice(0),
             verbosity: 0,
-            ...(safeMode ? { disableFontFace: true, useSystemFonts: true, disableAutoFetch: true } : {}),
+            ...(safeMode
+              ? {
+                  disableFontFace: true,
+                  useSystemFonts: false,
+                  disableAutoFetch: true,
+                  isOffscreenCanvasSupported: false,
+                  isImageDecoderSupported: false,
+                  useWasm: false,
+                }
+              : {}),
             ...(origin
               ? {
                   cMapUrl: `${origin}/workers/pdfjs-cmaps/`,
                   cMapPacked: true,
+                  standardFontDataUrl: `${origin}/workers/pdfjs-standard-fonts/`,
+                  wasmUrl: `${origin}/workers/pdfjs-wasm/`,
+                  iccUrl: `${origin}/workers/pdfjs-iccs/`,
                 }
               : {}),
           });
@@ -265,7 +373,12 @@ export function BiodataDocumentPane({
         if (cancelled) return;
         const msg = err instanceof Error ? err.message : "PDF canvas preview failed in this browser.";
         if (err instanceof Error && err.name === "RenderingCancelledException") return;
-        setPdfRenderError(msg);
+        // Auto-promote to universal server JPEG image mode whenever client PDF.js fails.
+        if (canUseServerPreview) {
+          setPreferImagePreview(true);
+        } else {
+          setPdfRenderError(msg);
+        }
       } finally {
         if (!cancelled) setRenderingPdf(false);
         while (activeTasks.length > 0) {
@@ -278,7 +391,7 @@ export function BiodataDocumentPane({
       cancelled = true;
       renderTask?.cancel?.();
     };
-  }, [viewMode, tab.id, tab.pdfBytes, tab.pageCount, pageNum, zoom, containerWidth, renderRetryKey]);
+  }, [viewMode, tab.id, tab.pdfBytes, tab.pageCount, pageNum, zoom, containerWidth, renderRetryKey, usingServerImg, canUseServerPreview]);
 
   const hasVisualCanvas = Boolean(tab.pdfBytes || tab.imagePreviewUrl);
   const canVisualCrop = viewMode === "document" && hasVisualCanvas;
@@ -317,7 +430,7 @@ export function BiodataDocumentPane({
 
   async function applyCropSelection() {
     const sel = normalizedSelection();
-    const targetEl = tab.pdfBytes ? canvasRef.current : imageRef.current;
+    const targetEl = tab.pdfBytes && !usingServerImg ? canvasRef.current : imageRef.current;
     if (!sel || !targetEl) {
       onErrorToast("Drag a rectangle over the face/photo first.");
       return;
@@ -326,12 +439,14 @@ export function BiodataDocumentPane({
     const rect = targetEl.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
 
-    const srcWidth = tab.pdfBytes
-      ? (targetEl as HTMLCanvasElement).width
-      : (targetEl as HTMLImageElement).naturalWidth;
-    const srcHeight = tab.pdfBytes
-      ? (targetEl as HTMLCanvasElement).height
-      : (targetEl as HTMLImageElement).naturalHeight;
+    const srcWidth =
+      tab.pdfBytes && !usingServerImg
+        ? (targetEl as HTMLCanvasElement).width
+        : (targetEl as HTMLImageElement).naturalWidth;
+    const srcHeight =
+      tab.pdfBytes && !usingServerImg
+        ? (targetEl as HTMLCanvasElement).height
+        : (targetEl as HTMLImageElement).naturalHeight;
 
     const scaleX = srcWidth / rect.width;
     const scaleY = srcHeight / rect.height;
@@ -445,7 +560,7 @@ export function BiodataDocumentPane({
             </div>
           )}
 
-          {viewMode === "document" && tab.pdfBytes && tab.pageCount > 1 && (
+          {viewMode === "document" && tab.pdfBytes && effectivePageCount > 1 && (
             <div className="inline-flex items-center rounded-lg border border-maroon/15 bg-cream overflow-hidden">
               <button
                 type="button"
@@ -460,14 +575,14 @@ export function BiodataDocumentPane({
                 <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
               <span className="px-1.5 text-[11px] font-bold text-maroon-deep tabular-nums whitespace-nowrap">
-                {pageNum}/{tab.pageCount}
+                {pageNum}/{effectivePageCount}
               </span>
               <button
                 type="button"
                 aria-label="Next PDF page"
-                disabled={pageNum >= tab.pageCount}
+                disabled={pageNum >= effectivePageCount}
                 onClick={() => {
-                  setPageNum((p) => Math.min(tab.pageCount, p + 1));
+                  setPageNum((p) => Math.min(effectivePageCount, p + 1));
                   setCropRect(null);
                 }}
                 className="min-h-[30px] px-1.5 hover:bg-ivory text-maroon-deep disabled:opacity-40"
@@ -475,6 +590,31 @@ export function BiodataDocumentPane({
                 <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             </div>
+          )}
+
+          {viewMode === "document" && canUseServerPreview && (
+            <button
+              type="button"
+              onClick={() => {
+                setPreferImagePreview((v) => !v);
+                setPdfRenderError(null);
+                setServerImageError(null);
+                setCropRect(null);
+              }}
+              title={
+                usingServerImg
+                  ? "Showing universal HD image preview (compatible with Windows 7 / older Chrome). Click to try live canvas."
+                  : "Switch to universal HD image preview if fonts, logos or text look blank on this PC."
+              }
+              aria-label={usingServerImg ? "Switch to live PDF canvas" : "Switch to compatibility image view"}
+              className={`min-h-[30px] px-2 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
+                usingServerImg
+                  ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                  : "border-maroon/15 bg-cream hover:bg-ivory text-maroon-deep"
+              }`}
+            >
+              <span>{usingServerImg ? "Compat HD" : "Fix View"}</span>
+            </button>
           )}
 
           {tab.sourceFile && (
@@ -615,7 +755,7 @@ export function BiodataDocumentPane({
             ref={surfaceRef}
             onPointerDown={(e) => {
               if (!cropMode) return;
-              const targetEl = tab.pdfBytes ? canvasRef.current : imageRef.current;
+              const targetEl = tab.pdfBytes && !usingServerImg ? canvasRef.current : imageRef.current;
               if (!targetEl) return;
               try {
                 e.currentTarget.setPointerCapture(e.pointerId);
@@ -630,7 +770,7 @@ export function BiodataDocumentPane({
             }}
             onPointerMove={(e) => {
               if (!cropMode || !isDrawingCrop || !cropRect) return;
-              const targetEl = tab.pdfBytes ? canvasRef.current : imageRef.current;
+              const targetEl = tab.pdfBytes && !usingServerImg ? canvasRef.current : imageRef.current;
               if (!targetEl) return;
               const rect = targetEl.getBoundingClientRect();
               const x = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
@@ -644,7 +784,61 @@ export function BiodataDocumentPane({
             }`}
           >
             {tab.pdfBytes ? (
-              pdfRenderError ? (
+              usingServerImg ? (
+                serverImageError ? (
+                  <div className="w-[min(460px,90vw)] p-6 text-center space-y-3 bg-cream">
+                    <div className="w-10 h-10 rounded-xl bg-amber-100 border border-amber-300 text-amber-900 flex items-center justify-center mx-auto">
+                      <FileText className="w-5 h-5" aria-hidden="true" />
+                    </div>
+                    <h3 className="font-serif text-base font-bold text-maroon-deep">
+                      Compatibility preview could not load
+                    </h3>
+                    <p className="text-xs text-[#59464B] leading-relaxed">{serverImageError.slice(0, 140)}</p>
+                    <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setRenderRetryKey((k) => k + 1)}
+                        className="min-h-[36px] px-3 rounded-xl bg-maroon-deep text-ivory text-xs font-bold"
+                      >
+                        Retry HD Image
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPreferImagePreview(false);
+                          setServerImageError(null);
+                        }}
+                        className="min-h-[36px] px-3 rounded-xl border border-maroon/20 bg-white text-xs font-semibold text-maroon-deep"
+                      >
+                        Try Live Canvas
+                      </button>
+                      {originalView && (
+                        <button
+                          type="button"
+                          onClick={handleOpenOriginal}
+                          className="min-h-[36px] px-3 rounded-xl border border-maroon/20 bg-ivory text-xs font-semibold text-maroon-deep"
+                        >
+                          Open PDF
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ) : serverImageUrl ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    ref={imageRef}
+                    src={serverImageUrl}
+                    alt={`Biodata ${tab.title} page ${pageNum}`}
+                    style={{
+                      width: `${Math.round(Math.max(280, (containerWidth > 0 ? containerWidth - 28 : 500)) * zoom)}px`,
+                    }}
+                    className="block max-w-none bg-white"
+                    draggable={false}
+                  />
+                ) : (
+                  <div className="w-[min(460px,90vw)] min-h-[360px] bg-white" />
+                )
+              ) : pdfRenderError ? (
                 <div className="w-[min(460px,90vw)] p-6 text-center space-y-3 bg-cream">
                   <div className="w-10 h-10 rounded-xl bg-amber-100 border border-amber-300 text-amber-900 flex items-center justify-center mx-auto">
                     <FileText className="w-5 h-5" aria-hidden="true" />

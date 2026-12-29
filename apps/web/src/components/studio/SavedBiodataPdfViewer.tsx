@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Download, FileText, Loader2, Maximize2, Minus, Plus, RotateCw } from "lucide-react";
 import { ensurePdfjsPolyfills } from "@/lib/pdfjs-polyfills";
+import { isLegacyPdfBrowser } from "@/lib/browser-pdf-compat";
 import { formatIstDateTime } from "./studioTypes";
 
 interface SavedBiodataPdfViewerProps {
@@ -12,9 +13,15 @@ interface SavedBiodataPdfViewerProps {
   onEnlarge: (dataUrl: string) => void;
 }
 
+function appendRenderParams(baseUrl: string, page: number, width: number): string {
+  const sep = baseUrl.includes("?") ? "&" : "?";
+  return `${baseUrl}${sep}render=image&page=${page}&width=${width}`;
+}
+
 export function SavedBiodataPdfViewer({ url, label, createdAt, onEnlarge }: SavedBiodataPdfViewerProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
 
   const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
   const [pageCount, setPageCount] = useState(0);
@@ -26,8 +33,91 @@ export function SavedBiodataPdfViewer({ url, label, createdAt, onEnlarge }: Save
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
 
-  // Fetch saved PDF bytes directly inside the modal (authenticated via staff session cookie).
+  // Automatically default to crisp server-rendered JPEG <img> pages on Windows 7 / 8 / old Chrome (<120) / old Firefox / old Safari.
+  const [preferImagePreview, setPreferImagePreview] = useState(false);
+  const [serverImgUrl, setServerImgUrl] = useState<string | null>(null);
+  const [modeReady, setModeReady] = useState(false);
+  const cacheRef = useRef<Map<string, { url: string; pageCount: number }>>(new Map());
+
   useEffect(() => {
+    setPreferImagePreview(isLegacyPdfBrowser());
+    setModeReady(true);
+  }, []);
+
+  useEffect(() => {
+    const cache = cacheRef.current;
+    return () => {
+      for (const entry of cache.values()) URL.revokeObjectURL(entry.url);
+      cache.clear();
+    };
+  }, []);
+
+  // Track available viewer width with >=16px threshold to avoid older-Chrome ResizeObserver cancel loops.
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const measure = () => {
+      const next = Math.max(260, Math.round(el.clientWidth));
+      setContainerW((prev) => (Math.abs(prev - next) >= 16 ? next : prev));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Universal Server Image Mode (bypasses Vercel's 4.5 MB POST cap because route reads PDF straight from DB).
+  useEffect(() => {
+    if (!modeReady || !preferImagePreview) return;
+    const cacheKey = `${url}:p${pageNum}`;
+    const cached = cacheRef.current.get(cacheKey);
+    if (cached && retryKey === 0) {
+      setServerImgUrl(cached.url);
+      setPageCount(cached.pageCount);
+      setLoading(false);
+      setRendering(false);
+      setError(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    setLoading(true);
+    setRendering(false);
+    setError(null);
+
+    (async () => {
+      try {
+        const res = await fetch(appendRenderParams(url, pageNum, 1100), {
+          credentials: "same-origin",
+          signal: controller.signal,
+        });
+        if (!res.ok) {
+          throw new Error(`Could not load PDF preview (HTTP ${res.status}).`);
+        }
+        const total = Number(res.headers.get("X-PDF-Page-Count") || 0) || 1;
+        const blob = await res.blob();
+        if (controller.signal.aborted) return;
+        const objUrl = URL.createObjectURL(blob);
+        const prev = cacheRef.current.get(cacheKey);
+        if (prev) URL.revokeObjectURL(prev.url);
+        cacheRef.current.set(cacheKey, { url: objUrl, pageCount: total });
+        setPageCount(total);
+        setServerImgUrl(objUrl);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        setError(err instanceof Error ? err.message : "Could not load saved PDF preview.");
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    })();
+
+    return () => controller.abort();
+  }, [modeReady, preferImagePreview, url, pageNum, retryKey]);
+
+  // Modern browser fast path: fetch PDF bytes once and render via PDF.js (+ safe-mode + auto image fallback).
+  useEffect(() => {
+    if (!modeReady || preferImagePreview) return;
     const controller = new AbortController();
     setLoading(true);
     setError(null);
@@ -53,26 +143,11 @@ export function SavedBiodataPdfViewer({ url, label, createdAt, onEnlarge }: Save
     })();
 
     return () => controller.abort();
-  }, [url, retryKey]);
+  }, [modeReady, preferImagePreview, url, retryKey]);
 
-  // Track available viewer width with >=16px threshold to avoid older-Chrome ResizeObserver cancel loops.
+  // Render active page onto canvas in modern mode.
   useEffect(() => {
-    const el = wrapRef.current;
-    if (!el) return;
-    const measure = () => {
-      const next = Math.max(260, Math.round(el.clientWidth));
-      setContainerW((prev) => (Math.abs(prev - next) >= 16 ? next : prev));
-    };
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  // Render active page directly onto canvas via PDF.js (+ safe-mode fallback for older office Chrome).
-  useEffect(() => {
-    if (!pdfBytes) return;
+    if (!modeReady || preferImagePreview || !pdfBytes) return;
     let cancelled = false;
     let renderTask: { cancel?: () => void; promise: Promise<unknown> } | null = null;
     const activeTasks: Array<{ destroy?: () => Promise<void> }> = [];
@@ -90,10 +165,27 @@ export function SavedBiodataPdfViewer({ url, label, createdAt, onEnlarge }: Save
 
         const renderWithOptions = async (safeMode: boolean) => {
           const loadingTask = pdfjs.getDocument({
-            data: new Uint8Array(pdfBytes),
+            data: pdfBytes.slice(0),
             verbosity: 0,
-            ...(safeMode ? { disableFontFace: true, useSystemFonts: true, disableAutoFetch: true } : {}),
-            ...(origin ? { cMapUrl: `${origin}/workers/pdfjs-cmaps/`, cMapPacked: true } : {}),
+            ...(safeMode
+              ? {
+                  disableFontFace: true,
+                  useSystemFonts: false,
+                  disableAutoFetch: true,
+                  isOffscreenCanvasSupported: false,
+                  isImageDecoderSupported: false,
+                  useWasm: false,
+                }
+              : {}),
+            ...(origin
+              ? {
+                  cMapUrl: `${origin}/workers/pdfjs-cmaps/`,
+                  cMapPacked: true,
+                  standardFontDataUrl: `${origin}/workers/pdfjs-standard-fonts/`,
+                  wasmUrl: `${origin}/workers/pdfjs-wasm/`,
+                  iccUrl: `${origin}/workers/pdfjs-iccs/`,
+                }
+              : {}),
           });
           activeTasks.push(loadingTask);
           const doc = await loadingTask.promise;
@@ -143,7 +235,8 @@ export function SavedBiodataPdfViewer({ url, label, createdAt, onEnlarge }: Save
       } catch (err) {
         if (cancelled) return;
         if (err instanceof Error && err.name === "RenderingCancelledException") return;
-        setError(err instanceof Error ? err.message : "Could not render PDF preview in this browser.");
+        // Seamless auto-upgrade to universal server JPEG image preview on any client PDF.js failure.
+        setPreferImagePreview(true);
       } finally {
         if (!cancelled) setRendering(false);
         while (activeTasks.length > 0) {
@@ -156,9 +249,13 @@ export function SavedBiodataPdfViewer({ url, label, createdAt, onEnlarge }: Save
       cancelled = true;
       renderTask?.cancel?.();
     };
-  }, [pdfBytes, pageNum, zoom, containerW]);
+  }, [modeReady, preferImagePreview, pdfBytes, pageNum, zoom, containerW]);
 
   const handleEnlarge = () => {
+    if (preferImagePreview && serverImgUrl) {
+      onEnlarge(serverImgUrl);
+      return;
+    }
     const canvas = canvasRef.current;
     if (!canvas) return;
     try {
@@ -167,6 +264,8 @@ export function SavedBiodataPdfViewer({ url, label, createdAt, onEnlarge }: Save
       // ignore if canvas export fails
     }
   };
+
+  const readyToEnlarge = preferImagePreview ? Boolean(serverImgUrl) : Boolean(pdfBytes);
 
   return (
     <div className="rounded-xl border border-maroon/20 bg-ivory overflow-hidden">
@@ -231,8 +330,24 @@ export function SavedBiodataPdfViewer({ url, label, createdAt, onEnlarge }: Save
 
           <button
             type="button"
+            onClick={() => {
+              setPreferImagePreview((v) => !v);
+              setError(null);
+            }}
+            aria-label={preferImagePreview ? "Switch to live PDF canvas" : "Switch to compatibility image view"}
+            className={`min-h-[30px] px-2 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 ${
+              preferImagePreview
+                ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                : "border-maroon/20 bg-white text-maroon-deep hover:bg-cream"
+            }`}
+          >
+            {preferImagePreview ? "Compat HD" : "Fix View"}
+          </button>
+
+          <button
+            type="button"
             onClick={handleEnlarge}
-            disabled={!pdfBytes || Boolean(error)}
+            disabled={!readyToEnlarge || Boolean(error)}
             aria-label="Enlarge saved biodata page"
             className="min-h-[30px] px-2.5 rounded-lg border border-maroon/20 bg-white text-maroon-deep text-[11px] font-semibold inline-flex items-center gap-1 hover:bg-cream disabled:opacity-40"
           >
@@ -249,7 +364,7 @@ export function SavedBiodataPdfViewer({ url, label, createdAt, onEnlarge }: Save
         </div>
       </div>
 
-      {/* Inline PDF canvas stage */}
+      {/* Inline PDF stage (server HD image on older Chrome / Win 7, or PDF.js canvas on modern browsers) */}
       <div ref={wrapRef} className="relative bg-[#F3ECE0] p-3 overflow-auto max-h-[640px] flex flex-col items-center">
         {(loading || rendering) && !error && (
           <div className="flex items-center gap-2 py-8 text-xs font-semibold text-maroon-deep">
@@ -280,14 +395,29 @@ export function SavedBiodataPdfViewer({ url, label, createdAt, onEnlarge }: Save
           </div>
         )}
 
-        <canvas
-          ref={canvasRef}
-          onClick={handleEnlarge}
-          title="Click to enlarge"
-          className={`bg-white rounded-md shadow-md border border-maroon/10 cursor-zoom-in ${
-            error || loading ? "hidden" : "block"
-          }`}
-        />
+        {preferImagePreview ? (
+          serverImgUrl && !error && !loading ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              ref={imgRef}
+              src={serverImgUrl}
+              alt={`${label} page ${pageNum}`}
+              onClick={handleEnlarge}
+              title="Click to enlarge"
+              style={{ width: `${Math.round(Math.max(240, containerW - 24) * zoom)}px` }}
+              className="block max-w-none bg-white rounded-md shadow-md border border-maroon/10 cursor-zoom-in"
+            />
+          ) : null
+        ) : (
+          <canvas
+            ref={canvasRef}
+            onClick={handleEnlarge}
+            title="Click to enlarge"
+            className={`bg-white rounded-md shadow-md border border-maroon/10 cursor-zoom-in ${
+              error || loading ? "hidden" : "block"
+            }`}
+          />
+        )}
       </div>
     </div>
   );

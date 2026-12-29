@@ -1,11 +1,16 @@
 import { NextResponse } from "next/server";
 import { and, eq, or } from "drizzle-orm";
 import { decryptAtRest, interests, mediaBlobs, photoAccessRequests, profileMedia, profiles, userBlocks, users } from "@justshadi/db";
-import { getSessionContext, isBillingOrRmRole, isStaffRole, writeAuditLog } from "@/lib/auth";
+import { getSessionContext, checkRateLimit, isBillingOrRmRole, isStaffRole, writeAuditLog } from "@/lib/auth";
 import { forbidDelegate } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 import { invalidateDirectoryCache } from "@/lib/profile-service";
 import { safeRoute } from "@/lib/api-safe";
+import { PdfPreviewError, renderPdfPageToJpeg } from "@/lib/server-pdf-preview";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -130,8 +135,46 @@ async function handleGET(req: Request, context: { params: Promise<{ id: string }
     // Every staff read of an identity document leaves a trace.
     await writeAuditLog(ctx.user.id, "ID_DOCUMENT_VIEWED", "profile_media", media.id, { ownerId: media.userId });
   }
+  const reqUrl = new URL(req.url);
   const isPdf = blob.mimeType === "application/pdf";
-  const wantInline = new URL(req.url).searchParams.get("inline") === "1";
+  const wantInline = reqUrl.searchParams.get("inline") === "1";
+  const wantImageRender = reqUrl.searchParams.get("render") === "image";
+
+  // Server-side PDF-to-JPEG rendering for universal older-Chrome / Windows 7 compatibility
+  // (bypasses Vercel's 4.5 MB POST cap because bytes are read directly from encrypted DB storage).
+  if (isPdf && wantImageRender) {
+    if (!isStaff && !isOwner) {
+      return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
+    }
+    if (!checkRateLimit(`media-pdf-img:${ctx.user.id}`, 90, 60_000)) {
+      return NextResponse.json({ ok: false, error: "Too many PDF preview requests. Please wait a moment." }, { status: 429 });
+    }
+    const page = Number(reqUrl.searchParams.get("page") || "1");
+    const width = Number(reqUrl.searchParams.get("width") || "1100");
+    try {
+      const rendered = await renderPdfPageToJpeg(binary, { page, width });
+      return new NextResponse(new Uint8Array(rendered.jpeg), {
+        status: 200,
+        headers: {
+          "Content-Type": "image/jpeg",
+          "Cache-Control": "private, no-store, max-age=0",
+          "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": "default-src 'none'; sandbox",
+          "X-PDF-Page-Count": String(rendered.pageCount),
+          "X-PDF-Page": String(rendered.page),
+          "X-PDF-Width": String(rendered.width),
+          "X-PDF-Height": String(rendered.height),
+        },
+      });
+    } catch (err) {
+      if (err instanceof PdfPreviewError) {
+        const msg = err.status === 413 ? "PDF file is too large for preview." : "Could not render PDF preview.";
+        return NextResponse.json({ ok: false, error: msg }, { status: err.status });
+      }
+      throw err;
+    }
+  }
+
   const safeContentType =
     blob.mimeType.startsWith("image/") || blob.mimeType.startsWith("video/") || isPdf
       ? blob.mimeType

@@ -71,6 +71,13 @@ const workerDest = path.join(pubDir, "workers/pdf.worker.min.mjs");
 fs.mkdirSync(path.dirname(workerDest), { recursive: true });
 fs.writeFileSync(workerDest, PDFJS_WORKER_POLYFILL + workerSrc, "utf8");
 copyDirClean(path.join(pdfjsDir, "cmaps"), path.join(pubDir, "workers/pdfjs-cmaps"));
+copyDirClean(path.join(pdfjsDir, "standard_fonts"), path.join(pubDir, "workers/pdfjs-standard-fonts"));
+if (fs.existsSync(path.join(pdfjsDir, "wasm"))) {
+  copyDirClean(path.join(pdfjsDir, "wasm"), path.join(pubDir, "workers/pdfjs-wasm"));
+}
+if (fs.existsSync(path.join(pdfjsDir, "iccs"))) {
+  copyDirClean(path.join(pdfjsDir, "iccs"), path.join(pubDir, "workers/pdfjs-iccs"));
+}
 
 const tessDir = pkgDir("tesseract.js");
 copyFileClean(path.join(tessDir, "dist/worker.min.js"), path.join(pubDir, "ocr/worker.min.js"));

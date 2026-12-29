@@ -10,6 +10,23 @@ const nextConfig: NextConfig = {
   images: {
     formats: ["image/avif", "image/webp"],
   },
+  serverExternalPackages: ["@napi-rs/canvas", "pdfjs-dist"],
+  outputFileTracingIncludes: {
+    "/api/studio/pdf-preview": [
+      "../../node_modules/pdfjs-dist/legacy/build/**/*",
+      "../../node_modules/pdfjs-dist/standard_fonts/**/*",
+      "../../node_modules/pdfjs-dist/cmaps/**/*",
+      "../../node_modules/pdfjs-dist/wasm/**/*",
+      "../../node_modules/pdfjs-dist/iccs/**/*",
+    ],
+    "/api/media/[id]": [
+      "../../node_modules/pdfjs-dist/legacy/build/**/*",
+      "../../node_modules/pdfjs-dist/standard_fonts/**/*",
+      "../../node_modules/pdfjs-dist/cmaps/**/*",
+      "../../node_modules/pdfjs-dist/wasm/**/*",
+      "../../node_modules/pdfjs-dist/iccs/**/*",
+    ],
+  },
   webpack: (config) => {
     config.resolve.alias = {
       ...(config.resolve.alias ?? {}),
