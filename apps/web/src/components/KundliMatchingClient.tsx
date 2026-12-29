@@ -138,6 +138,33 @@ export interface KundliMatchingClientProps {
   externalSavedCharts?: SavedKundliRecord[];
 }
 
+const PARTNER_CARD_TONES = {
+  groom: {
+    card: "border-[#9FB6E0] bg-[#EFF4FC] shadow-xs",
+    header: "bg-[#E2EAFB] border-b border-[#9FB6E0]/70",
+    title: "text-[#1B336B]",
+    dot: "bg-[#1E3A8A]",
+    badge: "bg-white/85 border-[#9FB6E0] text-[#1E3A8A]",
+    label: "text-[#1B336B]/85",
+    input: "border-[#AFC2E3] bg-white focus:outline-none focus:border-[#1E3A8A]",
+    select: "border-[#9FB6E0] bg-white text-[#1B336B] focus:outline-none focus:border-[#1E3A8A]",
+    check: "accent-[#1E3A8A]",
+    note: "border-[#AFC2E3] bg-white/85 text-[#1B336B]/85",
+  },
+  bride: {
+    card: "border-[#E0A9BC] bg-[#FCF2F5] shadow-xs",
+    header: "bg-[#F7E1E9] border-b border-[#E0A9BC]/70",
+    title: "text-[#7A123C]",
+    dot: "bg-[#9D174D]",
+    badge: "bg-white/85 border-[#E0A9BC] text-[#9D174D]",
+    label: "text-[#7A123C]/85",
+    input: "border-[#E2AFC1] bg-white focus:outline-none focus:border-[#9D174D]",
+    select: "border-[#E0A9BC] bg-white text-[#7A123C] focus:outline-none focus:border-[#9D174D]",
+    check: "accent-[#9D174D]",
+    note: "border-[#E2AFC1] bg-white/85 text-[#7A123C]/85",
+  },
+} as const;
+
 export function KundliMatchingClient({
   embedded = false,
   defaultAyanamsa,
@@ -622,22 +649,33 @@ export function KundliMatchingClient({
           {(["groom", "bride"] as const).map((side) => {
             const state = side === "groom" ? groom : bride;
             const setState = side === "groom" ? setGroom : setBride;
+            const tone = PARTNER_CARD_TONES[side];
             const heading =
               side === "groom"
                 ? lang === "hi" ? "वर विवरण" : "Groom Details"
                 : lang === "hi" ? "वधू विवरण" : "Bride Details";
+            const badgeText =
+              side === "groom"
+                ? lang === "hi" ? "वर पक्ष" : "Groom"
+                : lang === "hi" ? "वधू पक्ष" : "Bride";
 
             return (
-              <div key={side} className="rounded-2xl border border-gold/20 bg-ivory/60 p-4 sm:p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-serif text-lg font-bold text-maroon">{heading}</h2>
+              <div key={side} className={`rounded-2xl border overflow-hidden ${tone.card}`}>
+                <div className={`px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2 ${tone.header}`}>
+                  <div className="flex items-center gap-2">
+                    <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${tone.dot}`} aria-hidden="true" />
+                    <h2 className={`font-serif text-lg font-bold ${tone.title}`}>{heading}</h2>
+                    <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${tone.badge}`}>
+                      {badgeText}
+                    </span>
+                  </div>
                   {savedCharts.length > 0 && (
                     <select aria-label="Load a saved chart"
                       defaultValue=""
                       onChange={(e) => {
                         if (e.target.value) applySavedChart(side, e.target.value);
                       }}
-                      className="rounded-lg border border-gold/25 bg-cream px-2.5 py-1 text-[11px] font-medium text-maroon"
+                      className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${tone.select}`}
                     >
                       <option value="">
                         {lang === "hi" ? "सहेजी कुंडली चुनें..." : "Load saved chart..."}
@@ -651,8 +689,9 @@ export function KundliMatchingClient({
                   )}
                 </div>
 
+                <div className="p-4 sm:p-5 space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
+                  <label className={`block text-xs font-semibold uppercase tracking-wider mb-1 ${tone.label}`}>
                     {lang === "hi" ? "पूरा नाम" : "Full Name"}
                   </label>
                   <input aria-label={lang === "hi" ? "पूरा नाम" : "Full Name"}
@@ -660,7 +699,7 @@ export function KundliMatchingClient({
                     maxLength={80}
                     value={state.name}
                     onChange={(e) => setState({ ...state, name: e.target.value })}
-                    className="w-full min-h-[44px] rounded-xl border border-gold/25 bg-cream px-3 py-2 text-sm text-maroon"
+                    className={`w-full min-h-[44px] rounded-xl border px-3 py-2 text-sm text-maroon ${tone.input}`}
                   />
                 </div>
 
@@ -668,7 +707,7 @@ export function KundliMatchingClient({
                   <>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
+                        <label className={`block text-xs font-semibold uppercase tracking-wider mb-1 ${tone.label}`}>
                           {lang === "hi" ? "जन्म तिथि" : "Birth Date"}
                         </label>
                         <input aria-label={lang === "hi" ? "जन्म तिथि" : "Birth Date"}
@@ -677,11 +716,11 @@ export function KundliMatchingClient({
                           min={dateBounds.min}
                           max={dateBounds.max}
                           onChange={(e) => setState({ ...state, dob: e.target.value })}
-                          className="w-full min-h-[44px] rounded-xl border border-gold/25 bg-cream px-3 py-2 text-sm text-maroon tabular-nums"
+                          className={`w-full min-h-[44px] rounded-xl border px-3 py-2 text-sm text-maroon tabular-nums ${tone.input}`}
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
+                        <label className={`block text-xs font-semibold uppercase tracking-wider mb-1 ${tone.label}`}>
                           {lang === "hi" ? "जन्म समय" : "Birth Time"}
                         </label>
                         <input aria-label={lang === "hi" ? "जन्म समय" : "Birth Time"}
@@ -689,17 +728,17 @@ export function KundliMatchingClient({
                           disabled={state.timeUnknown}
                           value={state.time}
                           onChange={(e) => setState({ ...state, time: e.target.value })}
-                          className="w-full min-h-[44px] rounded-xl border border-gold/25 bg-cream px-3 py-2 text-sm text-maroon tabular-nums disabled:opacity-50"
+                          className={`w-full min-h-[44px] rounded-xl border px-3 py-2 text-sm text-maroon tabular-nums disabled:opacity-50 ${tone.input}`}
                         />
                       </div>
                     </div>
 
-                    <label className="inline-flex items-center gap-2 text-xs font-medium text-maroon/80 cursor-pointer">
+                    <label className={`inline-flex items-center gap-2 text-xs font-medium cursor-pointer ${tone.label}`}>
                       <input
                         type="checkbox"
                         checked={state.timeUnknown}
                         onChange={(e) => setState({ ...state, timeUnknown: e.target.checked })}
-                        className="h-4 w-4 rounded accent-maroon"
+                        className={`h-4 w-4 rounded ${tone.check}`}
                       />
                       <span>
                         {lang === "hi"
@@ -712,6 +751,7 @@ export function KundliMatchingClient({
                       value={state.geo}
                       dobForGhati={state.dob}
                       lang={lang}
+                      tone={side}
                       enableBrowseMode={embedded}
                       onChange={(geo) => setState({ ...state, geo })}
                       onTimeConverted={(hhmm) =>
@@ -724,13 +764,13 @@ export function KundliMatchingClient({
                 {mode === "nakshatra" && (
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
+                      <label className={`block text-xs font-semibold uppercase tracking-wider mb-1 ${tone.label}`}>
                         {lang === "hi" ? "राशि" : "Rashi"}
                       </label>
                       <select aria-label={lang === "hi" ? "राशि" : "Rashi"}
                         value={state.rashiIndex}
                         onChange={(e) => setState({ ...state, rashiIndex: Number(e.target.value) })}
-                        className="w-full min-h-[44px] rounded-xl border border-gold/25 bg-cream px-2.5 py-2 text-xs font-medium text-maroon"
+                        className={`w-full min-h-[44px] rounded-xl border px-2.5 py-2 text-xs font-medium text-maroon ${tone.input}`}
                       >
                         {RASHIS.map((r) => (
                           <option key={r.index} value={r.index}>
@@ -740,13 +780,13 @@ export function KundliMatchingClient({
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
+                      <label className={`block text-xs font-semibold uppercase tracking-wider mb-1 ${tone.label}`}>
                         {lang === "hi" ? "नक्षत्र" : "Nakshatra"}
                       </label>
                       <select aria-label={lang === "hi" ? "नक्षत्र" : "Nakshatra"}
                         value={state.nakshatraIndex}
                         onChange={(e) => setState({ ...state, nakshatraIndex: Number(e.target.value) })}
-                        className="w-full min-h-[44px] rounded-xl border border-gold/25 bg-cream px-2.5 py-2 text-xs font-medium text-maroon"
+                        className={`w-full min-h-[44px] rounded-xl border px-2.5 py-2 text-xs font-medium text-maroon ${tone.input}`}
                       >
                         {NAKSHATRAS.map((n) => (
                           <option key={n.index} value={n.index}>
@@ -756,13 +796,13 @@ export function KundliMatchingClient({
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
+                      <label className={`block text-xs font-semibold uppercase tracking-wider mb-1 ${tone.label}`}>
                         {lang === "hi" ? "चरण" : "Charan"}
                       </label>
                       <select aria-label={lang === "hi" ? "चरण" : "Charan"}
                         value={state.charan}
                         onChange={(e) => setState({ ...state, charan: Number(e.target.value) })}
-                        className="w-full min-h-[44px] rounded-xl border border-gold/25 bg-cream px-2.5 py-2 text-xs font-medium text-maroon"
+                        className={`w-full min-h-[44px] rounded-xl border px-2.5 py-2 text-xs font-medium text-maroon ${tone.input}`}
                       >
                         {[1, 2, 3, 4].map((p) => (
                           <option key={p} value={p}>
@@ -775,12 +815,13 @@ export function KundliMatchingClient({
                 )}
 
                 {mode === "name" && (
-                  <p className="text-xs text-maroon/70 rounded-xl bg-cream/80 border border-gold/15 p-3">
+                  <p className={`text-xs rounded-xl border p-3 ${tone.note}`}>
                     {lang === "hi"
                       ? "नाम के प्रथम अक्षर (नामाक्षर ध्वनि विज्ञान) के आधार पर नक्षत्र एवं चंद्र राशि की गणना की जा रही है।"
                       : "Deriving lunar Nakshatra & Rashi automatically from traditional Sanskrit phonetic syllable rules (Naam-Rashi)."}
                   </p>
                 )}
+                </div>
               </div>
             );
           })}

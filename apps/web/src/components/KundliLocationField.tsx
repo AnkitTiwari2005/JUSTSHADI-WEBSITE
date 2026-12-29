@@ -29,6 +29,66 @@ function formatCoordReadout(lat: number, lng: number, tzOffsetHours: number): st
   return `${toDms(lat, "N", "S")} · ${toDms(lng, "E", "W")} · ${tzLabel}`;
 }
 
+type LocationTone = "default" | "groom" | "bride";
+
+const LOCATION_TONES: Record<LocationTone, {
+  label: string;
+  link: string;
+  icon: string;
+  searchBorder: string;
+  browseBox: string;
+  browseTitle: string;
+  selectBorder: string;
+  coordBox: string;
+  coordTag: string;
+  subBox: string;
+  subInput: string;
+  applyBtn: string;
+}> = {
+  default: {
+    label: "text-maroon/80",
+    link: "text-maroon underline decoration-gold/60 underline-offset-2 hover:text-gold-dark",
+    icon: "text-maroon/65",
+    searchBorder: "border-gold/40 focus:border-maroon",
+    browseBox: "border-[#D8AE63]/65 bg-white/85",
+    browseTitle: "text-maroon/75",
+    selectBorder: "border-[#D8AE63]/75 focus:border-maroon focus:ring-maroon/10",
+    coordBox: "bg-ivory/80 border-gold/20 text-maroon/80",
+    coordTag: "text-gold-dark",
+    subBox: "border-gold/20 bg-ivory/75",
+    subInput: "border-gold/25 bg-cream",
+    applyBtn: "bg-maroon text-gold-soft hover:bg-maroon-deep",
+  },
+  groom: {
+    label: "text-[#1B336B]/85",
+    link: "text-[#1E3A8A] underline decoration-[#93AEE0] underline-offset-2 hover:text-[#14275E]",
+    icon: "text-[#1E3A8A]/65",
+    searchBorder: "border-[#AFC2E3] focus:border-[#1E3A8A]",
+    browseBox: "border-[#A6BAE0]/75 bg-white/90",
+    browseTitle: "text-[#1B336B]/80",
+    selectBorder: "border-[#AFC2E3] focus:border-[#1E3A8A] focus:ring-[#1E3A8A]/10",
+    coordBox: "bg-white/80 border-[#AFC2E3]/70 text-[#1B336B]/85",
+    coordTag: "text-[#1E3A8A]",
+    subBox: "border-[#AFC2E3]/75 bg-white/80",
+    subInput: "border-[#AFC2E3] bg-white",
+    applyBtn: "bg-[#1E3A8A] text-white hover:bg-[#162C6B]",
+  },
+  bride: {
+    label: "text-[#7A123C]/85",
+    link: "text-[#9D174D] underline decoration-[#DFA0B6] underline-offset-2 hover:text-[#6B0D32]",
+    icon: "text-[#9D174D]/65",
+    searchBorder: "border-[#E2AFC1] focus:border-[#9D174D]",
+    browseBox: "border-[#E0A9BC]/75 bg-white/90",
+    browseTitle: "text-[#7A123C]/80",
+    selectBorder: "border-[#E2AFC1] focus:border-[#9D174D] focus:ring-[#9D174D]/10",
+    coordBox: "bg-white/80 border-[#E2AFC1]/70 text-[#7A123C]/85",
+    coordTag: "text-[#9D174D]",
+    subBox: "border-[#E2AFC1]/75 bg-white/80",
+    subInput: "border-[#E2AFC1] bg-white",
+    applyBtn: "bg-[#9D174D] text-white hover:bg-[#7A123C]",
+  },
+};
+
 export function KundliLocationField({
   value,
   onChange,
@@ -38,6 +98,7 @@ export function KundliLocationField({
   label,
   showCoordSummary = false,
   enableBrowseMode = false,
+  tone = "default",
 }: {
   value: KundliGeoValue;
   onChange: (next: KundliGeoValue) => void;
@@ -48,7 +109,9 @@ export function KundliLocationField({
   showCoordSummary?: boolean;
   /** Enables the Country → State/Province → District/City dropdown toggle (used in Admin Studio). */
   enableBrowseMode?: boolean;
+  tone?: LocationTone;
 }) {
+  const tStyle = LOCATION_TONES[tone];
   const inputId = useId();
   const listId = useId();
   const countryId = useId();
@@ -167,14 +230,14 @@ export function KundliLocationField({
   return (
     <div className="space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <label htmlFor={inputId} className="block text-[11px] font-bold uppercase tracking-wider text-maroon/80">
+        <label htmlFor={inputId} className={`block text-[11px] font-bold uppercase tracking-wider ${tStyle.label}`}>
           {label ?? (lang === "hi" ? "जन्म स्थान (शहर / देश)" : "Birth City / Country")}
         </label>
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={() => setShowAdvanced((v) => !v)}
-            className="text-[11px] font-semibold text-maroon underline decoration-gold/60 underline-offset-2 hover:text-gold-dark"
+            className={`text-[11px] font-semibold ${tStyle.link}`}
           >
             {lang === "hi" ? "अक्षांश / रेखांश" : "Lat/Lng/TZ"}
           </button>
@@ -182,7 +245,7 @@ export function KundliLocationField({
             <button
               type="button"
               onClick={() => setShowGhati((v) => !v)}
-              className="text-[11px] font-semibold text-maroon underline decoration-gold/60 underline-offset-2 hover:text-gold-dark"
+              className={`text-[11px] font-semibold ${tStyle.link}`}
             >
               {lang === "hi" ? "घटी-पल से समय" : "Ghati·Pal"}
             </button>
@@ -193,9 +256,9 @@ export function KundliLocationField({
       {/* Always-visible Search combobox */}
       <div className="relative">
         {enableBrowseMode ? (
-          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-maroon/65" />
+          <Search className={`pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 ${tStyle.icon}`} />
         ) : (
-          <MapPin className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-maroon/70" />
+          <MapPin className={`pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 ${tStyle.icon}`} />
         )}
         <input
           id={inputId}
@@ -236,7 +299,7 @@ export function KundliLocationField({
             onChange({ ...value, place: e.target.value });
           }}
           placeholder={lang === "hi" ? "शहर, ज़िला या देश खोजें (Delhi, London, Dubai)..." : "Search city, district or country (Delhi, London, Dubai...)"}
-          className="w-full min-h-[42px] rounded-xl border border-gold/40 bg-white pl-9 pr-8 py-2 text-sm text-maroon focus:outline-none focus:border-maroon"
+          className={`w-full min-h-[42px] rounded-xl border bg-white pl-9 pr-8 py-2 text-sm text-maroon focus:outline-none ${tStyle.searchBorder}`}
         />
         <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-maroon/40" />
 
@@ -290,8 +353,8 @@ export function KundliLocationField({
 
       {/* Always-visible cascading dropdowns alongside Search in Admin Studio */}
       {enableBrowseMode && (
-        <div className="rounded-xl border border-[#D8AE63]/65 bg-white/85 p-3.5 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-maroon/75 px-0.5">
+        <div className={`rounded-xl border p-3.5 space-y-3 ${tStyle.browseBox}`}>
+          <div className={`flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider px-0.5 ${tStyle.browseTitle}`}>
             <span>{lang === "hi" ? "या देश / राज्य / शहर चुनें" : "Or browse by Country · State · City"}</span>
             {dirIdx ? (
               <span className="font-mono tabular-nums">{dirIdx.countryCount} {lang === "hi" ? "देश" : "countries"}</span>
@@ -301,7 +364,7 @@ export function KundliLocationField({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="min-w-0">
-              <label htmlFor={countryId} className="block text-[11px] font-bold uppercase tracking-wider text-maroon/80 mb-1.5">
+              <label htmlFor={countryId} className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${tStyle.label}`}>
                 {lang === "hi" ? "देश" : "Country"}
               </label>
               <div className="relative">
@@ -310,17 +373,17 @@ export function KundliLocationField({
                   value={selectedCountry}
                   onChange={(e) => handleCountryChange(e.target.value)}
                   disabled={loadingPlaces && !dirIdx}
-                  className="w-full min-h-[46px] appearance-none rounded-xl border border-[#D8AE63]/75 bg-white pl-3.5 pr-9 py-2.5 text-[15px] font-medium text-maroon focus:outline-none focus:border-maroon focus:ring-2 focus:ring-maroon/10 disabled:opacity-60 transition-colors cursor-pointer"
+                  className={`w-full min-h-[46px] appearance-none rounded-xl border bg-white pl-3.5 pr-9 py-2.5 text-[15px] font-medium text-maroon focus:outline-none focus:ring-2 disabled:opacity-60 transition-colors cursor-pointer ${tStyle.selectBorder}`}
                 >
                   {countries.map((c) => (
                     <option key={c} value={c}>{c}</option>
                   ))}
                 </select>
-                <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-maroon/65" />
+                <ChevronDown aria-hidden="true" className={`pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 ${tStyle.icon}`} />
               </div>
             </div>
             <div className="min-w-0">
-              <label htmlFor={stateId} className="block text-[11px] font-bold uppercase tracking-wider text-maroon/80 mb-1.5">
+              <label htmlFor={stateId} className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${tStyle.label}`}>
                 {lang === "hi" ? "राज्य / प्रांत" : "State / Region"}
               </label>
               <div className="relative">
@@ -329,18 +392,18 @@ export function KundliLocationField({
                   value={selectedState}
                   onChange={(e) => handleStateChange(e.target.value)}
                   disabled={loadingPlaces && !dirIdx}
-                  className="w-full min-h-[46px] appearance-none rounded-xl border border-[#D8AE63]/75 bg-white pl-3.5 pr-9 py-2.5 text-[15px] font-medium text-maroon focus:outline-none focus:border-maroon focus:ring-2 focus:ring-maroon/10 disabled:opacity-60 transition-colors cursor-pointer"
+                  className={`w-full min-h-[46px] appearance-none rounded-xl border bg-white pl-3.5 pr-9 py-2.5 text-[15px] font-medium text-maroon focus:outline-none focus:ring-2 disabled:opacity-60 transition-colors cursor-pointer ${tStyle.selectBorder}`}
                 >
                   {states.length === 0 ? <option value="">Loading...</option> : null}
                   {states.map((s) => (
                     <option key={s} value={s}>{s}</option>
                   ))}
                 </select>
-                <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-maroon/65" />
+                <ChevronDown aria-hidden="true" className={`pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 ${tStyle.icon}`} />
               </div>
             </div>
             <div className="min-w-0 sm:col-span-2">
-              <label htmlFor={cityId} className="block text-[11px] font-bold uppercase tracking-wider text-maroon/80 mb-1.5">
+              <label htmlFor={cityId} className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${tStyle.label}`}>
                 {lang === "hi" ? "ज़िला / शहर" : "District / City"}
               </label>
               <div className="relative">
@@ -349,14 +412,14 @@ export function KundliLocationField({
                   value={selectedCityId}
                   onChange={(e) => handleCitySelect(e.target.value)}
                   disabled={loadingPlaces && !dirIdx}
-                  className="w-full min-h-[46px] appearance-none rounded-xl border border-[#D8AE63]/75 bg-white pl-3.5 pr-9 py-2.5 text-[15px] font-medium text-maroon focus:outline-none focus:border-maroon focus:ring-2 focus:ring-maroon/10 disabled:opacity-60 transition-colors cursor-pointer"
+                  className={`w-full min-h-[46px] appearance-none rounded-xl border bg-white pl-3.5 pr-9 py-2.5 text-[15px] font-medium text-maroon focus:outline-none focus:ring-2 disabled:opacity-60 transition-colors cursor-pointer ${tStyle.selectBorder}`}
                 >
                   <option value="">{loadingPlaces && !dirIdx ? "Loading..." : lang === "hi" ? "शहर चुनें..." : "Select city..."}</option>
                   {citiesInState.map((c) => (
                     <option key={c.id} value={c.id}>{c.name}</option>
                   ))}
                 </select>
-                <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-maroon/65" />
+                <ChevronDown aria-hidden="true" className={`pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 ${tStyle.icon}`} />
               </div>
             </div>
           </div>
@@ -364,61 +427,61 @@ export function KundliLocationField({
       )}
 
       {showCoordSummary && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-ivory/80 border border-gold/20 px-3 py-1.5 text-[11px] font-mono text-maroon/80 tabular-nums">
+        <div className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-[11px] font-mono tabular-nums ${tStyle.coordBox}`}>
           <span>{formatCoordReadout(value.lat, value.lng, value.tzOffsetHours)}</span>
-          <span className="font-sans font-semibold text-gold-dark">
+          <span className={`font-sans font-semibold ${tStyle.coordTag}`}>
             {value.tzOffsetHours === 5.5 ? "IST (82°30'E)" : lang === "hi" ? "स्थानीय समय क्षेत्र" : "Local Zone / DST"}
           </span>
         </div>
       )}
 
       {showAdvanced && (
-        <div className="grid grid-cols-3 gap-2 rounded-xl border border-gold/20 bg-ivory/75 p-2.5 text-xs">
+        <div className={`grid grid-cols-3 gap-2 rounded-xl border p-2.5 text-xs ${tStyle.subBox}`}>
           <div>
-            <label className="block text-[10px] uppercase text-maroon/70">Lat</label>
+            <label className={`block text-[10px] uppercase ${tStyle.label}`}>Lat</label>
             <input
               aria-label="Lat"
               type="number"
               step="0.0001"
               value={value.lat}
               onChange={(e) => onChange({ ...value, lat: Number(e.target.value) || 0 })}
-              className="mt-0.5 w-full rounded-lg border border-gold/25 bg-cream px-2 py-1 text-xs tabular-nums"
+              className={`mt-0.5 w-full rounded-lg border px-2 py-1 text-xs tabular-nums ${tStyle.subInput}`}
             />
           </div>
           <div>
-            <label className="block text-[10px] uppercase text-maroon/70">Lng</label>
+            <label className={`block text-[10px] uppercase ${tStyle.label}`}>Lng</label>
             <input
               aria-label="Lng"
               type="number"
               step="0.0001"
               value={value.lng}
               onChange={(e) => onChange({ ...value, lng: Number(e.target.value) || 0 })}
-              className="mt-0.5 w-full rounded-lg border border-gold/25 bg-cream px-2 py-1 text-xs tabular-nums"
+              className={`mt-0.5 w-full rounded-lg border px-2 py-1 text-xs tabular-nums ${tStyle.subInput}`}
             />
           </div>
           <div>
-            <label className="block text-[10px] uppercase text-maroon/70">TZ (UTC±)</label>
+            <label className={`block text-[10px] uppercase ${tStyle.label}`}>TZ (UTC±)</label>
             <input
               aria-label="TZ (UTC±)"
               type="number"
               step="0.5"
               value={value.tzOffsetHours}
               onChange={(e) => onChange({ ...value, tzOffsetHours: Number(e.target.value) })}
-              className="mt-0.5 w-full rounded-lg border border-gold/25 bg-cream px-2 py-1 text-xs tabular-nums"
+              className={`mt-0.5 w-full rounded-lg border px-2 py-1 text-xs tabular-nums ${tStyle.subInput}`}
             />
           </div>
         </div>
       )}
 
       {showGhati && onTimeConverted && (
-        <div className="rounded-xl border border-gold/20 bg-ivory/75 p-3 text-xs space-y-2">
-          <div className="flex items-center gap-1.5 font-semibold text-maroon">
-            <Clock className="h-3.5 w-3.5 text-gold-dark" />
+        <div className={`rounded-xl border p-3 text-xs space-y-2 ${tStyle.subBox}`}>
+          <div className={`flex items-center gap-1.5 font-semibold ${tStyle.label}`}>
+            <Clock className="h-3.5 w-3.5" />
             <span>{lang === "hi" ? "इष्टकाल (घटी · पल · विपल) से घड़ी समय" : "Ishtakaal (Ghati · Pal · Vipal) to Clock Time"}</span>
           </div>
           <div className="grid grid-cols-4 gap-2 items-end">
             <div>
-              <label className="block text-[10px] text-maroon/70">{lang === "hi" ? "घटी" : "Ghati"}</label>
+              <label className={`block text-[10px] ${tStyle.label}`}>{lang === "hi" ? "घटी" : "Ghati"}</label>
               <input
                 aria-label={lang === "hi" ? "घटी" : "Ghati"}
                 type="number"
@@ -426,11 +489,11 @@ export function KundliLocationField({
                 max={59}
                 value={ghati}
                 onChange={(e) => setGhati(Number(e.target.value))}
-                className="w-full rounded-lg border border-gold/25 bg-cream px-2 py-1.5 text-xs tabular-nums"
+                className={`w-full rounded-lg border px-2 py-1.5 text-xs tabular-nums ${tStyle.subInput}`}
               />
             </div>
             <div>
-              <label className="block text-[10px] text-maroon/70">{lang === "hi" ? "पल" : "Pal"}</label>
+              <label className={`block text-[10px] ${tStyle.label}`}>{lang === "hi" ? "पल" : "Pal"}</label>
               <input
                 aria-label={lang === "hi" ? "पल" : "Pal"}
                 type="number"
@@ -438,11 +501,11 @@ export function KundliLocationField({
                 max={59}
                 value={pal}
                 onChange={(e) => setPal(Number(e.target.value))}
-                className="w-full rounded-lg border border-gold/25 bg-cream px-2 py-1.5 text-xs tabular-nums"
+                className={`w-full rounded-lg border px-2 py-1.5 text-xs tabular-nums ${tStyle.subInput}`}
               />
             </div>
             <div>
-              <label className="block text-[10px] text-maroon/70">{lang === "hi" ? "विपल" : "Vipal"}</label>
+              <label className={`block text-[10px] ${tStyle.label}`}>{lang === "hi" ? "विपल" : "Vipal"}</label>
               <input
                 aria-label={lang === "hi" ? "विपल" : "Vipal"}
                 type="number"
@@ -450,13 +513,13 @@ export function KundliLocationField({
                 max={59}
                 value={vipal}
                 onChange={(e) => setVipal(Number(e.target.value))}
-                className="w-full rounded-lg border border-gold/25 bg-cream px-2 py-1.5 text-xs tabular-nums"
+                className={`w-full rounded-lg border px-2 py-1.5 text-xs tabular-nums ${tStyle.subInput}`}
               />
             </div>
             <button
               type="button"
               onClick={handleGhatiConvert}
-              className="min-h-[32px] rounded-lg bg-maroon px-2.5 py-1.5 text-[11px] font-semibold text-gold-soft hover:bg-maroon-deep"
+              className={`min-h-[32px] rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${tStyle.applyBtn}`}
             >
               {lang === "hi" ? "लागू करें" : "Apply"}
             </button>
