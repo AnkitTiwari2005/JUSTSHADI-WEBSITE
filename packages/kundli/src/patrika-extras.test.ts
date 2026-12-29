@@ -8,9 +8,11 @@ import {
   computeExtraFaladesh,
   computeGocharSky,
   computeJaiminiKarakas,
+  computeJaiminiPaddhati,
   computeOuterPlanets,
   computePlanetaryState,
   computeShubhVichar,
+  getJaiminiRashiAspects,
   nowIstDateTime,
 } from "./index.ts";
 
@@ -168,4 +170,54 @@ test("True Node (Rahu/Ketu), Gochar, Outer Planets, Lunar Masa & Baladi Avastha 
   assert.equal(computeBaladiAvastha(1, 15).en, "Yuva");
   assert.equal(computeBaladiAvastha(1, 21).en, "Kumar");
   assert.equal(computeBaladiAvastha(1, 28).en, "Bal");
+});
+
+test("Graha Maitri 3 matrices & Jaimini Paddhati (Arudha, Exception Rule, Karakamsha, Swansh, UL, Rashi Drishti) compute accurately", () => {
+  const report = computeCompletePersonReport({
+    name: "Sample",
+    mode: "birth",
+    dob: "1993-08-20",
+    time: "14:15",
+    lat: 28.6139,
+    lng: 77.209,
+    tzOffsetHours: 5.5,
+    ayanamsa: "lahiri",
+    rahuMode: "true",
+    gender: "male",
+  });
+
+  // 3 Graha Maitri matrices
+  assert.equal(report.grahaMaitri.naturalMatrix.length, 7);
+  assert.equal(report.grahaMaitri.temporaryMatrix.length, 7);
+  assert.equal(report.grahaMaitri.compoundMatrix.length, 7);
+  // Diagonal is always "—"
+  for (let i = 0; i < 7; i++) {
+    assert.equal(report.grahaMaitri.naturalMatrix[i]!.relations[i], "—");
+    assert.equal(report.grahaMaitri.temporaryMatrix[i]!.relations[i], "—");
+    assert.equal(report.grahaMaitri.compoundMatrix[i]!.relations[i], "—");
+  }
+
+  // Jaimini Rashi Drishti textbook checks:
+  // Aries (0, movable) aspects Leo (4), Scorpio (7), Aquarius (10) — NOT adjacent Taurus (1)
+  assert.deepEqual(getJaiminiRashiAspects(0), [4, 7, 10]);
+  // Taurus (1, fixed) aspects Cancer (3), Libra (6), Capricorn (9) — NOT adjacent Aries (0)
+  assert.deepEqual(getJaiminiRashiAspects(1), [3, 6, 9]);
+  // Gemini (2, dual) aspects Virgo (5), Sagittarius (8), Pisces (11)
+  assert.deepEqual(getJaiminiRashiAspects(2), [5, 8, 11]);
+
+  // Complete Jaimini Paddhati payload
+  const jp = computeJaiminiPaddhati(report);
+  assert.equal(jp.arudhaPadas.length, 12);
+  assert.equal(jp.arudhaPadas[0]!.code, "AL");
+  assert.equal(jp.arudhaPadas[11]!.code, "UL");
+  // Classical exception: no Arudha pada may land in its own house (1st) or 7th from it
+  for (const ap of jp.arudhaPadas) {
+    assert.notEqual(ap.padaSignIndex, ap.houseSignIndex, `${ap.code} cannot fall in 1st from house`);
+    assert.notEqual(ap.padaSignIndex, (ap.houseSignIndex + 6) % 12, `${ap.code} cannot fall in 7th from house`);
+  }
+  assert.equal(jp.drishtiRows.length, 6);
+  assert.equal(jp.specialPoints.length, 8);
+  assert.equal(jp.specialPoints.find((p) => p.code === "HL")?.signIndex !== null, true);
+  assert.equal(jp.specialPoints.find((p) => p.code === "GL")?.signIndex !== null, true);
+  assert.equal(jp.specialPoints.find((p) => p.code === "BL")?.signIndex !== null, true);
 });

@@ -790,3 +790,215 @@ export function computeExtraFaladesh(report: FullPersonKundliReport): ExtraFalad
     },
   ];
 }
+
+// ==========================================
+// 7. COMPLETE JAIMINI PADDHATI (ARUDHA, KARAKAMSHA, SWANSH, UL, DRISHTI, SPECIAL LAGNAS)
+// ==========================================
+export interface ArudhaPadaItem {
+  house: number; // 1..12
+  code: string; // AL, A2..A11, UL
+  labelHi: string;
+  houseSignIndex: number;
+  lordKey: PlanetKey;
+  padaSignIndex: number;
+  padaSignEn: string;
+  padaSignHi: string;
+}
+
+export interface JaiminiDrishtiRow {
+  sourceLabelEn: string;
+  sourceLabelHi: string;
+  sourceSignIndex: number;
+  sourceSignEn: string;
+  sourceSignHi: string;
+  aspectedSignIndices: number[];
+  aspectedSignsEn: string[];
+  aspectedSignsHi: string[];
+  aspectedPlanetsEn: string[];
+  aspectedPlanetsHi: string[];
+}
+
+export interface JaiminiSpecialPoint {
+  code: string;
+  labelEn: string;
+  labelHi: string;
+  signIndex: number | null;
+  signEn: string;
+  signHi: string;
+  noteEn: string;
+  noteHi: string;
+}
+
+export interface JaiminiPaddhatiReport {
+  karakaReport: JaiminiKarakaReport;
+  arudhaPadas: ArudhaPadaItem[];
+  arudhaLagnaSignIndex: number;
+  upapadaSignIndex: number;
+  karakamshaSignIndex: number;
+  d9LagnaSignIndex: number;
+  drishtiRows: JaiminiDrishtiRow[];
+  specialPoints: JaiminiSpecialPoint[];
+}
+
+/** Classical Jaimini Rashi Drishti (Jaimini Sutra 1.1.15–17): movable↔fixed (excl. adjacent), dual↔dual. */
+export function getJaiminiRashiAspects(signIndex: number): number[] {
+  const s = ((signIndex % 12) + 12) % 12;
+  const mod = s % 3;
+  if (mod === 0) {
+    // Movable (0,3,6,9) aspects all Fixed (1,4,7,10) except adjacent (+1)
+    const adjacent = (s + 1) % 12;
+    return [1, 4, 7, 10].filter((x) => x !== adjacent);
+  }
+  if (mod === 1) {
+    // Fixed (1,4,7,10) aspects all Movable (0,3,6,9) except adjacent (-1)
+    const adjacent = (s + 11) % 12;
+    return [0, 3, 6, 9].filter((x) => x !== adjacent);
+  }
+  // Dual (2,5,8,11) aspects the other 3 Dual signs
+  return [2, 5, 8, 11].filter((x) => x !== s);
+}
+
+export function computeJaiminiPaddhati(report: FullPersonKundliReport): JaiminiPaddhatiReport {
+  const karakaReport = computeJaiminiKarakas(report);
+  const asc = report.timeUnknown ? report.avakahada.rashiIndex : report.lagnaSignIndex;
+  const d9 = report.vargas.find((v) => v.code === "D9");
+  const d9LagnaSignIndex = d9 ? d9.lagnaSignIndex : asc;
+
+  const signOfPlanet = (key: PlanetKey): number =>
+    report.planets.find((p) => p.key === key)?.signIndex ?? asc;
+
+  const arudhaPadas: ArudhaPadaItem[] = [];
+  for (let h = 1; h <= 12; h++) {
+    const houseSign = (asc + h - 1) % 12;
+    const lord = RASHI_LORDS[houseSign]!;
+    const lordSign = signOfPlanet(lord);
+    const dist = (lordSign - houseSign + 12) % 12;
+    let padaSign = (lordSign + dist) % 12;
+    // Classical Jaimini exception: if pada falls in 1st or 7th from the house, count 10th from that tentative sign.
+    if (padaSign === houseSign || padaSign === (houseSign + 6) % 12) {
+      padaSign = (padaSign + 9) % 12;
+    }
+    const code = h === 1 ? "AL" : h === 12 ? "UL" : `A${h}`;
+    arudhaPadas.push({
+      house: h,
+      code,
+      labelHi: h === 1 ? "AL" : h === 12 ? "UL" : `A${h}`,
+      houseSignIndex: houseSign,
+      lordKey: lord,
+      padaSignIndex: padaSign,
+      padaSignEn: RASHIS[padaSign]!.en.split(" ")[0]!,
+      padaSignHi: RASHIS[padaSign]!.hi,
+    });
+  }
+
+  const arudhaLagnaSignIndex = arudhaPadas[0]!.padaSignIndex;
+  const upapadaSignIndex = arudhaPadas[11]!.padaSignIndex;
+  const karakamshaSignIndex = karakaReport.karakamshaSignIndex;
+
+  const ak = karakaReport.atmakaraka;
+  const dk = karakaReport.karakas[6]!;
+  const amk = karakaReport.karakas[1]!;
+
+  const makeDrishtiRow = (
+    sourceLabelEn: string,
+    sourceLabelHi: string,
+    sourceSignIndex: number
+  ): JaiminiDrishtiRow => {
+    const aspected = getJaiminiRashiAspects(sourceSignIndex);
+    const hitsEn: string[] = [];
+    const hitsHi: string[] = [];
+    for (const sIdx of aspected) {
+      for (const p of report.planets) {
+        if (p.signIndex === sIdx) {
+          hitsEn.push(p.shortEn);
+          hitsHi.push(p.shortHi);
+        }
+      }
+    }
+    return {
+      sourceLabelEn,
+      sourceLabelHi,
+      sourceSignIndex,
+      sourceSignEn: RASHIS[sourceSignIndex]!.en.split(" ")[0]!,
+      sourceSignHi: RASHIS[sourceSignIndex]!.hi,
+      aspectedSignIndices: aspected,
+      aspectedSignsEn: aspected.map((i) => RASHIS[i]!.en.split(" ")[0]!),
+      aspectedSignsHi: aspected.map((i) => RASHIS[i]!.hi),
+      aspectedPlanetsEn: hitsEn,
+      aspectedPlanetsHi: hitsHi,
+    };
+  };
+
+  const drishtiRows: JaiminiDrishtiRow[] = [
+    makeDrishtiRow("Lagna", "लग्न", asc),
+    makeDrishtiRow(`AK (${ak.planetKey.slice(0, 2)})`, `आत्मकारक (${report.planets.find((p) => p.key === ak.planetKey)?.shortHi ?? ""})`, ak.signIndex),
+    makeDrishtiRow(`DK (${dk.planetKey.slice(0, 2)})`, `दाराकारक (${report.planets.find((p) => p.key === dk.planetKey)?.shortHi ?? ""})`, dk.signIndex),
+    makeDrishtiRow("Karakamsha", "कारकांश", karakamshaSignIndex),
+    makeDrishtiRow("Arudha (AL)", "आरूढ़ (AL)", arudhaLagnaSignIndex),
+    makeDrishtiRow("Upapada (UL)", "उपपद (UL)", upapadaSignIndex),
+  ];
+
+  // Special Jaimini Lagnas (Bhava Lagna, Hora Lagna, Ghati Lagna) from Sunrise Sun longitude
+  let hlSign: number | null = null;
+  let glSign: number | null = null;
+  let blSign: number | null = null;
+  if (!report.timeUnknown && report.time) {
+    const { sunriseHours } = computeSunriseSunsetHours(report.dob, report.lat, report.lng, report.tzOffsetHours);
+    const [hh, mm] = report.time.split(":").map(Number);
+    let elapsedMin = ((hh ?? 12) + (mm ?? 0) / 60 - sunriseHours) * 60;
+    if (elapsedMin < 0) elapsedMin += 1440;
+    const srH = Math.floor(((sunriseHours % 24) + 24) % 24);
+    const srM = Math.floor((((sunriseHours % 24) + 24) % 24 - srH) * 60);
+    const jdSr = toJulianDayExact(report.dob, `${String(srH).padStart(2, "0")}:${String(srM).padStart(2, "0")}`, report.tzOffsetHours);
+    const sunSrSid = wrapDeg(sunHeliocentricEarthPos(jdSr - 2451545.0).sunTropicalLon - getAyanamsaDeg(jdSr, report.ayanamsa));
+    blSign = Math.floor(wrapDeg(sunSrSid + (elapsedMin / 120) * 30) / 30) % 12;
+    hlSign = Math.floor(wrapDeg(sunSrSid + (elapsedMin / 60) * 30) / 30) % 12;
+    glSign = Math.floor(wrapDeg(sunSrSid + (elapsedMin / 24) * 30) / 30) % 12;
+  }
+
+  const fmtPoint = (
+    code: string,
+    labelEn: string,
+    labelHi: string,
+    idx: number | null,
+    noteEn: string,
+    noteHi: string
+  ): JaiminiSpecialPoint => ({
+    code,
+    labelEn,
+    labelHi,
+    signIndex: idx,
+    signEn: idx !== null ? RASHIS[idx]!.en.split(" ")[0]! : "—",
+    signHi: idx !== null ? RASHIS[idx]!.hi : "—",
+    noteEn,
+    noteHi,
+  });
+
+  const ishtaHouseSign = (karakamshaSignIndex + 11) % 12; // 12th from Karakamsha
+  const activeChara = report.charaDasha.periods.find((cp) => cp.isCurrent);
+
+  const specialPoints: JaiminiSpecialPoint[] = [
+    fmtPoint("KL", "Karakamsha (Swansh)", "कारकांश (स्वांश)", karakamshaSignIndex, `AK ${ak.planetKey} in D9`, `आत्मकारक नवांश में`),
+    fmtPoint("AL", "Arudha Lagna (AL)", "आरूढ़ लग्न (AL)", arudhaLagnaSignIndex, "Public image & status", "प्रतिष्ठा व छवि"),
+    fmtPoint("UL", "Upapada Lagna (UL)", "उपपद लग्न (UL)", upapadaSignIndex, "Marriage & spouse", "विवाह व जीवनसाथी"),
+    fmtPoint("HL", "Hora Lagna (HL)", "होरा लग्न (HL)", hlSign, "Wealth flow (1s/hr)", "धन प्रवाह"),
+    fmtPoint("GL", "Ghati Lagna (GL)", "घटी लग्न (GL)", glSign, "Power & fame (1s/24m)", "यश व पद"),
+    fmtPoint("BL", "Bhava Lagna (BL)", "भाव लग्न (BL)", blSign, "General vitality (1s/2h)", "जीवन शक्ति"),
+    fmtPoint("12K", "12th from KL (Ishta)", "कारकांश से 12वाँ", ishtaHouseSign, `Lord: ${RASHI_LORDS[ishtaHouseSign]!}`, `इष्ट/मोक्ष भाव`),
+    fmtPoint("CD", "Active Chara MD", "वर्तमान चर दशा", activeChara ? RASHIS.findIndex((r) => r.en.startsWith(activeChara.signEn)) : null, activeChara ? `${activeChara.years}y` : "—", activeChara ? `${activeChara.years} वर्ष` : "—"),
+  ];
+
+  // Ensure AmK stays accessible without unused warning
+  void amk;
+
+  return {
+    karakaReport,
+    arudhaPadas,
+    arudhaLagnaSignIndex,
+    upapadaSignIndex,
+    karakamshaSignIndex,
+    d9LagnaSignIndex,
+    drishtiRows,
+    specialPoints,
+  };
+}

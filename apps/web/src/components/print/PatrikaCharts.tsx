@@ -9,6 +9,7 @@ import { GOLD, RED, type PatrikaLang } from "./Patrika";
 export interface ChartBody {
   key: string;
   label: string;
+  color?: string;
 }
 
 /** Planet labels for a chart; retrograde planets carry a star (the nodes always move backwards). */
@@ -69,12 +70,12 @@ export function PatrikaNorthChart({
   width: number;
 }) {
   // Keeps lettering near the same size on paper whether the chart is printed large or small.
-  const base = width >= 420 ? 20 : width >= 320 ? 22 : 25;
+  const base = width >= 420 ? 20 : width >= 320 ? 22 : width >= 220 ? 25 : 27;
   const houses: Token[][] = Array.from({ length: 12 }, () => []);
   if (ascLabel) houses[0]!.push({ text: ascLabel, color: RED, scale: 0.68 });
   items.forEach((item, i) => {
     const house = (signIndexes[i]! - ascendant + 12) % 12;
-    houses[house]!.push({ text: item.label, color: getPlanetColor(item.key).ink });
+    houses[house]!.push({ text: item.label, color: item.color ?? getPlanetColor(item.key).ink });
   });
 
   // [label x, label y, sign-number x, sign-number y, kind]

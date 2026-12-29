@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The printed Janam Patrika: 36 A4 sheets in large type, with North Indian charts, Ghat Chakra, Deep Panchang, Bhav Chalit, Chara Karakas, 120 years of dasha, 4-page Pratyantar, full Yogini/Chara Antardashas, 6+ Sade Sati cycles, five-page Falādesh and two pages of remedies.
+ * The printed Janam Patrika: 40 A4 sheets in large type, with North Indian charts, Ghat Chakra, Deep Panchang, Bhav Chalit, 3 Graha Maitri Chakras, complete single-page Jaimini Paddhati, Lucky Guide, 3x3 Vimshottari grid, 120 years of dasha, 4-page Pratyantar, full Yogini/Chara Antardashas, dedicated Manglik & Sade Sati pages, five-page Falādesh and two pages of remedies.
  * Each sheet is a <PatrikaPage>, so the page count does not depend on the printer.
  */
 import React, { useMemo } from "react";
@@ -12,6 +12,7 @@ import {
   computeDeepPanchang,
   computeExtraFaladesh,
   computeJaiminiKarakas,
+  computeJaiminiPaddhati,
   computeOuterPlanets,
   computeShubhVichar,
   DASHA_MEANING,
@@ -55,7 +56,7 @@ import { date, HINDI, localizeSyllablesInText, localizeTimeForPatrika, primarySy
 import { getPlanetColor } from "./planetColors";
 import type { KundliPatrikaMeta } from "@/lib/patrika-meta";
 
-const TOTAL_PAGES = 36;
+const TOTAL_PAGES = 40;
 
 interface Props {
   report: FullPersonKundliReport;
@@ -73,6 +74,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
   const fiveLevel = useMemo(() => getCurrentFiveLevelDasha(report.vimshottari.periods), [report.vimshottari.periods]);
   const outerPlanets = useMemo(() => (report.mode === "birth" ? computeOuterPlanets(report) : []), [report]);
   const karakaReport = useMemo(() => (report.mode === "birth" ? computeJaiminiKarakas(report) : null), [report]);
+  const jaimini = useMemo(() => (report.mode === "birth" ? computeJaiminiPaddhati(report) : null), [report]);
   const avExtras = useMemo(() => computeAvakahadaExtras(report), [report]);
   const deepPanchang = useMemo(() => (report.mode === "birth" ? computeDeepPanchang(report, lang, gender) : null), [report, lang, gender]);
   const shubh = useMemo(() => computeShubhVichar(report), [report]);
@@ -120,8 +122,8 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
             ))}
             <Note tone="warn">
               {t(
-                "The full 36-page Janam Kundli, with planetary positions, divisional charts, dashas and Falādesh, needs the date, time and place of birth.",
-                "ग्रह स्थिति, वर्ग कुंडली, दशा और फलादेश सहित 36 पृष्ठ की पूर्ण जन्म कुंडली के लिए जन्म तिथि, समय और स्थान आवश्यक हैं।",
+                "The full 40-page Janam Kundli, with planetary positions, divisional charts, dashas and Falādesh, needs the date, time and place of birth.",
+                "ग्रह स्थिति, वर्ग कुंडली, दशा और फलादेश सहित 40 पृष्ठ की पूर्ण जन्म कुंडली के लिए जन्म तिथि, समय और स्थान आवश्यक हैं।",
               )}
             </Note>
           </Stack>
@@ -726,11 +728,11 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
         </Stack>
       </PatrikaPage>
 
-      <PatrikaPage {...next()} title={t("Ashtakavarga and Graha Maitri", "अष्टकवर्ग एवं ग्रह मैत्री")}>
-        <Stack>
+      <PatrikaPage {...next()} title={t("Ashtakavarga and 12 Houses", "अष्टकवर्ग एवं बारह भाव")} subtitle={t("Bhinna & Sarvashtakavarga (337 bindus) · House significations", "भिन्नाष्टक व सर्वाष्टकवर्ग (337 बिंदु) एवं बारह भावों के विषय")}>
+        <Stack gap={12}>
           <Heading>{t("Ashtakavarga (28 or more in total is supportive)", "अष्टकवर्ग (कुल 28 या अधिक अनुकूल)")}</Heading>
           <PTable
-            size={14.5}
+            size={15.5}
             head={[t("Planet", "ग्रह"), ...SIGN_SHORT[lang], t("Total", "योग")]}
             highlight={(r) => r === report.ashtakavarga.bav.length}
             rows={[
@@ -738,15 +740,15 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
               [t("All (SAV)", "सर्वाष्टक"), ...report.ashtakavarga.savTotals.map(String), String(report.ashtakavarga.grandTotal)],
             ]}
           />
-          <Heading>{t("Five-fold friendship of planets", "पंचधा ग्रह मैत्री")}</Heading>
-          <PTable
-            size={14.5}
-            head={[t("Planet", "ग्रह"), ...report.grahaMaitri.planets.map(planetName)]}
-            rows={report.grahaMaitri.compoundMatrix.map((row) => [planetName(row.planet), ...row.relations.map(word)])}
-          />
+          <Note>
+            {t(
+              "Signs scoring 28+ bindus in Sarvashtakavarga (SAV) strongly support transiting planets and house results. Scores below 25 ask for patience and steady effort.",
+              "सर्वाष्टकवर्ग (SAV) में 28 या अधिक बिंदु वाली राशियाँ गोचर व भाव फल में विशेष शुभ होती हैं। 25 से कम बिंदु होने पर धैर्य व निरंतर प्रयास लाभकारी रहता है।"
+            )}
+          </Note>
           <Heading>{t("What each house stands for", "बारह भावों के विषय")}</Heading>
           <PTable
-            size={14}
+            size={15}
             align="left"
             head={[t("House and sign", "भाव व राशि"), t("Matters", "विषय"), t("House and sign", "भाव व राशि"), t("Matters", "विषय")]}
             rows={[0, 1, 2, 3, 4, 5].map((i) => [i, i + 6].flatMap((h) => [`${h + 1} · ${sign((asc + h) % 12)}`, HOUSE_THEMES[h]![lang]]))}
@@ -754,61 +756,245 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
         </Stack>
       </PatrikaPage>
 
-      {karakaReport && (
+      {/* Dedicated Page 12: ALL 3 Graha Maitri Chakras (Natural, Temporary & Five-Fold) */}
+      <PatrikaPage
+        {...next()}
+        title={t("Graha Maitri Chakras (All 3)", "ग्रह मैत्री चक्र (नैसर्गिक, तात्कालिक व पंचधा)")}
+        subtitle={t("Permanent (Naisargika), chart-based (Tatkalika) & combined five-fold (Panchadha) friendship", "तीनों ग्रह मैत्री चक्र एक ही पृष्ठ पर — नैसर्गिक, तात्कालिक एवं पंचधा मैत्री")}
+      >
+        {(() => {
+          const cellStyle = (rel: string): React.CSSProperties => {
+            if (rel === "Adhi Mitra") return { background: "#DCFCE7", color: "#14532D", fontWeight: 800 };
+            if (rel === "Mitra") return { background: "#ECFDF5", color: "#166534", fontWeight: 700 };
+            if (rel === "Adhi Shatru") return { background: "#FEE2E2", color: "#7F1D1D", fontWeight: 800 };
+            if (rel === "Shatru") return { background: "#FFF1F2", color: "#9F1239", fontWeight: 700 };
+            return { color: "#4A2511", fontWeight: 600 };
+          };
+          const renderMaitri = (matrix: { planet: PlanetKey; relations: string[] }[]) => (
+            <table className="js-table" style={{ fontSize: 13.5, tableLayout: "fixed" }}>
+              <thead>
+                <tr>
+                  <th style={{ textAlign: "left", width: "14%" }}>{t("Planet", "ग्रह")}</th>
+                  {report.grahaMaitri.planets.map((pk) => (
+                    <th key={pk} style={{ textAlign: "center" }}>{planetName(pk)}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {matrix.map((row, ri) => (
+                  <tr key={row.planet} style={{ background: ri % 2 ? "#FFF3DA" : "#FFFCF4" }}>
+                    <td style={{ textAlign: "left", fontWeight: 800, color: getPlanetColor(row.planet).ink }}>{planetName(row.planet)}</td>
+                    {row.relations.map((rel, ci) => (
+                      <td key={ci} style={{ textAlign: "center", ...(rel === "—" ? { color: "#9A7B56" } : cellStyle(rel)) }}>
+                        {word(rel)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          );
+          return (
+            <Stack gap={8}>
+              <Heading>{t("1. Naisargika Maitri (Natural / Permanent Friendship)", "1. नैसर्गिक मैत्री चक्र (स्थायी मैत्री)")}</Heading>
+              {renderMaitri(report.grahaMaitri.naturalMatrix)}
+              <Heading>{t("2. Tatkalika Maitri (Temporary Friendship in Birth Chart)", "2. तात्कालिक मैत्री चक्र (कुंडली स्थिति अनुसार)")}</Heading>
+              {renderMaitri(report.grahaMaitri.temporaryMatrix)}
+              <Heading>{t("3. Panchadha Maitri (Five-Fold Combined Friendship)", "3. पंचधा मैत्री चक्र (नैसर्गिक + तात्कालिक)")}</Heading>
+              {renderMaitri(report.grahaMaitri.compoundMatrix)}
+              <Note>
+                {t(
+                  "Tatkalika Maitri marks planets placed in the 2nd, 3rd, 4th, 10th, 11th or 12th house from each other as temporary friends (Mitra), and the rest as enemies (Shatru). Panchadha combines both tables.",
+                  "तात्कालिक मैत्री में एक-दूसरे से 2रे, 3रे, 4थे, 10वें, 11वें व 12वें भाव में स्थित ग्रह मित्र तथा शेष शत्रु होते हैं। पंचधा मैत्री इन दोनों का संयुक्त परिणाम दर्शाती है।"
+                )}
+              </Note>
+            </Stack>
+          );
+        })()}
+      </PatrikaPage>
+
+      {/* Dedicated Page 13: Complete Single-Page Jaimini Paddhati (जैमिनी पद्धति) */}
+      {jaimini && karakaReport && (
         <PatrikaPage
           {...next()}
-          title={t("Jaimini Karakas, Karakamsha & Lucky Guide", "जैमिनी कारक, कारकांश एवं शुभ विचार")}
-          subtitle={t("7 Chara Karakas by degree in sign · Navamsa Karakamsha · Shubh days, colours & gems", "राशि अंश अनुसार 7 चर कारक, नवांश कारकांश एवं शुभ दिन, रंग व रत्न")}
+          title={t("Jaimini Paddhati", "जैमिनी पद्धति")}
+          subtitle={t("Chara Karakas, D1, D9, Pad, Karakamsha, Swansh, Upapada, Rashi Drishti & Special Lagnas", "चर कारक, जन्म, नवांश, पद, कारकांश, स्वांश, उपपद कुंडली, जैमिनी दृष्टि एवं विशेष गणनाएँ")}
         >
-          <Stack gap={9}>
-            <Heading>{t("Jaimini Chara Karakas (7-Planet Scheme)", "जैमिनी चर कारक (सप्त कारक पद्धति)")}</Heading>
-            <PTable
-              size={14}
-              highlight={(r) => r === 0}
-              head={[t("Code", "कोड"), t("Karaka", "कारक"), t("Planet", "ग्रह"), t("Sign", "राशि"), t("Degree", "अंश"), t("Significance", "मुख्य विषय")]}
-              rows={karakaReport.karakas.map((k) => [
-                k.code,
-                hi ? k.labelHi : k.labelEn,
-                <span key={k.code} style={{ color: getPlanetColor(k.planetKey).ink, fontWeight: 800 }}>
-                  {planetName(k.planetKey)}
-                </span>,
-                hi ? k.signHi : k.signEn,
-                k.dms,
-                hi ? k.roleHi : k.roleEn,
-              ])}
-            />
-            <Note>
-              <b>{t("Karakamsha Sign (Atmakaraka in D9 Navamsa)", "कारकांश राशि (नवांश में आत्मकारक)")}:</b>{" "}
-              {`${hi ? karakaReport.karakamshaSignHi : karakaReport.karakamshaSignEn} (${t("Atmakaraka", "आत्मकारक")}: ${planetName(karakaReport.atmakaraka.planetKey)})`}
-            </Note>
-            <Heading>{t("Lucky & Avoid Guide (Shubh Vichar)", "शुभ विचार (शुभ व वर्ज्य)")}</Heading>
-            <FactGrid
-              columns={3}
-              size={14.5}
-              items={[
-                [t("Lucky days (general)", "शुभ दिन (सामान्य)"), shubh.luckyDaysGeneral[lang]],
-                [t("Lucky days (career)", "शुभ दिन (कार्य / विद्या)"), shubh.luckyDaysCareer[lang]],
-                [t("Lucky days (travel)", "शुभ दिन (यात्रा)"), shubh.luckyDaysTravel[lang]],
-                [t("Lucky days (health)", "शुभ दिन (स्वास्थ्य)"), shubh.luckyDaysHealth[lang]],
-                [t("Days to avoid", "वर्ज्य / सावधानी दिन"), shubh.avoidDays[lang]],
-                [t("Lucky numbers", "शुभ अंक"), shubh.luckyNumbers],
-                [t("Numbers to avoid", "वर्ज्य अंक"), shubh.avoidNumbers],
-                [t("Lucky colours", "शुभ रंग"), shubh.luckyColors[lang]],
-                [t("Colours to avoid", "वर्ज्य रंग"), shubh.avoidColors[lang]],
-                [t("Primary gemstone", "मुख्य रत्न"), shubh.gemstone[lang]],
-                [t("Recommended metal", "उपयुक्त धातु"), shubh.metal[lang]],
-                [t("Alternate stone", "उपरत्न"), shubh.altStone[lang]],
-              ]}
-            />
-            <Note tone="warn">
-              {t(
-                "Always confirm gemstone selection, weight, and wearing muhurat with Pandit Ji before wearing any ratna.",
-                "कोई भी रत्न धारण करने से पूर्व पंडित जी से रत्न, वजन व शुभ मुहूर्त की पुष्टि अवश्य करें।"
-              )}
-            </Note>
-          </Stack>
+          {(() => {
+            const padaItems = jaimini.arudhaPadas.map((ap) => ({
+              key: ap.code,
+              label: ap.code,
+              color: ap.code === "AL" ? RED : ap.code === "UL" ? "#166534" : "#5C3A21",
+            }));
+            const padaSigns = jaimini.arudhaPadas.map((ap) => ap.padaSignIndex);
+            const chartBox = (node: React.ReactNode, caption: string) => (
+              <div style={{ textAlign: "center" }}>
+                {node}
+                <p style={{ fontSize: 11.5, fontWeight: 800, color: RED, marginTop: 2 }}>{caption}</p>
+              </div>
+            );
+            return (
+              <Stack gap={7}>
+                {/* 1. Top Section (2x2 balanced): Char Karak Table + Janam + Navamsha + Pad Kundli */}
+                <div style={{ display: "grid", gridTemplateColumns: "1.45fr 1fr", gap: 8, alignItems: "center" }}>
+                  <div>
+                    <Heading>{t("Char Karak Table", "चर कारक चक्र")}</Heading>
+                    <div style={{ marginTop: 3 }}>
+                      <PTable
+                        size={11.0}
+                        highlight={(r) => r === 0}
+                        head={[t("Code", "कोड"), t("Karaka", "कारक"), t("Planet", "ग्रह"), t("Sign", "राशि"), t("Deg.", "अंश")]}
+                        rows={karakaReport.karakas.map((k) => [
+                          k.code,
+                          hi ? k.labelHi : k.labelEn,
+                          <span key={k.code} style={{ color: getPlanetColor(k.planetKey).ink, fontWeight: 800 }}>
+                            {planetName(k.planetKey)}
+                          </span>,
+                          hi ? k.signHi : k.signEn,
+                          k.dms.slice(0, k.dms.indexOf("'") + 1),
+                        ])}
+                      />
+                    </div>
+                  </div>
+                  {chartBox(
+                    <PatrikaNorthChart items={items} signIndexes={signs} ascendant={asc} ascLabel={ascLabel} label={t("Janam Kundli", "जन्म कुंडली")} width={182} />,
+                    t("Janam Kundli (D1)", "जन्म कुंडली (डी-1)")
+                  )}
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                  {chartBox(
+                    <PatrikaNorthChart items={items} signIndexes={d9.planetSignIndices} ascendant={vargaAsc("D9")} ascLabel={ascLabel} label={t("Navamsa Kundli", "नवांश कुंडली")} width={182} />,
+                    t("Navamsha Kundli (D9)", "नवांश कुंडली (डी-9)")
+                  )}
+                  {chartBox(
+                    <PatrikaNorthChart items={padaItems} signIndexes={padaSigns} ascendant={asc} ascLabel={ascLabel} label={t("Pad Kundli", "पद कुंडली")} width={182} />,
+                    t("Pad Kundli (Arudha Pada)", "पद कुंडली (आरूढ़ पद)")
+                  )}
+                </div>
+
+                {/* 2. Middle Row: 3 Charts side-by-side — Karakamsha (D1 from KL), Swansh (D9 from KL), Upapada (D1 from UL) */}
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6, paddingTop: 2, borderTop: `1px dashed ${GOLD}` }}>
+                  {chartBox(
+                    <PatrikaNorthChart
+                      items={items}
+                      signIndexes={signs}
+                      ascendant={jaimini.karakamshaSignIndex}
+                      ascLabel={t("KL", "का")}
+                      label={t("Karakamsha Kundli", "कारकांश कुंडली")}
+                      width={176}
+                    />,
+                    `${t("Karakamsha (D1)", "कारकांश (जन्म)")} · ${sign(jaimini.karakamshaSignIndex)}`
+                  )}
+                  {chartBox(
+                    <PatrikaNorthChart
+                      items={items}
+                      signIndexes={d9.planetSignIndices}
+                      ascendant={jaimini.karakamshaSignIndex}
+                      ascLabel={t("KL", "स्वा")}
+                      label={t("Swansh Kundli", "स्वांश कुंडली")}
+                      width={176}
+                    />,
+                    `${t("Swansh (D9)", "स्वांश (नवांश)")} · ${sign(jaimini.karakamshaSignIndex)}`
+                  )}
+                  {chartBox(
+                    <PatrikaNorthChart
+                      items={items}
+                      signIndexes={signs}
+                      ascendant={jaimini.upapadaSignIndex}
+                      ascLabel={t("UL", "उप")}
+                      label={t("Upapada Lagna Kundli", "उपपद लग्न कुंडली")}
+                      width={176}
+                    />,
+                    `${t("Upapada Lagna", "उपपद लग्न")} · ${sign(jaimini.upapadaSignIndex)}`
+                  )}
+                </div>
+
+                {/* 3. Bottom Section: Left = Jaimini Drishti, Right = Vishesh Gananayein */}
+                <div style={{ display: "grid", gridTemplateColumns: "1.12fr 1fr", gap: 8, alignItems: "start", paddingTop: 2, borderTop: `1px dashed ${GOLD}` }}>
+                  <div>
+                    <Heading>{t("Jaimini Rashi Drishti", "जैमिनी दृष्टि (राशि दृष्टि)")}</Heading>
+                    <div style={{ marginTop: 3 }}>
+                      <PTable
+                        size={10.8}
+                        align="left"
+                        colWidths={["29%", "42%", "29%"]}
+                        head={[t("From (Sign)", "स्रोत (राशि)"), t("Aspects Signs", "दृष्टि राशियाँ"), t("Planets Hit", "स्थित ग्रह")]}
+                        rows={jaimini.drishtiRows.map((dr) => [
+                          `${hi ? dr.sourceLabelHi : dr.sourceLabelEn} (${hi ? dr.sourceSignHi : dr.sourceSignEn})`,
+                          (hi ? dr.aspectedSignsHi : dr.aspectedSignsEn).join(", "),
+                          (hi ? dr.aspectedPlanetsHi : dr.aspectedPlanetsEn).join(" ") || "—",
+                        ])}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <Heading>{t("Special Calculations", "विशेष गणनाएं")}</Heading>
+                    <div style={{ marginTop: 3 }}>
+                      <PTable
+                        size={10.8}
+                        align="left"
+                        colWidths={["48%", "24%", "28%"]}
+                        head={[t("Point", "बिंदु"), t("Sign", "राशि"), t("Note", "विवरण")]}
+                        rows={jaimini.specialPoints.map((sp) => [
+                          hi ? sp.labelHi : sp.labelEn,
+                          hi ? sp.signHi : sp.signEn,
+                          hi ? sp.noteHi : sp.noteEn,
+                        ])}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </Stack>
+            );
+          })()}
         </PatrikaPage>
       )}
+
+      {/* Dedicated Page 14: Lucky & Avoid Guide (Shubh Vichar) */}
+      <PatrikaPage
+        {...next()}
+        title={t("Lucky & Avoid Guide (Shubh Vichar)", "शुभ विचार एवं रत्न मार्गदर्शन")}
+        subtitle={t("Auspicious days, numbers, colours, metals & gemstones based on Lagna Lord", "लग्नेश अनुसार शुभ व वर्ज्य दिन, अंक, रंग, धातु एवं रत्न विचार")}
+      >
+        <Stack gap={11}>
+          <Heading>{t("Shubh Vichar Summary", "शुभ व वर्ज्य तालिका")}</Heading>
+          <FactGrid
+            columns={3}
+            size={15.5}
+            items={[
+              [t("Lucky days (general)", "शुभ दिन (सामान्य)"), shubh.luckyDaysGeneral[lang]],
+              [t("Lucky days (career)", "शुभ दिन (कार्य / विद्या)"), shubh.luckyDaysCareer[lang]],
+              [t("Lucky days (travel)", "शुभ दिन (यात्रा)"), shubh.luckyDaysTravel[lang]],
+              [t("Lucky days (health)", "शुभ दिन (स्वास्थ्य)"), shubh.luckyDaysHealth[lang]],
+              [t("Days to avoid", "वर्ज्य / सावधानी दिन"), shubh.avoidDays[lang]],
+              [t("Lucky numbers", "शुभ अंक"), shubh.luckyNumbers],
+              [t("Numbers to avoid", "वर्ज्य अंक"), shubh.avoidNumbers],
+              [t("Lucky colours", "शुभ रंग"), shubh.luckyColors[lang]],
+              [t("Colours to avoid", "वर्ज्य रंग"), shubh.avoidColors[lang]],
+              [t("Primary gemstone", "मुख्य रत्न"), shubh.gemstone[lang]],
+              [t("Recommended metal", "उपयुक्त धातु"), shubh.metal[lang]],
+              [t("Alternate stone", "उपरत्न"), shubh.altStone[lang]],
+            ]}
+          />
+          <Heading>{t("Ishta Devata & Daily Strength", "इष्टदेव एवं अनुकूल आधार")}</Heading>
+          <FactGrid
+            columns={2}
+            size={15.5}
+            items={[
+              [t("Ishta Devata", "इष्टदेव"), hi ? stripLatinParens(a.ishtaDevataHi, lang) : a.ishtaDevataEn],
+              [t("Lagna Lord", "लग्न स्वामी"), planetName(lagnaLordKey)],
+              [t("Moon Sign Lord", "राशि स्वामी"), hi ? a.rashiLordHi : a.rashiLordEn],
+              [t("Nakshatra Lord", "नक्षत्र स्वामी"), word(a.nakshatraLord)],
+            ]}
+          />
+          <Note tone="warn">
+            {t(
+              "Always confirm gemstone selection, exact carat weight, metal, finger, and auspicious wearing muhurat with Pandit Ji before wearing any ratna.",
+              "कोई भी रत्न धारण करने से पूर्व पंडित जी से रत्न, वजन, धातु, अँगुली व शुभ मुहूर्त की पुष्टि अवश्य करें।"
+            )}
+          </Note>
+        </Stack>
+      </PatrikaPage>
 
       <PatrikaPage
         {...next()}
@@ -861,6 +1047,107 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
             </div>
           </div>
         </Stack>
+      </PatrikaPage>
+
+      {/* Dedicated Page 16: Kshitiz-Style 3x3 Vimshottari Mahadasha & Antardasha Grid (All 9 MDs on 1 page) */}
+      <PatrikaPage
+        {...next()}
+        title={t("Vimshottari Mahadasha & Antardasha", "विंशोत्तरी महादशा व अंतर्दशा")}
+        subtitle={`${t("Balance of Dasha at birth", "दशा का भोग्यकाल")}: ${word(report.vimshottari.balanceLord)} ${report.vimshottari.balanceYears} ${t("yrs", "वर्ष")} ${report.vimshottari.balanceMonths} ${t("mos", "माह")} ${report.vimshottari.balanceDays} ${t("days", "दिन")}`}
+      >
+        {(() => {
+          const VIM_ORDER: PlanetKey[] = ["Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury"];
+          const nine = report.vimshottari.periods.slice(0, 9);
+          return (
+            <Stack gap={7}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 9 }}>
+                {nine.map((m, idx) => {
+                  const mdKey = m.lord as PlanetKey;
+                  const mdCol = getPlanetColor(mdKey).ink;
+                  const startIdx = VIM_ORDER.indexOf(mdKey);
+                  return (
+                    <div
+                      key={`${mdKey}-${idx}`}
+                      style={{
+                        border: `1.5px solid ${m.isCurrent ? RED : GOLD}`,
+                        borderRadius: 9,
+                        overflow: "hidden",
+                        background: "#FFFCF4",
+                      }}
+                    >
+                      <div
+                        style={{
+                          background: m.isCurrent ? RED : "#FFF3DA",
+                          color: m.isCurrent ? "#FFF4D6" : mdCol,
+                          padding: "4px 8px",
+                          borderBottom: `1.5px solid ${GOLD}`,
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          fontSize: 13.5,
+                          fontWeight: 800,
+                        }}
+                      >
+                        <span>{`${planetName(mdKey)} (${m.years} ${t("yrs", "वर्ष")})${m.isCurrent ? " ★" : ""}`}</span>
+                      </div>
+                      <div
+                        style={{
+                          padding: "3px 8px",
+                          borderBottom: `1px solid ${GOLD}`,
+                          background: m.isCurrent ? "#FFF1D6" : "#FFFBF0",
+                          fontSize: 11,
+                          fontWeight: 700,
+                          color: INK,
+                          display: "grid",
+                          gridTemplateColumns: "auto 1fr",
+                          gap: "1px 10px",
+                          fontVariantNumeric: "tabular-nums",
+                        }}
+                      >
+                        <span style={{ color: RED }}>{t("From", "से")}</span>
+                        <span style={{ textAlign: "right" }}>{date(m.startDate)}</span>
+                        <span style={{ color: RED }}>{t("To", "तक")}</span>
+                        <span style={{ textAlign: "right" }}>{date(m.endDate)}</span>
+                      </div>
+                      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 10.6, lineHeight: 1.32, fontVariantNumeric: "tabular-nums" }}>
+                        <tbody>
+                          {Array.from({ length: 9 }, (_, j) => {
+                            const adKey = VIM_ORDER[(startIdx + j) % 9]!;
+                            const hit = m.antardashas.find((ad) => ad.lord === adKey);
+                            const isNow = Boolean(m.isCurrent && hit?.isCurrent);
+                            return (
+                              <tr
+                                key={`${mdKey}-${adKey}-${j}`}
+                                data-ink={isNow ? "mark" : undefined}
+                                style={{
+                                  background: isNow ? "#FFE08A" : j % 2 ? "#FFF8E8" : "#FFFCF4",
+                                  borderBottom: j < 8 ? "1px solid #EFE0BC" : "none",
+                                }}
+                              >
+                                <td style={{ padding: "2.8px 6px", fontWeight: 700, color: getPlanetColor(adKey).ink, whiteSpace: "nowrap" }}>
+                                  {planetName(adKey)}
+                                </td>
+                                <td style={{ padding: "2.8px 6px", textAlign: "right", fontWeight: isNow ? 800 : 600, whiteSpace: "nowrap", color: hit ? INK : "#9A7B56" }}>
+                                  {hit ? `${date(hit.startDate)} – ${date(hit.endDate)}` : "—  —"}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  );
+                })}
+              </div>
+              <Note>
+                {t(
+                  "All 9 Vimshottari Mahadashas with their 9 Antardashas in sequence. Dashes (—) mark pre-birth Antardashas of the opening Mahadasha. Highlighted card/row indicates the running period.",
+                  "सभी 9 विंशोत्तरी महादशाएँ व उनकी 9 अंतर्दशाएँ क्रमानुसार। प्रथम महादशा में (—) जन्म से पूर्व समाप्त हुई अंतर्दशा दर्शाता है। रंगीन कार्ड व पंक्ति वर्तमान दशा को इंगित करती है।"
+                )}
+              </Note>
+            </Stack>
+          );
+        })()}
       </PatrikaPage>
 
       {[0, 1, 2, 3, 4].map((sheet) => (
@@ -1136,33 +1423,77 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
         );
       })}
 
-      <PatrikaPage {...next()} title={t("Manglik, Yogas, Sade Sati and Gochar", "मांगलिक, योग, साढ़ेसाती व गोचर")}>
-        <Stack gap={7}>
-          <Passage title={`${hi ? stripLatinParens(report.manglik.labelHi, lang) : report.manglik.labelEn}${report.manglik.cancelled ? t(" (cancelled)", " (निरस्त)") : ""}`} size={15.5}>
+      {/* Dedicated Page 31: Manglik Dosha & Yogas */}
+      <PatrikaPage
+        {...next()}
+        title={t("Manglik Dosha & Kundli Yogas", "मांगलिक दोष एवं कुंडली योग")}
+        subtitle={t("Mars placement analysis from Lagna, Moon & Venus · Parashari cancellations · Benefic Yogas", "लग्न, चंद्र व शुक्र से मंगल स्थिति, शास्त्रीय परिहार एवं प्रमुख राजयोग")}
+      >
+        <Stack gap={10}>
+          <Passage
+            title={`${hi ? stripLatinParens(report.manglik.labelHi, lang) : report.manglik.labelEn}${report.manglik.cancelled ? t(" (Cancelled)", " (निरस्त)") : ""}`}
+            size={16}
+            color={report.manglik.isManglik && !report.manglik.cancelled ? RED : "#166534"}
+          >
             {hi ? report.manglik.summaryHi : report.manglik.summaryEn}
-            {report.manglik.isManglik && !report.manglik.cancelled
-              ? ` ${t("Remedies", "उपाय")}: ${(hi ? report.manglik.remediesHi : report.manglik.remediesEn).slice(0, 2).join(" ")}`
-              : ""}
           </Passage>
-          <Heading>{t("Yogas in this chart", "कुंडली के योग")}</Heading>
-          {report.yogas
-            .filter((y) => y.present)
-            .map((y) => (
-              <p key={y.nameEn} style={{ fontSize: 15, lineHeight: 1.35 }}>
-                <b style={{ color: y.category === "dosha" ? SAFFRON : "#166534" }}>✔ {hi ? stripLatinParens(y.nameHi, lang) : y.nameEn}:</b> {hi ? stripLatinParens(y.summaryHi, lang) : y.summaryEn}
-              </p>
+          <FactGrid
+            columns={4}
+            size={15}
+            items={[
+              [t("Mars Sign", "मंगल राशि"), sign(report.manglik.marsSignIndex)],
+              [t("From Lagna", "लग्न से भाव"), unknown ? t("Unknown", "अज्ञात") : `${report.manglik.marsHouseLagna}`],
+              [t("From Moon", "चंद्र से भाव"), `${report.manglik.marsHouseMoon}`],
+              [t("From Venus", "शुक्र से भाव"), `${report.manglik.marsHouseVenus}`],
+            ]}
+          />
+          {(hi ? report.manglik.exceptionsHi : report.manglik.exceptionsEn).length > 0 && (
+            <>
+              <Heading>{t("Parashari Cancellations (Parihara)", "शास्त्रीय परिहार एवं अपवाद")}</Heading>
+              <div style={{ border: `1.5px solid ${GOLD}`, borderRadius: 9, background: "#ECFDF5", padding: "8px 13px", fontSize: 14.5, lineHeight: 1.55 }}>
+                {(hi ? report.manglik.exceptionsHi : report.manglik.exceptionsEn).map((ex, i) => (
+                  <p key={i}><b style={{ color: "#166534" }}>✓</b> {ex}</p>
+                ))}
+              </div>
+            </>
+          )}
+          <Heading>{t("Practical Guidance & Manglik Remedies", "मांगलिक मार्गदर्शन एवं उपाय")}</Heading>
+          <div style={{ border: `1.5px solid ${GOLD}`, borderRadius: 9, background: "#FFF6DF", padding: "8px 13px", fontSize: 14.5, lineHeight: 1.55 }}>
+            {(hi ? report.manglik.remediesHi : report.manglik.remediesEn).map((rem, i) => (
+              <p key={i}><b style={{ color: SAFFRON }}>❖</b> {rem}</p>
             ))}
+          </div>
+          <Heading>{t("Yogas in this Chart", "कुंडली में बनने वाले प्रमुख योग")}</Heading>
+          <Stack gap={6}>
+            {report.yogas
+              .filter((y) => y.present)
+              .map((y) => (
+                <p key={y.nameEn} style={{ fontSize: 14.8, lineHeight: 1.4, background: "#FFFCF4", borderLeft: `4px solid ${y.category === "dosha" ? SAFFRON : "#166534"}`, padding: "5px 10px", borderRadius: 6 }}>
+                  <b style={{ color: y.category === "dosha" ? SAFFRON : "#166534" }}>✔ {hi ? stripLatinParens(y.nameHi, lang) : y.nameEn}:</b>{" "}
+                  {hi ? stripLatinParens(y.summaryHi, lang) : y.summaryEn}
+                </p>
+              ))}
+          </Stack>
           {report.yogas.some((y) => !y.present) && (
-            <p style={{ fontSize: 13.5, lineHeight: 1.35 }}>
-              <b>{t("Not formed in this chart", "इस कुंडली में नहीं")}:</b>{" "}
+            <Note>
+              <b>{t("Checked but not formed in this chart", "इस कुंडली में अनुपस्थित योग")}:</b>{" "}
               {report.yogas
                 .filter((y) => !y.present)
                 .map((y) => (hi ? stripLatinParens(y.nameHi, lang) : y.nameEn))
                 .join(", ")}
-            </p>
+            </Note>
           )}
-          <Heading>{t("Shani Sade Sati — Lifetime Cycles", "शनि साढ़ेसाती — आजीवन चक्र")}</Heading>
-          <Note>
+        </Stack>
+      </PatrikaPage>
+
+      {/* Dedicated Page 32: Shani Sade Sati & Dhaiya */}
+      <PatrikaPage
+        {...next()}
+        title={t("Shani Sade Sati & Dhaiya", "शनि साढ़ेसाती एवं ढैय्या विचार")}
+        subtitle={`${t("Current Status", "वर्तमान स्थिति")}: ${hi ? stripLatinParens(report.sadeSati.currentStatusHi, lang) : report.sadeSati.currentStatusEn}`}
+      >
+        <Stack gap={6}>
+          <Note tone={report.sadeSati.inSadeSati ? "warn" : "plain"}>
             <b>{hi ? stripLatinParens(report.sadeSati.currentStatusHi, lang) : report.sadeSati.currentStatusEn}</b>
             {" — "}
             {t(
@@ -1170,9 +1501,10 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
               "क्या साढ़ेसाती सदैव अशुभ होती है? नहीं। शनि अनुशासन, परिपक्वता और स्थायी नींव सिखाते हैं। जब शनि कुंडली में शुभ या योगकारक हों अथवा अनुकूल दशा चल रही हो, तो साढ़ेसाती प्रायः पदोन्नति, संपत्ति, विवाह और सम्मान भी प्रदान करती है।"
             )}
           </Note>
+          <Heading>{t("Lifetime Sade Sati Cycles (Rising, Peak & Setting)", "आजीवन शनि साढ़ेसाती चक्र (उदय, शिखर व अस्त)")}</Heading>
           {report.sadeSati.cycles.length > 0 && (
             <PTable
-              size={12.2}
+              size={12.4}
               highlight={(r) => Boolean(report.sadeSati.cycles[r]?.isCurrent)}
               head={[t("Cycle", "चक्र"), t("Period", "अवधि"), t("Rising (12th)", "उदय (12वाँ)"), t("Peak (1st)", "शिखर (1ला)"), t("Setting (2nd)", "अस्त (2रा)")]}
               rows={report.sadeSati.cycles.slice(0, 7).map((cy) => [
@@ -1184,12 +1516,34 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
               ])}
             />
           )}
-          <Heading>{`${t("Planets in the sky on", "गोचर")} ${date(report.personalGochar.skyDate)}`}</Heading>
+          {report.sadeSati.dhaiya.length > 0 && (
+            <>
+              <Heading>{t("Shani Dhaiya (Kantak 4th & Ashtama 8th)", "शनि ढैय्या (कंटक 4था व अष्टम 8वाँ)")}</Heading>
+              <PTable
+                size={11.8}
+                highlight={(r) => Boolean(report.sadeSati.dhaiya[r]?.isCurrent)}
+                head={[t("Phase", "चरण"), t("Sign", "राशि"), t("From", "से"), t("To", "तक")]}
+                rows={report.sadeSati.dhaiya.slice(0, 6).map((dh) => [
+                  hi ? dh.phaseHi : dh.phaseEn,
+                  hi ? dh.signHi : dh.signEn,
+                  date(dh.startDate),
+                  date(dh.endDate),
+                ])}
+              />
+            </>
+          )}
+          <Heading>{`${t("Current Planetary Transit (Gochar)", "वर्तमान ग्रह गोचर")} · ${date(report.personalGochar.skyDate)}`}</Heading>
           <PTable
-            size={13.5}
+            size={12.4}
             head={[t("Planet", "ग्रह"), t("Now in", "वर्तमान राशि"), t("House from Moon", "चंद्र से भाव"), t("Effect", "फल")]}
             rows={report.personalGochar.rows.map((r) => [hi ? r.planetNameHi : r.planetNameEn, hi ? r.signNameHi : r.signNameEn, String(r.fromMoonHouse), VERDICT[r.verdict]])}
           />
+          <Note>
+            {t(
+              "Shani Remedies: On Saturdays light a mustard-oil lamp under a peepal tree, recite Hanuman Chalisa, avoid unfair shortcuts, and help elders or workers.",
+              "शनि शांति उपाय: शनिवार को पीपल के नीचे सरसों के तेल का दीपक जलाएँ, हनुमान चालीसा का पाठ करें, ईमानदारी व धैर्य बनाए रखें तथा बुजुर्गों व जरूरतमंदों की सहायता करें।"
+            )}
+          </Note>
         </Stack>
       </PatrikaPage>
 

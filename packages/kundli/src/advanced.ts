@@ -303,6 +303,8 @@ export interface FullPersonKundliReport {
   ashtakavarga: AshtakavargaSummary;
   grahaMaitri: {
     planets: PlanetKey[];
+    naturalMatrix: { planet: PlanetKey; relations: string[] }[];
+    temporaryMatrix: { planet: PlanetKey; relations: string[] }[];
     compoundMatrix: { planet: PlanetKey; relations: string[] }[];
   };
   sadeSati: SadeSatiAnalysis;
@@ -789,6 +791,28 @@ function computeGrahaMaitri(planets: PlanetPosition[]) {
   const signMap: Record<string, number> = {};
   for (const p of planets) signMap[p.key] = p.signIndex;
 
+  const naturalMatrix = keys.map((p1) => ({
+    planet: p1,
+    relations: keys.map((p2) => {
+      if (p1 === p2) return "—";
+      const rel = naturalRel(p1, p2);
+      return rel === "friend" ? "Mitra" : rel === "enemy" ? "Shatru" : "Sama";
+    }),
+  }));
+
+  const temporaryMatrix = keys.map((p1) => {
+    const s1 = signMap[p1]!;
+    return {
+      planet: p1,
+      relations: keys.map((p2) => {
+        if (p1 === p2) return "—";
+        const s2 = signMap[p2]!;
+        const houseDiff = ((s2 - s1 + 12) % 12) + 1;
+        return [2, 3, 4, 10, 11, 12].includes(houseDiff) ? "Mitra" : "Shatru";
+      }),
+    };
+  });
+
   const compoundMatrix = keys.map((p1) => {
     const s1 = signMap[p1]!;
     const relations = keys.map((p2) => {
@@ -808,7 +832,7 @@ function computeGrahaMaitri(planets: PlanetPosition[]) {
     return { planet: p1, relations };
   });
 
-  return { planets: keys, compoundMatrix };
+  return { planets: keys, naturalMatrix, temporaryMatrix, compoundMatrix };
 }
 
 // ==========================================

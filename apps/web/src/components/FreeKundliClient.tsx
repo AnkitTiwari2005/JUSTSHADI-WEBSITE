@@ -1991,7 +1991,7 @@ export function FreeKundliClient({
       )}
       </div>
 
-      {/* Printed Janam Patrika: 36 A4 pages in large type */}
+      {/* Printed Janam Patrika: 40 A4 pages in large type */}
       {printedReport && (
         <FreeKundliPrintBooklet
           report={printedReport}
