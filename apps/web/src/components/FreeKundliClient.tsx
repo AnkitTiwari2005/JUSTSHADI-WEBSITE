@@ -13,6 +13,7 @@ import { mapProfileToKundli } from "@/lib/profile-autofill";
 import type { PatrikaBorderStyle } from "@/components/print/Patrika";
 import {
   computeCompletePersonReport,
+  computeOuterPlanets,
   convertVikramSamvatToGregorian,
   formatDashaSpan,
   getCurrentFiveLevelDasha,
@@ -31,7 +32,18 @@ import { PatrikaPreviewModal } from "@/components/PatrikaPreviewModal";
 import { getPlanetColor } from "@/components/planetColors";
 import { GocharAndVivahPanel } from "@/components/GocharAndVivahPanel";
 import { printBlackAndWhite } from "@/lib/print-ink";
-import { primarySyllable } from "@/components/print/words";
+import { date, primarySyllable, SIGN_SHORT, VARGA_SHORT_HI } from "@/components/print/words";
+import {
+  BhavChalitPanel,
+  DeepPanchangAndGhatPanel,
+  GrahaDrishtiAndKpPanel,
+  GrahaMaitriAllThreePanel,
+  JaiminiPaddhatiPanel,
+} from "@/components/kundli/FreeKundliChartAndPanchangPanels";
+import {
+  ShubhRatnaDoshaSadeSatiFaladeshPanel,
+  YoginiAndCharaExpandablePanels,
+} from "@/components/kundli/FreeKundliDashaAndFaladeshPanels";
 import { KundliLocationField, type KundliGeoValue } from "@/components/KundliLocationField";
 import { PlanetaryTable } from "@/components/PlanetaryTable";
 import { SudarshanChakraSvg } from "@/components/SudarshanChakraSvg";
@@ -61,6 +73,7 @@ type KundliTab =
   | "varshphal"
   | "planets"
   | "panchang"
+  | "jaimini"
   | "dashas"
   | "ashtakavarga"
   | "vargas"
@@ -400,7 +413,8 @@ export function FreeKundliClient({
     setFamilyTypedFor({ key: chartKey, name: report?.name ?? "" });
     setPatrikaMeta((prev) => ({ ...prev, [field]: value }));
   }
-  const tab: KundliTab = full || activeTab === "gochar" ? activeTab : "panchang";
+  const tab: KundliTab =
+    full || activeTab === "gochar" || activeTab === "sadesati" ? activeTab : "panchang";
 
   async function handleShare() {
     if (!report) return;
@@ -446,6 +460,7 @@ export function FreeKundliClient({
       toast.error(lang === "hi" ? "सारांश साझा नहीं हो सका।" : "Could not share summary.");
     }
   }
+  const outerPlanets = useMemo(() => (report ? computeOuterPlanets(report) : []), [report]);
   const d9Chart = report?.vargas.find((v) => v.code === "D9");
   const matchHref = report
     ? `/kundli-matching?groomName=${encodeURIComponent(name)}&groomDob=${encodeURIComponent(dob)}&groomTime=${encodeURIComponent(time)}&groomPlace=${encodeURIComponent(geo.place)}&groomLat=${geo.lat}&groomLng=${geo.lng}&groomTz=${geo.tzOffsetHours}&groomTimeUnknown=${timeUnknown}&ayanamsa=${ayanamsa}`
@@ -566,8 +581,8 @@ export function FreeKundliClient({
               onChange={(e) => setAyanamsa(e.target.value as AyanamsaSystem)}
               className="min-h-[38px] rounded-xl border border-gold/25 bg-ivory px-2.5 py-1 text-xs font-semibold text-maroon"
             >
-              <option value="lahiri">N.C. Lahiri (Chitra)</option>
-              <option value="raman">B.V. Raman</option>
+              <option value="lahiri">{lang === "hi" ? "एन.सी. लाहिड़ी (चित्रा)" : "N.C. Lahiri (Chitra)"}</option>
+              <option value="raman">{lang === "hi" ? "बी.वी. रमन" : "B.V. Raman"}</option>
             </select>
 
             <select aria-label="Rahu and Ketu calculation"
@@ -575,8 +590,8 @@ export function FreeKundliClient({
               onChange={(e) => setRahuMode(e.target.value as RahuNodeMode)}
               className="min-h-[38px] rounded-xl border border-gold/25 bg-ivory px-2.5 py-1 text-xs font-semibold text-maroon"
             >
-              <option value="true">True Node</option>
-              <option value="mean">Mean Node</option>
+              <option value="true">{lang === "hi" ? "स्पष्ट राहु" : "True Node"}</option>
+              <option value="mean">{lang === "hi" ? "मध्यम राहु" : "Mean Node"}</option>
             </select>
 
             {mode === "birth" && (
@@ -594,15 +609,28 @@ export function FreeKundliClient({
 
         {showSamvat && mode === "birth" && (
           <div className="rounded-2xl border border-gold/25 bg-ivory/80 p-3 grid grid-cols-2 sm:grid-cols-5 gap-2 items-end text-xs">
-            <input aria-label="Samvat Year" type="number" value={vsYear} onChange={(e) => setVsYear(Number(e.target.value))} placeholder="Samvat Year" className="rounded-lg border border-gold/25 bg-cream px-2 py-2 tabular-nums" />
+            <input aria-label="Samvat Year" type="number" value={vsYear} onChange={(e) => setVsYear(Number(e.target.value))} placeholder={lang === "hi" ? "संवत वर्ष" : "Samvat Year"} className="rounded-lg border border-gold/25 bg-cream px-2 py-2 tabular-nums" />
             <select aria-label="Hindu month" value={vsMasa} onChange={(e) => setVsMasa(Number(e.target.value))} className="rounded-lg border border-gold/25 bg-cream px-2 py-2">
-              {["Chaitra", "Vaishakha", "Jyeshtha", "Ashadha", "Shravana", "Bhadrapada", "Ashwin", "Kartika", "Margashirsha", "Pausha", "Magha", "Phalguna"].map((m, i) => (
-                <option key={m} value={i}>{m}</option>
+              {[
+                { en: "Chaitra", hi: "चैत्र" },
+                { en: "Vaishakha", hi: "वैशाख" },
+                { en: "Jyeshtha", hi: "ज्येष्ठ" },
+                { en: "Ashadha", hi: "आषाढ़" },
+                { en: "Shravana", hi: "श्रावण" },
+                { en: "Bhadrapada", hi: "भाद्रपद" },
+                { en: "Ashwin", hi: "आश्विन" },
+                { en: "Kartika", hi: "कार्तिक" },
+                { en: "Margashirsha", hi: "मार्गशीर्ष" },
+                { en: "Pausha", hi: "पौष" },
+                { en: "Magha", hi: "माघ" },
+                { en: "Phalguna", hi: "फाल्गुन" },
+              ].map((m, i) => (
+                <option key={m.en} value={i}>{lang === "hi" ? m.hi : m.en}</option>
               ))}
             </select>
             <select aria-label="Paksha (lunar fortnight)" value={vsPaksha} onChange={(e) => setVsPaksha(e.target.value as "Shukla" | "Krishna")} className="rounded-lg border border-gold/25 bg-cream px-2 py-2">
-              <option value="Shukla">Shukla</option>
-              <option value="Krishna">Krishna</option>
+              <option value="Shukla">{lang === "hi" ? "शुक्ल पक्ष" : "Shukla"}</option>
+              <option value="Krishna">{lang === "hi" ? "कृष्ण पक्ष" : "Krishna"}</option>
             </select>
             <input aria-label="Tithi (1 to 15)" type="number" min={1} max={15} value={vsTithi} onChange={(e) => setVsTithi(Number(e.target.value))} className="rounded-lg border border-gold/25 bg-cream px-2 py-2 tabular-nums" />
             <button
@@ -610,7 +638,7 @@ export function FreeKundliClient({
               onClick={() => {
                 const d = convertVikramSamvatToGregorian({ vikramYear: vsYear, masaIndex: vsMasa, paksha: vsPaksha, tithiDay: vsTithi });
                 setDob(d);
-                toast.success(`DOB updated to ${d}`);
+                toast.success(lang === "hi" ? `जन्म तिथि अपडेट हुई: ${date(d)}` : `DOB updated to ${d}`);
               }}
               className="min-h-[36px] rounded-xl bg-maroon px-3 py-2 font-semibold text-gold-soft"
             >
@@ -903,7 +931,7 @@ export function FreeKundliClient({
               <div className="space-y-2 print:space-y-1.5">
                 <p className="text-xs font-semibold uppercase tracking-widest text-gold-soft print:text-[#8C5E14]">
                   {full
-                    ? `${report.dob} (${lang === "hi" ? report.panchang.weekdayHi : report.panchang.weekdayEn}) · ${report.timeUnknown ? (lang === "hi" ? "समय अज्ञात" : "Time Unknown") : report.time} · ${report.place}`
+                    ? `${date(report.dob)} (${lang === "hi" ? report.panchang.weekdayHi : report.panchang.weekdayEn}) · ${report.timeUnknown ? (lang === "hi" ? "समय अज्ञात" : "Time Unknown") : report.time} · ${report.place}`
                     : lang === "hi"
                       ? "नक्षत्र व चरण के आधार पर · पूर्ण कुंडली हेतु जन्म तिथि, समय व स्थान दें"
                       : "From Nakshatra and Charan · enter birth date, time and place for the full Kundli"}
@@ -939,7 +967,7 @@ export function FreeKundliClient({
                   <Bookmark className="h-4 w-4 text-gold-soft" />
                   <span>
                     {saving
-                      ? "Saving..."
+                      ? lang === "hi" ? "सहेजा जा रहा है..." : "Saving..."
                       : embedded
                         ? lang === "hi" ? "डेस्क पर सहेजें" : "Save to Office Desk"
                         : lang === "hi" ? "कुंडली सहेजें" : "Save to My Horoscopes"}
@@ -1075,19 +1103,21 @@ export function FreeKundliClient({
             tabs={
               full
                 ? [
-                  { id: "charts", label: lang === "hi" ? "कुंडली (D1·D9)" : "Charts (D1·D9)" },
-                  { id: "sudarshan", label: lang === "hi" ? "सुदर्शन चक्र" : "Sudarshan" },
-                  { id: "varshphal", label: lang === "hi" ? "वर्षफल" : "Varshphal" },
-                  { id: "planets", label: lang === "hi" ? "नवग्रह व दृष्टि" : "Planets & Aspects" },
-                  { id: "panchang", label: lang === "hi" ? "अवकहड़ा व पंचांग" : "Panchang" },
-                  { id: "dashas", label: lang === "hi" ? "दशा (विंशोत्तरी)" : "Dashas" },
-                  { id: "ashtakavarga", label: lang === "hi" ? "अष्टकवर्ग" : "Ashtakavarga" },
-                  { id: "vargas", label: lang === "hi" ? "षोडशवर्ग (12)" : "12 Vargas" },
-                  { id: "sadesati", label: lang === "hi" ? "साढ़ेसाती व योग" : "Sade Sati & Yogas" },
-                  { id: "gochar", label: lang === "hi" ? "गोचर व विवाह" : "Gochar & Vivah" },
+                    { id: "charts", label: lang === "hi" ? "कुंडली व चलित" : "Charts & Chalit" },
+                    { id: "sudarshan", label: lang === "hi" ? "सुदर्शन चक्र" : "Sudarshan" },
+                    { id: "varshphal", label: lang === "hi" ? "वर्षफल" : "Varshphal" },
+                    { id: "planets", label: lang === "hi" ? "नवग्रह व के.पी." : "Planets, Drishti & KP" },
+                    { id: "panchang", label: lang === "hi" ? "पंचांग व अवकहड़ा" : "Panchang & Avakahada" },
+                    { id: "jaimini", label: lang === "hi" ? "जैमिनी पद्धति" : "Jaimini" },
+                    { id: "dashas", label: lang === "hi" ? "दशा (संपूर्ण)" : "Dashas" },
+                    { id: "ashtakavarga", label: lang === "hi" ? "अष्टकवर्ग व मैत्री" : "Ashtakavarga & Maitri" },
+                    { id: "vargas", label: lang === "hi" ? "षोडशवर्ग" : "12 Vargas" },
+                    { id: "sadesati", label: lang === "hi" ? "साढ़ेसाती व फलादेश" : "Shubh, Sade Sati & Falādesh" },
+                    { id: "gochar", label: lang === "hi" ? "गोचर व विवाह" : "Gochar & Vivah" },
                   ]
                 : [
-                    { id: "panchang", label: lang === "hi" ? "राशि व नक्षत्र" : "Rashi & Nakshatra" },
+                    { id: "panchang", label: lang === "hi" ? "राशि, नक्षत्र व घात" : "Rashi, Nakshatra & Ghat" },
+                    { id: "sadesati", label: lang === "hi" ? "साढ़ेसाती व फलादेश" : "Sade Sati & Falādesh" },
                     { id: "gochar", label: lang === "hi" ? "गोचर व विवाह" : "Gochar & Vivah" },
                   ]
             }
@@ -1098,12 +1128,12 @@ export function FreeKundliClient({
             <div className="space-y-6">
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
                 <VedicChartCard
-                  title={lang === "hi" ? "लग्न कुंडली (D1)" : "Lagna Chart (D1)"}
+                  title={lang === "hi" ? "लग्न कुंडली (डी-1)" : "Lagna Chart (D1)"}
                   subtitle={report.timeUnknown ? (lang === "hi" ? "जन्म समय अज्ञात: चंद्र लग्न से" : "Birth time unknown: from the Moon") : `${lang === "hi" ? report.lagnaSignHi : report.lagnaSignEn} ${report.lagnaDms}`}
                   lagnaIndex={report.lagnaSignIndex}
                   moonSignIndex={report.timeUnknown ? report.avakahada.rashiIndex : undefined}
                   planets={report.planets}
-                  centerDateLabel={report.dob}
+                  centerDateLabel={date(report.dob)}
                   lang={lang}
                 />
                 <VedicChartCard
@@ -1115,12 +1145,12 @@ export function FreeKundliClient({
                     house: ((p.signIndex - report.avakahada.rashiIndex + 12) % 12) + 1,
                   }))}
                   showAsc={false}
-                  centerDateLabel={report.dob}
+                  centerDateLabel={date(report.dob)}
                   lang={lang}
                 />
                 {d9Chart && (
                   <VedicChartCard
-                    title={lang === "hi" ? "नवांश कुंडली (D9)" : "Navamsa Chart (D9)"}
+                    title={lang === "hi" ? "नवांश कुंडली (डी-9)" : "Navamsa Chart (D9)"}
                     subtitle={lang === "hi" ? "विवाह व धर्म बल" : "Marriage, spouse & dharma"}
                     lagnaIndex={d9Chart.lagnaSignIndex}
                     moonSignIndex={report.timeUnknown ? d9Chart.planetSignIndices[1] : undefined}
@@ -1132,28 +1162,13 @@ export function FreeKundliClient({
                         house: ((d9Sign - d9Chart.lagnaSignIndex + 12) % 12) + 1,
                       };
                     })}
-                    centerDateLabel="Navamsa D9"
+                    centerDateLabel={lang === "hi" ? "नवांश डी-9" : "Navamsa D9"}
                     lang={lang}
                   />
                 )}
               </div>
 
-              {/* Bhav Chalit Shifted Note */}
-              <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-2">
-                <h3 className="font-serif text-lg font-bold text-maroon">
-                  {lang === "hi" ? "भाव चलित विश्लेषण (Equal / Midheaven)" : "Bhav Chalit (House Cusps & Shifted Planets)"}
-                </h3>
-                <p className="text-xs text-maroon/75">
-                  MC: <strong className="tabular-nums">{report.chalit.mcDms}</strong> ·{" "}
-                  {report.chalit.shiftedPlanets.length > 0
-                    ? report.chalit.shiftedPlanets
-                        .map((sp) => `${lang === "hi" ? sp.nameHi : sp.nameEn}: House ${sp.rashiHouse} → ${sp.chalitHouse}`)
-                        .join(" · ")
-                    : lang === "hi"
-                    ? "सभी ग्रह अपनी राशि कुंडली के भाव में ही स्थित हैं।"
-                    : "All 9 planets remain in their D1 Rashi house cusps."}
-                </p>
-              </div>
+              <BhavChalitPanel report={report} lang={lang} />
             </div>
           )}
 
@@ -1183,74 +1198,33 @@ export function FreeKundliClient({
             />
           )}
 
-          {/* Panel 2: 9 Planets + Western Aspects */}
+          {/* Panel 2: 9 Planets + Outer Planets + Graha Drishti + KP + Western Aspects */}
           {tab === "planets" && (
             <div className="space-y-6">
               <PlanetaryTable
-                caption={`${report.name} Sidereal Planetary Table`}
+                caption={lang === "hi" ? `${report.name} — निरयण ग्रह स्पष्ट सारणी` : `${report.name} Sidereal Planetary Table`}
                 planets={report.planets}
+                outerPlanets={outerPlanets}
+                lagnaSignIndex={report.lagnaSignIndex}
                 lagnaSignEn={report.lagnaSignEn}
                 lagnaSignHi={report.lagnaSignHi}
                 lagnaDms={report.lagnaDms}
                 timeUnknown={report.timeUnknown}
                 lang={lang}
               />
+              <GrahaDrishtiAndKpPanel report={report} lang={lang} />
               <WesternAspectsCard aspects={report.westernAspects} lang={lang} />
             </div>
           )}
 
-          {/* Panel 3: Avakahada & Panchang */}
+          {/* Panel 3: Deep Panchang, Avakahada Extras & Ghat Chakra */}
           {tab === "panchang" && (
-            <div className="space-y-6">
-              <div>
-                <h3 className="font-serif text-xl font-bold text-maroon mb-3">
-                  {lang === "hi" ? "अवकहड़ा चक्र" : "Avakahada Chakra"}
-                </h3>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                  {[
-                    [lang === "hi" ? "चंद्र राशि व स्वामी" : "Moon Sign & Lord", `${lang === "hi" ? report.avakahada.rashiHi : report.avakahada.rashiEn} (${report.avakahada.rashiLordEn})`],
-                    [lang === "hi" ? "नक्षत्र व पद" : "Nakshatra & Pada", `${lang === "hi" ? report.avakahada.nakshatraHi : report.avakahada.nakshatraEn} · P-${report.avakahada.pada}`],
-                    [lang === "hi" ? "नक्षत्र स्वामी" : "Nakshatra Lord", report.avakahada.nakshatraLord],
-                    [lang === "hi" ? "योग / करण" : "Yoga / Karana", `${lang === "hi" ? report.panchang.yogaNameHi : report.panchang.yogaNameEn} · ${lang === "hi" ? report.panchang.karanaNameHi : report.panchang.karanaNameEn}`],
-                    [lang === "hi" ? "वर्ण / वश्य" : "Varna / Vashya", `${lang === "hi" ? report.avakahada.varnaHi : report.avakahada.varnaEn} · ${lang === "hi" ? report.avakahada.vashyaHi : report.avakahada.vashyaEn}`],
-                    [lang === "hi" ? "गण / नाड़ी / योनि" : "Gana / Nadi / Yoni", `${report.avakahada.ganaEn} · ${report.avakahada.nadiEn} · ${report.avakahada.yoniEn}`],
-                    [lang === "hi" ? "तत्व / पाया" : "Tatva / Paya", `${lang === "hi" ? report.avakahada.tatvaHi : report.avakahada.tatvaEn} · ${lang === "hi" ? report.avakahada.payaHi : report.avakahada.payaEn}`],
-                    [lang === "hi" ? "रज्जु" : "Rajju", lang === "hi" ? report.avakahada.rajjuHi : report.avakahada.rajjuEn],
-                    [lang === "hi" ? "नामाक्षर" : "Name Letter", primarySyllable(report.avakahada.nakshatraEn, report.avakahada.syllables, report.avakahada.pada, lang).toUpperCase()],
-                  ].map(([k, v]) => (
-                    <div key={k} className="rounded-2xl border border-gold/20 bg-cream p-3.5">
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-maroon/70">{k}</p>
-                      <p className="mt-1 text-sm font-bold text-maroon">{v}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
+            <DeepPanchangAndGhatPanel report={report} gender={gender} full={full} lang={lang} />
+          )}
 
-              {full && (
-              <div>
-                <h3 className="font-serif text-xl font-bold text-maroon mb-3">
-                  {lang === "hi" ? "जन्म समय पंचांग व इष्टकाल" : "Birth Panchang & Ishtakaal"}
-                </h3>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                  {[
-                    [lang === "hi" ? "वार" : "Weekday", lang === "hi" ? report.panchang.weekdayHi : report.panchang.weekdayEn],
-                    [lang === "hi" ? "पक्ष एवं तिथि" : "Paksha & Tithi", `${lang === "hi" ? report.panchang.pakshaHi : report.panchang.pakshaEn} ${lang === "hi" ? report.panchang.tithiNameHi : report.panchang.tithiNameEn}`],
-                    [lang === "hi" ? "नित्य योग" : "Nitya Yoga", lang === "hi" ? report.panchang.yogaNameHi : report.panchang.yogaNameEn],
-                    [lang === "hi" ? "करण" : "Karana", lang === "hi" ? report.panchang.karanaNameHi : report.panchang.karanaNameEn],
-                    [lang === "hi" ? "सूर्योदय / सूर्यास्त" : "Sunrise / Sunset", `${report.panchang.sunrise} · ${report.panchang.sunset}`],
-                    [lang === "hi" ? "इष्टकाल (घटी-पल-विपल)" : "Ishtakaal", `${report.panchang.ishtakaal.ghati}g ${report.panchang.ishtakaal.pal}p ${report.panchang.ishtakaal.vipal}v`],
-                    [lang === "hi" ? "चंद्र मास" : "Lunar Masa", `${lang === "hi" ? report.panchang.masaAmantaHi : report.panchang.masaAmantaEn} / ${lang === "hi" ? report.panchang.masaPurnimantaHi : report.panchang.masaPurnimantaEn}`],
-                    [lang === "hi" ? "विक्रम / शक संवत" : "Samvat Years", `VS ${report.panchang.vikramSamvat} · Shaka ${report.panchang.shakaSamvat}`],
-                  ].map(([k, v]) => (
-                    <div key={k} className="rounded-2xl border border-gold/20 bg-cream p-3.5">
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-maroon/70">{k}</p>
-                      <p className="mt-1 text-sm font-bold text-maroon tabular-nums">{v}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              )}
-            </div>
+          {/* Panel 3B: Jaimini Paddhati (Complete Single-View Suite) */}
+          {full && tab === "jaimini" && (
+            <JaiminiPaddhatiPanel report={report} lang={lang} />
           )}
 
           {/* Panel 4: Vimshottari (5-Level Live + Combined MD/AD with Interactive PD/SD/PrD Drill-Down), Yogini & Chara Dashas */}
@@ -1289,16 +1263,16 @@ export function FreeKundliClient({
                         {lang === "hi" ? "वर्तमान 5-स्तरीय विंशोत्तरी दशा (महादशा → प्राण दशा)" : "Running Now · Complete 5-Level Vimshottari Dasha"}
                       </h3>
                       <span className="text-[11px] font-mono text-ivory/75">
-                        {lang === "hi" ? "समय भारतीय मानक (IST)" : "All timestamps in IST (+05:30)"}
+                        {lang === "hi" ? "भारतीय मानक समय (+०५:३०)" : "All timestamps in IST (+05:30)"}
                       </span>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
                       {[
-                        { tag: lang === "hi" ? "महादशा (MD)" : "Mahadasha", p: fiveLevel.mahadasha },
-                        { tag: lang === "hi" ? "अंतर्दशा (AD)" : "Antardasha", p: fiveLevel.antardasha },
-                        { tag: lang === "hi" ? "प्रत्यंतर (PD)" : "Pratyantar", p: fiveLevel.pratyantar },
-                        { tag: lang === "hi" ? "सूक्ष्म (SD)" : "Sookshma", p: fiveLevel.sookshma },
-                        { tag: lang === "hi" ? "प्राण (PrD)" : "Praana", p: fiveLevel.praana },
+                        { tag: lang === "hi" ? "महादशा" : "Mahadasha", p: fiveLevel.mahadasha },
+                        { tag: lang === "hi" ? "अंतर्दशा" : "Antardasha", p: fiveLevel.antardasha },
+                        { tag: lang === "hi" ? "प्रत्यंतर" : "Pratyantar", p: fiveLevel.pratyantar },
+                        { tag: lang === "hi" ? "सूक्ष्म" : "Sookshma", p: fiveLevel.sookshma },
+                        { tag: lang === "hi" ? "प्राण" : "Praana", p: fiveLevel.praana },
                       ].map(({ tag, p }) => (
                         <div key={tag} className="rounded-2xl border border-gold/30 bg-white/10 px-3 py-2.5 space-y-0.5">
                           <div className="text-[10px] font-bold uppercase tracking-wider text-gold-soft/90">{tag}</div>
@@ -1321,7 +1295,10 @@ export function FreeKundliClient({
                       </h3>
                       <p className="text-xs text-maroon/75 mt-0.5 tabular-nums">
                         {lang === "hi" ? "जन्म समय भोग्य दशा:" : "Balance at birth:"}{" "}
-                        <strong>{planetLabel(report.vimshottari.balanceLord)}</strong> ({report.vimshottari.balanceYears}y {report.vimshottari.balanceMonths}m {report.vimshottari.balanceDays}d)
+                        <strong>{planetLabel(report.vimshottari.balanceLord)}</strong> (
+                        {report.vimshottari.balanceYears} {lang === "hi" ? "व" : "y"}{" "}
+                        {report.vimshottari.balanceMonths} {lang === "hi" ? "मा" : "m"}{" "}
+                        {report.vimshottari.balanceDays} {lang === "hi" ? "दि" : "d"})
                         {" · "}
                         {lang === "hi" ? "प्रत्यंतर / सूक्ष्म / प्राण देखने के लिए किसी भी पंक्ति पर क्लिक करें।" : "Click any row to drill down into Pratyantar → Sookshma → Praana."}
                       </p>
@@ -1416,7 +1393,7 @@ export function FreeKundliClient({
                                         </span>
                                         <span className="ml-1.5 text-[11px] text-maroon/70">({formatDashaSpan(spanDays(md.startDate, md.endDate), lang)})</span>
                                         <div className="font-mono text-[10.5px] text-maroon/70">
-                                          {md.startDate} – {md.endDate}
+                                          {date(md.startDate)} – {date(md.endDate)}
                                         </div>
                                       </div>
                                     ) : (
@@ -1433,8 +1410,8 @@ export function FreeKundliClient({
                                   <td className="py-2 px-3 text-center font-semibold text-maroon whitespace-nowrap">
                                     {formatDashaSpan(spanDays(ad.startDate, ad.endDate), lang)}
                                   </td>
-                                  <td className="py-2 px-3 font-mono text-[11.5px] text-maroon/90 whitespace-nowrap">{ad.startDate}</td>
-                                  <td className="py-2 px-3 font-mono text-[11.5px] text-maroon/90 whitespace-nowrap">{ad.endDate}</td>
+                                  <td className="py-2 px-3 font-mono text-[11.5px] text-maroon/90 whitespace-nowrap">{date(ad.startDate)}</td>
+                                  <td className="py-2 px-3 font-mono text-[11.5px] text-maroon/90 whitespace-nowrap">{date(ad.endDate)}</td>
                                   <td className="py-2 px-3 text-center text-maroon/85">
                                     {ageYears(ad.startDate)}–{ageYears(ad.endDate)}
                                   </td>
@@ -1523,7 +1500,7 @@ export function FreeKundliClient({
                                                           {sdOpen && (
                                                             <div className="pt-2 border-t border-gold/20">
                                                               <div className="text-[10px] font-bold uppercase tracking-wider text-maroon/75 mb-1.5">
-                                                                {lang === "hi" ? "प्राण दशा (सटीक IST समय)" : "Praana Dashas (exact IST clock times)"}
+                                                                {lang === "hi" ? "प्राण दशा (सटीक भारतीय समय)" : "Praana Dashas (exact IST clock times)"}
                                                               </div>
                                                               <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
                                                                 {prds.map((prd, rIdx) => (
@@ -1581,7 +1558,7 @@ export function FreeKundliClient({
                               )}
                             </div>
                             <span className="text-xs font-mono text-maroon/75 tabular-nums">
-                              {md.startDate} – {md.endDate}
+                              {date(md.startDate)} – {date(md.endDate)}
                             </span>
                           </summary>
                           <div className="px-4 pb-4 pt-2 border-t border-gold/15 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
@@ -1594,7 +1571,7 @@ export function FreeKundliClient({
                               >
                                 <span>{planetLabel(md.lord)} / {planetLabel(ad.lord)}</span>
                                 <span className="font-mono text-[10px] tabular-nums text-right">
-                                  {ad.startDate} – {ad.endDate} ({formatDashaSpan(spanDays(ad.startDate, ad.endDate), lang)})
+                                  {date(ad.startDate)} – {date(ad.endDate)} ({formatDashaSpan(spanDays(ad.startDate, ad.endDate), lang)})
                                 </span>
                               </div>
                             ))}
@@ -1605,41 +1582,12 @@ export function FreeKundliClient({
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2 border-t border-gold/20">
-                  <div className="rounded-2xl border border-gold/25 bg-white/80 p-4 space-y-3">
-                    <h3 className="font-serif text-lg font-bold text-maroon">
-                      {lang === "hi" ? "2. योगिनी दशा (36 वर्ष)" : "2. Yogini Dasha (36-Year Cycle)"}
-                    </h3>
-                    <div className="space-y-1.5 text-xs">
-                      {report.yogini.periods.slice(0, 8).map((y, idx) => (
-                        <div key={idx} className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 border ${y.isCurrent ? "border-maroon bg-ivory font-bold text-maroon" : "border-gold/15 text-maroon/80"}`}>
-                          <span>{y.yogini} ({planetLabel(y.lord)}, {formatDashaSpan(spanDays(y.startDate, y.endDate), lang)})</span>
-                          <span className="font-mono tabular-nums whitespace-nowrap">{y.startDate} – {y.endDate}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="rounded-2xl border border-gold/25 bg-white/80 p-4 space-y-3">
-                    <h3 className="font-serif text-lg font-bold text-maroon">
-                      {lang === "hi" ? "3. जैमिनी चर दशा" : "3. Jaimini Chara Dasha"}
-                    </h3>
-                    <p className="text-[11px] text-maroon/70">{lang === "hi" ? report.charaDasha.directionHi : report.charaDasha.directionEn}</p>
-                    <div className="space-y-1.5 text-xs">
-                      {report.charaDasha.periods.map((c, idx) => (
-                        <div key={idx} className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 border ${c.isCurrent ? "border-maroon bg-ivory font-bold text-maroon" : "border-gold/15 text-maroon/80"}`}>
-                          <span>{lang === "hi" ? c.signHi : c.signEn} ({planetLabel(c.lord)}, {formatDashaSpan(spanDays(c.startDate, c.endDate), lang)})</span>
-                          <span className="font-mono tabular-nums whitespace-nowrap">{c.startDate} – {c.endDate}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
+                <YoginiAndCharaExpandablePanels report={report} lang={lang} />
               </div>
             );
           })()}
 
-          {/* Panel 5: Ashtakavarga & Panchadha Graha Maitri */}
+          {/* Panel 5: Ashtakavarga & All 3 Graha Maitri Chakras */}
           {tab === "ashtakavarga" && (
             <div className="space-y-6">
               <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-3">
@@ -1648,24 +1596,28 @@ export function FreeKundliClient({
                     {lang === "hi" ? "अष्टकवर्ग एवं सर्वाष्टकवर्ग (337 बिंदु)" : "Bhinnashtakavarga & Sarvashtakavarga"}
                   </h3>
                   <span className="text-xs font-bold text-maroon tabular-nums">
-                    Grand Total: {report.ashtakavarga.grandTotal} Bindus
+                    {lang === "hi"
+                      ? `कुल योग: ${report.ashtakavarga.grandTotal} बिंदु`
+                      : `Grand Total: ${report.ashtakavarga.grandTotal} Bindus`}
                   </span>
                 </div>
                 <div tabIndex={0} role="region" aria-label="Ashtakavarga Grid" className="overflow-x-auto">
                   <table className="w-full min-w-[600px] text-center text-xs border-separate border-spacing-0">
                     <thead>
                       <tr className="bg-ivory text-maroon/70">
-                        <th className="text-left px-3 py-2.5">Planet</th>
+                        <th className="text-left px-3 py-2.5">{lang === "hi" ? "ग्रह" : "Planet"}</th>
                         {RASHIS.map((r) => (
-                          <th key={r.index} className="px-2 py-2.5">{r.en.slice(0, 3)}</th>
+                          <th key={r.index} className="px-2 py-2.5">{SIGN_SHORT[lang][r.index]}</th>
                         ))}
-                        <th className="px-3 py-2.5">Total</th>
+                        <th className="px-3 py-2.5">{lang === "hi" ? "योग" : "Total"}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gold/15">
                       {report.ashtakavarga.bav.map((row) => (
                         <tr key={row.planet}>
-                          <th scope="row" className="text-left px-3 py-2 font-bold text-maroon">{row.planet}</th>
+                          <th scope="row" className="text-left px-3 py-2 font-bold text-maroon">
+                            {PLANET_NAMES[row.planet as PlanetKey]?.[lang] ?? row.planet}
+                          </th>
                           {row.points.map((pt, sIdx) => (
                             <td key={sIdx} className={`px-2 py-2 tabular-nums ${pt >= 5 ? "font-bold text-emerald-800 bg-emerald-50/70" : pt <= 2 ? "text-rose-700" : "text-maroon/80"}`}>
                               {pt}
@@ -1675,7 +1627,9 @@ export function FreeKundliClient({
                         </tr>
                       ))}
                       <tr className="bg-ivory font-bold text-maroon">
-                        <th scope="row" className="text-left px-3 py-2.5">Sarvashtakavarga</th>
+                        <th scope="row" className="text-left px-3 py-2.5">
+                          {lang === "hi" ? "सर्वाष्टकवर्ग" : "Sarvashtakavarga"}
+                        </th>
                         {report.ashtakavarga.savTotals.map((tot, i) => (
                           <td key={i} className={`px-2 py-2.5 tabular-nums ${tot >= 30 ? "text-emerald-800" : ""}`}>{tot}</td>
                         ))}
@@ -1686,35 +1640,7 @@ export function FreeKundliClient({
                 </div>
               </div>
 
-              <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-3">
-                <h3 className="font-serif text-xl font-bold text-maroon">
-                  {lang === "hi" ? "पंचधा ग्रह मैत्री चक्र" : "Panchadha Graha Maitri (Compound Friendship)"}
-                </h3>
-                <div tabIndex={0} role="region" aria-label="Graha Maitri Table" className="overflow-x-auto">
-                  <table className="w-full min-w-[540px] text-center text-xs">
-                    <thead>
-                      <tr className="bg-ivory text-maroon/70">
-                        <th className="text-left px-3 py-2">Planet</th>
-                        {report.grahaMaitri.planets.map((p) => (
-                          <th key={p} className="px-2 py-2">{p}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gold/15">
-                      {report.grahaMaitri.compoundMatrix.map((row) => (
-                        <tr key={row.planet}>
-                          <th scope="row" className="text-left px-3 py-2 font-bold text-maroon">{row.planet}</th>
-                          {row.relations.map((rel, i) => (
-                            <td key={i} className={`px-2 py-2 font-medium ${rel.includes("Mitra") ? "text-emerald-800" : rel.includes("Shatru") ? "text-rose-700" : "text-maroon/75"}`}>
-                              {rel}
-                            </td>
-                          ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+              <GrahaMaitriAllThreePanel report={report} lang={lang} />
             </div>
           )}
 
@@ -1722,7 +1648,7 @@ export function FreeKundliClient({
           {tab === "vargas" && (
             <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-3">
               <h3 className="font-serif text-xl font-bold text-maroon">
-                {lang === "hi" ? "षोडशवर्ग तालिका (D1 से D60)" : "Shodashvarga Divisional Table (D1 – D60)"}
+                {lang === "hi" ? "षोडशवर्ग तालिका (डी-1 से डी-60)" : "Shodashvarga Divisional Table (D1 – D60)"}
               </h3>
               <div tabIndex={0} role="region" aria-label="Divisional Charts" className="overflow-x-auto">
                 <table className="w-full min-w-[700px] text-left text-xs">
@@ -1730,16 +1656,16 @@ export function FreeKundliClient({
                     <tr className="bg-ivory text-maroon/70">
                       <th className="px-3 py-2.5">{lang === "hi" ? "ग्रह / लग्न" : "Body"}</th>
                       {report.vargas.map((v) => (
-                        <th key={v.code} className="px-2.5 py-2.5">{v.code}</th>
+                        <th key={v.code} className="px-2.5 py-2.5">{lang === "hi" ? VARGA_SHORT_HI[v.code] ?? v.code : v.code}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gold/15">
                     <tr>
-                      <th scope="row" className="px-3 py-2 font-bold text-maroon">Lagna</th>
+                      <th scope="row" className="px-3 py-2 font-bold text-maroon">{lang === "hi" ? "लग्न" : "Lagna"}</th>
                       {report.vargas.map((v) => (
                         <td key={v.code} className="px-2.5 py-2 font-medium text-maroon/85">
-                          {RASHIS[v.lagnaSignIndex]!.en.split(" ")[0]}
+                          {lang === "hi" ? RASHIS[v.lagnaSignIndex]!.hi : RASHIS[v.lagnaSignIndex]!.en.split(" ")[0]}
                         </td>
                       ))}
                     </tr>
@@ -1750,7 +1676,7 @@ export function FreeKundliClient({
                         </th>
                         {report.vargas.map((v) => (
                           <td key={v.code} className="px-2.5 py-2 text-maroon/80">
-                            {RASHIS[v.planetSignIndices[pIdx]!]!.en.split(" ")[0]}
+                            {lang === "hi" ? RASHIS[v.planetSignIndices[pIdx]!]!.hi : RASHIS[v.planetSignIndices[pIdx]!]!.en.split(" ")[0]}
                           </td>
                         ))}
                       </tr>
@@ -1761,57 +1687,9 @@ export function FreeKundliClient({
             </div>
           )}
 
-          {/* Panel 7: Sade Sati, Yogas & Predictions */}
+          {/* Panel 7: Shubh Vichar, Trikona Ratnas, Yogas, Sade Sati, Gandamool & Faladesh */}
           {tab === "sadesati" && (
-            <div className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {report.predictions.map((pr, idx) => (
-                  <div key={idx} className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-2">
-                    <h3 className="font-serif text-lg font-bold text-maroon">{lang === "hi" ? pr.titleHi : pr.titleEn}</h3>
-                    <p className="text-xs text-maroon/80 leading-relaxed">{lang === "hi" ? pr.textHi : pr.textEn}</p>
-                  </div>
-                ))}
-              </div>
-
-              <div>
-                <h3 className="font-serif text-xl font-bold text-maroon mb-3">
-                  {lang === "hi" ? "कुंडली में प्रमुख योग" : "Classical Vedic Yogas Detected"}
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {report.yogas.map((y, idx) => (
-                    <div key={idx} className={`rounded-2xl border p-4 ${y.present && y.category === "benefic" ? "border-emerald-200 bg-emerald-50/50" : y.present ? "border-amber-300 bg-amber-50/60" : "border-gold/20 bg-cream"}`}>
-                      <div className="flex items-center justify-between gap-2">
-                        <h4 className="font-serif text-base font-bold text-maroon">{lang === "hi" ? y.nameHi : y.nameEn}</h4>
-                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${y.present ? "bg-maroon text-gold-soft" : "bg-ivory text-maroon/70"}`}>
-                          {y.present ? "Active" : "Absent"}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-xs text-maroon/75">{lang === "hi" ? y.summaryHi : y.summaryEn}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-4">
-                <h3 className="font-serif text-xl font-bold text-maroon">
-                  {lang === "hi" ? "जीवन भर शनि साढ़ेसाती व ढैय्या काल" : "Lifetime Shani Sade Sati & Dhaiya Cycles"}
-                </h3>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {report.sadeSati.cycles.map((c) => (
-                    <div key={c.cycleNumber} className={`rounded-2xl border p-4 space-y-2 ${c.isCurrent ? "border-maroon bg-ivory" : "border-gold/20 bg-ivory/40"}`}>
-                      <p className="font-bold text-sm text-maroon">Cycle {c.cycleNumber}: {c.startDate} – {c.endDate}</p>
-                      <div className="space-y-1 text-xs text-maroon/80">
-                        {c.phases.map((ph, idx) => (
-                          <div key={idx} className={ph.isCurrent ? "font-bold text-maroon" : ""}>
-                            {lang === "hi" ? ph.phaseHi : ph.phaseEn} ({lang === "hi" ? ph.signHi : ph.signEn}): <span className="font-mono text-[10px] tabular-nums">{ph.startDate}–{ph.endDate}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
+            <ShubhRatnaDoshaSadeSatiFaladeshPanel report={report} full={full} lang={lang} />
           )}
 
           {/* Panel 8: Gochar & Vivah Timing */}

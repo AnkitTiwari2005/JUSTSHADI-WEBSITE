@@ -10,6 +10,7 @@ import {
   type VivahWindowRow,
 } from "@justshadi/kundli";
 import { VedicChartCard } from "./VedicChartCard";
+import { date, localizeTimeForPatrika } from "./print/words";
 
 function verdictBadgeClass(v: "good" | "blocked" | "eased" | "hard" | "mixed" | "bad" | "puja") {
   if (v === "good" || v === "eased") return "bg-emerald-100 text-emerald-900 border-emerald-200";
@@ -182,7 +183,9 @@ export function GocharAndVivahPanel({
             {lang === "hi" ? activeGochar.shaniTransit.statusHi : activeGochar.shaniTransit.statusEn}
           </p>
           <p className="mt-1 text-xs text-maroon/70">
-            {lang === "hi" ? activeGochar.rows[6]!.signNameHi : activeGochar.rows[6]!.signNameEn} · {activeGochar.rows[6]!.fromMoonHouse}th {lang === "hi" ? "चंद्र से" : "from Moon"}
+            {lang === "hi"
+              ? `${activeGochar.rows[6]!.signNameHi} · चंद्र से ${activeGochar.rows[6]!.fromMoonHouse}वें`
+              : `${activeGochar.rows[6]!.signNameEn} · ${activeGochar.rows[6]!.fromMoonHouse}th from Moon`}
           </p>
         </div>
 
@@ -194,7 +197,9 @@ export function GocharAndVivahPanel({
             {verdictLabel(activeGochar.rows[4]!.verdict, lang)}
           </p>
           <p className="mt-1 text-xs text-maroon/70">
-            {lang === "hi" ? activeGochar.rows[4]!.signNameHi : activeGochar.rows[4]!.signNameEn} · {activeGochar.rows[4]!.fromMoonHouse}th {lang === "hi" ? "चंद्र से" : "from Moon"}
+            {lang === "hi"
+              ? `${activeGochar.rows[4]!.signNameHi} · चंद्र से ${activeGochar.rows[4]!.fromMoonHouse}वें`
+              : `${activeGochar.rows[4]!.signNameEn} · ${activeGochar.rows[4]!.fromMoonHouse}th from Moon`}
           </p>
         </div>
 
@@ -203,10 +208,13 @@ export function GocharAndVivahPanel({
             {lang === "hi" ? "चंद्र बल व तारा बल" : "Chandra Bal & Tara Bal"}
           </p>
           <p className="mt-1 font-serif text-base font-bold text-maroon">
-            {lang === "hi" ? activeGochar.taraBal.nameHi : activeGochar.taraBal.nameEn} Tara ({activeGochar.taraBal.count}/27)
+            {lang === "hi"
+              ? `${activeGochar.taraBal.nameHi} तारा (${activeGochar.taraBal.count}/27)`
+              : `${activeGochar.taraBal.nameEn} Tara (${activeGochar.taraBal.count}/27)`}
           </p>
           <span className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-[10px] font-semibold ${verdictBadgeClass(activeGochar.chandraBal.verdict)}`}>
-            Chandra Bal {activeGochar.chandraBal.house}th: {verdictLabel(activeGochar.chandraBal.verdict, lang)}
+            {lang === "hi" ? `चंद्र बल (${activeGochar.chandraBal.house}वाँ): ` : `Chandra Bal ${activeGochar.chandraBal.house}th: `}
+            {verdictLabel(activeGochar.chandraBal.verdict, lang)}
           </span>
         </div>
 
@@ -218,7 +226,9 @@ export function GocharAndVivahPanel({
             {lang === "hi" ? activeGochar.rows[7]!.signNameHi : activeGochar.rows[7]!.signNameEn} / {lang === "hi" ? activeGochar.rows[8]!.signNameHi : activeGochar.rows[8]!.signNameEn}
           </p>
           <p className="mt-1 text-xs text-maroon/70 tabular-nums">
-            {activeGochar.rows[7]!.fromMoonHouse}th &amp; {activeGochar.rows[8]!.fromMoonHouse}th from Moon
+            {lang === "hi"
+              ? `चंद्र से ${activeGochar.rows[7]!.fromMoonHouse}वें व ${activeGochar.rows[8]!.fromMoonHouse}वें`
+              : `${activeGochar.rows[7]!.fromMoonHouse}th & ${activeGochar.rows[8]!.fromMoonHouse}th from Moon`}
           </p>
         </div>
       </div>
@@ -228,7 +238,7 @@ export function GocharAndVivahPanel({
         {!activePerson.timeUnknown && (
           <VedicChartCard
             title={`${activePerson.name} — ${lang === "hi" ? "लग्न से गोचर" : "Gochar from Natal Lagna"}`}
-            subtitle={`${skyDate} · ${sky.time} IST`}
+            subtitle={`${date(skyDate)} · ${localizeTimeForPatrika(sky.time, lang)}`}
             lagnaIndex={activePerson.lagnaSignIndex}
             planets={transitTokensFromLagna}
             lang={lang}
@@ -236,7 +246,7 @@ export function GocharAndVivahPanel({
         )}
         <VedicChartCard
           title={`${activePerson.name} — ${lang === "hi" ? "चंद्र राशि से गोचर" : "Gochar from Moon (Chandra)"}`}
-          subtitle={`${skyDate} · ${sky.time} IST`}
+          subtitle={`${date(skyDate)} · ${localizeTimeForPatrika(sky.time, lang)}`}
           lagnaIndex={activePerson.avakahada.rashiIndex}
           planets={transitTokensFromMoon}
           showAsc={false}
@@ -269,7 +279,7 @@ export function GocharAndVivahPanel({
               <tr key={r.planetKey} className="hover:bg-ivory/50">
                 <th scope="row" className="sticky left-0 z-10 bg-cream px-4 py-2.5 font-semibold text-maroon border-b border-gold/10">
                   {lang === "hi" ? r.planetNameHi : r.planetNameEn}
-                  {r.retrograde && r.planetIndex >= 2 && r.planetIndex <= 6 ? " (R)" : ""}
+                  {r.retrograde && r.planetIndex >= 2 && r.planetIndex <= 6 ? (lang === "hi" ? " (व)" : " (R)") : ""}
                 </th>
                 <td className="px-3 py-2.5 font-medium text-maroon border-b border-gold/10">
                   {lang === "hi" ? r.signNameHi : r.signNameEn}{" "}
@@ -292,12 +302,12 @@ export function GocharAndVivahPanel({
                   )}
                   {r.bavBindus != null && (
                     <span className="ml-1.5 text-[11px] font-medium text-maroon/75 tabular-nums">
-                      · {r.bavBindus} BAV
+                      · {r.bavBindus} {lang === "hi" ? "बिंदु" : "BAV"}
                     </span>
                   )}
                 </td>
                 <td className="px-3 py-2.5 text-[11px] text-maroon/75 tabular-nums border-b border-gold/10">
-                  {r.nextIngressDate ? `${r.nextIngressDate} → ${lang === "hi" ? r.nextIngressSignHi : r.nextIngressSignEn}` : "—"}
+                  {r.nextIngressDate ? `${date(r.nextIngressDate)} → ${lang === "hi" ? r.nextIngressSignHi : r.nextIngressSignEn}` : "—"}
                 </td>
               </tr>
             ))}
@@ -326,10 +336,10 @@ export function GocharAndVivahPanel({
                 className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-950 tabular-nums"
               >
                 <span className="font-bold">
-                  {w.startDate} – {w.endDate}
+                  {date(w.startDate)} – {date(w.endDate)}
                 </span>
                 <span className="block text-[10px] text-emerald-800">
-                  Sun: {lang === "hi" ? w.sunSignHi : w.sunSignEn} · Guru: {lang === "hi" ? w.jupSignHi : w.jupSignEn}
+                  {lang === "hi" ? "सूर्य" : "Sun"}: {lang === "hi" ? w.sunSignHi : w.sunSignEn} · {lang === "hi" ? "गुरु" : "Guru"}: {lang === "hi" ? w.jupSignHi : w.jupSignEn}
                 </span>
               </div>
             ))}
@@ -365,7 +375,7 @@ export function GocharAndVivahPanel({
                 {vivahWindows.map((w, idx) => (
                   <tr key={idx} className={w.isCurrent ? "bg-gold-soft/20" : ""}>
                     <td className="px-4 py-2 font-mono text-[11px] tabular-nums text-maroon whitespace-nowrap">
-                      {w.startDate} – {w.endDate}
+                      {date(w.startDate)} – {date(w.endDate)}
                     </td>
                     <td className="px-3 py-2 text-maroon/80">{lang === "hi" ? w.sunSignHi : w.sunSignEn}</td>
                     <td className="px-3 py-2">{w.suryaBal ? verdictLabel(w.suryaBal, lang) : "—"}</td>

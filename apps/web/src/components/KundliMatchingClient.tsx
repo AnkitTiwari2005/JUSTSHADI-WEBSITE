@@ -32,9 +32,14 @@ import type { PatrikaBorderStyle } from "@/components/print/Patrika";
 import { DEFAULT_PANDIT_META, getCurrentLocalDateTimeAndBounds, type KundliPatrikaMeta } from "@/lib/patrika-meta";
 import { printBlackAndWhite } from "@/lib/print-ink";
 import { GocharAndVivahPanel } from "@/components/GocharAndVivahPanel";
+import { date } from "@/components/print/words";
+import {
+  MatchAvakahadaAndFaladeshPanel,
+  MatchChartsDashasSavComparison,
+  MatchSadeSatiPanel,
+} from "@/components/kundli/MatchExtraPanels";
 import { KundliLocationField, type KundliGeoValue } from "@/components/KundliLocationField";
 import dynamic from "next/dynamic";
-import { PlanetaryTable } from "@/components/PlanetaryTable";
 import { useLanguage } from "@/components/LanguageContext";
 import { PanditSlotBooking } from "@/components/PanditSlotBooking";
 import { useToast } from "@/components/ToastProvider";
@@ -54,7 +59,7 @@ async function printBooklet(ink: "colour" | "bw" = "colour") {
   requestAnimationFrame(() => requestAnimationFrame(() => (ink === "bw" ? printBlackAndWhite() : window.print())));
 }
 
-type MatchTab = "guna" | "porutham" | "charts" | "dosha" | "gochar";
+type MatchTab = "guna" | "avakahada" | "porutham" | "charts" | "dosha" | "gochar";
 
 interface PersonFormState {
   name: string;
@@ -540,8 +545,8 @@ export function KundliMatchingClient({
                 onChange={(e) => setAyanamsa(e.target.value as AyanamsaSystem)}
                 className="min-h-[38px] rounded-xl border border-gold/25 bg-ivory px-2.5 py-1 text-xs font-semibold text-maroon"
               >
-                <option value="lahiri">N.C. Lahiri (Chitra)</option>
-                <option value="raman">B.V. Raman</option>
+                <option value="lahiri">{lang === "hi" ? "एन.सी. लाहिड़ी (चित्रा)" : "N.C. Lahiri (Chitra)"}</option>
+                <option value="raman">{lang === "hi" ? "बी.वी. रमन" : "B.V. Raman"}</option>
               </select>
             </label>
 
@@ -552,8 +557,8 @@ export function KundliMatchingClient({
                 onChange={(e) => setRahuMode(e.target.value as RahuNodeMode)}
                 className="min-h-[38px] rounded-xl border border-gold/25 bg-ivory px-2.5 py-1 text-xs font-semibold text-maroon"
               >
-                <option value="true">True Node</option>
-                <option value="mean">Mean Node</option>
+                <option value="true">{lang === "hi" ? "स्पष्ट राहु" : "True Node"}</option>
+                <option value="mean">{lang === "hi" ? "मध्यम राहु" : "Mean Node"}</option>
               </select>
             </label>
 
@@ -606,8 +611,21 @@ export function KundliMatchingClient({
                   onChange={(e) => setVsMasa(Number(e.target.value))}
                   className="w-full rounded-lg border border-gold/25 bg-cream px-2 py-2"
                 >
-                  {["Chaitra", "Vaishakha", "Jyeshtha", "Ashadha", "Shravana", "Bhadrapada", "Ashwin", "Kartika", "Margashirsha", "Pausha", "Magha", "Phalguna"].map((m, i) => (
-                    <option key={m} value={i}>{m}</option>
+                  {[
+                    { en: "Chaitra", hi: "चैत्र" },
+                    { en: "Vaishakha", hi: "वैशाख" },
+                    { en: "Jyeshtha", hi: "ज्येष्ठ" },
+                    { en: "Ashadha", hi: "आषाढ़" },
+                    { en: "Shravana", hi: "श्रावण" },
+                    { en: "Bhadrapada", hi: "भाद्रपद" },
+                    { en: "Ashwin", hi: "आश्विन" },
+                    { en: "Kartika", hi: "कार्तिक" },
+                    { en: "Margashirsha", hi: "मार्गशीर्ष" },
+                    { en: "Pausha", hi: "पौष" },
+                    { en: "Magha", hi: "माघ" },
+                    { en: "Phalguna", hi: "फाल्गुन" },
+                  ].map((m, i) => (
+                    <option key={m.en} value={i}>{lang === "hi" ? m.hi : m.en}</option>
                   ))}
                 </select>
               </div>
@@ -618,8 +636,8 @@ export function KundliMatchingClient({
                   onChange={(e) => setVsPaksha(e.target.value as "Shukla" | "Krishna")}
                   className="w-full rounded-lg border border-gold/25 bg-cream px-2 py-2"
                 >
-                  <option value="Shukla">Shukla</option>
-                  <option value="Krishna">Krishna</option>
+                  <option value="Shukla">{lang === "hi" ? "शुक्ल पक्ष" : "Shukla"}</option>
+                  <option value="Krishna">{lang === "hi" ? "कृष्ण पक्ष" : "Krishna"}</option>
                 </select>
               </div>
               <div>
@@ -894,7 +912,9 @@ export function KundliMatchingClient({
                         : lang === "hi" ? "मांगलिक समीक्षा योग्य" : "Review Manglik"}
                     </span>
                     <span className="inline-flex items-center gap-1 rounded-full bg-white/10 print:bg-white print:border print:border-[#C8963E]/60 px-3 py-1 text-xs font-medium text-ivory print:text-[#2D0812]">
-                      {ayanamsa === "raman" ? "B.V. Raman" : "N.C. Lahiri"}
+                      {lang === "hi"
+                        ? ayanamsa === "raman" ? "बी.वी. रमन" : "एन.सी. लाहिड़ी"
+                        : ayanamsa === "raman" ? "B.V. Raman" : "N.C. Lahiri"}
                     </span>
                   </div>
                 </div>
@@ -991,9 +1011,10 @@ export function KundliMatchingClient({
             onSelect={setActiveTab}
             tabs={[
               { id: "guna", label: lang === "hi" ? "अष्टकूट गुण मिलान" : "Guna Milan", badge: `${report.baseMatch.totalScore}/36` },
+              { id: "avakahada", label: lang === "hi" ? "अवकहड़ा व फलादेश" : "Avakahada & Falādesh" },
               { id: "porutham", label: lang === "hi" ? "10 पोरुथम (दक्षिण)" : "10 Porutham (South)", badge: `${report.porutham.score}/10` },
-              ...(full ? [{ id: "charts" as const, label: lang === "hi" ? "कुंडली व नवग्रह" : "Charts & 9 Planets" }] : []),
-              { id: "dosha", label: lang === "hi" ? "दोष व मुफ्त उपाय" : "Manglik, Dosha & Remedies" },
+              ...(full ? [{ id: "charts" as const, label: lang === "hi" ? "कुंडली, दशा व अष्टकवर्ग" : "Charts, Dashas & SAV" }] : []),
+              { id: "dosha", label: lang === "hi" ? "दोष, साढ़ेसाती व उपाय" : "Dosha, Sade Sati & Remedies" },
               { id: "gochar", label: lang === "hi" ? "गोचर व विवाह मुहूर्त" : "Gochar & Vivah Timing" },
             ]}
           />
@@ -1039,7 +1060,9 @@ export function KundliMatchingClient({
                     <tr className="bg-ivory/90 font-bold text-maroon">
                       <td colSpan={2} className="px-4 py-3.5 text-sm">{lang === "hi" ? "कुल अष्टकूट योग" : "Aggregate Ashtakoot Score"}</td>
                       <td className="px-4 py-3.5 font-serif text-lg tabular-nums">{report.baseMatch.totalScore} / 36</td>
-                      <td className="px-4 py-3.5 text-xs uppercase tracking-wider">{Math.round((report.baseMatch.totalScore / 36) * 100)}% Fit</td>
+                      <td className="px-4 py-3.5 text-xs uppercase tracking-wider">
+                        {Math.round((report.baseMatch.totalScore / 36) * 100)}% {lang === "hi" ? "अनुकूल" : "Fit"}
+                      </td>
                     </tr>
                   </tfoot>
                 </table>
@@ -1049,7 +1072,7 @@ export function KundliMatchingClient({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div className="rounded-3xl border border-emerald-200 bg-emerald-50/60 p-5 space-y-3">
                   <h3 className="font-serif text-lg font-bold text-emerald-950">
-                    {lang === "hi" ? "मजबूत पक्ष (Strengths)" : "Strong Foundations"}
+                    {lang === "hi" ? "मजबूत पक्ष" : "Strong Foundations"}
                   </h3>
                   <ul className="space-y-2.5 text-xs text-emerald-950/85">
                     {(lang === "hi" ? report.strengthsNarrativeHi : report.strengthsNarrativeEn).map((item, idx) => (
@@ -1090,6 +1113,11 @@ export function KundliMatchingClient({
             </div>
           )}
 
+          {/* Tab Panel 1B: Avakahada & Detailed Milan Faladesh */}
+          {tab === "avakahada" && (
+            <MatchAvakahadaAndFaladeshPanel report={report} lang={lang} />
+          )}
+
           {/* Tab Panel 2: 10 Porutham (South Indian) */}
           {tab === "porutham" && (
             <div className="space-y-5">
@@ -1120,10 +1148,16 @@ export function KundliMatchingClient({
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className={`text-xs font-bold ${item.ok ? "text-emerald-800" : item.critical ? "text-rose-800" : "text-amber-800"}`}>
-                        {item.ok ? "✓ Match" : item.critical ? "✕ Essential" : "• Neutral"}
+                        {item.ok
+                          ? lang === "hi" ? "✓ अनुकूल" : "✓ Match"
+                          : item.critical
+                            ? lang === "hi" ? "✕ अनिवार्य" : "✕ Essential"
+                            : lang === "hi" ? "• सामान्य" : "• Neutral"}
                       </span>
                       {item.critical && (
-                        <span className="rounded bg-maroon/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-maroon">Key</span>
+                        <span className="rounded bg-maroon/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-maroon">
+                          {lang === "hi" ? "मुख्य" : "Key"}
+                        </span>
                       )}
                     </div>
                     <h4 className="font-serif text-sm font-bold text-maroon">
@@ -1138,103 +1172,50 @@ export function KundliMatchingClient({
             </div>
           )}
 
-          {/* Tab Panel 3: North/South Charts & 9 Planets */}
+          {/* Tab Panel 3: Lagna, Chandra, D9 Charts, Dashas, SAV & Planetary Positions */}
           {tab === "charts" && (
             <div className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <VedicChartCard
-                  title={`${report.groom.name} — Lagna D1`}
-                  subtitle={`${report.groom.timeUnknown ? "Chandra" : lang === "hi" ? report.groom.lagnaSignHi : report.groom.lagnaSignEn} Lagna · ${lang === "hi" ? report.groom.avakahada.rashiHi : report.groom.avakahada.rashiEn} Moon`}
+                  title={`${report.groom.name} — ${lang === "hi" ? "लग्न (डी-1)" : "Lagna D1"}`}
+                  subtitle={
+                    lang === "hi"
+                      ? `${report.groom.timeUnknown ? "चंद्र" : report.groom.lagnaSignHi} लग्न · ${report.groom.avakahada.rashiHi} चंद्र`
+                      : `${report.groom.timeUnknown ? "Chandra" : report.groom.lagnaSignEn} Lagna · ${report.groom.avakahada.rashiEn} Moon`
+                  }
                   lagnaIndex={report.groom.lagnaSignIndex}
                   planets={report.groom.planets}
                   moonSignIndex={report.groom.timeUnknown ? report.groom.avakahada.rashiIndex : undefined}
-                  centerDateLabel={report.groom.dob}
+                  centerDateLabel={date(report.groom.dob)}
                   lang={lang}
                 />
                 <VedicChartCard
-                  title={`${report.bride.name} — Lagna D1`}
-                  subtitle={`${report.bride.timeUnknown ? "Chandra" : lang === "hi" ? report.bride.lagnaSignHi : report.bride.lagnaSignEn} Lagna · ${lang === "hi" ? report.bride.avakahada.rashiHi : report.bride.avakahada.rashiEn} Moon`}
+                  title={`${report.bride.name} — ${lang === "hi" ? "लग्न (डी-1)" : "Lagna D1"}`}
+                  subtitle={
+                    lang === "hi"
+                      ? `${report.bride.timeUnknown ? "चंद्र" : report.bride.lagnaSignHi} लग्न · ${report.bride.avakahada.rashiHi} चंद्र`
+                      : `${report.bride.timeUnknown ? "Chandra" : report.bride.lagnaSignEn} Lagna · ${report.bride.avakahada.rashiEn} Moon`
+                  }
                   lagnaIndex={report.bride.lagnaSignIndex}
                   planets={report.bride.planets}
                   moonSignIndex={report.bride.timeUnknown ? report.bride.avakahada.rashiIndex : undefined}
-                  centerDateLabel={report.bride.dob}
+                  centerDateLabel={date(report.bride.dob)}
                   lang={lang}
                 />
               </div>
 
-              {/* Active Mahadasha comparison */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {[report.groom, report.bride].map((p, idx) => {
-                  const md = p.vimshottari.periods.find((x) => x.isCurrent);
-                  const ad = md?.antardashas.find((a) => a.isCurrent);
-                  return (
-                    <div key={idx} className="rounded-2xl border border-gold/25 bg-cream p-4">
-                      <p className="text-[11px] font-semibold uppercase text-maroon/70">
-                        {p.name} — {lang === "hi" ? "वर्तमान विंशोत्तरी दशा" : "Active Vimshottari Dasha"}
-                      </p>
-                      <p className="mt-1 font-serif text-base font-bold text-maroon">
-                        {md ? `${md.lord} Mahadasha${ad ? ` / ${ad.lord} Antardasha` : ""}` : "—"}
-                      </p>
-                      {ad && (
-                        <p className="text-xs text-maroon/70 mt-0.5 tabular-nums">
-                          {ad.startDate} – {ad.endDate}
-                        </p>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="space-y-3">
-                <div className="inline-flex rounded-xl border border-gold/25 bg-cream p-1">
-                  <button
-                    type="button"
-                    onClick={() => setPlanetViewWho("groom")}
-                    className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold ${
-                      planetViewWho === "groom" ? "bg-maroon text-gold-soft" : "text-maroon/75"
-                    }`}
-                  >
-                    {report.groom.name} (9 Planets)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPlanetViewWho("bride")}
-                    className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold ${
-                      planetViewWho === "bride" ? "bg-maroon text-gold-soft" : "text-maroon/75"
-                    }`}
-                  >
-                    {report.bride.name} (9 Planets)
-                  </button>
-                </div>
-
-                {planetViewWho === "groom" ? (
-                  <PlanetaryTable
-                    caption={`${report.groom.name} Planetary Positions`}
-                    planets={report.groom.planets}
-                    lagnaSignEn={report.groom.lagnaSignEn}
-                    lagnaSignHi={report.groom.lagnaSignHi}
-                    lagnaDms={report.groom.lagnaDms}
-                    timeUnknown={report.groom.timeUnknown}
-                    lang={lang}
-                  />
-                ) : (
-                  <PlanetaryTable
-                    caption={`${report.bride.name} Planetary Positions`}
-                    planets={report.bride.planets}
-                    lagnaSignEn={report.bride.lagnaSignEn}
-                    lagnaSignHi={report.bride.lagnaSignHi}
-                    lagnaDms={report.bride.lagnaDms}
-                    timeUnknown={report.bride.timeUnknown}
-                    lang={lang}
-                  />
-                )}
-              </div>
+              <MatchChartsDashasSavComparison
+                report={report}
+                planetViewWho={planetViewWho}
+                setPlanetViewWho={setPlanetViewWho}
+                lang={lang}
+              />
             </div>
           )}
 
-          {/* Tab Panel 4: Doshas, Parashari Exceptions & Free Remedies */}
+          {/* Tab Panel 4: Doshas, Parashari Exceptions, Sade Sati & Free Remedies */}
           {tab === "dosha" && (
-            <div className="space-y-5">
+            <div className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {report.doshaCards.map((dc) => {
                   const isClear = dc.assessed && (!dc.present || dc.cancelled);
@@ -1294,6 +1275,8 @@ export function KundliMatchingClient({
                   );
                 })}
               </div>
+
+              <MatchSadeSatiPanel report={report} lang={lang} />
             </div>
           )}
 
@@ -1317,7 +1300,7 @@ export function KundliMatchingClient({
               attachedKundli={{
                 title: `${report.groom.name} × ${report.bride.name}`,
                 scoreLabel: `${report.baseMatch.totalScore}/36 ${lang === "hi" ? "गुण" : "Guna"}`,
-                summaryLine: `${lang === "hi" ? report.groom.avakahada.nakshatraHi : report.groom.avakahada.nakshatraEn} ${full ? `(${report.groom.dob}) ` : ""}× ${lang === "hi" ? report.bride.avakahada.nakshatraHi : report.bride.avakahada.nakshatraEn}${full ? ` (${report.bride.dob})` : ""} · Porutham ${report.porutham.score}/10`,
+                summaryLine: `${lang === "hi" ? report.groom.avakahada.nakshatraHi : report.groom.avakahada.nakshatraEn} ${full ? `(${date(report.groom.dob)}) ` : ""}× ${lang === "hi" ? report.bride.avakahada.nakshatraHi : report.bride.avakahada.nakshatraEn}${full ? ` (${date(report.bride.dob)})` : ""} · ${lang === "hi" ? "पोरुथम" : "Porutham"} ${report.porutham.score}/10`,
               }}
             />
           )}

@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import { computeVarshphalReport, type AyanamsaSystem, type RahuNodeMode } from "@justshadi/kundli";
 import { VedicChartCard } from "@/components/VedicChartCard";
+import { date, localizeTimeForPatrika } from "@/components/print/words";
 
 export function VarshphalSection({
   mode,
@@ -123,8 +124,8 @@ export function VarshphalSection({
           <p className="text-xs text-ink-muted tabular-nums">
             {lang === "hi" ? "वर्ष प्रवेश (सौर जन्म समय):" : "Varsha Pravesh:"}{" "}
             <strong className="text-maroon-deep">
-              {varshReport.varshaPraveshDate} ({lang === "hi" ? varshReport.varshaPraveshWeekdayHi : varshReport.varshaPraveshWeekdayEn}) ·{" "}
-              {varshReport.varshaPraveshTime}
+              {date(varshReport.varshaPraveshDate)} ({lang === "hi" ? varshReport.varshaPraveshWeekdayHi : varshReport.varshaPraveshWeekdayEn}) ·{" "}
+              {localizeTimeForPatrika(varshReport.varshaPraveshTime, lang)}
             </strong>
           </p>
         </div>
@@ -175,7 +176,7 @@ export function VarshphalSection({
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="rounded-2xl bg-cream border border-gold/30 p-4">
           <div className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">
-            {lang === "hi" ? "वर्ष लग्न (Solar Ascendant)" : "Varsha Lagna"}
+            {lang === "hi" ? "वर्ष लग्न" : "Varsha Lagna (Solar Ascendant)"}
           </div>
           <div className="mt-1 font-serif text-xl font-bold text-maroon-deep">
             {lang === "hi" ? varshReport.varshaLagnaHi : varshReport.varshaLagnaEn}
@@ -185,7 +186,7 @@ export function VarshphalSection({
 
         <div className="rounded-2xl bg-cream border border-gold/30 p-4">
           <div className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">
-            {lang === "hi" ? "मुंथा स्थिति (Muntha)" : "Annual Muntha"}
+            {lang === "hi" ? "मुंथा स्थिति" : "Annual Muntha"}
           </div>
           <div className="mt-1 flex items-center gap-2 flex-wrap">
             <span className="font-serif text-xl font-bold text-maroon-deep">
@@ -202,7 +203,7 @@ export function VarshphalSection({
 
         <div className="rounded-2xl bg-cream border border-gold/30 p-4">
           <div className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">
-            {lang === "hi" ? "वर्षेश (Year Ruler)" : "Varsheshvara (Year Lord)"}
+            {lang === "hi" ? "वर्षेश (वर्ष स्वामी)" : "Varsheshvara (Year Ruler)"}
           </div>
           <div className="mt-1 font-serif text-xl font-bold text-maroon-deep">
             {lang === "hi" ? varshReport.varsheshvaraHi : varshReport.varsheshvara}
@@ -226,7 +227,7 @@ export function VarshphalSection({
             lagnaIndex={varshReport.varshaLagnaSignIndex}
             planets={varshReport.planets}
             highlightHouses={[varshReport.munthaHouse]}
-            centerDateLabel={varshReport.varshaPraveshDate}
+            centerDateLabel={date(varshReport.varshaPraveshDate)}
             lang={lang}
           />
         </div>
@@ -264,10 +265,10 @@ export function VarshphalSection({
           <div className="rounded-3xl bg-cream border border-gold/30 p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h4 className="font-serif text-lg font-bold text-maroon-deep">
-                {lang === "hi" ? "वार्षिक मुददा दशा चक्र (३६५ दिन)" : "Annual Mudda Dasha (365-Day Breakdown)"}
+                {lang === "hi" ? "वार्षिक मुद्दा दशा चक्र (365 दिन)" : "Annual Mudda Dasha (365-Day Breakdown)"}
               </h4>
               <span className="text-[11px] font-semibold text-ink-muted tabular-nums">
-                Δ☉ {varshReport.solarMatchErrorDeg.toFixed(4)}°
+                {lang === "hi" ? "सौर अंतर" : "Δ☉"} {varshReport.solarMatchErrorDeg.toFixed(4)}°
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
@@ -283,11 +284,11 @@ export function VarshphalSection({
                   <span>
                     {lang === "hi" ? md.lordHi : md.lord}{" "}
                     <span className={`text-[10px] ${md.isCurrent ? "text-gold-soft" : "text-ink-muted"}`}>
-                      ({md.days}d)
+                      ({md.days} {lang === "hi" ? "दि" : "d"})
                     </span>
                   </span>
                   <span className={`font-mono text-[10px] tabular-nums ${md.isCurrent ? "text-gold-soft" : "text-ink-muted"}`}>
-                    {md.startDate} – {md.endDate}
+                    {date(md.startDate)} – {date(md.endDate)}
                   </span>
                 </div>
               ))}

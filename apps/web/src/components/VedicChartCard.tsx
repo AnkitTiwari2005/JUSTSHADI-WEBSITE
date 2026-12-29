@@ -13,6 +13,8 @@ export function VedicChartCard({
   highlightHouses = [],
   highlightMars = false,
   centerDateLabel,
+  ascLabel,
+  hideLegend = false,
   lang = "en",
   defaultStyle = "north",
 }: {
@@ -26,6 +28,8 @@ export function VedicChartCard({
   highlightHouses?: number[];
   highlightMars?: boolean;
   centerDateLabel?: string;
+  ascLabel?: string;
+  hideLegend?: boolean;
   lang?: "en" | "hi";
   defaultStyle?: "north" | "south";
 }) {
@@ -82,6 +86,7 @@ export function VedicChartCard({
             showAsc={showAsc}
             highlightHouses={highlightHouses}
             highlightMars={highlightMars}
+            ascLabel={ascLabel}
             lang={lang}
           />
         ) : (
@@ -93,22 +98,25 @@ export function VedicChartCard({
             planets={planets}
             showAsc={showAsc}
             highlightMars={highlightMars}
+            ascLabel={ascLabel}
             lang={lang}
           />
         )}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11px] font-medium text-ink-muted">
-        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#B45309]" />Su</span>
-        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#1D4ED8]" />Mo</span>
-        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#B91C1C]" />Ma</span>
-        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#047857]" />Me</span>
-        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#92400E]" />Ju</span>
-        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#9D174D]" />Ve</span>
-        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#1E3A8A]" />Sa</span>
-        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#6D28D9]" />Ra/Ke</span>
-        <span className="text-gold-dark">· {lang === "hi" ? "* वक्री" : "* Retrograde"}</span>
-      </div>
+      {!hideLegend && (
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11px] font-medium text-ink-muted">
+          <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#B45309]" />{lang === "hi" ? "सू" : "Su"}</span>
+          <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#1D4ED8]" />{lang === "hi" ? "चं" : "Mo"}</span>
+          <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#B91C1C]" />{lang === "hi" ? "मं" : "Ma"}</span>
+          <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#047857]" />{lang === "hi" ? "बु" : "Me"}</span>
+          <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#92400E]" />{lang === "hi" ? "गु" : "Ju"}</span>
+          <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#9D174D]" />{lang === "hi" ? "शु" : "Ve"}</span>
+          <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#1E3A8A]" />{lang === "hi" ? "श" : "Sa"}</span>
+          <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#6D28D9]" />{lang === "hi" ? "रा/के" : "Ra/Ke"}</span>
+          <span className="text-gold-dark">· {lang === "hi" ? "* वक्री" : "* Retrograde"}</span>
+        </div>
+      )}
     </div>
   );
 }

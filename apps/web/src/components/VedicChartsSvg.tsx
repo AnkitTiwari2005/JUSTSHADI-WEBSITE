@@ -67,6 +67,7 @@ export function VedicNorthChartSvg({
   showAsc = true,
   highlightHouses = [],
   highlightMars = false,
+  ascLabel,
   lang = "en",
   className = "w-full max-w-[330px] aspect-square mx-auto",
 }: {
@@ -76,6 +77,7 @@ export function VedicNorthChartSvg({
   showAsc?: boolean;
   highlightHouses?: number[];
   highlightMars?: boolean;
+  ascLabel?: string;
   lang?: "en" | "hi";
   className?: string;
 }) {
@@ -91,7 +93,7 @@ export function VedicNorthChartSvg({
 
   if (showAsc) {
     byHouse[1]!.push({
-      text: lang === "hi" ? "लग्न" : "Asc",
+      text: ascLabel ?? (lang === "hi" ? "लग्न" : "Asc"),
       isAsc: true,
     });
   }
@@ -262,6 +264,7 @@ export function VedicSouthChartSvg({
   planets,
   showAsc = true,
   highlightMars = false,
+  ascLabel,
   lang = "en",
   className = "w-full max-w-[330px] aspect-square mx-auto",
 }: {
@@ -272,6 +275,7 @@ export function VedicSouthChartSvg({
   planets: ChartPlanetToken[];
   showAsc?: boolean;
   highlightMars?: boolean;
+  ascLabel?: string;
   lang?: "en" | "hi";
   className?: string;
 }) {
@@ -284,7 +288,7 @@ export function VedicSouthChartSvg({
   for (let s = 0; s < 12; s++) bySign[s] = [];
 
   if (showAsc) {
-    bySign[lagnaIndex]!.push({ text: lang === "hi" ? "लग्न" : "Asc", isAsc: true });
+    bySign[lagnaIndex]!.push({ text: ascLabel ?? (lang === "hi" ? "लग्न" : "Asc"), isAsc: true });
   }
 
   for (const p of planets) {

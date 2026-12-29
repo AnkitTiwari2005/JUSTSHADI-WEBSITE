@@ -430,7 +430,9 @@ export function KundliLocationField({
         <div className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-[11px] font-mono tabular-nums ${tStyle.coordBox}`}>
           <span>{formatCoordReadout(value.lat, value.lng, value.tzOffsetHours)}</span>
           <span className={`font-sans font-semibold ${tStyle.coordTag}`}>
-            {value.tzOffsetHours === 5.5 ? "IST (82°30'E)" : lang === "hi" ? "स्थानीय समय क्षेत्र" : "Local Zone / DST"}
+            {value.tzOffsetHours === 5.5
+              ? lang === "hi" ? "भारतीय समय (८२°३०' पू.)" : "IST (82°30'E)"
+              : lang === "hi" ? "स्थानीय समय क्षेत्र" : "Local Zone / DST"}
           </span>
         </div>
       )}

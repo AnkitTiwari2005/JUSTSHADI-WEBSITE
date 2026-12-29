@@ -36,7 +36,7 @@ export function WesternAspectsCard({
             {lang === "hi" ? "पाश्चात्य व ज्यामितीय ग्रह दृष्टि" : "Planetary Geometry · Angular Orbs"}
           </p>
           <h3 className="font-serif text-xl font-bold text-maroon-deep mt-0.5">
-            {lang === "hi" ? "प्रमुख ग्रह संबंध (Western Aspects)" : "Western Planetary Aspects (0° / 60° / 90° / 120° / 180°)"}
+            {lang === "hi" ? "प्रमुख ग्रह कोणीय संबंध (०° / ६०° / ९०° / १२०° / १८०°)" : "Western Planetary Aspects (0° / 60° / 90° / 120° / 180°)"}
           </h3>
         </div>
 
