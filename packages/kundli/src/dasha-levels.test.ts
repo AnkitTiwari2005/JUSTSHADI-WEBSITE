@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   computeVimshottariSubDashas,
+  formatDashaCompactIst,
   formatDashaIst,
   formatDashaSpan,
   getCurrentFiveLevelDasha,
   getPraanaDashas,
+  getPraanaDashaWindow,
   getPratyantarDashas,
   getSookshmaDashas,
   VIMSHOTTARI_PLANET_YEARS,
@@ -79,6 +81,34 @@ test("formatDashaIst and formatDashaSpan produce clean IST strings and compact d
   const ms = Date.parse("2026-12-28T10:00:00Z"); // 15:30 IST
   assert.equal(formatDashaIst(ms, false), "28-12-2026");
   assert.equal(formatDashaIst(ms, true), "28-12-2026 15:30");
+  assert.equal(formatDashaCompactIst(ms), "28-12 15:30");
   assert.equal(formatDashaSpan(400, "en"), "1y 1m");
   assert.equal(formatDashaSpan(0.5, "en"), "12h");
+});
+
+test("getPraanaDashaWindow covers a continuous 30-day window across Sookshma and Pratyantar boundaries", () => {
+  const rep = computeCompletePersonReport({
+    name: "Test",
+    mode: "birth",
+    dob: "2026-12-29",
+    time: "22:55",
+    place: "New Delhi, Delhi",
+    lat: 28.6139,
+    lng: 77.209,
+    tzOffsetHours: 5.5,
+  });
+  const life = [...rep.vimshottari.periods, rep.vimshottari.returning];
+  const nowMs = Date.parse("2026-12-29T17:25:00Z");
+  const groups = getPraanaDashaWindow(life, nowMs, 30);
+  assert.ok(groups.length >= 1, "expected at least 1 Sookshma group in 30-day window");
+  const firstStart = groups[0]!.sookshma.startMs;
+  const lastEnd = groups[groups.length - 1]!.sookshma.endMs;
+  assert.ok(firstStart <= nowMs, "first group should cover nowMs");
+  assert.ok(lastEnd >= nowMs + 30 * 86400000, "last group should extend through 30 full days");
+  for (let i = 0; i < groups.length; i++) {
+    assert.equal(groups[i]!.praanas.length, 9);
+    if (i > 0) {
+      assert.ok(Math.abs(groups[i]!.sookshma.startMs - groups[i - 1]!.sookshma.endMs) < 5);
+    }
+  }
 });

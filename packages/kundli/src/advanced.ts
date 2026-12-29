@@ -1742,14 +1742,14 @@ export function computeCompletePersonReport(
       titleHi: "करियर एवं आर्थिक उन्नति",
       tone: panchaMaha.length > 0 || budhaditya ? "favorable" : "balanced",
       textEn: `${budhaditya ? "Budhaditya conjunction enriches intellect and leadership. " : ""}Currently in ${activeMd?.lord ?? nakObj.lord} Mahadasha; House 10 & D10 Dashamsha favour structured professional ascent and asset building.`,
-      textHi: `वर्तमान ${activeMd ? PLANET_HINDI_MAP[activeMd.lord as PlanetKey] ?? activeMd.lord : nakObj.lord} महादशा और दशमांश (D10) कर्मक्षेत्र में स्थिर प्रगति व धन संचय के शुभ संकेत देते हैं।`,
+      textHi: `वर्तमान ${activeMd ? PLANET_HINDI_MAP[activeMd.lord as PlanetKey] ?? activeMd.lord : PLANET_HINDI_MAP[nakObj.lord as PlanetKey] ?? nakObj.lord} महादशा और दशमांश कुंडली कर्मक्षेत्र में स्थिर प्रगति व धन संचय के शुभ संकेत देते हैं।`,
     },
     {
       titleEn: "Marriage & Partner Harmony",
       titleHi: "वैवाहिक सुख एवं जीवनसाथी",
       tone: manglik.isManglik ? "mindful" : "favorable",
       textEn: `Venus in ${venP.signNameEn} (${venP.dignityEn}) and D9 Navamsa Lagna ${rashiShortEn(d9LagnaIdx)} support mutual respect in marriage. ${manglik.isManglik ? "Review Manglik parity & Parashari cancellations comfortably." : "Clear Kuja profile helps smooth partner matching."}`,
-      textHi: `शुक्र (${venP.signNameHi}) और नवांश (D9) कुंडली वैवाहिक जीवन में आपसी सम्मान, विश्वास और पारिवारिक सामंजस्य का संकेत देती है।`,
+      textHi: `शुक्र (${venP.signNameHi}) और नवांश कुंडली वैवाहिक जीवन में आपसी सम्मान, विश्वास और पारिवारिक सामंजस्य का संकेत देती है।`,
     },
   ];
 

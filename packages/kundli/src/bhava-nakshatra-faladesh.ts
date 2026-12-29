@@ -349,10 +349,10 @@ export const GANDAMOOL_NAKSHATRAS: readonly GandamoolEntry[] = [
     nameHi: "अश्विनी",
     lord: "Ketu",
     padas: [
-      { en: "Care & shanti puja for father", hi: "पिता हेतु सावधानी व शांति" },
-      { en: "Wealth & prosperity", hi: "धन-ऐश्वर्यवान" },
-      { en: "Ministerial / leadership stature", hi: "मंत्री पद / उच्च दायित्व" },
-      { en: "Honour & recognition", hi: "राज्य सम्मान व प्रतिष्ठा" },
+      { en: "Inauspicious for father (shanti advised)", hi: "पिता को अशुभ" },
+      { en: "Wealth & prosperity", hi: "धनैश्वर्यवान" },
+      { en: "Ministerial position & honour", hi: "मन्त्री पद प्राप्ति" },
+      { en: "Royal honour & recognition", hi: "राज्यसम्मान" },
     ],
   },
   {
@@ -361,10 +361,10 @@ export const GANDAMOOL_NAKSHATRAS: readonly GandamoolEntry[] = [
     nameHi: "आश्लेषा",
     lord: "Mercury",
     padas: [
-      { en: "Auspicious with shanti puja", hi: "शांति से शुभ फल" },
-      { en: "Mindfulness in wealth matters", hi: "धन संचय में सावधानी" },
-      { en: "Care & shanti puja for mother", hi: "माता हेतु सावधानी व शांति" },
-      { en: "Care & shanti puja for father", hi: "पिता हेतु सावधानी व शांति" },
+      { en: "Auspicious with shanti puja", hi: "शान्ति से शुभ फल" },
+      { en: "Loss of wealth & fortune", hi: "धनैश्वरीय हानि" },
+      { en: "Inauspicious for mother (shanti advised)", hi: "माता को अशुभ" },
+      { en: "Inauspicious for father (shanti advised)", hi: "पिता को अशुभ" },
     ],
   },
   {
@@ -373,10 +373,10 @@ export const GANDAMOOL_NAKSHATRAS: readonly GandamoolEntry[] = [
     nameHi: "मघा",
     lord: "Ketu",
     padas: [
-      { en: "Care & shanti puja for mother", hi: "माता हेतु सावधानी व शांति" },
-      { en: "Care & shanti puja for father", hi: "पिता हेतु सावधानी व शांति" },
-      { en: "Comfort & prosperity", hi: "सुख व समृद्धि" },
-      { en: "Wealth, well-being & prosperity", hi: "धन, सुख व समृद्धि" },
+      { en: "Adverse for mother (shanti advised)", hi: "माता को नेष्ट" },
+      { en: "Concern / anxiety for father", hi: "पितृभय कारक" },
+      { en: "Comfort & prosperity", hi: "सुख समृद्धि" },
+      { en: "Wealth, longevity & prosperity", hi: "धनायु सुख समृद्धि" },
     ],
   },
   {
@@ -385,10 +385,10 @@ export const GANDAMOOL_NAKSHATRAS: readonly GandamoolEntry[] = [
     nameHi: "ज्येष्ठा",
     lord: "Mercury",
     padas: [
-      { en: "Care for elder brother", hi: "बड़े भाई हेतु सावधानी" },
-      { en: "Care for younger brother", hi: "छोटे भाई हेतु सावधानी" },
-      { en: "Care & shanti puja for mother", hi: "माता हेतु सावधानी व शांति" },
-      { en: "Personal shanti puja advised", hi: "स्वयं हेतु शांति पूजा" },
+      { en: "Adverse for elder brother", hi: "ज्येष्ठभ्राता को नेष्ट" },
+      { en: "Adverse for younger brother", hi: "लघुभ्राता को नेष्ट" },
+      { en: "Adverse for mother (shanti advised)", hi: "जननी को नेष्ट" },
+      { en: "Adverse for self (shanti advised)", hi: "स्वयं को नेष्ट" },
     ],
   },
   {
@@ -397,10 +397,10 @@ export const GANDAMOOL_NAKSHATRAS: readonly GandamoolEntry[] = [
     nameHi: "मूल",
     lord: "Ketu",
     padas: [
-      { en: "Care & shanti puja for father", hi: "पिता हेतु सावधानी व शांति" },
-      { en: "Care & shanti puja for mother", hi: "माता हेतु सावधानी व शांति" },
-      { en: "Growth in wealth & well-being", hi: "धन व समृद्धि में वृद्धि" },
-      { en: "Favourable with shanti puja", hi: "शांति से शुभदायक" },
+      { en: "Adverse for father (shanti advised)", hi: "पिता को नेष्ट" },
+      { en: "Adverse for mother (shanti advised)", hi: "जननी को नेष्ट" },
+      { en: "Growth in wealth & vitality", hi: "धनायु अभिवृद्धि" },
+      { en: "Favourable with shanti puja", hi: "शान्ति से शुभदायक" },
     ],
   },
   {
@@ -409,10 +409,10 @@ export const GANDAMOOL_NAKSHATRAS: readonly GandamoolEntry[] = [
     nameHi: "रेवती",
     lord: "Mercury",
     padas: [
-      { en: "Engaged in governance / service", hi: "राज्यकार्य व सेवा में रत" },
-      { en: "Advisory / leadership honour", hi: "उच्च पद / मंत्रित्व प्राप्ति" },
+      { en: "Engaged in governance & service", hi: "राज्यकार्य रत" },
+      { en: "Advisory / leadership attainment", hi: "मंत्रित्व प्राप्ति" },
       { en: "Growth in wealth & abundance", hi: "धन-धान्य वृद्धि" },
-      { en: "Success through steady effort", hi: "धैर्य व प्रयास से सफलता" },
+      { en: "Hard-won / testing life path (shanti advised)", hi: "कष्टसाध्य जीवन" },
     ],
   },
 ];

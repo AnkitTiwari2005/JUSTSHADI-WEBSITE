@@ -53,7 +53,9 @@ test("patrika extras compute outer planets, Jaimini Karakas, Deep Panchang, Shub
   const jk = computeJaiminiKarakas(report);
   assert.equal(jk.karakas.length, 7);
   assert.equal(jk.karakas[0]!.code, "AK");
+  assert.equal(jk.karakas[0]!.codeHi, "आ.का.");
   assert.equal(jk.karakas[6]!.code, "DK");
+  assert.equal(jk.karakas[6]!.codeHi, "दा.का.");
   for (let i = 0; i < 6; i++) {
     assert.ok(jk.karakas[i]!.degreeInSign >= jk.karakas[i + 1]!.degreeInSign);
   }
@@ -223,9 +225,16 @@ test("Graha Maitri 3 matrices & Jaimini Paddhati (Arudha, Exception Rule, Karaka
   for (const ap of jp.arudhaPadas) {
     assert.notEqual(ap.padaSignIndex, ap.houseSignIndex, `${ap.code} cannot fall in 1st from house`);
     assert.notEqual(ap.padaSignIndex, (ap.houseSignIndex + 6) % 12, `${ap.code} cannot fall in 7th from house`);
+    assert.doesNotMatch(ap.labelHi, /[A-Za-z]/, `Arudha Pada Hindi label ${ap.labelHi} must not contain Latin letters`);
   }
   assert.equal(jp.drishtiRows.length, 6);
+  for (const dr of jp.drishtiRows) {
+    assert.doesNotMatch(dr.sourceLabelHi, /[A-Za-z]/, `Drishti Hindi label ${dr.sourceLabelHi} must not contain Latin letters`);
+  }
   assert.equal(jp.specialPoints.length, 8);
+  for (const sp of jp.specialPoints) {
+    assert.doesNotMatch(sp.labelHi, /[A-Za-z]/, `Special point Hindi label ${sp.labelHi} must not contain Latin letters`);
+  }
   assert.equal(jp.specialPoints.find((p) => p.code === "HL")?.signIndex !== null, true);
   assert.equal(jp.specialPoints.find((p) => p.code === "GL")?.signIndex !== null, true);
   assert.equal(jp.specialPoints.find((p) => p.code === "BL")?.signIndex !== null, true);
@@ -334,6 +343,7 @@ test("Trikona Ratnas, Parashari Graha Drishti (Virupas) & KP Placidus cusps matc
     assert.equal(gm.padas.length, 4);
     for (const pd of gm.padas) {
       assert.ok(pd.en.length > 5 && pd.hi.length > 3);
+      assert.doesNotMatch(pd.hi, /सावधानी/, "Gandamool Hindi labels must use traditional Jyotish terms");
       assert.doesNotMatch(pd.en, /\b(death|die|destroy|harm|evil|curse)\b/i);
     }
   }

@@ -1049,7 +1049,7 @@ export function computeAllVargas(
   planets: PlanetPosition[]
 ): VargaChartSnapshot[] {
   const specs: { code: string; divisor: number; en: string; hi: string }[] = [
-    { code: "D1", divisor: 1, en: "Rashi (Birth)", hi: "लग्न (D1)" },
+    { code: "D1", divisor: 1, en: "Rashi (Birth)", hi: "लग्न कुंडली" },
     { code: "D2", divisor: 2, en: "Hora (Wealth)", hi: "होरा (धन)" },
     { code: "D3", divisor: 3, en: "Drekkana (Siblings)", hi: "द्रेक्काण" },
     { code: "D4", divisor: 4, en: "Chaturthamsha (Assets)", hi: "चतुर्थांश" },

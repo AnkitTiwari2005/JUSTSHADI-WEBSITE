@@ -53,6 +53,14 @@ export interface FiveLevelDashaStack {
   praanas: SubDashaPeriod[];
 }
 
+export interface PraanaDashaWindowGroup {
+  mdLord: PlanetKey;
+  adLord: PlanetKey;
+  pdLord: PlanetKey;
+  sookshma: SubDashaPeriod;
+  praanas: SubDashaPeriod[];
+}
+
 const IST_OFFSET_MS = 5.5 * 3600 * 1000;
 
 /** Parses an ISO `YYYY-MM-DD` date string using the same noon-UTC anchor as `buildVimshottariDashas`. */
@@ -70,6 +78,12 @@ export function formatDashaIst(ms: number, includeTime = false): string {
   const datePart = `${pad2(d.getUTCDate())}-${pad2(d.getUTCMonth() + 1)}-${d.getUTCFullYear()}`;
   if (!includeTime) return datePart;
   return `${datePart} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
+}
+
+/** Formats a compact IST timestamp (`DD-MM HH:MM`) for multi-block Praana tables. */
+export function formatDashaCompactIst(ms: number): string {
+  const d = new Date(ms + IST_OFFSET_MS);
+  return `${pad2(d.getUTCDate())}-${pad2(d.getUTCMonth() + 1)} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
 }
 
 function toIsoDateIst(ms: number): string {
@@ -223,4 +237,56 @@ export function getCurrentFiveLevelDasha(periods: MahadashaPeriod[], nowMs = Dat
     sookshmas,
     praanas,
   };
+}
+
+/**
+ * Returns every Sookshma block and its 9 Praana sub-periods covering a continuous
+ * window of `days` days (default 30 = 1 month) starting at `nowMs`, crossing
+ * Pratyantar, Antardasha, and Mahadasha boundaries seamlessly.
+ */
+export function getPraanaDashaWindow(
+  periods: MahadashaPeriod[],
+  nowMs = Date.now(),
+  days = 30
+): PraanaDashaWindowGroup[] {
+  if (!periods.length || days <= 0) return [];
+  const firstMs = parseDashaDateMs(periods[0]!.startDate);
+  const lastMs = parseDashaDateMs(periods[periods.length - 1]!.endDate);
+  if (!Number.isFinite(firstMs) || !Number.isFinite(lastMs) || lastMs <= firstMs) return [];
+
+  const windowSpanMs = days * 86400000;
+  let anchorStart = nowMs;
+  if (anchorStart < firstMs) anchorStart = firstMs;
+  else if (anchorStart >= lastMs) anchorStart = Math.max(firstMs, lastMs - windowSpanMs);
+  const windowEnd = Math.min(lastMs, anchorStart + windowSpanMs);
+
+  const out: PraanaDashaWindowGroup[] = [];
+  for (const md of periods) {
+    const mdStart = parseDashaDateMs(md.startDate);
+    const mdEnd = parseDashaDateMs(md.endDate);
+    if (mdEnd <= anchorStart || mdStart >= windowEnd) continue;
+    const mdLord = md.lord as PlanetKey;
+    for (const ad of md.antardashas) {
+      const adStart = parseDashaDateMs(ad.startDate);
+      const adEnd = parseDashaDateMs(ad.endDate);
+      if (adEnd <= anchorStart || adStart >= windowEnd) continue;
+      const adLord = ad.lord as PlanetKey;
+      const pds = getPratyantarDashas(ad, nowMs);
+      for (const pd of pds) {
+        if (pd.endMs <= anchorStart || pd.startMs >= windowEnd) continue;
+        const sds = getSookshmaDashas(pd, nowMs);
+        for (const sd of sds) {
+          if (sd.endMs <= anchorStart || sd.startMs >= windowEnd) continue;
+          out.push({
+            mdLord,
+            adLord,
+            pdLord: pd.lord,
+            sookshma: sd,
+            praanas: getPraanaDashas(sd, nowMs),
+          });
+        }
+      }
+    }
+  }
+  return out;
 }

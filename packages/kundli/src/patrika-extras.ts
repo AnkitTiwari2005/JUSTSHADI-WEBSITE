@@ -42,6 +42,7 @@ export interface OuterPlanetRow {
 
 export interface JaiminiKarakaRow {
   code: string;
+  codeHi: string;
   labelEn: string;
   labelHi: string;
   roleEn: string;
@@ -266,14 +267,14 @@ export function computeOuterPlanets(report: FullPersonKundliReport): OuterPlanet
 // ==========================================
 // 2. JAIMINI CHARA KARAKAS + KARAKAMSHA
 // ==========================================
-const KARAKA_META: readonly [string, string, string, string, string][] = [
-  ["AK", "Atmakaraka", "आत्मकारक", "Self, soul purpose & core path", "स्वयं, आत्मा का उद्देश्य व जीवन दिशा"],
-  ["AmK", "Amatyakaraka", "अमात्यकारक", "Career, intellect & guidance", "करियर, बुद्धि व मार्गदर्शन"],
-  ["BK", "Bhratrukaraka", "भ्रातृकारक", "Siblings, courage & mentors", "भाई-बहन, साहस व गुरुजन"],
-  ["MK", "Matrukaraka", "मातृकारक", "Mother, comfort & property", "माता, सुख-सुविधा व संपत्ति"],
-  ["PK", "Putrakaraka", "पुत्रकारक", "Children, creativity & learning", "संतान, रचनात्मकता व शिक्षा"],
-  ["GK", "Gnatikaraka", "ज्ञातिकारक", "Rivals, health care & tests", "प्रतिस्पर्धी, स्वास्थ्य व परीक्षा"],
-  ["DK", "Darakaraka", "दाराकारक", "Spouse & close partnerships", "जीवनसाथी व मुख्य साझेदारी"],
+const KARAKA_META: readonly [string, string, string, string, string, string][] = [
+  ["AK", "आ.का.", "Atmakaraka", "आत्मकारक", "Self, soul purpose & core path", "स्वयं, आत्मा का उद्देश्य व जीवन दिशा"],
+  ["AmK", "अ.का.", "Amatyakaraka", "अमात्यकारक", "Career, intellect & guidance", "करियर, बुद्धि व मार्गदर्शन"],
+  ["BK", "भ्रा.का.", "Bhratrukaraka", "भ्रातृकारक", "Siblings, courage & mentors", "भाई-बहन, साहस व गुरुजन"],
+  ["MK", "मा.का.", "Matrukaraka", "मातृकारक", "Mother, comfort & property", "माता, सुख-सुविधा व संपत्ति"],
+  ["PK", "पु.का.", "Putrakaraka", "पुत्रकारक", "Children, creativity & learning", "संतान, रचनात्मकता व शिक्षा"],
+  ["GK", "ज्ञा.का.", "Gnatikaraka", "ज्ञातिकारक", "Rivals, health care & tests", "प्रतिस्पर्धी, स्वास्थ्य व परीक्षा"],
+  ["DK", "दा.का.", "Darakaraka", "दाराकारक", "Spouse & close partnerships", "जीवनसाथी व मुख्य साझेदारी"],
 ];
 
 export function computeJaiminiKarakas(report: FullPersonKundliReport): JaiminiKarakaReport {
@@ -283,10 +284,11 @@ export function computeJaiminiKarakas(report: FullPersonKundliReport): JaiminiKa
     const m = KARAKA_META[idx]!;
     return {
       code: m[0],
-      labelEn: m[1],
-      labelHi: m[2],
-      roleEn: m[3],
-      roleHi: m[4],
+      codeHi: m[1],
+      labelEn: m[2],
+      labelHi: m[3],
+      roleEn: m[4],
+      roleHi: m[5],
       planetKey: p.key,
       signIndex: p.signIndex,
       signEn: p.signNameEn,
@@ -884,7 +886,7 @@ export function computeJaiminiPaddhati(report: FullPersonKundliReport): JaiminiP
     arudhaPadas.push({
       house: h,
       code,
-      labelHi: h === 1 ? "AL" : h === 12 ? "UL" : `A${h}`,
+      labelHi: h === 1 ? "आल" : h === 12 ? "उल" : `आ${h}`,
       houseSignIndex: houseSign,
       lordKey: lord,
       padaSignIndex: padaSign,
@@ -936,8 +938,8 @@ export function computeJaiminiPaddhati(report: FullPersonKundliReport): JaiminiP
     makeDrishtiRow(`AK (${ak.planetKey.slice(0, 2)})`, `आत्मकारक (${report.planets.find((p) => p.key === ak.planetKey)?.shortHi ?? ""})`, ak.signIndex),
     makeDrishtiRow(`DK (${dk.planetKey.slice(0, 2)})`, `दाराकारक (${report.planets.find((p) => p.key === dk.planetKey)?.shortHi ?? ""})`, dk.signIndex),
     makeDrishtiRow("Karakamsha", "कारकांश", karakamshaSignIndex),
-    makeDrishtiRow("Arudha (AL)", "आरूढ़ (AL)", arudhaLagnaSignIndex),
-    makeDrishtiRow("Upapada (UL)", "उपपद (UL)", upapadaSignIndex),
+    makeDrishtiRow("Arudha (AL)", "आरूढ़", arudhaLagnaSignIndex),
+    makeDrishtiRow("Upapada (UL)", "उपपद", upapadaSignIndex),
   ];
 
   // Special Jaimini Lagnas (Bhava Lagna, Hora Lagna, Ghati Lagna) from Sunrise Sun longitude
@@ -981,11 +983,11 @@ export function computeJaiminiPaddhati(report: FullPersonKundliReport): JaiminiP
 
   const specialPoints: JaiminiSpecialPoint[] = [
     fmtPoint("KL", "Karakamsha (Swansh)", "कारकांश (स्वांश)", karakamshaSignIndex, `AK ${ak.planetKey} in D9`, `आत्मकारक (नवांश)`),
-    fmtPoint("AL", "Arudha Lagna (AL)", "आरूढ़ लग्न (AL)", arudhaLagnaSignIndex, "Public image & status", "प्रतिष्ठा व छवि"),
-    fmtPoint("UL", "Upapada Lagna (UL)", "उपपद लग्न (UL)", upapadaSignIndex, "Marriage & spouse", "विवाह व जीवनसाथी"),
-    fmtPoint("HL", "Hora Lagna (HL)", "होरा लग्न (HL)", hlSign, "Wealth flow (1s/hr)", "धन प्रवाह"),
-    fmtPoint("GL", "Ghati Lagna (GL)", "घटी लग्न (GL)", glSign, "Power & fame (1s/24m)", "यश व पद"),
-    fmtPoint("BL", "Bhava Lagna (BL)", "भाव लग्न (BL)", blSign, "General vitality (1s/2h)", "जीवन शक्ति"),
+    fmtPoint("AL", "Arudha Lagna (AL)", "आरूढ़ लग्न", arudhaLagnaSignIndex, "Public image & status", "प्रतिष्ठा व छवि"),
+    fmtPoint("UL", "Upapada Lagna (UL)", "उपपद लग्न", upapadaSignIndex, "Marriage & spouse", "विवाह व जीवनसाथी"),
+    fmtPoint("HL", "Hora Lagna (HL)", "होरा लग्न", hlSign, "Wealth flow (1s/hr)", "धन प्रवाह"),
+    fmtPoint("GL", "Ghati Lagna (GL)", "घटी लग्न", glSign, "Power & fame (1s/24m)", "यश व पद"),
+    fmtPoint("BL", "Bhava Lagna (BL)", "भाव लग्न", blSign, "General vitality (1s/2h)", "जीवन शक्ति"),
     fmtPoint("12K", "12th from KL (Ishta)", "कारकांश से 12वाँ", ishtaHouseSign, `Lord: ${RASHI_LORDS[ishtaHouseSign]!}`, `इष्ट/मोक्ष भाव`),
     fmtPoint("CD", "Active Chara MD", "वर्तमान चर दशा", activeChara ? RASHIS.findIndex((r) => r.en.startsWith(activeChara.signEn)) : null, activeChara ? `${activeChara.years}y` : "—", activeChara ? `${activeChara.years} वर्ष` : "—"),
   ];
