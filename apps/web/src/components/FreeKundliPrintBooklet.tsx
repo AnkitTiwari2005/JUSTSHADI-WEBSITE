@@ -92,13 +92,13 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
   );
   const pratyantarChunks = useMemo(() => {
     const out: (typeof allPratyantarAds)[] = [];
-    for (let i = 0; i < allPratyantarAds.length; i += 9) out.push(allPratyantarAds.slice(i, i + 9));
+    for (let i = 0; i < allPratyantarAds.length; i += 12) out.push(allPratyantarAds.slice(i, i + 12));
     return out;
   }, [allPratyantarAds]);
   const praanaWindowGroups = useMemo(() => getPraanaDashaWindow(life, dashaNowMs, 30), [life, dashaNowMs]);
   const praanaChunks = useMemo(() => {
     const out: (typeof praanaWindowGroups)[] = [];
-    for (let i = 0; i < praanaWindowGroups.length; i += 9) out.push(praanaWindowGroups.slice(i, i + 9));
+    for (let i = 0; i < praanaWindowGroups.length; i += 12) out.push(praanaWindowGroups.slice(i, i + 12));
     return out;
   }, [praanaWindowGroups]);
   const totalPages = 42 + pratyantarChunks.length + praanaChunks.length;
@@ -1518,7 +1518,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
         </PatrikaPage>
       ))}
 
-      {/* Full 120-Year Pratyantar Dasha (All 0–120y Mahadashas × Antardashas × 9 Pratyantars in 3x3 grids) */}
+      {/* Full 120-Year Pratyantar Dasha (All 0–120y Mahadashas × Antardashas × 9 Pratyantars in 3x4 grids) */}
       {pratyantarChunks.map((chunk, chunkIdx) => {
         const first = chunk[0]!;
         const last = chunk[chunk.length - 1]!;
@@ -1531,9 +1531,9 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
             key={`pratyantar-120y-${chunkIdx}`}
             {...next()}
             title={`${t("Pratyantar Dasha (120 Yrs)", "प्रत्यंतर दशा (120 वर्ष)")} ${chunkIdx + 1}/${pratyantarChunks.length} · ${mdRange}`}
-            subtitle={`${date(first.ad.startDate)} – ${date(last.ad.endDate)}${hasCurrentMd ? ` · ★ ${t("ACTIVE PERIOD INCLUDED", "वर्तमान अवधि सम्मिलित")}` : ""} · ${t("Complete 120-year Antardasha × 9 Pratyantars", "संपूर्ण 120 वर्षीय अंतर्दशा × 9 प्रत्यंतर तालिका")}`}
+            subtitle={`${date(first.ad.startDate)} – ${date(last.ad.endDate)}${hasCurrentMd ? ` · ★ ${t("ACTIVE", "वर्तमान")}` : ""} · ${t("120-Year Antardasha × 9 Pratyantars", "120 वर्ष अंतर्दशा × 9 प्रत्यंतर")}`}
           >
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 7 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
               {chunk.map(({ mdItem, ad }, ai) => {
                 const mdShort = planetName(mdItem.lord as PlanetKey);
                 const adKey = ad.lord as PlanetKey;
@@ -1545,7 +1545,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                     key={`${mdItem.lord}-${mdItem.startDate}-${adKey}-${ai}`}
                     style={{
                       border: `1.5px solid ${ad.isCurrent ? RED : GOLD}`,
-                      borderRadius: 8,
+                      borderRadius: 7,
                       overflow: "hidden",
                       background: "#FFFCF4",
                     }}
@@ -1554,20 +1554,20 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                       style={{
                         background: ad.isCurrent ? RED : "#FFF3DA",
                         color: ad.isCurrent ? "#FFF4D6" : adCol,
-                        padding: "4px 6px",
-                        borderBottom: `1.5px solid ${GOLD}`,
-                        fontSize: 11.8,
+                        padding: "2.5px 5px",
+                        borderBottom: `1px solid ${GOLD}`,
+                        fontSize: 11.2,
                         fontWeight: 800,
                         textAlign: "center",
-                        lineHeight: 1.25,
+                        lineHeight: 1.2,
                       }}
                     >
                       <div>{`${mdShort} / ${planetName(adKey)} · ${adSpan}${ad.isCurrent ? " ★" : ""}`}</div>
-                      <div style={{ fontSize: 10.2, fontWeight: 600, opacity: ad.isCurrent ? 0.92 : 0.8 }}>
+                      <div style={{ fontSize: 9.6, fontWeight: 600, opacity: ad.isCurrent ? 0.92 : 0.8 }}>
                         {`${date(ad.startDate)} – ${date(ad.endDate)}`}
                       </div>
                     </div>
-                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 10.0, lineHeight: 1.28 }}>
+                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 9.8, lineHeight: 1.22 }}>
                       <tbody>
                         {pds.map((pd, ri) => (
                           <tr
@@ -1578,13 +1578,13 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                               borderBottom: ri < 8 ? "1px solid #EBD6A8" : "none",
                             }}
                           >
-                            <td style={{ padding: "2.5px 4px", fontWeight: 700, color: getPlanetColor(pd.lord).ink, whiteSpace: "nowrap" }}>
+                            <td style={{ padding: "1.9px 4px", fontWeight: 700, color: getPlanetColor(pd.lord).ink, whiteSpace: "nowrap" }}>
                               {planetName(pd.lord)}
                             </td>
-                            <td style={{ padding: "2.5px 3px", textAlign: "center", fontWeight: ad.isCurrent && pd.isCurrent ? 800 : 500, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+                            <td style={{ padding: "1.9px 3px", textAlign: "center", fontWeight: ad.isCurrent && pd.isCurrent ? 800 : 500, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
                               {`${formatDashaIst(pd.startMs, false).slice(0, 5)}–${formatDashaIst(pd.endMs, false)}`}
                             </td>
-                            <td style={{ padding: "2.5px 4px", textAlign: "right", fontWeight: 700, color: "#7A5612", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+                            <td style={{ padding: "1.9px 4px", textAlign: "right", fontWeight: 700, color: "#7A5612", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
                               {formatDashaSpan(pd.durationDays, lang)}
                             </td>
                           </tr>
@@ -1671,7 +1671,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
             title={`${t("Praana Dasha (1-Month Schedule)", "प्राण दशा (आगामी 1 माह)")}${praanaChunks.length > 1 ? ` ${pIdx + 1}/${praanaChunks.length}` : ""}`}
             subtitle={`${formatDashaIst(firstG.sookshma.startMs, true)} – ${formatDashaIst(lastG.sookshma.endMs, true)} · ${praanaWindowGroups.length} ${t("Sookshma cycles × 9 Praanas (30 days)", "सूक्ष्म चक्र × 9 प्राण दशा (30 दिन अवधि)")}`}
           >
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 7 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
               {groupSlice.map((g, gi) => {
                 const isCurSd = g.sookshma.isCurrent;
                 const sdCol = getPlanetColor(g.sookshma.lord).ink;
@@ -1681,7 +1681,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                     key={`${g.mdLord}-${g.adLord}-${g.pdLord}-${g.sookshma.lord}-${g.sookshma.startMs}-${gi}`}
                     style={{
                       border: `1.5px solid ${isCurSd ? RED : GOLD}`,
-                      borderRadius: 8,
+                      borderRadius: 7,
                       overflow: "hidden",
                       background: "#FFFCF4",
                     }}
@@ -1690,20 +1690,20 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                       style={{
                         background: isCurSd ? RED : "#FFF3DA",
                         color: isCurSd ? "#FFF4D6" : sdCol,
-                        padding: "3.5px 5px",
-                        borderBottom: `1.5px solid ${GOLD}`,
-                        fontSize: 10.6,
+                        padding: "2.5px 5px",
+                        borderBottom: `1px solid ${GOLD}`,
+                        fontSize: 10.1,
                         fontWeight: 800,
                         textAlign: "center",
-                        lineHeight: 1.24,
+                        lineHeight: 1.2,
                       }}
                     >
                       <div>{`${planetName(g.mdLord)}/${planetName(g.adLord)}/${planetName(g.pdLord)} · ${t("SD", "सू.")}:${planetName(g.sookshma.lord)}${isCurSd ? " ★" : ""}`}</div>
-                      <div style={{ fontSize: 9.4, fontWeight: 600, opacity: isCurSd ? 0.92 : 0.82 }}>
+                      <div style={{ fontSize: 8.9, fontWeight: 600, opacity: isCurSd ? 0.92 : 0.82 }}>
                         {`${formatDashaCompactIst(g.sookshma.startMs)} – ${formatDashaCompactIst(g.sookshma.endMs)} · ${sdSpan}`}
                       </div>
                     </div>
-                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 9.2, lineHeight: 1.26 }}>
+                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 9.0, lineHeight: 1.21 }}>
                       <tbody>
                         {g.praanas.map((prd, ri) => (
                           <tr
@@ -1714,13 +1714,13 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                               borderBottom: ri < 8 ? "1px solid #EBD6A8" : "none",
                             }}
                           >
-                            <td style={{ padding: "2.3px 4px", fontWeight: 700, color: getPlanetColor(prd.lord).ink, whiteSpace: "nowrap" }}>
+                            <td style={{ padding: "1.9px 3.5px", fontWeight: 700, color: getPlanetColor(prd.lord).ink, whiteSpace: "nowrap" }}>
                               {planetName(prd.lord)}
                             </td>
-                            <td style={{ padding: "2.3px 2px", textAlign: "center", fontWeight: prd.isCurrent ? 800 : 500, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+                            <td style={{ padding: "1.9px 2px", textAlign: "center", fontWeight: prd.isCurrent ? 800 : 500, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
                               {`${formatDashaCompactIst(prd.startMs)}–${formatDashaCompactIst(prd.endMs)}`}
                             </td>
-                            <td style={{ padding: "2.3px 4px", textAlign: "right", fontWeight: 700, color: "#7A5612", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+                            <td style={{ padding: "1.9px 3.5px", textAlign: "right", fontWeight: 700, color: "#7A5612", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
                               {formatDashaSpan(prd.durationDays, lang)}
                             </td>
                           </tr>
