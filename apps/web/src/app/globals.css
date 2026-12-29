@@ -531,6 +531,31 @@ dialog::backdrop {
   background-color: #e4e4e4 !important;
   font-weight: 800;
 }
+[data-pdf-ink="bw"] svg [data-ink="ring-track"][stroke] {
+  stroke: #d4d4d4 !important;
+}
+[data-pdf-ink="bw"] .js-table th {
+  background-image: linear-gradient(#000, #000) !important;
+  background-position: bottom !important;
+  background-size: 100% 2px !important;
+  background-repeat: no-repeat !important;
+}
+[data-pdf-ink="bw"] [data-ink="pill"] {
+  outline: 1.5px solid #000;
+  outline-offset: -1.5px;
+}
+[data-pdf-ink="bw"] [data-ink="band"] {
+  background-image: linear-gradient(#000, #000) !important;
+  background-position: bottom !important;
+  background-size: 100% 2px !important;
+  background-repeat: no-repeat !important;
+}
+[data-pdf-ink="bw"] [data-ink="track"] {
+  outline: 1px solid #000;
+}
+[data-pdf-ink="bw"] [data-ink="fill"] {
+  background-color: #000 !important;
+}
 .js-patrika {
   width: 198mm;
   margin: 0 auto;

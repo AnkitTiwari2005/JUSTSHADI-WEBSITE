@@ -27,6 +27,9 @@ import {
 import { CompatibilityFitArc } from "@/components/BespokeSvgElements";
 import { downloadPatrikaPdf, preloadDirectPdf } from "@/lib/direct-pdf";
 import { PatrikaPreviewModal } from "@/components/PatrikaPreviewModal";
+import { PatrikaBorderPicker, PatrikaPanditFields } from "@/components/print/PatrikaControls";
+import type { PatrikaBorderStyle } from "@/components/print/Patrika";
+import { DEFAULT_PANDIT_META, getCurrentLocalDateTimeAndBounds, type KundliPatrikaMeta } from "@/lib/patrika-meta";
 import { printBlackAndWhite } from "@/lib/print-ink";
 import { GocharAndVivahPanel } from "@/components/GocharAndVivahPanel";
 import { KundliLocationField, type KundliGeoValue } from "@/components/KundliLocationField";
@@ -151,6 +154,22 @@ export function KundliMatchingClient({
   const [pdfProgress, setPdfProgress] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [dateBounds, setDateBounds] = useState<{ min: string; max: string }>({
+    min: "1906-01-01",
+    max: "2146-12-31",
+  });
+  const [borderStyle, setBorderStyle] = useState<PatrikaBorderStyle>("classic");
+  const [panditMeta, setPanditMeta] = useState<Pick<KundliPatrikaMeta, "panditName" | "panditPhone" | "panditAddress">>({
+    panditName: DEFAULT_PANDIT_META.panditName,
+    panditPhone: DEFAULT_PANDIT_META.panditPhone,
+    panditAddress: DEFAULT_PANDIT_META.panditAddress,
+  });
+  const printMeta = useDeferredValue(panditMeta);
+
+  useEffect(() => {
+    const cur = getCurrentLocalDateTimeAndBounds();
+    setDateBounds({ min: cur.minDate, max: cur.maxDate });
+  }, []);
 
   async function openPreviewModal() {
     if (!report) return;
@@ -540,8 +559,8 @@ export function KundliMatchingClient({
                   onChange={(e) => setSamvatTarget(e.target.value as "groom" | "bride")}
                   className="w-full rounded-lg border border-gold/25 bg-cream px-2 py-2"
                 >
-                  <option value="groom">{lang === "hi" ? "वर (Groom)" : "Groom"}</option>
-                  <option value="bride">{lang === "hi" ? "वधू (Bride)" : "Bride"}</option>
+                  <option value="groom">{lang === "hi" ? "वर" : "Groom"}</option>
+                  <option value="bride">{lang === "hi" ? "वधू" : "Bride"}</option>
                 </select>
               </div>
               <div>
@@ -605,8 +624,8 @@ export function KundliMatchingClient({
             const setState = side === "groom" ? setGroom : setBride;
             const heading =
               side === "groom"
-                ? lang === "hi" ? "वर विवरण (Boy / Groom)" : "Groom Details"
-                : lang === "hi" ? "वधू विवरण (Girl / Bride)" : "Bride Details";
+                ? lang === "hi" ? "वर विवरण" : "Groom Details"
+                : lang === "hi" ? "वधू विवरण" : "Bride Details";
 
             return (
               <div key={side} className="rounded-2xl border border-gold/20 bg-ivory/60 p-4 sm:p-5 space-y-4">
@@ -655,8 +674,8 @@ export function KundliMatchingClient({
                         <input aria-label={lang === "hi" ? "जन्म तिथि" : "Birth Date"}
                           type="date"
                           value={state.dob}
-                          min="1930-01-01"
-                          max="2025-12-31"
+                          min={dateBounds.min}
+                          max={dateBounds.max}
                           onChange={(e) => setState({ ...state, dob: e.target.value })}
                           className="w-full min-h-[44px] rounded-xl border border-gold/25 bg-cream px-3 py-2 text-sm text-maroon tabular-nums"
                         />
@@ -684,7 +703,7 @@ export function KundliMatchingClient({
                       />
                       <span>
                         {lang === "hi"
-                          ? "सटीक जन्म समय ज्ञात नहीं है (12:00 PM अनुमानित चंद्र मानें)"
+                          ? "सटीक जन्म समय ज्ञात नहीं है (दोपहर 12:00 बजे अनुमानित चंद्र मानें)"
                           : "I don't know exact birth time (compute Moon Nakshatra without Lagna shift)"}
                       </span>
                     </label>
@@ -747,7 +766,7 @@ export function KundliMatchingClient({
                       >
                         {[1, 2, 3, 4].map((p) => (
                           <option key={p} value={p}>
-                            Pada {p}
+                            {lang === "hi" ? `चरण ${p}` : `Pada ${p}`}
                           </option>
                         ))}
                       </select>
@@ -779,6 +798,19 @@ export function KundliMatchingClient({
             </button>
           </div>
           {formError && <p className="text-xs font-semibold text-rose-700">{formError}</p>}
+        </div>
+
+        {/* Patrika Border Design Picker (plus Admin-only Pandit Ji Cover Details) */}
+        <div className={embedded ? "grid grid-cols-1 lg:grid-cols-2 gap-4 items-start pt-1" : "pt-1"}>
+          <PatrikaBorderPicker lang={lang} value={borderStyle} onChange={setBorderStyle} />
+          {embedded && (
+            <PatrikaPanditFields
+              lang={lang}
+              idPrefix="km"
+              value={panditMeta}
+              onChange={setPanditMeta}
+            />
+          )}
         </div>
       </div>
 
@@ -1253,13 +1285,15 @@ export function KundliMatchingClient({
       )}
       </div>
 
-      {/* Standalone Ceremonial Ganesha Cover (Page 1) + 12-Chapter Running Match Booklet (Pages 2–13+) */}
+      {/* Ceremonial Ganesha Cover (Page 1) + Compact Kundli Milan Patrika (up to 8 pages) */}
       {printedReport && (
         <KundliMatchPrintBooklet
           report={printedReport}
           lang={lang}
           ayanamsa={ayanamsa}
           rahuMode={rahuMode}
+          patrikaMeta={embedded ? printMeta : undefined}
+          borderStyle={borderStyle}
         />
       )}
 
@@ -1268,13 +1302,15 @@ export function KundliMatchingClient({
           open={previewOpen}
           onClose={() => setPreviewOpen(false)}
           title={lang === "hi" ? "कुंडली मिलान पत्रिका पूर्वावलोकन" : "Kundli Milan Preview"}
-          subtitle={`${report.groom.name} × ${report.bride.name} · ${report.baseMatch.totalScore}/36 Guna`}
+          subtitle={`${report.groom.name} × ${report.bride.name} · ${report.baseMatch.totalScore}/36 ${lang === "hi" ? "गुण" : "Guna"}`}
           rootRef={rootRef}
           filenameBase={`JustShadi-Milan-${report.groom.name || "Groom"}-${report.bride.name || "Bride"}`}
           lang={lang}
           onLangChange={setLang}
+          borderStyle={borderStyle}
+          onBorderStyleChange={setBorderStyle}
           onShare={handleShare}
-          snapshotKey={`${lang}|${report.groom.name}|${report.groom.dob}|${report.bride.name}|${report.bride.dob}|${ayanamsa}|${rahuMode}`}
+          snapshotKey={`${lang}|${borderStyle}|${report.groom.name}|${report.groom.dob}|${report.bride.name}|${report.bride.dob}|${ayanamsa}|${rahuMode}|${report.groom.mode}|${embedded ? JSON.stringify(printMeta) : ""}`}
         />
       )}
     </div>

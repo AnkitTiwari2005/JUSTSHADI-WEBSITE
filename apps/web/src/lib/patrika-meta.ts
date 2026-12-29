@@ -33,3 +33,20 @@ export function metaForChart(meta: KundliPatrikaMeta, typedFor: string, chartFor
   if (typedFor === chartFor) return meta;
   return { panditName: meta.panditName, panditPhone: meta.panditPhone, panditAddress: meta.panditAddress };
 }
+
+/** Current local date/time strings plus safe ±120-year bounds for DOB inputs. */
+export function getCurrentLocalDateTimeAndBounds() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = now.getMonth() + 1;
+  const d = now.getDate();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const isLeap = (yr: number) => (yr % 4 === 0 && yr % 100 !== 0) || yr % 400 === 0;
+  const safeDay = (yr: number) => (m === 2 && d === 29 && !isLeap(yr) ? 28 : d);
+  return {
+    today: `${y}-${pad(m)}-${pad(d)}`,
+    nowTime: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
+    minDate: `${y - 120}-${pad(m)}-${pad(safeDay(y - 120))}`,
+    maxDate: `${y + 120}-${pad(m)}-${pad(safeDay(y + 120))}`,
+  };
+}

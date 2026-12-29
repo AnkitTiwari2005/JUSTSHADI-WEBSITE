@@ -3,11 +3,12 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { Bookmark, Calendar, Check, CheckCircle2, ChevronDown, ChevronRight, Download, Eye, HeartHandshake, Loader2, Printer, Share2 } from "lucide-react";
+import { Bookmark, Calendar, CheckCircle2, ChevronDown, ChevronRight, Download, Eye, HeartHandshake, Loader2, Printer, Share2 } from "lucide-react";
+import { PatrikaBorderPicker, PatrikaPanditFields } from "@/components/print/PatrikaControls";
 import { shareFormattedSummary } from "@/lib/share-summary";
 import { downloadPatrikaPdf, preloadDirectPdf } from "@/lib/direct-pdf";
 import { KUNDLI_FULL_PRESETS, KUNDLI_FULL_SECTIONS, KUNDLI_SHORT_SECTIONS } from "@/lib/kundli-sections";
-import { chartPersonKey, DEFAULT_PANDIT_META, hasFamilyDetails, metaForChart, type KundliPatrikaMeta } from "@/lib/patrika-meta";
+import { chartPersonKey, DEFAULT_PANDIT_META, getCurrentLocalDateTimeAndBounds, hasFamilyDetails, metaForChart, type KundliPatrikaMeta } from "@/lib/patrika-meta";
 import { mapProfileToKundli } from "@/lib/profile-autofill";
 import type { PatrikaBorderStyle } from "@/components/print/Patrika";
 import {
@@ -110,22 +111,6 @@ export interface FreeKundliClientProps {
     tz: number;
   }) => Promise<boolean>;
   onSendToMatch?: (person: KundliPersonPrefill) => void;
-}
-
-function getCurrentLocalDateTimeAndBounds() {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = now.getMonth() + 1;
-  const d = now.getDate();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const isLeap = (yr: number) => (yr % 4 === 0 && yr % 100 !== 0) || yr % 400 === 0;
-  const safeDay = (yr: number) => (m === 2 && d === 29 && !isLeap(yr) ? 28 : d);
-  return {
-    today: `${y}-${pad(m)}-${pad(d)}`,
-    nowTime: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
-    minDate: `${y - 120}-${pad(m)}-${pad(safeDay(y - 120))}`,
-    maxDate: `${y + 120}-${pad(m)}-${pad(safeDay(y + 120))}`,
-  };
 }
 
 export function FreeKundliClient({
@@ -770,77 +755,7 @@ export function FreeKundliClient({
             )}
 
             {/* Visual Border Design Preview Picker */}
-            <div className="pt-3 border-t border-[#D8AE63]/45 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-maroon/80">
-                  {lang === "hi" ? "पत्रिका PDF बॉर्डर डिज़ाइन चुनें" : "Choose Patrika PDF Border Design"}
-                </span>
-                <span className="text-[10.5px] font-medium text-maroon/65">
-                  {borderStyle === "swastik"
-                    ? lang === "hi" ? "चयनित: स्वस्तिक" : "Selected: Swastik"
-                    : lang === "hi" ? "चयनित: पारंपरिक तोरण" : "Selected: Classic Toran"}
-                </span>
-              </div>
-              <div
-                className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
-                role="group"
-                aria-label={lang === "hi" ? "कुंडली बॉर्डर चुनें" : "Select Kundli border style"}
-              >
-                {([
-                  {
-                    id: "classic" as const,
-                    title: lang === "hi" ? "पारंपरिक तोरण" : "Classic Toran",
-                    desc: lang === "hi" ? "कमल कोने व सुनहरी दोहरी रेखा" : "Lotus corners & double gold rule",
-                    thumbClass: "js-border-thumb-classic",
-                  },
-                  {
-                    id: "swastik" as const,
-                    title: lang === "hi" ? "स्वस्तिक बॉर्डर" : "Swastik Border",
-                    desc: lang === "hi" ? "चारों ओर लाल-सुनहरा स्वस्तिक फ़्रेम" : "Repeating red & gold Swastik frame",
-                    thumbClass: "js-border-thumb-swastik",
-                  },
-                ]).map((opt) => {
-                  const active = borderStyle === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setBorderStyle(opt.id)}
-                      className={`group relative flex items-center gap-3 rounded-xl border-2 p-2 text-left transition-all ${
-                        active
-                          ? "border-maroon bg-white shadow-sm ring-2 ring-gold/40"
-                          : "border-[#D8AE63]/55 bg-white/65 hover:bg-white hover:border-maroon/45"
-                      }`}
-                    >
-                      {/* Miniature live A4 sheet preview */}
-                      <div className={`js-border-thumb ${opt.thumbClass} w-[44px] h-[58px] shrink-0`} aria-hidden="true">
-                        <div className="w-full h-[9px] rounded-[1px] bg-[#9B1420]" />
-                        <div className="w-full h-[3px] mt-[2px] bg-[#E8890C]/70 rounded-full" />
-                        <div className="w-[78%] h-[16px] mt-[3px] rounded-[1px] border border-[#B8860B]/60 bg-[#FFF3D6]" />
-                        <div className="w-[78%] h-[2px] mt-[3px] bg-[#9B1420]/30 rounded-full" />
-                        <div className="w-[60%] h-[2px] mt-[2px] bg-[#9B1420]/20 rounded-full" />
-                      </div>
-                      <div className="min-w-0 flex-1 pr-5">
-                        <div className={`text-xs font-bold leading-snug ${active ? "text-maroon" : "text-maroon/85"}`}>
-                          {opt.title}
-                        </div>
-                        <div className="text-[10.5px] leading-snug text-ink-muted mt-0.5">
-                          {opt.desc}
-                        </div>
-                      </div>
-                      {active ? (
-                        <span className="absolute top-2 right-2 flex h-5 w-5 items-center justify-center rounded-full bg-maroon text-gold-soft shadow-xs" aria-hidden="true">
-                          <Check className="h-3 w-3" strokeWidth={3} />
-                        </span>
-                      ) : (
-                        <span className="absolute top-2 right-2 h-5 w-5 rounded-full border border-[#D8AE63]/70 bg-white/80" aria-hidden="true" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <PatrikaBorderPicker lang={lang} value={borderStyle} onChange={setBorderStyle} />
 
             {computed.error && <p className="text-xs font-semibold text-rose-700">{computed.error}</p>}
           </fieldset>
@@ -963,95 +878,17 @@ export function FreeKundliClient({
               )}
 
               {/* Box 3 (Right Bottom): Pandit Ji Details — Calm Tulsi-Sage */}
-              <fieldset className="rounded-2xl border border-[#9DC0A0] bg-[#EEF6EF] p-4 space-y-3 min-w-0 shadow-xs">
-                <legend className="px-2.5 py-0.5 rounded-full bg-[#D4E9D6] border border-[#9DC0A0]/70 flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-widest text-[#174A2B]">
-                  <span>{lang === "hi" ? `${full ? "3. " : "2. "}पंडित जी विवरण` : `${full ? "3. " : "2. "}Pandit Ji Details`}</span>
-                  <span className="text-[9px] font-semibold opacity-80">{lang === "hi" ? "· मुखपृष्ठ" : "· Cover Box"}</span>
-                </legend>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#174A2B]/80 -mt-0.5">
-                  <span>
-                    {lang === "hi" ? "पृष्ठ 1 के सफेद बॉक्स में छपता है" : "Prints inside the white box on Page 1"}
-                  </span>
-                  <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setPatrikaMeta((prev) => ({
-                          ...prev,
-                          panditName: DEFAULT_PANDIT_META.panditName,
-                          panditPhone: DEFAULT_PANDIT_META.panditPhone,
-                          panditAddress: DEFAULT_PANDIT_META.panditAddress,
-                        }))
-                      }
-                      className="font-semibold text-[#174A2B] underline hover:text-maroon"
-                    >
-                      {lang === "hi" ? "डिफ़ॉल्ट भरें" : "Default Pandit Ji"}
-                    </button>
-                    {(patrikaMeta.panditName || patrikaMeta.panditPhone || patrikaMeta.panditAddress) && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPatrikaMeta((prev) => ({
-                            ...prev,
-                            panditName: "",
-                            panditPhone: "",
-                            panditAddress: "",
-                          }))
-                        }
-                        className="font-semibold text-maroon underline hover:text-maroon-deep"
-                      >
-                        {lang === "hi" ? "साफ करें" : "Clear"}
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] gap-2.5">
-                  <div>
-                    <label htmlFor="fk-pandit-name" className="block text-[11px] font-semibold uppercase tracking-wider text-[#174A2B]/85 mb-1">
-                      {lang === "hi" ? "निर्माता (पंडित जी)" : "Created by (Pandit Ji)"}
-                    </label>
-                    <input
-                      id="fk-pandit-name"
-                      type="text"
-                      maxLength={80}
-                      value={patrikaMeta.panditName ?? ""}
-                      onChange={(e) => setPatrikaMeta((prev) => ({ ...prev, panditName: e.target.value }))}
-                      placeholder={lang === "hi" ? "पं. संतोष कुमार शास्त्री" : "Pt. Santosh Kumar Shastri"}
-                      className="w-full min-h-[40px] rounded-xl border border-[#9DC0A0]/85 bg-white px-3 py-1.5 text-sm text-maroon focus:outline-none focus:border-[#174A2B]"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="fk-pandit-phone" className="block text-[11px] font-semibold uppercase tracking-wider text-[#174A2B]/85 mb-1">
-                      {lang === "hi" ? "पंडित जी का नंबर" : "Pandit Ji's Number"}
-                    </label>
-                    <input
-                      id="fk-pandit-phone"
-                      type="tel"
-                      maxLength={24}
-                      value={patrikaMeta.panditPhone ?? ""}
-                      onChange={(e) => setPatrikaMeta((prev) => ({ ...prev, panditPhone: e.target.value }))}
-                      placeholder={lang === "hi" ? "92502 31375" : "e.g. 92502 31375"}
-                      className="w-full min-h-[40px] rounded-xl border border-[#9DC0A0]/85 bg-white px-3 py-1.5 text-sm tabular-nums text-maroon focus:outline-none focus:border-[#174A2B]"
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label htmlFor="fk-pandit-address" className="block text-[11px] font-semibold uppercase tracking-wider text-[#174A2B]/85 mb-1">
-                      {lang === "hi" ? "पंडित जी का पता (वैकल्पिक)" : "Address of Pandit Ji (Optional)"}
-                    </label>
-                    <input
-                      id="fk-pandit-address"
-                      type="text"
-                      maxLength={140}
-                      value={patrikaMeta.panditAddress ?? ""}
-                      onChange={(e) => setPatrikaMeta((prev) => ({ ...prev, panditAddress: e.target.value }))}
-                      placeholder={lang === "hi" ? "कार्यालय A7/14, सेक्टर 15, रोहिणी, दिल्ली 110089" : "Office A7/14, Sector 15, Rohini, Delhi 110089"}
-                      className="w-full min-h-[40px] rounded-xl border border-[#9DC0A0]/85 bg-white px-3 py-1.5 text-sm text-maroon focus:outline-none focus:border-[#174A2B]"
-                    />
-                  </div>
-                </div>
-              </fieldset>
+              <PatrikaPanditFields
+                lang={lang}
+                idPrefix="fk"
+                stepLabel={full ? "3. " : "2. "}
+                value={{
+                  panditName: patrikaMeta.panditName,
+                  panditPhone: patrikaMeta.panditPhone,
+                  panditAddress: patrikaMeta.panditAddress,
+                }}
+                onChange={(next) => setPatrikaMeta((prev) => ({ ...prev, ...next }))}
+              />
             </div>
           )}
         </div>
