@@ -290,65 +290,74 @@ export function KundliLocationField({
 
       {/* Always-visible cascading dropdowns alongside Search in Admin Studio */}
       {enableBrowseMode && (
-        <div className="rounded-xl border border-[#D8AE63]/55 bg-white/75 p-2.5 space-y-2">
-          <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-maroon/65 px-0.5">
+        <div className="rounded-xl border border-[#D8AE63]/65 bg-white/85 p-3.5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-maroon/75 px-0.5">
             <span>{lang === "hi" ? "या देश / राज्य / शहर चुनें" : "Or browse by Country · State · City"}</span>
             {dirIdx ? (
               <span className="font-mono tabular-nums">{dirIdx.countryCount} {lang === "hi" ? "देश" : "countries"}</span>
             ) : loadingPlaces ? (
-              <span className="inline-flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" /> Loading...</span>
+              <span className="inline-flex items-center gap-1"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading...</span>
             ) : null}
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <div>
-              <label htmlFor={countryId} className="block text-[10px] font-bold uppercase tracking-wider text-maroon/70 mb-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="min-w-0">
+              <label htmlFor={countryId} className="block text-[11px] font-bold uppercase tracking-wider text-maroon/80 mb-1.5">
                 {lang === "hi" ? "देश" : "Country"}
               </label>
-              <select
-                id={countryId}
-                value={selectedCountry}
-                onChange={(e) => handleCountryChange(e.target.value)}
-                disabled={loadingPlaces && !dirIdx}
-                className="w-full min-h-[38px] rounded-lg border border-gold/35 bg-white px-2 py-1.5 text-xs text-maroon focus:outline-none focus:border-maroon"
-              >
-                {countries.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
+              <div className="relative">
+                <select
+                  id={countryId}
+                  value={selectedCountry}
+                  onChange={(e) => handleCountryChange(e.target.value)}
+                  disabled={loadingPlaces && !dirIdx}
+                  className="w-full min-h-[46px] appearance-none rounded-xl border border-[#D8AE63]/75 bg-white pl-3.5 pr-9 py-2.5 text-[15px] font-medium text-maroon focus:outline-none focus:border-maroon focus:ring-2 focus:ring-maroon/10 disabled:opacity-60 transition-colors cursor-pointer"
+                >
+                  {countries.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+                <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-maroon/65" />
+              </div>
             </div>
-            <div>
-              <label htmlFor={stateId} className="block text-[10px] font-bold uppercase tracking-wider text-maroon/70 mb-1">
+            <div className="min-w-0">
+              <label htmlFor={stateId} className="block text-[11px] font-bold uppercase tracking-wider text-maroon/80 mb-1.5">
                 {lang === "hi" ? "राज्य / प्रांत" : "State / Region"}
               </label>
-              <select
-                id={stateId}
-                value={selectedState}
-                onChange={(e) => handleStateChange(e.target.value)}
-                disabled={loadingPlaces && !dirIdx}
-                className="w-full min-h-[38px] rounded-lg border border-gold/35 bg-white px-2 py-1.5 text-xs text-maroon focus:outline-none focus:border-maroon"
-              >
-                {states.length === 0 ? <option value="">Loading...</option> : null}
-                {states.map((s) => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
+              <div className="relative">
+                <select
+                  id={stateId}
+                  value={selectedState}
+                  onChange={(e) => handleStateChange(e.target.value)}
+                  disabled={loadingPlaces && !dirIdx}
+                  className="w-full min-h-[46px] appearance-none rounded-xl border border-[#D8AE63]/75 bg-white pl-3.5 pr-9 py-2.5 text-[15px] font-medium text-maroon focus:outline-none focus:border-maroon focus:ring-2 focus:ring-maroon/10 disabled:opacity-60 transition-colors cursor-pointer"
+                >
+                  {states.length === 0 ? <option value="">Loading...</option> : null}
+                  {states.map((s) => (
+                    <option key={s} value={s}>{s}</option>
+                  ))}
+                </select>
+                <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-maroon/65" />
+              </div>
             </div>
-            <div>
-              <label htmlFor={cityId} className="block text-[10px] font-bold uppercase tracking-wider text-maroon/70 mb-1">
+            <div className="min-w-0 sm:col-span-2">
+              <label htmlFor={cityId} className="block text-[11px] font-bold uppercase tracking-wider text-maroon/80 mb-1.5">
                 {lang === "hi" ? "ज़िला / शहर" : "District / City"}
               </label>
-              <select
-                id={cityId}
-                value={selectedCityId}
-                onChange={(e) => handleCitySelect(e.target.value)}
-                disabled={loadingPlaces && !dirIdx}
-                className="w-full min-h-[38px] rounded-lg border border-gold/35 bg-white px-2 py-1.5 text-xs text-maroon focus:outline-none focus:border-maroon"
-              >
-                <option value="">{loadingPlaces && !dirIdx ? "Loading..." : lang === "hi" ? "शहर चुनें..." : "Select city..."}</option>
-                {citiesInState.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
+              <div className="relative">
+                <select
+                  id={cityId}
+                  value={selectedCityId}
+                  onChange={(e) => handleCitySelect(e.target.value)}
+                  disabled={loadingPlaces && !dirIdx}
+                  className="w-full min-h-[46px] appearance-none rounded-xl border border-[#D8AE63]/75 bg-white pl-3.5 pr-9 py-2.5 text-[15px] font-medium text-maroon focus:outline-none focus:border-maroon focus:ring-2 focus:ring-maroon/10 disabled:opacity-60 transition-colors cursor-pointer"
+                >
+                  <option value="">{loadingPlaces && !dirIdx ? "Loading..." : lang === "hi" ? "शहर चुनें..." : "Select city..."}</option>
+                  {citiesInState.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+                <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-maroon/65" />
+              </div>
             </div>
           </div>
         </div>
