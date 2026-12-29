@@ -79,19 +79,20 @@ export function PatrikaNorthChart({
   });
 
   // [label x, label y, sign-number x, sign-number y, kind]
+  // Wide triangle bases sit near the outer edges (y=8/352 for flat, x=8/352 for side), narrowing to the inner corner.
   const spots: [number, number, number, number, "diamond" | "flat" | "side"][] = [
     [180, 86, 180, 156, "diamond"],
-    [94, 36, 94, 74, "flat"],
-    [38, 94, 76, 94, "side"],
+    [94, 34, 94, 78, "flat"],
+    [35, 94, 79, 94, "side"],
     [90, 180, 156, 180, "diamond"],
-    [38, 266, 76, 266, "side"],
-    [94, 324, 94, 286, "flat"],
+    [35, 266, 79, 266, "side"],
+    [94, 326, 94, 282, "flat"],
     [180, 274, 180, 204, "diamond"],
-    [266, 324, 266, 286, "flat"],
-    [322, 266, 284, 266, "side"],
+    [266, 326, 266, 282, "flat"],
+    [325, 266, 281, 266, "side"],
     [270, 180, 204, 180, "diamond"],
-    [322, 94, 284, 94, "side"],
-    [266, 36, 266, 74, "flat"],
+    [325, 94, 281, 94, "side"],
+    [266, 34, 266, 78, "flat"],
   ];
 
   return (
@@ -110,14 +111,36 @@ export function PatrikaNorthChart({
       {spots.map(([x, y, sx, sy, kind], house) => {
         const tokens = houses[house]!;
         const count = tokens.length;
-        const perRow = kind === "side" ? (count > 3 ? 2 : 1) : kind === "flat" ? 3 : count > 4 ? 3 : 2;
-        const size = base * (count > 6 ? 0.66 : count > 4 ? 0.76 : count > 3 ? 0.86 : 1);
+        const perRow =
+          kind === "side"
+            ? count > 3
+              ? 2
+              : 1
+            : kind === "flat"
+            ? count >= 5
+              ? 3
+              : count >= 3
+              ? 2
+              : count
+            : count > 4
+            ? 3
+            : 2;
+        const size =
+          kind === "side"
+            ? base * (count >= 5 ? 0.56 : count === 4 ? 0.6 : count === 3 ? 0.7 : count === 2 ? 0.8 : 0.92)
+            : kind === "flat"
+            ? base * (count >= 5 ? 0.64 : count === 4 ? 0.68 : count === 3 ? 0.76 : count === 2 ? 0.86 : 0.95)
+            : base * (count > 6 ? 0.64 : count > 4 ? 0.74 : count > 3 ? 0.84 : 1);
+        const rows = chunk(tokens, Math.max(1, perRow));
+        // For inverted bottom triangles with 2+ rows, anchor slightly lower toward the flat base edge.
+        const adjY = kind === "flat" && count >= 3 ? (house === 1 || house === 11 ? 30 : 330) : y;
+        const adjX = kind === "side" && count >= 4 ? (house === 2 || house === 4 ? 32 : 328) : x;
         return (
           <g key={house}>
-            <text x={sx} y={sy} textAnchor="middle" dominantBaseline="central" fontSize={base * 0.72} fontWeight="800" fill={RED}>
+            <text x={sx} y={sy} textAnchor="middle" dominantBaseline="central" fontSize={base * 0.68} fontWeight="800" fill={RED}>
               {((ascendant + house) % 12) + 1}
             </text>
-            <Rows rows={chunk(tokens, perRow)} x={x} y={y} size={size} />
+            <Rows rows={rows} x={adjX} y={adjY} size={size} />
           </g>
         );
       })}
@@ -162,15 +185,31 @@ export function PatrikaSudarshan({
               const inner = level === 0;
               const tokens: Token[] = bodies(data.planets, lang).map((b) => ({ text: b.label, color: getPlanetColor(b.key).ink }));
               const count = tokens.length;
-              // Planets sit one to a line; side by side only where the cell is wide enough, and smaller when crowded.
+              // Keep planet labels comfortably inside every wedge without crossing ring arcs.
               const perRow = !inner && upright && count > 4 ? 3 : count > 3 || (!inner && upright && count > 1) ? 2 : 1;
-              const size = inner ? (count > 6 ? 14 : count > 3 ? 16 : count > 2 ? 18 : 21) : count > 6 ? 15 : count > 4 ? 16 : 21;
-              // The sign number keeps to the inner edge of its cell, the planets to the outer part.
-              const [nx, ny] = point(ring.from + (inner ? 20 : 15), mid);
-              const [x, y] = point((ring.from + ring.to) / 2 + (inner ? 16 : 11), mid);
+              const size = inner
+                ? count > 6
+                  ? 13
+                  : count > 3
+                  ? 14.5
+                  : count > 2
+                  ? 16
+                  : 19
+                : count > 6
+                ? 13.5
+                : count > 4
+                ? 15
+                : count >= 3
+                ? 16.5
+                : count === 2
+                ? 17.5
+                : 19.5;
+              // The sign number keeps to the inner edge of its cell, the planets centered in the remaining radial band.
+              const [nx, ny] = point(ring.from + (inner ? 18 : 13), mid);
+              const [x, y] = point((ring.from + ring.to) / 2 + (inner ? 12 : 6), mid);
               return (
                 <g key={ring.from}>
-                  <Rows rows={[[{ text: String(data.signIndex + 1), color: "#6B4A12" }]]} x={nx} y={ny} size={18} />
+                  <Rows rows={[[{ text: String(data.signIndex + 1), color: "#6B4A12" }]]} x={nx} y={ny} size={16.5} />
                   {count ? <Rows rows={chunk(tokens, perRow)} x={x} y={y} size={size} /> : null}
                 </g>
               );

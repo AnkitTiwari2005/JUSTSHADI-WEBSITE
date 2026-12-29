@@ -980,7 +980,7 @@ export function computeJaiminiPaddhati(report: FullPersonKundliReport): JaiminiP
   const activeChara = report.charaDasha.periods.find((cp) => cp.isCurrent);
 
   const specialPoints: JaiminiSpecialPoint[] = [
-    fmtPoint("KL", "Karakamsha (Swansh)", "कारकांश (स्वांश)", karakamshaSignIndex, `AK ${ak.planetKey} in D9`, `आत्मकारक नवांश में`),
+    fmtPoint("KL", "Karakamsha (Swansh)", "कारकांश (स्वांश)", karakamshaSignIndex, `AK ${ak.planetKey} in D9`, `आत्मकारक (नवांश)`),
     fmtPoint("AL", "Arudha Lagna (AL)", "आरूढ़ लग्न (AL)", arudhaLagnaSignIndex, "Public image & status", "प्रतिष्ठा व छवि"),
     fmtPoint("UL", "Upapada Lagna (UL)", "उपपद लग्न (UL)", upapadaSignIndex, "Marriage & spouse", "विवाह व जीवनसाथी"),
     fmtPoint("HL", "Hora Lagna (HL)", "होरा लग्न (HL)", hlSign, "Wealth flow (1s/hr)", "धन प्रवाह"),

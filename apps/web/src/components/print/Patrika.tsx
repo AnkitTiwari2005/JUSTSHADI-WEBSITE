@@ -23,6 +23,7 @@ export const SAFFRON = "#C2570C";
 function useFitToPage(dependency: unknown) {
   const boxRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  // Re-measure whenever font loading completes OR the page border style toggles (Classic vs Swastik changes room height).
   const [fontLoads, setFontLoads] = useState(0);
   useLayoutEffect(() => {
     const fonts = document.fonts;
@@ -48,20 +49,26 @@ function useFitToPage(dependency: unknown) {
     const box = boxRef.current;
     const content = contentRef.current;
     if (!box || !content) return;
-    const room = box.clientHeight;
-    if (!room) return;
-    if (content.style.zoom) content.style.zoom = "";
-    let zoom = 1;
-    let needed = content.getBoundingClientRect().height;
-    if (needed > room + 0.5) {
-      for (let pass = 0; pass < 5; pass++) {
-        zoom = Math.max(0.7, zoom * (room / needed) * 0.995);
-        content.style.zoom = String(zoom);
-        needed = content.getBoundingClientRect().height;
-        if (needed <= room + 0.5) break;
+    const runFit = () => {
+      const room = box.clientHeight;
+      if (!room) return;
+      if (content.style.zoom) content.style.zoom = "";
+      let zoom = 1;
+      let needed = content.getBoundingClientRect().height;
+      if (needed > room + 0.5) {
+        for (let pass = 0; pass < 5; pass++) {
+          zoom = Math.max(0.7, zoom * (room / needed) * 0.995);
+          content.style.zoom = String(zoom);
+          needed = content.getBoundingClientRect().height;
+          if (needed <= room + 0.5) break;
+        }
       }
-    }
-    content.dataset.fit = zoom.toFixed(3);
+      content.dataset.fit = zoom.toFixed(3);
+    };
+    runFit();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(runFit) : null;
+    ro?.observe(box);
+    return () => ro?.disconnect();
   }, [dependency, fontLoads]);
   return { boxRef, contentRef };
 }
@@ -333,6 +340,7 @@ export function PTable({
   align = "center",
   colWidths,
   firstColNoWrap = false,
+  compact = false,
 }: {
   head: React.ReactNode[];
   rows: React.ReactNode[][];
@@ -341,9 +349,10 @@ export function PTable({
   align?: "left" | "center";
   colWidths?: string[];
   firstColNoWrap?: boolean;
+  compact?: boolean;
 }) {
   return (
-    <table className="js-table" style={{ fontSize: size, tableLayout: colWidths ? "fixed" : undefined }}>
+    <table className={compact ? "js-table js-table-compact" : "js-table"} style={{ fontSize: size, tableLayout: colWidths ? "fixed" : undefined }}>
       {colWidths && (
         <colgroup>
           {colWidths.map((w, i) => (
@@ -400,10 +409,10 @@ export function Note({ children, tone = "plain" }: { children: React.ReactNode; 
   );
 }
 
-/** A titled passage of reading text, with a coloured edge. */
+/** A titled passage of reading text, with a crisp full card outline and coloured left accent. */
 export function Passage({ title, color = RED, size = 17.5, children }: { title: string; color?: string; size?: number; children: React.ReactNode }) {
   return (
-    <div style={{ borderLeft: `6px solid ${color}`, background: "#FFFCF4", borderRadius: 8, padding: "4px 12px 6px" }}>
+    <div style={{ border: "1px solid #E2C992", borderLeft: `5px solid ${color}`, background: "#FFFCF4", borderRadius: 8, padding: "5px 12px 6px" }}>
       <h4 className="font-serif" style={{ fontSize: size + 1.5, fontWeight: 700, color, lineHeight: 1.35 }}>
         {title}
       </h4>

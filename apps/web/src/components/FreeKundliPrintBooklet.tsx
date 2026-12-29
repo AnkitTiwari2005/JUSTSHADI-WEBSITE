@@ -222,7 +222,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
         <div style={{ display: "flex", alignItems: "flex-end", gap: 8, minHeight: 36 }}>
           {salutation ? <span style={{ fontSize: 19, fontWeight: 700 }}>{salutation}</span> : null}
           {clean ? (
-            <span style={{ flex: 1, fontSize: 19, fontWeight: 700, color: INK, borderBottom: `1.5px solid ${GOLD}`, paddingBottom: 2, overflowWrap: "anywhere" }}>
+            <span style={{ flex: 1, fontSize: 19, fontWeight: 700, color: INK, borderBottom: `1.5px solid ${GOLD}`, paddingBottom: 2, overflowWrap: "break-word" }}>
               {clean}
             </span>
           ) : (
@@ -782,21 +782,21 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
             return { color: "#4A2511", fontWeight: 600 };
           };
           const renderMaitri = (matrix: { planet: PlanetKey; relations: string[] }[]) => (
-            <table className="js-table" style={{ fontSize: 13.5, tableLayout: "fixed" }}>
+            <table className="js-table" style={{ fontSize: 12.2, tableLayout: "fixed" }}>
               <thead>
                 <tr>
-                  <th style={{ textAlign: "left", width: "14%" }}>{t("Planet", "ग्रह")}</th>
+                  <th style={{ textAlign: "left", width: "13%" }}>{t("Planet", "ग्रह")}</th>
                   {report.grahaMaitri.planets.map((pk) => (
-                    <th key={pk} style={{ textAlign: "center" }}>{planetName(pk)}</th>
+                    <th key={pk} style={{ textAlign: "center", whiteSpace: "nowrap" }}>{planetName(pk)}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {matrix.map((row, ri) => (
                   <tr key={row.planet} style={{ background: ri % 2 ? "#FFF3DA" : "#FFFCF4" }}>
-                    <td style={{ textAlign: "left", fontWeight: 800, color: getPlanetColor(row.planet).ink }}>{planetName(row.planet)}</td>
+                    <td style={{ textAlign: "left", fontWeight: 800, whiteSpace: "nowrap", color: getPlanetColor(row.planet).ink }}>{planetName(row.planet)}</td>
                     {row.relations.map((rel, ci) => (
-                      <td key={ci} style={{ textAlign: "center", ...(rel === "—" ? { color: "#9A7B56" } : cellStyle(rel)) }}>
+                      <td key={ci} style={{ textAlign: "center", whiteSpace: "nowrap", ...(rel === "—" ? { color: "#9A7B56" } : cellStyle(rel)) }}>
                         {word(rel)}
                       </td>
                     ))}
@@ -845,14 +845,15 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
               </div>
             );
             return (
-              <Stack gap={7}>
+              <Stack gap={5.5}>
                 {/* 1. Top Section (2x2 balanced): Char Karak Table + Janam + Navamsha + Pad Kundli */}
                 <div style={{ display: "grid", gridTemplateColumns: "1.45fr 1fr", gap: 8, alignItems: "center" }}>
                   <div>
                     <Heading>{t("Char Karak Table", "चर कारक चक्र")}</Heading>
                     <div style={{ marginTop: 3 }}>
                       <PTable
-                        size={11.0}
+                        compact
+                        size={10.8}
                         highlight={(r) => r === 0}
                         head={[t("Code", "कोड"), t("Karaka", "कारक"), t("Planet", "ग्रह"), t("Sign", "राशि"), t("Deg.", "अंश")]}
                         rows={karakaReport.karakas.map((k) => [
@@ -868,17 +869,17 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                     </div>
                   </div>
                   {chartBox(
-                    <PatrikaNorthChart items={items} signIndexes={signs} ascendant={asc} ascLabel={ascLabel} label={t("Janam Kundli", "जन्म कुंडली")} width={182} />,
+                    <PatrikaNorthChart items={items} signIndexes={signs} ascendant={asc} ascLabel={ascLabel} label={t("Janam Kundli", "जन्म कुंडली")} width={166} />,
                     t("Janam Kundli (D1)", "जन्म कुंडली (डी-1)")
                   )}
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
                   {chartBox(
-                    <PatrikaNorthChart items={items} signIndexes={d9.planetSignIndices} ascendant={vargaAsc("D9")} ascLabel={ascLabel} label={t("Navamsa Kundli", "नवांश कुंडली")} width={182} />,
+                    <PatrikaNorthChart items={items} signIndexes={d9.planetSignIndices} ascendant={vargaAsc("D9")} ascLabel={ascLabel} label={t("Navamsa Kundli", "नवांश कुंडली")} width={166} />,
                     t("Navamsha Kundli (D9)", "नवांश कुंडली (डी-9)")
                   )}
                   {chartBox(
-                    <PatrikaNorthChart items={padaItems} signIndexes={padaSigns} ascendant={asc} ascLabel={ascLabel} label={t("Pad Kundli", "पद कुंडली")} width={182} />,
+                    <PatrikaNorthChart items={padaItems} signIndexes={padaSigns} ascendant={asc} ascLabel={ascLabel} label={t("Pad Kundli", "पद कुंडली")} width={166} />,
                     t("Pad Kundli (Arudha Pada)", "पद कुंडली (आरूढ़ पद)")
                   )}
                 </div>
@@ -892,7 +893,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                       ascendant={jaimini.karakamshaSignIndex}
                       ascLabel={t("KL", "का")}
                       label={t("Karakamsha Kundli", "कारकांश कुंडली")}
-                      width={176}
+                      width={162}
                     />,
                     `${t("Karakamsha (D1)", "कारकांश (जन्म)")} · ${sign(jaimini.karakamshaSignIndex)}`
                   )}
@@ -903,7 +904,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                       ascendant={jaimini.karakamshaSignIndex}
                       ascLabel={t("KL", "स्वा")}
                       label={t("Swansh Kundli", "स्वांश कुंडली")}
-                      width={176}
+                      width={162}
                     />,
                     `${t("Swansh (D9)", "स्वांश (नवांश)")} · ${sign(jaimini.karakamshaSignIndex)}`
                   )}
@@ -914,7 +915,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                       ascendant={jaimini.upapadaSignIndex}
                       ascLabel={t("UL", "उप")}
                       label={t("Upapada Lagna Kundli", "उपपद लग्न कुंडली")}
-                      width={176}
+                      width={162}
                     />,
                     `${t("Upapada Lagna", "उपपद लग्न")} · ${sign(jaimini.upapadaSignIndex)}`
                   )}
@@ -926,7 +927,8 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                     <Heading>{t("Jaimini Rashi Drishti", "जैमिनी दृष्टि (राशि दृष्टि)")}</Heading>
                     <div style={{ marginTop: 3 }}>
                       <PTable
-                        size={10.8}
+                        compact
+                        size={10.2}
                         align="left"
                         colWidths={["29%", "42%", "29%"]}
                         head={[t("From (Sign)", "स्रोत (राशि)"), t("Aspects Signs", "दृष्टि राशियाँ"), t("Planets Hit", "स्थित ग्रह")]}
@@ -942,9 +944,10 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                     <Heading>{t("Special Calculations", "विशेष गणनाएं")}</Heading>
                     <div style={{ marginTop: 3 }}>
                       <PTable
-                        size={10.8}
+                        compact
+                        size={10.2}
                         align="left"
-                        colWidths={["48%", "24%", "28%"]}
+                        colWidths={["44%", "20%", "36%"]}
                         head={[t("Point", "बिंदु"), t("Sign", "राशि"), t("Note", "विवरण")]}
                         rows={jaimini.specialPoints.map((sp) => [
                           hi ? sp.labelHi : sp.labelEn,
@@ -971,7 +974,8 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
           <Stack gap={4}>
             <Heading>{t("1. Planetary Positions with KP Lords", "1. ग्रह स्थिति (राशि, नक्षत्र, उप व उप-उप स्वामी)")}</Heading>
             <PTable
-              size={10.1}
+              compact
+              size={9.8}
               highlight={(r) => r === 0}
               colWidths={["17%", "12%", "13%", "24%", "8%", "8%", "9%", "9%"]}
               head={[
@@ -1004,18 +1008,19 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
 
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, alignItems: "center", paddingTop: 1 }}>
               <div style={{ textAlign: "center" }}>
-                <PatrikaNorthChart items={items} signIndexes={signs} ascendant={asc} ascLabel={ascLabel} label={t("Janam Kundli", "जन्म कुंडली")} width={174} />
+                <PatrikaNorthChart items={items} signIndexes={signs} ascendant={asc} ascLabel={ascLabel} label={t("Janam Kundli", "जन्म कुंडली")} width={160} />
                 <p style={{ fontSize: 11, fontWeight: 800, color: RED, marginTop: 1 }}>{t("Janam Kundli (D1 Rashi)", "जन्म कुंडली (राशि)")}</p>
               </div>
               <div style={{ textAlign: "center" }}>
-                <PatrikaNorthChart items={items} signIndexes={kpSystem.planetKpHouseSigns} ascendant={kpSystem.lagnaSignIndex} ascLabel={ascLabel} label={t("KP Cusp Kundli", "कस्प कुंडली")} width={174} />
+                <PatrikaNorthChart items={items} signIndexes={kpSystem.planetKpHouseSigns} ascendant={kpSystem.lagnaSignIndex} ascLabel={ascLabel} label={t("KP Cusp Kundli", "कस्प कुंडली")} width={160} />
                 <p style={{ fontSize: 11, fontWeight: 800, color: RED, marginTop: 1 }}>{t("KP Bhava Cusp Kundli (Placidus)", "कस्प कुंडली (प्लेसिडस भाव)")}</p>
               </div>
             </div>
 
             <Heading>{t("2. Bhava Cusps Details (Placidus)", "2. भाव विवरण (कस्प व स्वामी)")}</Heading>
             <PTable
-              size={10.1}
+              compact
+              size={9.8}
               highlight={(r) => r === 0 || r === 6 || r === 9}
               colWidths={["17%", "12%", "13%", "24%", "8%", "8%", "9%", "9%"]}
               head={[
@@ -1132,7 +1137,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                 <table className="js-table" style={{ fontSize: 12.2, tableLayout: "fixed" }}>
                   <thead>
                     <tr>
-                      <th style={{ textAlign: "left", width: "16%", whiteSpace: "nowrap" }}>{t("Aspected ↓ / By →", "दृष्ट ↓ / द्वारा →")}</th>
+                      <th style={{ textAlign: "left", width: "16%", whiteSpace: "nowrap" }}>{t("On ↓ / By →", "दृष्ट ↓ / द्वारा →")}</th>
                       {drishtiMatrix.planets.map((pk) => (
                         <th key={pk} style={{ textAlign: "center", padding: "5px 2px" }}>{planetName(pk)}</th>
                       ))}
@@ -1266,7 +1271,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                     flexDirection: "column",
                   }}
                 >
-                  <div style={{ background: RED, color: "#FFF4D6", padding: "6px 8px", textAlign: "center" }}>
+                  <div style={{ background: RED, color: "#FFF4D6", padding: "6px 8px", textAlign: "center", borderBottom: `1.5px solid ${GOLD}` }}>
                     <p style={{ fontSize: 13.5, fontWeight: 800, lineHeight: 1.2 }}>{hi ? rc.titleHi : rc.titleEn}</p>
                     <p style={{ fontSize: 10.2, opacity: 0.92, marginTop: 1 }}>{hi ? rc.lordRoleHi : rc.lordRoleEn}</p>
                   </div>
@@ -1575,7 +1580,8 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
             />
             <Heading>{`${t("Sookshma Dasha inside", "सूक्ष्म दशा ·")} ${planetName(fiveLevel.mahadasha.lord)} / ${planetName(fiveLevel.antardasha.lord)} / ${planetName(fiveLevel.pratyantar.lord)}`}</Heading>
             <PTable
-              size={14}
+              compact
+              size={13.5}
               highlight={(r) => Boolean(fiveLevel.sookshmas[r]?.isCurrent)}
               head={[t("Sookshma (SD)", "सूक्ष्म दशा"), t("From (IST)", "प्रारंभ (भारतीय समय)"), t("To (IST)", "समाप्ति (भारतीय समय)"), t("Period", "अवधि")]}
               rows={fiveLevel.sookshmas.map((sd) => [
@@ -1589,7 +1595,8 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
             />
             <Heading>{`${t("Praana Dasha inside", "प्राण दशा ·")} ${planetName(fiveLevel.pratyantar.lord)} / ${planetName(fiveLevel.sookshma.lord)}`}</Heading>
             <PTable
-              size={14}
+              compact
+              size={13.5}
               highlight={(r) => Boolean(fiveLevel.praanas[r]?.isCurrent)}
               head={[t("Praana (PrD)", "प्राण दशा"), t("From (IST)", "प्रारंभ (भारतीय समय)"), t("To (IST)", "समाप्ति (भारतीय समय)"), t("Period", "अवधि")]}
               rows={fiveLevel.praanas.map((prd) => [
@@ -1757,8 +1764,8 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
             color={report.manglik.isManglik && !report.manglik.cancelled ? RED : "#166534"}
           >
             {t(
-              `In ${report.name}'s chart, Mars sits in ${unknown ? "an unknown house from Lagna (birth time unrecorded)" : `house ${report.manglik.marsHouseLagna} from Lagna`}, house ${report.manglik.marsHouseMoon} from Moon, and house ${report.manglik.marsHouseVenus} from Venus. ${report.manglik.summaryEn}`,
-              `${report.name} की कुंडली में मंगल ${unknown ? "लग्न से (समय अज्ञात होने के कारण अनिश्चित), " : `लग्न से भाव ${report.manglik.marsHouseLagna}, `}चंद्र से भाव ${report.manglik.marsHouseMoon} तथा शुक्र से भाव ${report.manglik.marsHouseVenus} में स्थित है। ${report.manglik.summaryHi}`
+              `In ${report.name}'s chart: ${report.manglik.summaryEn}`,
+              `${report.name} की कुंडली में: ${report.manglik.summaryHi}`
             )}
           </Passage>
           <FactGrid
@@ -1808,7 +1815,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
             {report.yogas
               .filter((y) => y.present)
               .map((y) => (
-                <p key={y.nameEn} style={{ fontSize: 12.8, lineHeight: 1.38, background: "#FFFCF4", borderLeft: `4px solid ${y.category === "dosha" ? SAFFRON : "#166534"}`, padding: "4px 9px", borderRadius: 6 }}>
+                <p key={y.nameEn} style={{ fontSize: 12.8, lineHeight: 1.38, background: "#FFFCF4", border: "1px solid #E2C992", borderLeft: `4px solid ${y.category === "dosha" ? SAFFRON : "#166534"}`, padding: "4px 9px", borderRadius: 6 }}>
                   <b style={{ color: y.category === "dosha" ? SAFFRON : "#166534" }}>✔ {hi ? stripLatinParens(y.nameHi, lang) : y.nameEn}:</b>{" "}
                   {hi ? stripLatinParens(y.summaryHi, lang) : y.summaryEn}
                 </p>
@@ -1893,6 +1900,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
               <Heading>{t("Lifetime Sade Sati Cycles (Period, Duration & 3 Phases)", "आजीवन शनि साढ़ेसाती चक्र (अवधि, अंतराल व तीन चरण)")}</Heading>
               {report.sadeSati.cycles.length > 0 && (
                 <PTable
+                  compact
                   size={10.8}
                   highlight={(r) => Boolean(report.sadeSati.cycles[r]?.isCurrent)}
                   head={[t("Cycle", "चक्र"), t("Period", "अवधि"), t("Span", "अंतराल"), t("Rising (12th)", "उदय (12वाँ)"), t("Peak (1st)", "शिखर (1ला)"), t("Setting (2nd)", "अस्त (2रा)")]}
@@ -1910,6 +1918,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                 <>
                   <Heading>{t("Shani Dhaiya (Kantak 4th & Ashtama 8th)", "शनि ढैय्या (कंटक 4था व अष्टम 8वाँ)")}</Heading>
                   <PTable
+                    compact
                     size={10.6}
                     highlight={(r) => Boolean(report.sadeSati.dhaiya[r]?.isCurrent)}
                     head={[t("Phase", "चरण"), t("Sign", "राशि"), t("From", "से"), t("To", "तक"), t("Span", "अंतराल")]}
@@ -1925,6 +1934,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
               )}
               <Heading>{`${t("Current Planetary Transit (Gochar)", "वर्तमान ग्रह गोचर")} · ${date(report.personalGochar.skyDate)}`}</Heading>
               <PTable
+                compact
                 size={10.8}
                 head={[t("Planet", "ग्रह"), t("Now in", "वर्तमान राशि"), t("House from Moon", "चंद्र से भाव"), t("Effect", "फल")]}
                 rows={report.personalGochar.rows.map((r) => [hi ? r.planetNameHi : r.planetNameEn, hi ? r.signNameHi : r.signNameEn, String(r.fromMoonHouse), VERDICT[r.verdict]])}
@@ -2057,12 +2067,13 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
               `स्वामी, देवता, प्रतीक व स्वभाव फल · ★ चिह्नित जन्म नक्षत्र: ${birthNak.nameHi} (चरण ${a.pada})`
             )}
           >
-            <Stack gap={partIdx === 1 ? 5 : 7}>
+            <Stack gap={partIdx === 1 ? 3.5 : 7}>
               <PTable
-                size={partIdx === 1 ? 10.0 : 11.0}
+                compact={partIdx === 1}
+                size={partIdx === 1 ? 9.5 : 11.0}
                 align="left"
                 highlight={(r) => itemsSlice[r]?.index === birthNakIdx}
-                colWidths={["17%", "11%", "16%", "12%", "44%"]}
+                colWidths={["18.5%", "10%", "16%", "12.5%", "43%"]}
                 head={[
                   t("Nakshatra", "नक्षत्र"),
                   t("Lord", "स्वामी"),
@@ -2072,7 +2083,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                 ]}
                 rows={itemsSlice.map((n) => [
                   <span key={n.number} style={{ color: n.index === birthNakIdx ? RED : INK, fontWeight: 800 }}>
-                    {`${n.number}. ${hi ? n.nameHi : n.nameEn}${n.index === birthNakIdx ? " ★" : ""}`}
+                    {`${n.index === birthNakIdx ? "★ " : ""}${n.number}. ${hi ? n.nameHi : n.nameEn}`}
                   </span>,
                   <span key="l" style={{ color: getPlanetColor(n.lord).ink, fontWeight: 700 }}>{planetName(n.lord)}</span>,
                   hi ? `${n.deityHi} · ${n.symbolHi}` : `${n.deityEn} · ${n.symbolEn}`,
