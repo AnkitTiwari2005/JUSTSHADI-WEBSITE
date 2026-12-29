@@ -43,6 +43,8 @@ export interface PlanetPosition {
   combust: boolean;
   dignityEn: "Exalted" | "Moolatrikona" | "Own sign" | "Friendly" | "Neutral" | "Enemy sign" | "Debilitated";
   dignityHi: string;
+  avasthaEn: "Bal" | "Kumar" | "Yuva" | "Vriddha" | "Mrit";
+  avasthaHi: string;
 }
 
 export interface PanchangInfo {
@@ -239,6 +241,29 @@ const MOON_LONGITUDE_TERMS: ReadonlyArray<readonly [number, number, number, numb
   [2, -1, 2, 0, 327], [0, 2, 1, 0, -323], [1, 1, -1, 0, 299], [2, 0, 3, 0, 294],
 ];
 
+/** Distance terms of the lunar theory in Meeus, "Astronomical Algorithms", table 47.A: [D, M, M', F, 1e-3 km]. */
+const MOON_DISTANCE_TERMS: ReadonlyArray<readonly [number, number, number, number, number]> = [
+  [0, 0, 1, 0, -20905355], [2, 0, -1, 0, -3699111], [2, 0, 0, 0, -2955968], [0, 0, 2, 0, -569925],
+  [0, 1, 0, 0, 48888], [0, 0, 0, 2, -3149], [2, 0, -2, 0, 246158], [2, -1, -1, 0, -152138],
+  [2, 0, 1, 0, -170733], [2, -1, 0, 0, -204586], [0, 1, -1, 0, -129620], [1, 0, 0, 0, 108743],
+  [0, 1, 1, 0, 104755], [2, 0, 0, -2, 10321], [0, 0, 1, -2, 79661], [4, 0, -1, 0, -34782],
+  [0, 0, 3, 0, -23210], [4, 0, -2, 0, -21636], [2, 1, -1, 0, 24208], [2, 1, 0, 0, 30824],
+  [1, 0, -1, 0, -8379], [1, 1, 0, 0, -16675], [2, -1, 1, 0, -12831], [2, 0, 2, 0, -10445],
+  [4, 0, 0, 0, -11650], [2, 0, -3, 0, 14403], [0, 1, -2, 0, -7003], [2, -1, -2, 0, 10056],
+];
+
+/** Latitude terms of the lunar theory in Meeus, "Astronomical Algorithms", table 47.B: [D, M, M', F, 1e-6 degrees]. */
+const MOON_LATITUDE_TERMS: ReadonlyArray<readonly [number, number, number, number, number]> = [
+  [0, 0, 0, 1, 5128122], [0, 0, 1, 1, 280602], [0, 0, 1, -1, 277693], [2, 0, 0, -1, 173237],
+  [2, 0, -1, 1, 55413], [2, 0, -1, -1, 46271], [2, 0, 0, 1, 32573], [0, 0, 2, 1, 17198],
+  [2, 0, 1, -1, 9266], [0, 0, 2, -1, 8822], [2, -1, 0, -1, 8216], [2, 0, -2, -1, 4324],
+  [2, 0, 1, 1, 4200], [2, 1, 0, -1, -3359], [2, -1, -1, 1, 2463], [2, -1, 0, 1, 2211],
+  [2, -1, -1, -1, 2065], [0, 1, -1, -1, -1870], [4, 0, -1, -1, 1828], [0, 1, 0, 1, -1794],
+  [0, 0, 0, 3, -1749], [0, 1, -1, 1, -1565], [1, 0, 0, 1, -1491], [0, 1, 1, 1, -1475],
+  [0, 1, 1, -1, -1410], [0, 1, 0, -1, -1344], [1, 0, 0, -1, -1335], [0, 0, 3, 1, 1107],
+  [4, 0, 0, -1, 1021], [4, 0, -1, 1, 833],
+];
+
 /** Seconds by which uniform (ephemeris) time runs ahead of clock (universal) time, linearly interpolated by year. */
 function deltaTSeconds(year: number): number {
   const table: ReadonlyArray<readonly [number, number]> = [[1850, 7], [1900, -3], [1920, 21], [1940, 24], [1960, 33], [1980, 51], [2000, 64], [2020, 69], [2100, 93], [2200, 120]];
@@ -250,8 +275,8 @@ function deltaTSeconds(year: number): number {
   return v0 + ((v1 - v0) * (year - y0)) / (y1 - y0);
 }
 
-/** Moon's mean-equinox ecliptic longitude. `d` is days of universal time from J2000. */
-export function moonTropicalLon(d: number): number {
+/** Lunar mean-equinox geocentric ecliptic state (lon, lat in deg; r in km). */
+function moonEclipticState(d: number): { lon: number; lat: number; r: number } {
   const T = (d + deltaTSeconds(2000 + d / 365.25) / 86400) / 36525.0;
   const Lp = wrapDeg(218.3164477 + 481267.88123421 * T - 0.0015786 * T * T + (T * T * T) / 538841);
   const D = wrapDeg(297.8501921 + 445267.1114034 * T - 0.0018819 * T * T + (T * T * T) / 545868) * DEG2RAD;
@@ -261,17 +286,44 @@ export function moonTropicalLon(d: number): number {
 
   // Terms involving the Sun's anomaly shrink as the Earth's orbit becomes more circular.
   const E = 1 - 0.002516 * T - 0.0000074 * T * T;
-  let sum = 0;
+  let sumL = 0;
   for (const [cd, cm, cmp, cf, coeff] of MOON_LONGITUDE_TERMS) {
-    const eccentricity = cm === 0 ? 1 : Math.abs(cm) === 1 ? E : E * E;
-    sum += coeff * eccentricity * Math.sin(cd * D + cm * M + cmp * Mp + cf * F);
+    const ecc = cm === 0 ? 1 : Math.abs(cm) === 1 ? E : E * E;
+    sumL += coeff * ecc * Math.sin(cd * D + cm * M + cmp * Mp + cf * F);
+  }
+  let sumR = 0;
+  for (const [cd, cm, cmp, cf, coeff] of MOON_DISTANCE_TERMS) {
+    const ecc = cm === 0 ? 1 : Math.abs(cm) === 1 ? E : E * E;
+    sumR += coeff * ecc * Math.cos(cd * D + cm * M + cmp * Mp + cf * F);
+  }
+  let sumB = 0;
+  for (const [cd, cm, cmp, cf, coeff] of MOON_LATITUDE_TERMS) {
+    const ecc = cm === 0 ? 1 : Math.abs(cm) === 1 ? E : E * E;
+    sumB += coeff * ecc * Math.sin(cd * D + cm * M + cmp * Mp + cf * F);
   }
   // Perturbations by Venus and Jupiter and the flattening of the Earth.
   const A1 = wrapDeg(119.75 + 131.849 * T) * DEG2RAD;
   const A2 = wrapDeg(53.09 + 479264.29 * T) * DEG2RAD;
-  sum += 3958 * Math.sin(A1) + 1962 * Math.sin(Lp * DEG2RAD - F) + 318 * Math.sin(A2);
+  const A3 = wrapDeg(313.45 + 481266.484 * T) * DEG2RAD;
+  sumL += 3958 * Math.sin(A1) + 1962 * Math.sin(Lp * DEG2RAD - F) + 318 * Math.sin(A2);
+  sumB +=
+    -2235 * Math.sin(Lp * DEG2RAD) +
+    382 * Math.sin(A3) +
+    175 * Math.sin(A1 - F) +
+    175 * Math.sin(A1 + F) +
+    127 * Math.sin(Lp * DEG2RAD - Mp) -
+    115 * Math.sin(Lp * DEG2RAD + Mp);
 
-  return wrapDeg(Lp + sum / 1e6);
+  return {
+    lon: wrapDeg(Lp + sumL / 1e6),
+    lat: sumB / 1e6,
+    r: 385000.56 + sumR / 1e3,
+  };
+}
+
+/** Moon's mean-equinox ecliptic longitude. `d` is days of universal time from J2000. */
+export function moonTropicalLon(d: number): number {
+  return moonEclipticState(d).lon;
 }
 
 interface OrbitalElements {
@@ -348,21 +400,26 @@ function planetGeocentricTropicalLon(
 
 function rahuTropicalLon(d: number, mode: RahuNodeMode): number {
   const T = d / 36525.0;
-  const meanNode = wrapDeg(125.04455501 - 1934.1361849 * T + 0.0020762 * T * T);
+  const meanNode = wrapDeg(125.04455501 - 1934.1361849 * T + 0.0020762 * T * T + (T * T * T) / 467410);
   if (mode === "mean") return meanNode;
 
-  const D = wrapDeg(297.8501921 + 445267.1114034 * T) * DEG2RAD;
-  const M = wrapDeg(357.5291092 + 35999.0502909 * T) * DEG2RAD;
-  const F = wrapDeg(93.272095 + 483202.0175233 * T) * DEG2RAD;
-  const sunLon = sunHeliocentricEarthPos(d).sunTropicalLon * DEG2RAD;
-  const nodeRad = meanNode * DEG2RAD;
-
-  const trueNodeCorr =
-    -1.4979 * Math.sin(2 * (sunLon - nodeRad)) -
-    0.15 * Math.sin(M) -
-    0.1226 * Math.sin(2 * D) +
-    0.1176 * Math.sin(2 * F);
-  return wrapDeg(meanNode + trueNodeCorr);
+  // Instantaneous osculating lunar ascending node (h = r × v, Ω = atan2(hx, -hy)) — matches Swiss Ephemeris TRUE_NODE.
+  const dt = 0.001; // 86.4s central difference
+  const toVec = (dj: number): [number, number, number] => {
+    const m = moonEclipticState(dj);
+    const lon = m.lon * DEG2RAD;
+    const lat = m.lat * DEG2RAD;
+    return [m.r * Math.cos(lat) * Math.cos(lon), m.r * Math.cos(lat) * Math.sin(lon), m.r * Math.sin(lat)];
+  };
+  const r0 = toVec(d - dt);
+  const r1 = toVec(d);
+  const r2 = toVec(d + dt);
+  const vx = (r2[0] - r0[0]) / (2 * dt);
+  const vy = (r2[1] - r0[1]) / (2 * dt);
+  const vz = (r2[2] - r0[2]) / (2 * dt);
+  const hx = r1[1] * vz - r1[2] * vy;
+  const hy = r1[2] * vx - r1[0] * vz;
+  return wrapDeg(Math.atan2(hx, -hy) * RAD2DEG);
 }
 
 export function computeTropicalLagnaAndMc(
@@ -398,10 +455,29 @@ function getDignity(
   if (OWN_SIGNS[planet]?.includes(signIndex)) return { en: "Own sign", hi: "स्वराशि" };
   const signLord = RASHI_LORDS[signIndex] ?? "Sun";
   const pf = (PLANET_FRIENDS as Record<string, { friends: readonly string[]; neutral: readonly string[] } | undefined>)[planet];
-  if (pf?.friends.includes(signLord)) return { en: "Friendly", hi: "मित्र राशि" };
-  if (pf?.neutral.includes(signLord)) return { en: "Neutral", hi: "सम राशि" };
-  if (pf) return { en: "Enemy sign", hi: "शत्रु राशि" };
-  return { en: "Neutral", hi: "सम राशि" };
+  if (pf?.friends.includes(signLord)) return { en: "Friendly", hi: "मित्र" };
+  if (pf?.neutral.includes(signLord)) return { en: "Neutral", hi: "सम" };
+  if (pf) return { en: "Enemy sign", hi: "शत्रु" };
+  return { en: "Neutral", hi: "सम" };
+}
+
+/** Classical Parashari Baladi Avastha (BPHS Ch. 45): 6° bands, ascending in odd signs & reversed in even signs. */
+export function computeBaladiAvastha(
+  signIndex: number,
+  degInSign: number
+): { en: PlanetPosition["avasthaEn"]; hi: string } {
+  const safeDeg = Math.max(0, Math.min(29.9999, degInSign));
+  const band = Math.min(4, Math.floor(safeDeg / 6));
+  const idx = ((signIndex % 2) + 2) % 2 === 0 ? band : 4 - band;
+  const states: readonly [PlanetPosition["avasthaEn"], string][] = [
+    ["Bal", "बाल"],
+    ["Kumar", "कुमार"],
+    ["Yuva", "युवा"],
+    ["Vriddha", "वृद्ध"],
+    ["Mrit", "मृत"],
+  ];
+  const [en, hi] = states[idx]!;
+  return { en, hi };
 }
 
 function computeChalitHouse(lon: number, cusps: { midLon: number }[]): number {
@@ -539,6 +615,7 @@ export function computePlanetaryStateAtJd(params: {
         : -1;
     const combust = combustLimit > 0 && angularDist <= combustLimit;
     const dignity = getDignity(meta.key, signIndex);
+    const avastha = computeBaladiAvastha(signIndex, degInSign);
 
     return {
       id: idx,
@@ -568,6 +645,8 @@ export function computePlanetaryStateAtJd(params: {
       combust,
       dignityEn: dignity.en,
       dignityHi: dignity.hi,
+      avasthaEn: avastha.en,
+      avasthaHi: avastha.hi,
     };
   });
 
@@ -822,16 +901,35 @@ export function computePanchang(params: {
     [karanaEn, karanaHi] = movables[(halfTithi - 1) % 7]!;
   }
 
-  // Lunar Masa from sidereal sun sign at new moon approximation
-  const sunSign = Math.floor(params.sunSiderealLon / 30) % 12;
-  // Sun in Meena (11) corresponds to Chaitra new moon -> Amanta index = (sunSign + 1) % 12
-  const amantaIdx = (sunSign + 1) % 12;
+  // Exact lunar Masa from the Sun's sidereal sign at the preceding New Moon (Amavasya).
+  const jdBirth = toJulianDayExact(params.dob, effectiveTime, tz);
+  const elongationAt = (jd: number) => {
+    const dj = jd - 2451545.0;
+    return wrapDeg(moonTropicalLon(dj) - sunHeliocentricEarthPos(dj).sunTropicalLon);
+  };
+  let prevNmJd = jdBirth;
+  const curElong = elongationAt(jdBirth);
+  if (curElong > 0.1) {
+    // Moon moves ~12.19°/day relative to Sun; step directly near preceding New Moon, then bisect.
+    const approxJd = jdBirth - curElong / 12.1907;
+    let lo = approxJd - 1.5;
+    let hi = approxJd + 1.5;
+    for (let i = 0; i < 16; i++) {
+      const mid = (lo + hi) / 2;
+      const e = elongationAt(mid);
+      if (e > 180) lo = mid;
+      else hi = mid;
+    }
+    prevNmJd = hi;
+  }
+  const prevNmSunSign = Math.floor(sunSiderealLonAtJd(prevNmJd, "lahiri") / 30) % 12;
+  const amantaIdx = (prevNmSunSign + 1) % 12;
   const purnimantaIdx = pakshaEn === "Krishna" ? (amantaIdx + 1) % 12 : amantaIdx;
 
-  // Samvat years (Vikram Samvat starts Chaitra Shukla 1 ~ Apr; Shaka ~ +78/+79)
-  const afterChaitra = m! > 3 || (m! === 3 && amantaIdx === 0 && sunSign === 11);
-  const vikramSamvat = y! + (afterChaitra ? 57 : 56);
-  const shakaSamvat = y! - (afterChaitra ? 78 : 79);
+  // Vikram Samvat starts on Chaitra Shukla Pratipada (amantaIdx === 0); Shaka is ~135 years behind Vikram.
+  const inNewSamvat = m! > 4 || ((m! === 3 || m! === 4) && amantaIdx <= 1);
+  const vikramSamvat = y! + (inNewSamvat ? 57 : 56);
+  const shakaSamvat = y! - (inNewSamvat ? 78 : 79);
 
   return {
     weekdayEn: VARA_EN[wdIdx]!,
@@ -978,13 +1076,22 @@ export function computeAllVargas(
 // ==========================================
 // GOCHAR SKY & SIGN INGRESS
 // ==========================================
+/** Current wall-clock date (`YYYY-MM-DD`) and time (`HH:MM`) in India Standard Time (UTC+05:30). */
+export function nowIstDateTime(nowMs: number = Date.now()): { date: string; time: string } {
+  const istIso = new Date(nowMs + 5.5 * 3600000).toISOString();
+  return { date: istIso.slice(0, 10), time: istIso.slice(11, 16) };
+}
+
 export function computeGocharSky(
   dateStr?: string,
   ayanamsa: AyanamsaSystem = "lahiri",
-  rahuMode: RahuNodeMode = "true"
+  rahuMode: RahuNodeMode = "true",
+  timeStr?: string
 ): GocharSkySnapshot {
-  const dob = dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr) ? dateStr : new Date().toISOString().slice(0, 10);
-  const time = "12:00";
+  const hasExplicitDate = Boolean(dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr));
+  const istNow = hasExplicitDate ? null : nowIstDateTime();
+  const dob = hasExplicitDate ? dateStr! : istNow!.date;
+  const time = timeStr && /^\d{2}:\d{2}(:\d{2})?$/.test(timeStr) ? timeStr.slice(0, 5) : istNow ? istNow.time : "12:00";
   const state = computePlanetaryState({ dob, time, lat: 28.6139, lng: 77.209, tzOffsetHours: 5.5, ayanamsa, rahuMode });
   const sun = state.planets[0]!;
   const jup = state.planets[4]!;
@@ -1026,7 +1133,7 @@ export function computeGocharSky(
 
   return {
     date: dob,
-    time: "12:00",
+    time,
     ayanamsa,
     rahuMode,
     planets: state.planets,

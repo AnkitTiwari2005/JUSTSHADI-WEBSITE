@@ -1374,6 +1374,7 @@ export function FreeKundliClient({
                     [lang === "hi" ? "चंद्र राशि व स्वामी" : "Moon Sign & Lord", `${lang === "hi" ? report.avakahada.rashiHi : report.avakahada.rashiEn} (${report.avakahada.rashiLordEn})`],
                     [lang === "hi" ? "नक्षत्र व पद" : "Nakshatra & Pada", `${lang === "hi" ? report.avakahada.nakshatraHi : report.avakahada.nakshatraEn} · P-${report.avakahada.pada}`],
                     [lang === "hi" ? "नक्षत्र स्वामी" : "Nakshatra Lord", report.avakahada.nakshatraLord],
+                    [lang === "hi" ? "योग / करण" : "Yoga / Karana", `${lang === "hi" ? report.panchang.yogaNameHi : report.panchang.yogaNameEn} · ${lang === "hi" ? report.panchang.karanaNameHi : report.panchang.karanaNameEn}`],
                     [lang === "hi" ? "वर्ण / वश्य" : "Varna / Vashya", `${lang === "hi" ? report.avakahada.varnaHi : report.avakahada.varnaEn} · ${lang === "hi" ? report.avakahada.vashyaHi : report.avakahada.vashyaEn}`],
                     [lang === "hi" ? "गण / नाड़ी / योनि" : "Gana / Nadi / Yoni", `${report.avakahada.ganaEn} · ${report.avakahada.nadiEn} · ${report.avakahada.yoniEn}`],
                     [lang === "hi" ? "तत्व / पाया" : "Tatva / Paya", `${lang === "hi" ? report.avakahada.tatvaHi : report.avakahada.tatvaEn} · ${lang === "hi" ? report.avakahada.payaHi : report.avakahada.payaEn}`],

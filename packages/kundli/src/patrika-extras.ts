@@ -1,5 +1,6 @@
 import { RASHIS, NAKSHATRAS } from "./tables.ts";
 import {
+  computeBaladiAvastha,
   computeSunriseSunsetHours,
   formatDms,
   getAyanamsaDeg,
@@ -33,6 +34,8 @@ export interface OuterPlanetRow {
   nakshatraLord: string;
   house: number;
   retrograde: boolean;
+  avasthaEn: "Bal" | "Kumar" | "Yuva" | "Vriddha" | "Mrit";
+  avasthaHi: string;
 }
 
 export interface JaiminiKarakaRow {
@@ -204,8 +207,14 @@ function outerGeocentricTropicalLon(el: OuterElements, d: number): number {
   const xh = (cosw * cosO - sinw * sinO * cosi) * xp + (-sinw * cosO - cosw * sinO * cosi) * yp;
   const yh = (cosw * sinO + sinw * cosO * cosi) * xp + (-sinw * sinO + cosw * cosO * cosi) * yp;
 
+  // Rotate ecliptic-of-date Earth into J2000 so it matches Standish J2000 outer planet elements, then precess back.
+  const precession = 1.3969713 * T + 0.0003086 * T * T;
+  const precRad = precession * DEG2RAD;
   const earth = sunHeliocentricEarthPos(d);
-  return wrapDeg(Math.atan2(yh - earth.ye, xh - earth.xe) * RAD2DEG);
+  const cosP = Math.cos(precRad), sinP = Math.sin(precRad);
+  const xeJ = earth.xe * cosP + earth.ye * sinP;
+  const yeJ = -earth.xe * sinP + earth.ye * cosP;
+  return wrapDeg(Math.atan2(yh - yeJ, xh - xeJ) * RAD2DEG + precession);
 }
 
 export function computeOuterPlanets(report: FullPersonKundliReport): OuterPlanetRow[] {
@@ -246,6 +255,8 @@ export function computeOuterPlanets(report: FullPersonKundliReport): OuterPlanet
       nakshatraLord: nak.lord,
       house: ((signIndex - asc + 12) % 12) + 1,
       retrograde: delta < 0,
+      avasthaEn: computeBaladiAvastha(signIndex, sid % 30).en,
+      avasthaHi: computeBaladiAvastha(signIndex, sid % 30).hi,
     };
   });
 }

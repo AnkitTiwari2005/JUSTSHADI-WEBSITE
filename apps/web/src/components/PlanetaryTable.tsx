@@ -53,7 +53,10 @@ export function PlanetaryTable({
               {lang === "hi" ? "चलित" : "Chalit"}
             </th>
             <th className="px-3 py-3 font-semibold border-b border-gold/20">
-              {lang === "hi" ? "स्थिति" : "Dignity / Status"}
+              {lang === "hi" ? "मित्र / शत्रु" : "Relation"}
+            </th>
+            <th className="px-3 py-3 font-semibold border-b border-gold/20">
+              {lang === "hi" ? "अवस्था" : "Avastha"}
             </th>
             <th className="px-3 py-3 font-semibold border-b border-gold/20">
               {lang === "hi" ? "सायन" : "Sayana"}
@@ -76,6 +79,7 @@ export function PlanetaryTable({
             <td className="px-3 py-2.5 text-maroon/70 border-b border-gold/10">
               {lang === "hi" ? "जन्म लग्न" : "Ascendant"}
             </td>
+            <td className="px-3 py-2.5 text-maroon/70 border-b border-gold/10">—</td>
             <td className="px-3 py-2.5 text-maroon/70 border-b border-gold/10">—</td>
           </tr>
           )}
@@ -137,6 +141,9 @@ export function PlanetaryTable({
                   <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold ${dignityCls}`}>
                     {lang === "hi" ? p.dignityHi : p.dignityEn}
                   </span>
+                </td>
+                <td className="px-3 py-2.5 font-semibold text-maroon border-b border-gold/10">
+                  {lang === "hi" ? p.avasthaHi : p.avasthaEn}
                 </td>
                 <td className="px-3 py-2.5 font-mono text-[12px] tabular-nums text-maroon/80 border-b border-gold/10">
                   {p.tropicalSignEn.split(" ")[0]} {p.tropicalDms}

@@ -373,18 +373,20 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                 <span key={`v-${i}`} style={{ fontWeight: 600 }}>{v}</span>,
               ]);
             return (
-              <div style={{ display: "grid", gridTemplateColumns: "1.05fr 1fr", gap: 9, alignItems: "start" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1.03fr 1.05fr", gap: 9, alignItems: "start" }}>
                 <div>
                   <Heading>{t("Avakahada Chakra", "अवकहड़ा चक्र")}</Heading>
                   <div style={{ marginTop: 4 }}>
                     <PTable
-                      size={12.4}
+                      size={12.0}
                       align="left"
-                      head={[t("Attribute", "तत्व"), t("Value", "विवरण")]}
+                      colWidths={["39%", "61%"]}
                       rows={kvRows([
                         [t("Moon sign & lord", "राशि व स्वामी"), `${hi ? a.rashiHi : a.rashiEn} · ${hi ? a.rashiLordHi : a.rashiLordEn}`],
                         [t("Nakshatra & pada", "नक्षत्र व चरण"), `${hi ? a.nakshatraHi : a.nakshatraEn} (${a.pada})`],
                         [t("Nakshatra lord", "नक्षत्र स्वामी"), word(a.nakshatraLord)],
+                        [t("Yoga", "योग"), hi ? stripLatinParens(p.yogaNameHi, lang) : p.yogaNameEn],
+                        [t("Karana", "करण"), hi ? stripLatinParens(p.karanaNameHi, lang) : p.karanaNameEn],
                         [t("Name letter", "नामाक्षर"), primarySyllable(a.nakshatraEn, a.syllables, a.pada, lang)],
                         [t("Gana / Nadi", "गण / नाड़ी"), `${word(a.ganaEn)} · ${word(a.nadiEn)}`],
                         [t("Yoni / Varna", "योनि / वर्ण"), `${word(a.yoniEn)} · ${hi ? a.varnaHi : a.varnaEn}`],
@@ -394,6 +396,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                         [t("Paya (Rashi / Nak.)", "पाया (राशि / नक्षत्र)"), `${hi ? avExtras.rashiPayaHi : avExtras.rashiPayaEn} / ${hi ? avExtras.nakshatraPayaHi : avExtras.nakshatraPayaEn}`],
                         [t("Gem & deity", "रत्न व इष्टदेव"), `${hi ? stripLatinParens(a.luckyGemHi, lang) : a.luckyGemEn} · ${hi ? stripLatinParens(a.ishtaDevataHi, lang) : a.ishtaDevataEn}`],
                       ])}
+                      head={[t("Attribute", "तत्व"), t("Value", "विवरण")]}
                     />
                   </div>
                 </div>
@@ -401,8 +404,10 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                   <Heading>{t("Ghat Chakra", "घात चक्र")}</Heading>
                   <div style={{ marginTop: 4 }}>
                     <PTable
-                      size={12.4}
+                      size={12.0}
                       align="left"
+                      colWidths={["35%", "65%"]}
+                      firstColNoWrap
                       head={[t("Factor", "अंग"), t(`Caution (${gc.rashiEn})`, `घात (${gc.rashiHi})`)]}
                       rows={kvRows([
                         [t("Ghat month", "मास"), hi ? gc.monthHi : gc.monthEn],
@@ -535,10 +540,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
       <PatrikaPage
         {...next()}
         title={`${t("Gochar Kundli (Transit Chart)", "गोचर कुंडली")} · ${date(report.personalGochar.skyDate)}`}
-        subtitle={t(
-          "Current planetary transit from natal Moon sign & Lagna",
-          "जन्म राशि एवं लग्न से वर्तमान ग्रह गोचर स्थिति"
-        )}
+        subtitle={`${t("Current planetary transit from natal Moon sign", "जन्म चंद्र राशि से वर्तमान ग्रह गोचर स्थिति")} · ${report.personalGochar.skyTime} ${t("IST", "भा.मा.स.")} · ${rahuMode === "mean" ? t("Mean Node", "मध्यम राहु") : t("True Node", "स्पष्ट राहु")}`}
       >
         <Stack gap={8}>
           <PatrikaNorthChart
@@ -555,7 +557,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
             columns={3}
             size={15.5}
             items={[
-              [t("Transit Date", "गोचर तिथि"), date(report.personalGochar.skyDate)],
+              [t("Transit Date & Time", "गोचर तिथि व समय"), `${date(report.personalGochar.skyDate)} · ${report.personalGochar.skyTime}`],
               [t("Tara Bal", "तारा बल"), `${hi ? stripLatinParens(report.personalGochar.taraBal.nameHi, lang) : report.personalGochar.taraBal.nameEn} (${report.personalGochar.taraBal.count})`],
               [t("Chandra Bal", "चंद्र बल"), `${t("House", "भाव")} ${report.personalGochar.chandraBal.house}`],
             ]}
@@ -598,7 +600,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
       >
         <Stack gap={8}>
           <PTable
-            size={13.2}
+            size={12.0}
             head={[
               t("Planet", "ग्रह"),
               t("Sign", "राशि"),
@@ -607,7 +609,8 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
               t("R.Lord", "रा.स्वा."),
               t("N.Lord", "न.स्वा."),
               t("House", "भाव"),
-              t("Dignity", "अवस्था"),
+              t("Relation", "मित्र/शत्रु"),
+              t("Avastha", "अवस्था"),
             ]}
             rows={[
               ...(unknown ? [] : [[
@@ -618,6 +621,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                 planetName(RASHI_LORDS[report.lagnaSignIndex]!),
                 "—",
                 "1",
+                "—",
                 "—",
               ]]),
               ...report.planets.map((x) => [
@@ -633,6 +637,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                 word(x.nakshatraLord),
                 String(houseFrom(x.signIndex)),
                 hi ? x.dignityHi : x.dignityEn,
+                hi ? x.avasthaHi : x.avasthaEn,
               ]),
               ...outerPlanets.map((op) => [
                 <span key={op.key} style={{ color: "#5C3A21", fontWeight: 700 }}>
@@ -644,14 +649,15 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                 planetName(op.signLord),
                 word(op.nakshatraLord),
                 String(op.house),
-                t("Outer", "बाह्य ग्रह"),
+                t("Outer", "बाह्य"),
+                hi ? op.avasthaHi : op.avasthaEn,
               ]),
             ]}
           />
-          <p style={{ fontSize: 12, textAlign: "center", color: "#5C3A21" }}>
+          <p style={{ fontSize: 11.5, textAlign: "center", color: "#5C3A21" }}>
             {t(
-              "R.Lord = Sign Lord · N.Lord = Nakshatra Lord · * = Retrograde · (C) = Combust. Uranus, Neptune & Pluto are reference positions excluded from classical Vedic charts/dashas.",
-              "रा.स्वा. = राशि स्वामी · न.स्वा. = नक्षत्र स्वामी · * = वक्री · (अस्त) = अस्तंगत। अरुण, वरुण व यम संदर्भ हेतु दर्शाए गए हैं और पारंपरिक दशा/अष्टकवर्ग में सम्मिलित नहीं हैं।"
+              "R.Lord = Sign Lord · N.Lord = Nakshatra Lord · Relation = Exalted/Own/Friendly/Neutral/Enemy/Debilitated · Avastha = Baladi stage by degree (Bal, Kumar, Yuva, Vriddha, Mrit; reversed in even signs). * = Retrograde · (C) = Combust.",
+              "रा.स्वा. = राशि स्वामी · न.स्वा. = नक्षत्र स्वामी · मित्र/शत्रु = उच्च/स्वराशि/मित्र/सम/शत्रु/नीच · अवस्था = बालादि अवस्था (विषम राशि में 0–6° बाल, 6–12° कुमार, 12–18° युवा, 18–24° वृद्ध, 24–30° मृत; सम राशि में विपरीत)। * = वक्री · (अस्त) = अस्तंगत।"
             )}
           </p>
           {aspects.length > 0 && (

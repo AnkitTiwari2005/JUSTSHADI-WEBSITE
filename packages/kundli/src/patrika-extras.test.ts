@@ -2,12 +2,16 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   computeAvakahadaExtras,
+  computeBaladiAvastha,
   computeCompletePersonReport,
   computeDeepPanchang,
   computeExtraFaladesh,
+  computeGocharSky,
   computeJaiminiKarakas,
   computeOuterPlanets,
+  computePlanetaryState,
   computeShubhVichar,
+  nowIstDateTime,
 } from "./index.ts";
 
 test("patrika extras compute outer planets, Jaimini Karakas, Deep Panchang, Shubh, and 5 Faladesh themes cleanly", () => {
@@ -78,4 +82,90 @@ test("patrika extras compute outer planets, Jaimini Karakas, Deep Panchang, Shub
   assert.equal(report.charaDasha.periods.length, 12);
   for (const cp of report.charaDasha.periods) assert.equal(cp.sub.length, 12);
   assert.ok(report.sadeSati.cycles.length >= 6, `Expected >=6 Sade Sati cycles, got ${report.sadeSati.cycles.length}`);
+});
+
+test("True Node (Rahu/Ketu), Gochar, Outer Planets, Lunar Masa & Baladi Avastha match JPL/classical references", () => {
+  // 2026-12-29 00:00 UTC: Swiss Ephemeris True Node = 21°27' Aqu (321.45° trop, Makara ~27°13' sid)
+  const dec2026 = computePlanetaryState({
+    dob: "2026-12-29",
+    time: "00:00",
+    lat: 28.6139,
+    lng: 77.209,
+    tzOffsetHours: 0,
+    ayanamsa: "lahiri",
+    rahuMode: "true",
+  });
+  const rahu2026 = dec2026.planets[7]!;
+  const ketu2026 = dec2026.planets[8]!;
+  assert.equal(rahu2026.signNameEn, "Makara");
+  assert.equal(ketu2026.signNameEn, "Karka");
+  assert.ok(Math.abs(rahu2026.tropicalLon - 321.446) < 0.08, `True Node trop got ${rahu2026.tropicalLon}`);
+
+  // Gochar on 2026-12-29 must place Rahu in Makara & Ketu in Karka (not Kumbha/Simha)
+  const sky2026 = computeGocharSky("2026-12-29", "lahiri", "true");
+  assert.equal(sky2026.planets[7]!.signNameEn, "Makara");
+  assert.equal(sky2026.planets[8]!.signNameEn, "Karka");
+  assert.equal(sky2026.time, "12:00");
+
+  // Live Gochar uses IST wall-clock date + HH:MM
+  const liveSky = computeGocharSky(undefined, "lahiri", "true");
+  const ist = nowIstDateTime();
+  assert.equal(liveSky.date, ist.date);
+  assert.match(liveSky.time, /^\d{2}:\d{2}$/);
+
+  // 2022-03-15 06:44 IST (Priyansh reference PDF): Phalguna Shukla Dwadashi, VS 2078, Shaka 1943
+  const priyansh = computeCompletePersonReport({
+    name: "Priyansh",
+    mode: "birth",
+    dob: "2022-03-15",
+    time: "06:44",
+    lat: 22.8,
+    lng: 86.1833,
+    tzOffsetHours: 5.5,
+    ayanamsa: "lahiri",
+    rahuMode: "true",
+    gender: "male",
+  });
+  assert.equal(priyansh.panchang.masaAmantaEn, "Phalguna");
+  assert.equal(priyansh.panchang.masaPurnimantaEn, "Phalguna");
+  assert.equal(priyansh.panchang.vikramSamvat, 2078);
+  assert.equal(priyansh.panchang.shakaSamvat, 1943);
+  assert.ok(Math.abs(priyansh.planets[7]!.tropicalLon - 54.502) < 0.08, `Priyansh node got ${priyansh.planets[7]!.tropicalLon}`);
+
+  // Outer planets include J2000->date precession: Uranus ~17°56' Ari, Neptune ~28°46' Aqu, Pluto ~03°56' Cap
+  const outer = computeOuterPlanets(priyansh);
+  assert.equal(outer[0]!.signNameEn, "Mesha");
+  assert.ok(Math.abs(parseFloat(outer[0]!.dms) - 17.9) < 1.0);
+  assert.equal(outer[1]!.signNameEn, "Kumbha");
+  assert.ok(outer[0]!.avasthaEn && outer[0]!.avasthaHi);
+
+  // 2026-12-29 Panchang: Amanta Margashirsha, Purnimanta Pausha, VS 2083, Shaka 1948
+  const todayReport = computeCompletePersonReport({
+    name: "Check",
+    mode: "birth",
+    dob: "2026-12-29",
+    time: "16:52",
+    lat: 28.6139,
+    lng: 77.209,
+    tzOffsetHours: 5.5,
+    ayanamsa: "lahiri",
+    rahuMode: "true",
+    gender: "male",
+  });
+  assert.equal(todayReport.panchang.masaAmantaEn, "Margashirsha");
+  assert.equal(todayReport.panchang.masaPurnimantaEn, "Pausha");
+  assert.equal(todayReport.panchang.vikramSamvat, 2083);
+  assert.equal(todayReport.panchang.shakaSamvat, 1948);
+
+  // Classical BPHS Baladi Avastha: odd ascending, even reversed
+  assert.equal(computeBaladiAvastha(0, 2).en, "Bal");
+  assert.equal(computeBaladiAvastha(0, 8).en, "Kumar");
+  assert.equal(computeBaladiAvastha(0, 15).en, "Yuva");
+  assert.equal(computeBaladiAvastha(0, 21).en, "Vriddha");
+  assert.equal(computeBaladiAvastha(0, 28).en, "Mrit");
+  assert.equal(computeBaladiAvastha(1, 2).en, "Mrit");
+  assert.equal(computeBaladiAvastha(1, 8).en, "Vriddha");
+  assert.equal(computeBaladiAvastha(1, 15).en, "Yuva");
+  assert.equal(computeBaladiAvastha(1, 21).en, "Kumar");
+  assert.equal(computeBaladiAvastha(1, 28).en, "Bal");
 });

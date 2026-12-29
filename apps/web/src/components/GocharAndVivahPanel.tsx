@@ -5,6 +5,7 @@ import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
 import {
   computeGocharSky,
   computePersonalGocharAnalysis,
+  nowIstDateTime,
   type FullPersonKundliReport,
   type VivahWindowRow,
 } from "@justshadi/kundli";
@@ -76,7 +77,7 @@ export function GocharAndVivahPanel({
 
   function shiftDate(days: number) {
     if (days === 0) {
-      setSkyDate(new Date().toISOString().slice(0, 10));
+      setSkyDate(nowIstDateTime().date);
       return;
     }
     const base = new Date(`${skyDate}T12:00:00Z`);
@@ -227,7 +228,7 @@ export function GocharAndVivahPanel({
         {!activePerson.timeUnknown && (
           <VedicChartCard
             title={`${activePerson.name} — ${lang === "hi" ? "लग्न से गोचर" : "Gochar from Natal Lagna"}`}
-            subtitle={skyDate}
+            subtitle={`${skyDate} · ${sky.time} IST`}
             lagnaIndex={activePerson.lagnaSignIndex}
             planets={transitTokensFromLagna}
             lang={lang}
@@ -235,7 +236,7 @@ export function GocharAndVivahPanel({
         )}
         <VedicChartCard
           title={`${activePerson.name} — ${lang === "hi" ? "चंद्र राशि से गोचर" : "Gochar from Moon (Chandra)"}`}
-          subtitle={skyDate}
+          subtitle={`${skyDate} · ${sky.time} IST`}
           lagnaIndex={activePerson.avakahada.rashiIndex}
           planets={transitTokensFromMoon}
           showAsc={false}

@@ -333,19 +333,30 @@ export function PTable({
   size = 15.5,
   highlight,
   align = "center",
+  colWidths,
+  firstColNoWrap = false,
 }: {
   head: React.ReactNode[];
   rows: React.ReactNode[][];
   size?: number;
   highlight?: (row: number) => boolean;
   align?: "left" | "center";
+  colWidths?: string[];
+  firstColNoWrap?: boolean;
 }) {
   return (
-    <table className="js-table" style={{ fontSize: size }}>
+    <table className="js-table" style={{ fontSize: size, tableLayout: colWidths ? "fixed" : undefined }}>
+      {colWidths && (
+        <colgroup>
+          {colWidths.map((w, i) => (
+            <col key={i} style={{ width: w }} />
+          ))}
+        </colgroup>
+      )}
       <thead>
         <tr>
           {head.map((cell, i) => (
-            <th key={i} style={{ textAlign: i === 0 ? "left" : align }}>
+            <th key={i} style={{ textAlign: i === 0 ? "left" : align, whiteSpace: i === 0 && firstColNoWrap ? "nowrap" : undefined }}>
               {cell}
             </th>
           ))}
@@ -355,7 +366,14 @@ export function PTable({
         {rows.map((row, r) => (
           <tr key={r} data-ink={highlight?.(r) ? "mark" : undefined} style={{ background: highlight?.(r) ? "#FFE08A" : r % 2 ? "#FFF3DA" : "#FFFCF4" }}>
             {row.map((cell, c) => (
-              <td key={c} style={{ textAlign: c === 0 ? "left" : align, fontWeight: c === 0 || highlight?.(r) ? 700 : 500 }}>
+              <td
+                key={c}
+                style={{
+                  textAlign: c === 0 ? "left" : align,
+                  fontWeight: c === 0 || highlight?.(r) ? 700 : 500,
+                  whiteSpace: c === 0 && firstColNoWrap ? "nowrap" : undefined,
+                }}
+              >
                 {cell}
               </td>
             ))}

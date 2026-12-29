@@ -227,6 +227,7 @@ export interface GocharRow {
 
 export interface PersonalGocharReport {
   skyDate: string;
+  skyTime: string;
   taraBal: { count: number; nameEn: string; nameHi: string; verdict: "good" | "mixed" | "bad" };
   chandraBal: { house: number; verdict: "good" | "mixed" | "bad" };
   shaniTransit: { statusEn: string; statusHi: string; verdict: "good" | "mixed" | "bad" };
@@ -1374,6 +1375,7 @@ export function computePersonalGocharAnalysis(params: {
 
   return {
     skyDate: sky.date,
+    skyTime: sky.time,
     taraBal: {
       count: dist + 1,
       nameEn: TARA_NAMES_EN[taraIdx]!,
