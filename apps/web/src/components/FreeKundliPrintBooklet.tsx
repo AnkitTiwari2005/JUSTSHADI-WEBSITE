@@ -771,7 +771,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
       <PatrikaPage
         {...next()}
         title={t("Graha Maitri Chakras (All 3)", "ग्रह मैत्री चक्र (नैसर्गिक, तात्कालिक व पंचधा)")}
-        subtitle={t("Permanent (Naisargika), chart-based (Tatkalika) & combined five-fold (Panchadha) friendship", "तीनों ग्रह मैत्री चक्र एक ही पृष्ठ पर — नैसर्गिक, तात्कालिक एवं पंचधा मैत्री")}
+        subtitle={t("Natural (Naisargika), temporary (Tatkalika) & five-fold (Panchadha) friendship", "तीनों ग्रह मैत्री चक्र एक ही पृष्ठ पर — नैसर्गिक, तात्कालिक एवं पंचधा मैत्री")}
       >
         {(() => {
           const cellStyle = (rel: string): React.CSSProperties => {
@@ -829,7 +829,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
         <PatrikaPage
           {...next()}
           title={t("Jaimini Paddhati", "जैमिनी पद्धति")}
-          subtitle={t("Chara Karakas, D1, D9, Pad, Karakamsha, Swansh, Upapada, Rashi Drishti & Special Lagnas", "चर कारक, जन्म, नवांश, पद, कारकांश, स्वांश, उपपद कुंडली, जैमिनी दृष्टि एवं विशेष गणनाएँ")}
+          subtitle={t("Chara Karakas, D1, D9, Pad, KL, Swansh, UL, Rashi Drishti & Special Lagnas", "चर कारक, जन्म, नवांश, पद, कारकांश, स्वांश, उपपद कुंडली, जैमिनी दृष्टि एवं विशेष गणनाएँ")}
         >
           {(() => {
             const padaItems = jaimini.arudhaPadas.map((ap) => ({
@@ -1059,7 +1059,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
         <PatrikaPage
           {...next()}
           title={t("Planetary Aspects (Graha Drishti)", "ग्रहों के बीच दृष्टि (दृष्टि चक्र)")}
-          subtitle={t("Parashari Sphuta Drishti in Virupas (0–60; 4/4 = 60 full) · Column planet aspects Row planet", "पाराशरी स्फुट दृष्टि (विरूप में 0–60; 4/4 = पूर्ण दृष्टि) · ऊपरी पंक्ति: दृष्टि देने वाले ग्रह")}
+          subtitle={t("Parashari Sphuta Drishti (0–60 Virupas; 4/4 = full) · Column aspects Row", "पाराशरी स्फुट दृष्टि (विरूप में 0–60; 4/4 = पूर्ण दृष्टि) · ऊपरी पंक्ति: दृष्टि देने वाले ग्रह")}
         >
           {(() => {
             const cellTone = (v: number): React.CSSProperties => {
@@ -1117,9 +1117,12 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                             fill={i === 0 ? "#E5D3B3" : accent}
                           />
                           {pct > 0 && (
-                            <text x={x + barW / 2} y={Math.max(10, y - 4)} fontSize={7.8} textAnchor="middle" fill={INK} fontWeight={700}>
-                              {pct}
-                            </text>
+                            <g>
+                              <rect data-ink="label-bg" x={x + barW / 2 - 9} y={Math.max(10, y - 4) - 6.5} width={18} height={9.5} rx={2} fill="#FFFCF4" stroke="none" />
+                              <text x={x + barW / 2} y={Math.max(10, y - 4)} fontSize={7.8} textAnchor="middle" fill={INK} fontWeight={700}>
+                                {pct}
+                              </text>
+                            </g>
                           )}
                           <text x={x + barW / 2} y={H - 18} fontSize={9.5} textAnchor="middle" fill={getPlanetColor(pk).ink} fontWeight={800}>
                             {shortLabel(pk)}
@@ -1221,7 +1224,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
       <PatrikaPage
         {...next()}
         title={t("Lucky Guide & Trikona Ratna Advisory", "शुभ विचार एवं रत्न परामर्श")}
-        subtitle={t("Shubh Vichar plus Jeevan (1st), Punya (5th) & Bhagya (9th) Trikona gemstones with wearing rituals", "शुभ व वर्ज्य तालिका एवं जीवन (लग्नेश), पुण्य (पंचमेश) व भाग्य (नवमेश) त्रिकोण रत्न परामर्श")}
+        subtitle={t("Shubh Vichar & Trikona Ratnas — Jeevan (1st), Punya (5th) & Bhagya (9th)", "शुभ व वर्ज्य तालिका एवं जीवन (लग्नेश), पुण्य (पंचमेश) व भाग्य (नवमेश) त्रिकोण रत्न परामर्श")}
       >
         <Stack gap={7.5}>
           <Heading>{t("1. Shubh Vichar Summary", "1. शुभ व वर्ज्य तालिका")}</Heading>
@@ -1403,7 +1406,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                           fontWeight: 800,
                         }}
                       >
-                        <span>{`${planetName(mdKey)} (${m.years} ${t("yrs", "वर्ष")})${m.isCurrent ? " ★" : ""}`}</span>
+                        <span style={{ whiteSpace: "nowrap" }}>{`${planetName(mdKey)} (${m.years} ${t("yrs", "वर्ष")})${m.isCurrent ? " ★" : ""}`}</span>
                       </div>
                       <div
                         style={{
@@ -1469,7 +1472,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
         <PatrikaPage
           key={`antardasha-${sheet}`}
           {...next()}
-          title={`${t("Dasha Sequence · Mahadasha & Antardasha", "दशा क्रम · महादशा व अंतर्दशा")} ${sheet + 1} ${t("of", "/")} 5`}
+          title={`${t("Dasha Sequence · Mahadasha & Antardasha", "दशा क्रम · महादशा व अंतर्दशा")} ${sheet + 1}/5`}
           subtitle={t("Complete chronological 120-year sequence with duration · shaded row: running now", "अवधि सहित संपूर्ण 120 वर्ष क्रमिक महादशा व अंतर्दशा तालिका · रंगीन पंक्ति: वर्तमान")}
         >
           <Stack gap={10}>{life.slice(sheet * 2, sheet * 2 + 2).map((m, k) => mahadashaBlock(m, sheet * 2 + k))}</Stack>
@@ -1513,18 +1516,18 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                           color: ad.isCurrent ? "#FFF4D6" : adCol,
                           padding: "4px 6px",
                           borderBottom: `1.5px solid ${GOLD}`,
-                          fontSize: 12.5,
+                          fontSize: 11.8,
                           fontWeight: 800,
                           textAlign: "center",
                           lineHeight: 1.25,
                         }}
                       >
                         <div>{`${mdShort} / ${planetName(adKey)} · ${adSpan}${ad.isCurrent ? " ★" : ""}`}</div>
-                        <div style={{ fontSize: 10.5, fontWeight: 600, opacity: ad.isCurrent ? 0.92 : 0.8 }}>
+                        <div style={{ fontSize: 10.2, fontWeight: 600, opacity: ad.isCurrent ? 0.92 : 0.8 }}>
                           {`${date(ad.startDate)} – ${date(ad.endDate)}`}
                         </div>
                       </div>
-                      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 10.5, lineHeight: 1.28 }}>
+                      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 10.0, lineHeight: 1.28 }}>
                         <tbody>
                           {pds.map((pd, ri) => (
                             <tr
@@ -1649,10 +1652,11 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                       fontWeight: 800,
                       display: "flex",
                       justifyContent: "space-between",
+                      gap: 6,
                     }}
                   >
-                    <span>{`${yPage * 8 + idx + 1}. ${word(yp.yogini)} (${planetName(yp.lord as PlanetKey)})${yp.isCurrent ? " ★" : ""}`}</span>
-                    <span>{`${date(yp.startDate)}–${date(yp.endDate)}`}</span>
+                    <span style={{ whiteSpace: "nowrap" }}>{`${yPage * 8 + idx + 1}. ${word(yp.yogini)} (${planetName(yp.lord as PlanetKey)})${yp.isCurrent ? " ★" : ""}`}</span>
+                    <span style={{ whiteSpace: "nowrap" }}>{`${date(yp.startDate)}–${date(yp.endDate)}`}</span>
                   </div>
                   <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 10.5, lineHeight: 1.25 }}>
                     <tbody>
@@ -1710,10 +1714,11 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                       fontWeight: 800,
                       display: "flex",
                       justifyContent: "space-between",
+                      gap: 6,
                     }}
                   >
-                    <span>{`${cPage * 6 + idx + 1}. ${hi ? cp.signHi : cp.signEn} (${cp.years}${t("y", " व")})${cp.isCurrent ? " ★" : ""}`}</span>
-                    <span>{`${date(cp.startDate)}–${date(cp.endDate)}`}</span>
+                    <span style={{ whiteSpace: "nowrap" }}>{`${cPage * 6 + idx + 1}. ${hi ? cp.signHi : cp.signEn} (${cp.years}${t("y", " व")})${cp.isCurrent ? " ★" : ""}`}</span>
+                    <span style={{ whiteSpace: "nowrap" }}>{`${date(cp.startDate)}–${date(cp.endDate)}`}</span>
                   </div>
                   <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 10.2, lineHeight: 1.24 }}>
                     <tbody>
@@ -1744,7 +1749,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
       <PatrikaPage
         {...next()}
         title={t("Manglik Dosha & Kundli Yogas", "मांगलिक दोष एवं कुंडली योग")}
-        subtitle={t("Mars placement analysis from Lagna, Moon & Venus · Parashari cancellations · Benefic Yogas", "लग्न, चंद्र व शुक्र से मंगल स्थिति, शास्त्रीय परिहार एवं प्रमुख राजयोग")}
+        subtitle={t("Mars from Lagna, Moon & Venus · Parashari cancellations · Benefic Yogas", "लग्न, चंद्र व शुक्र से मंगल स्थिति, शास्त्रीय परिहार एवं प्रमुख राजयोग")}
       >
         <Stack gap={7}>
           <div style={{ border: `1.5px solid ${GOLD}`, borderRadius: 9, background: "#FFF6DF", padding: "6px 12px", textAlign: "center" }}>
@@ -2029,11 +2034,11 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                     padding: "8px 13px",
                   }}
                 >
-                  <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-                    <h4 className="font-serif" style={{ fontSize: 16.5, fontWeight: 800, color: RED }}>
+                  <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 6, flexWrap: "nowrap" }}>
+                    <h4 className="font-serif" style={{ fontSize: 15.6, fontWeight: 800, color: RED }}>
                       {`${b.house}. ${hi ? `${b.sanskritNameHi} — ${b.themeHi}` : `${b.sanskritNameEn} — ${b.themeEn}`}`}
                     </h4>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: col.ink, background: "#FFF3DA", borderRadius: 999, padding: "2px 9px" }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: col.ink, background: "#FFF3DA", borderRadius: 999, padding: "2px 9px", whiteSpace: "nowrap", flexShrink: 0 }}>
                       {hi
                         ? `${b.signHi} · स्वामी: ${planetName(b.lordKey)} (${b.lordPlacedHouse === 1 ? "1ले" : b.lordPlacedHouse === 2 ? "2रे" : b.lordPlacedHouse === 3 ? "3रे" : b.lordPlacedHouse === 4 ? "4थे" : b.lordPlacedHouse === 6 ? "6ठे" : `${b.lordPlacedHouse}वें`} भाव में)`
                         : `${b.signEn} · Lord: ${planetName(b.lordKey)} (H${b.lordPlacedHouse})`}
@@ -2059,8 +2064,8 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
             {...next()}
             title={
               partIdx === 0
-                ? t("27 Nakshatras Falādesh (1–14: Ashwini–Chitra)", "27 नक्षत्र फलादेश (1–14: अश्विनी से चित्रा)")
-                : t("27 Nakshatras Falādesh (15–27: Swati–Revati)", "27 नक्षत्र फलादेश (15–27: स्वाति से रेवती)")
+                ? t("27 Nakshatras Falādesh (Ashwini–Chitra)", "27 नक्षत्र फलादेश (1–14: अश्विनी से चित्रा)")
+                : t("27 Nakshatras Falādesh (Swati–Revati)", "27 नक्षत्र फलादेश (15–27: स्वाति से रेवती)")
             }
             subtitle={t(
               `Classical traits, lords, deities & symbols · ★ Highlighted: ${birthNak.nameEn} (Pada ${a.pada})`,

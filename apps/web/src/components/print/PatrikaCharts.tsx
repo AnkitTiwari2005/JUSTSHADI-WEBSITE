@@ -69,8 +69,8 @@ export function PatrikaNorthChart({
   label: string;
   width: number;
 }) {
-  // Keeps lettering near the same size on paper whether the chart is printed large or small.
-  const base = width >= 420 ? 20 : width >= 320 ? 22 : width >= 220 ? 25 : 27;
+  // Slightly larger side-triangle inset on small charts keeps multi-planet stacks cleanly off diagonal legs.
+  const base = width >= 420 ? 20 : width >= 320 ? 22 : width >= 220 ? 25 : 26;
   const houses: Token[][] = Array.from({ length: 12 }, () => []);
   if (ascLabel) houses[0]!.push({ text: ascLabel, color: RED, scale: 0.68 });
   items.forEach((item, i) => {
@@ -83,15 +83,15 @@ export function PatrikaNorthChart({
   const spots: [number, number, number, number, "diamond" | "flat" | "side"][] = [
     [180, 86, 180, 156, "diamond"],
     [94, 34, 94, 78, "flat"],
-    [35, 94, 79, 94, "side"],
+    [36, 94, 79, 94, "side"],
     [90, 180, 156, 180, "diamond"],
-    [35, 266, 79, 266, "side"],
+    [36, 266, 79, 266, "side"],
     [94, 326, 94, 282, "flat"],
     [180, 274, 180, 204, "diamond"],
     [266, 326, 266, 282, "flat"],
-    [325, 266, 281, 266, "side"],
+    [324, 266, 281, 266, "side"],
     [270, 180, 204, 180, "diamond"],
-    [325, 94, 281, 94, "side"],
+    [324, 94, 281, 94, "side"],
     [266, 34, 266, 78, "flat"],
   ];
 
@@ -127,14 +127,14 @@ export function PatrikaNorthChart({
             : 2;
         const size =
           kind === "side"
-            ? base * (count >= 5 ? 0.56 : count === 4 ? 0.6 : count === 3 ? 0.7 : count === 2 ? 0.8 : 0.92)
+            ? base * (count >= 5 ? 0.54 : count === 4 ? 0.58 : count === 3 ? 0.64 : count === 2 ? 0.74 : 0.9)
             : kind === "flat"
             ? base * (count >= 5 ? 0.64 : count === 4 ? 0.68 : count === 3 ? 0.76 : count === 2 ? 0.86 : 0.95)
             : base * (count > 6 ? 0.64 : count > 4 ? 0.74 : count > 3 ? 0.84 : 1);
         const rows = chunk(tokens, Math.max(1, perRow));
         // For inverted bottom triangles with 2+ rows, anchor slightly lower toward the flat base edge.
         const adjY = kind === "flat" && count >= 3 ? (house === 1 || house === 11 ? 30 : 330) : y;
-        const adjX = kind === "side" && count >= 4 ? (house === 2 || house === 4 ? 32 : 328) : x;
+        const adjX = kind === "side" && count >= 4 ? (house === 2 || house === 4 ? 34 : 326) : x;
         return (
           <g key={house}>
             <text x={sx} y={sy} textAnchor="middle" dominantBaseline="central" fontSize={base * 0.68} fontWeight="800" fill={RED}>

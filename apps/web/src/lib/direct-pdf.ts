@@ -5,8 +5,196 @@ const MM_TO_PT = 72 / 25.4;
 export type DirectPdfInk = "colour" | "bw";
 
 // Reuse embedded @font-face data URLs across PDF exports in the same tab so repeat downloads skip font fetching & base64 work.
-const persistentFontCssTexts = new Map<string, string>();
+const persistentFontCssCache = new Map<string, string>();
 let preloadPromise: Promise<unknown> | null = null;
+
+function arrayBufferToBase64(buf: ArrayBuffer): string {
+  const bytes = new Uint8Array(buf);
+  const chunk = 0x8000;
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+function resolveCssUrl(rawUrl: string, baseHref: string | null): string {
+  try {
+    return new URL(rawUrl, baseHref || window.location.href).href;
+  } catch {
+    return rawUrl;
+  }
+}
+
+/**
+ * Builds a guaranteed-safe @font-face stylesheet containing ONLY successfully fetched data: URLs.
+ * If a .woff2 asset fails (firewall/offline/CDN blip), that rule is omitted so SVG <foreignObject>
+ * never fails to load and falls back cleanly to system fonts (e.g., Nirmala UI / Georgia) instead of blank pages.
+ */
+async function buildSafeFontCss(root: HTMLElement): Promise<string> {
+  const hasDevanagari = /\p{Script=Devanagari}/u.test(root.textContent || "");
+  const wanted = hasDevanagari
+    ? ["cormorant garamond", "dm sans", "noto serif devanagari"]
+    : ["cormorant garamond", "dm sans"];
+  const rules: { cssText: string; href: string | null; key: string }[] = [];
+  for (const sheet of Array.from(document.styleSheets)) {
+    let cssRules: CSSRuleList;
+    try {
+      cssRules = sheet.cssRules;
+    } catch {
+      continue;
+    }
+    for (const rule of Array.from(cssRules)) {
+      if (rule.constructor?.name !== "CSSFontFaceRule") continue;
+      const ffRule = rule as CSSFontFaceRule;
+      const fam = (ffRule.style.getPropertyValue("font-family") || "").toLowerCase();
+      if (!wanted.some((w) => fam.includes(w))) continue;
+      const src = ffRule.style.getPropertyValue("src") || "";
+      if (!src.includes("url(") || !src.includes("woff2")) continue;
+      rules.push({ cssText: ffRule.cssText, href: sheet.href, key: ffRule.cssText });
+    }
+  }
+  if (!rules.length) return "";
+  const urlRe = /url\((['"]?)([^'")]+)\1\)\s*format\((['"]?)woff2\3\)/;
+  const embedded = await Promise.all(
+    rules.map(async ({ cssText, href, key }) => {
+      const cached = persistentFontCssCache.get(key);
+      if (cached) return cached;
+      const m = cssText.match(urlRe);
+      if (!m) return "";
+      const absUrl = resolveCssUrl(m[2]!, href);
+      if (absUrl.startsWith("data:")) {
+        persistentFontCssCache.set(key, cssText);
+        return cssText;
+      }
+      const ctrl = new AbortController();
+      const timer = window.setTimeout(() => ctrl.abort(), 3500);
+      try {
+        const res = await fetch(absUrl, { cache: "force-cache", signal: ctrl.signal });
+        if (!res.ok) return "";
+        const b64 = arrayBufferToBase64(await res.arrayBuffer());
+        const out = cssText.replace(/src:\s*[^;]+;/i, `src: url("data:font/woff2;base64,${b64}") format("woff2");`);
+        persistentFontCssCache.set(key, out);
+        return out;
+      } catch {
+        return "";
+      } finally {
+        window.clearTimeout(timer);
+      }
+    }),
+  );
+  return embedded.filter(Boolean).join("\n");
+}
+
+const UNFREEZE_BOTH_TAGS = new Set([
+  "SPAN",
+  "P",
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "B",
+  "STRONG",
+  "EM",
+  "I",
+  "SMALL",
+  "LABEL",
+  "LI",
+  "A",
+]);
+const KEEP_HEIGHT_CLASSES = ["js-page", "js-page-body", "js-toran", "js-page-head", "js-page-foot", "js-h-rule", "js-page-om"];
+
+/** Ensures Devanagari webfonts are fully loaded before SVG foreignObject capture so metrics never drift. */
+async function ensureCaptureFonts(root: HTMLElement): Promise<void> {
+  const fonts = document.fonts;
+  if (!fonts) return;
+  if (/\p{Script=Devanagari}/u.test(root.textContent || "")) {
+    await Promise.allSettled([
+      fonts.load('400 16px "Noto Serif Devanagari"'),
+      fonts.load('600 16px "Noto Serif Devanagari"'),
+      fonts.load('700 16px "Noto Serif Devanagari"'),
+    ]);
+  }
+  await fonts.ready;
+}
+
+/**
+ * Strips frozen pixel width/height copied by modern-screenshot from getComputedStyle() on text and
+ * auto-height container nodes. Without this, even a 0.5px kerning or fallback-font difference inside
+ * SVG <foreignObject> causes single-line spans to wrap and clip straight into neighboring boxes.
+ */
+function unfreezeClonedTextBoxes(origRoot: Node, clonedRoot: Node): void {
+  const stack: [Node, Node][] = [[origRoot, clonedRoot]];
+  while (stack.length) {
+    const [orig, cloned] = stack.pop()!;
+    if (orig.nodeType === 1 && cloned.nodeType === 1) {
+      const origEl = orig as HTMLElement;
+      const cloneEl = cloned as HTMLElement;
+      const tag = origEl.tagName;
+      if (!(origEl instanceof SVGElement) && !(cloneEl instanceof SVGElement)) {
+        const cls = origEl.className;
+        const classStr = typeof cls === "string" ? cls : "";
+        // modern-screenshot strips `position` on the root node (r=true); restore `relative` on .js-page
+        // so ::before (inner hairline) and ::after (classic corner lotus) anchor inside its padding box.
+        if (orig === origRoot && classStr.split(/\s+/).includes("js-page")) {
+          cloneEl.style.setProperty("position", "relative");
+        }
+        const keepBox =
+          origEl.hasAttribute("data-pdf-keep-box") ||
+          KEEP_HEIGHT_CLASSES.some((c) => classStr.split(/\s+/).includes(c));
+        if (!keepBox) {
+          const origStyle = origEl.style;
+          const pos = cloneEl.style.position;
+          const isPinned = pos === "absolute" || pos === "fixed";
+          const hasText = Boolean((origEl.textContent || "").trim());
+          // Restore keyword grid tracks (auto/max-content) that getComputedStyle resolves to frozen pixels.
+          if (classStr.split(/\s+/).includes("js-page-foot-plain")) {
+            cloneEl.style.gridTemplateColumns = "1fr auto 1fr";
+          } else if (origStyle.gridTemplateColumns && /\b(auto|min-content|max-content|fit-content)\b/.test(origStyle.gridTemplateColumns)) {
+            cloneEl.style.gridTemplateColumns = origStyle.gridTemplateColumns;
+          }
+          if (!isPinned && hasText) {
+            if (UNFREEZE_BOTH_TAGS.has(tag)) {
+              if (!origStyle.width) {
+                cloneEl.style.removeProperty("width");
+                cloneEl.style.removeProperty("inline-size");
+                cloneEl.style.removeProperty("min-inline-size");
+                cloneEl.style.removeProperty("max-inline-size");
+              }
+              if (!origStyle.flexBasis) {
+                cloneEl.style.removeProperty("flex-basis");
+              }
+              if (!origStyle.height) {
+                cloneEl.style.removeProperty("height");
+                cloneEl.style.removeProperty("block-size");
+                cloneEl.style.removeProperty("min-block-size");
+              }
+              cloneEl.style.removeProperty("font-kerning");
+              cloneEl.style.removeProperty("perspective-origin");
+              cloneEl.style.removeProperty("transform-origin");
+            } else if ((tag === "DIV" || tag === "SECTION" || tag === "ARTICLE") && !origStyle.height) {
+              cloneEl.style.removeProperty("height");
+              cloneEl.style.removeProperty("block-size");
+              cloneEl.style.removeProperty("min-block-size");
+              cloneEl.style.removeProperty("font-kerning");
+            } else if ((tag === "TD" || tag === "TH") && !origStyle.height) {
+              cloneEl.style.removeProperty("height");
+              cloneEl.style.removeProperty("block-size");
+              cloneEl.style.removeProperty("min-block-size");
+              cloneEl.style.removeProperty("font-kerning");
+            }
+          }
+        }
+      }
+      const oChildren = origEl.childNodes;
+      const cChildren = cloneEl.childNodes;
+      const len = Math.min(oChildren.length, cChildren.length);
+      for (let i = len - 1; i >= 0; i--) {
+        stack.push([oChildren[i]!, cChildren[i]!]);
+      }
+    }
+  }
+}
 
 /** Warms up pdf-lib and modern-screenshot on button hover/focus without adding to initial page JS. */
 export function preloadDirectPdf(): void {
@@ -86,14 +274,12 @@ async function yieldToPaint(): Promise<void> {
   await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
 }
 
-function seedFontCache(target: Map<string, string>): void {
-  persistentFontCssTexts.forEach((value, key) => target.set(key, value));
+function seedFontCache(_target: Map<string, string>): void {
+  // Handled directly via buildSafeFontCss() so failed .woff2 URLs are never emitted into SVG <style>.
 }
 
-function saveFontCache(source: Map<string, string>): void {
-  source.forEach((value, key) => {
-    if (!persistentFontCssTexts.has(key)) persistentFontCssTexts.set(key, value);
-  });
+function saveFontCache(_source: Map<string, string>): void {
+  // Handled directly inside buildSafeFontCss().
 }
 
 function hasIncompleteImages(root: HTMLElement): boolean {
@@ -142,7 +328,8 @@ export async function downloadPatrikaPdf(params: {
     if (ink === "bw") host.setAttribute("data-pdf-ink", "bw");
     else host.removeAttribute("data-pdf-ink");
 
-    await document.fonts?.ready;
+    await ensureCaptureFonts(host);
+    const safeFontCss = await buildSafeFontCss(host);
     if (hasIncompleteImages(host)) {
       await waitUntilLoad(host, { timeout: 15000 }).catch(() => undefined);
     }
@@ -166,16 +353,18 @@ export async function downloadPatrikaPdf(params: {
     const bgColor = ink === "bw" ? "#ffffff" : "#fffaec";
 
     // Smart tiered export: crisp 1.40x (~135 DPI A4 print) keeps small Devanagari sharp while trimming ~26% PDF size & export time.
+    let activePage: HTMLElement = pages[0]!;
     const context = await createContext(pages[0]!, {
       scale: 1.40,
       backgroundColor: bgColor,
-      font: { preferredFormat: "woff2" },
+      font: safeFontCss ? { cssText: safeFontCss } : false,
       fetch: { requestInit: { cache: "force-cache" } },
       drawImageInterval: chromium ? 0 : 40,
       features: {
         copyScrollbar: false,
         fixSvgXmlDecode: !chromium,
       },
+      onCloneNode: (cloned) => unfreezeClonedTextBoxes(activePage, cloned),
       autoDestruct: false,
     });
     seedFontCache(context.fontCssTexts);
@@ -184,6 +373,7 @@ export async function downloadPatrikaPdf(params: {
       for (let i = 0; i < pages.length; i++) {
         onProgress?.(i + 1, pages.length);
         const pageEl = pages[i]!;
+        activePage = pageEl;
         const rect = pageEl.getBoundingClientRect();
         context.node = pageEl;
         context.width = rect.width;
@@ -271,7 +461,8 @@ export async function downloadElementPdf(params: {
     if (ink === "bw") element.setAttribute("data-pdf-ink", "bw");
     else element.removeAttribute("data-pdf-ink");
 
-    await document.fonts?.ready;
+    await ensureCaptureFonts(element);
+    const safeFontCss = await buildSafeFontCss(element);
     if (hasIncompleteImages(element)) {
       await waitUntilLoad(element, { timeout: 15000 }).catch(() => undefined);
     }
@@ -281,13 +472,14 @@ export async function downloadElementPdf(params: {
     const context = await createContext(element, {
       scale: 1.65,
       backgroundColor: ink === "bw" ? "#ffffff" : backgroundColor,
-      font: { preferredFormat: "woff2" },
+      font: safeFontCss ? { cssText: safeFontCss } : false,
       fetch: { requestInit: { cache: "force-cache" } },
       drawImageInterval: chromium ? 0 : 40,
       features: {
         copyScrollbar: false,
         fixSvgXmlDecode: !chromium,
       },
+      onCloneNode: (cloned) => unfreezeClonedTextBoxes(element, cloned),
       autoDestruct: false,
     });
     seedFontCache(context.fontCssTexts);

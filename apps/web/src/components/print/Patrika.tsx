@@ -220,12 +220,12 @@ export function PatrikaCover({
           </div>
         </div>
       )}
-      <div style={{ margin: "12px auto 0", width: 300, padding: 6, border: `3px solid ${GOLD}`, borderRadius: 16, background: "#FFEFC2" }}>
+      <div style={{ margin: "12px auto 0", width: borderStyle === "swastik" ? 286 : 300, padding: 6, border: `3px solid ${GOLD}`, borderRadius: 16, background: "#FFEFC2" }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/images/ganesha-patrika-cover.jpg"
           alt="Shri Ganesha"
-          style={{ display: "block", width: "100%", height: 356, objectFit: "cover", objectPosition: "top", borderRadius: 10 }}
+          style={{ display: "block", width: "100%", height: borderStyle === "swastik" ? 330 : 356, objectFit: "cover", objectPosition: "top", borderRadius: 10 }}
         />
       </div>
       <div style={{ textAlign: "center", marginTop: 12, padding: "0 28px" }}>
@@ -245,7 +245,7 @@ export function PatrikaCover({
           </p>
         ))}
       </div>
-      <div style={{ marginTop: "auto", textAlign: "center", paddingBottom: 8 }}>
+      <div style={{ marginTop: "auto", textAlign: "center", paddingBottom: borderStyle === "swastik" ? 10 : 8 }}>
         <p className="font-serif" style={{ fontSize: 16.5, color: RED, fontWeight: 600 }}>
           शुभं करोति कल्याणम् आरोग्यं धनसम्पदाम्
         </p>
@@ -254,8 +254,8 @@ export function PatrikaCover({
             <div
               style={{
                 margin: "8px 34px 6px",
-                minHeight: 126,
-                padding: "14px 24px",
+                minHeight: borderStyle === "swastik" ? 116 : 126,
+                padding: borderStyle === "swastik" ? "11px 22px" : "14px 24px",
                 border: `2.5px solid ${GOLD}`,
                 borderRadius: 14,
                 background: "#FFFDF7",
@@ -285,7 +285,7 @@ export function PatrikaCover({
             </div>
           ) : (
             // Left empty for Pandit Ji to write in by hand.
-            <div aria-hidden="true" style={{ margin: "8px 34px 6px", height: 126, border: `2.5px solid ${GOLD}`, borderRadius: 14, background: "#FFFDF7" }} />
+            <div aria-hidden="true" style={{ margin: "8px 34px 6px", height: borderStyle === "swastik" ? 116 : 126, border: `2.5px solid ${GOLD}`, borderRadius: 14, background: "#FFFDF7" }} />
           )
         ) : (
           <p style={{ fontSize: 14, marginTop: 6 }}>
@@ -307,11 +307,10 @@ export function PatrikaCover({
 export function Heading({ children }: { children: React.ReactNode }) {
   return (
     <h3 className="js-h">
-      <span aria-hidden="true" style={{ color: SAFFRON }}>
+      <span aria-hidden="true" style={{ color: SAFFRON, flexShrink: 0 }}>
         ❖
       </span>
       <span>{children}</span>
-      <span aria-hidden="true" className="js-h-rule" />
     </h3>
   );
 }
