@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Download, FileText, Loader2, Maximize2, Minus, Plus, RotateCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, ExternalLink, FileText, Loader2, Maximize2, Minus, Plus, RotateCw } from "lucide-react";
 import { ensurePdfjsPolyfills } from "@/lib/pdfjs-polyfills";
 import { isLegacyPdfBrowser } from "@/lib/browser-pdf-compat";
 import { formatIstDateTime } from "./studioTypes";
@@ -11,6 +11,8 @@ interface SavedBiodataPdfViewerProps {
   label: string;
   createdAt: string;
   onEnlarge: (dataUrl: string) => void;
+  embedded?: boolean;
+  headerExtra?: React.ReactNode;
 }
 
 function appendRenderParams(baseUrl: string, page: number, width: number): string {
@@ -18,7 +20,14 @@ function appendRenderParams(baseUrl: string, page: number, width: number): strin
   return `${baseUrl}${sep}render=image&page=${page}&width=${width}`;
 }
 
-export function SavedBiodataPdfViewer({ url, label, createdAt, onEnlarge }: SavedBiodataPdfViewerProps) {
+export function SavedBiodataPdfViewer({
+  url,
+  label,
+  createdAt,
+  onEnlarge,
+  embedded = false,
+  headerExtra,
+}: SavedBiodataPdfViewerProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -268,18 +277,26 @@ export function SavedBiodataPdfViewer({ url, label, createdAt, onEnlarge }: Save
   const readyToEnlarge = preferImagePreview ? Boolean(serverImgUrl) : Boolean(pdfBytes);
 
   return (
-    <div className="rounded-xl border border-maroon/20 bg-ivory overflow-hidden">
+    <div className={embedded ? "flex flex-col flex-1 min-h-0" : "rounded-xl border border-maroon/20 bg-ivory overflow-hidden"}>
       {/* Compact inline toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-parchment/60 border-b border-maroon/10">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-maroon/10 text-maroon-deep flex items-center justify-center shrink-0">
-            <FileText className="w-4 h-4" />
+      <div
+        className={`flex flex-wrap items-center justify-between gap-2 border-b ${
+          embedded
+            ? "px-3 py-2 bg-[#FFF9F0] border-maroon/12 shrink-0"
+            : "px-3.5 py-2.5 bg-parchment/60 border-maroon/10"
+        }`}
+      >
+        {headerExtra ?? (
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-maroon/10 text-maroon-deep flex items-center justify-center shrink-0">
+              <FileText className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-maroon-deep truncate">{label}</div>
+              <div className="text-[10.5px] text-[#5A444B]">Uploaded {formatIstDateTime(createdAt)}</div>
+            </div>
           </div>
-          <div className="min-w-0">
-            <div className="text-xs font-bold text-maroon-deep truncate">{label}</div>
-            <div className="text-[10.5px] text-[#5A444B]">Uploaded {formatIstDateTime(createdAt)}</div>
-          </div>
-        </div>
+        )}
 
         <div className="flex flex-wrap items-center gap-1.5">
           {pageCount > 1 && (
@@ -317,11 +334,18 @@ export function SavedBiodataPdfViewer({ url, label, createdAt, onEnlarge }: Save
             >
               <Minus className="w-3 h-3" />
             </button>
-            <span className="px-1.5 tabular-nums">{Math.round(zoom * 100)}%</span>
+            <button
+              type="button"
+              onClick={() => setZoom(1)}
+              title="Reset zoom to 100%"
+              className="px-1.5 tabular-nums hover:bg-cream"
+            >
+              {Math.round(zoom * 100)}%
+            </button>
             <button
               type="button"
               aria-label="Zoom in PDF"
-              onClick={() => setZoom((z) => Math.min(1.8, Number((z + 0.15).toFixed(2))))}
+              onClick={() => setZoom((z) => Math.min(2, Number((z + 0.15).toFixed(2))))}
               className="p-1.5 hover:bg-cream rounded-r-lg"
             >
               <Plus className="w-3 h-3" />
@@ -335,7 +359,7 @@ export function SavedBiodataPdfViewer({ url, label, createdAt, onEnlarge }: Save
               setError(null);
             }}
             aria-label={preferImagePreview ? "Switch to live PDF canvas" : "Switch to compatibility image view"}
-            className={`min-h-[30px] px-2 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 ${
+            className={`min-h-[28px] px-2 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 ${
               preferImagePreview
                 ? "border-emerald-300 bg-emerald-50 text-emerald-900"
                 : "border-maroon/20 bg-white text-maroon-deep hover:bg-cream"
@@ -344,12 +368,21 @@ export function SavedBiodataPdfViewer({ url, label, createdAt, onEnlarge }: Save
             {preferImagePreview ? "Compat HD" : "Fix View"}
           </button>
 
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="min-h-[28px] px-2.5 rounded-lg border border-maroon/20 bg-white text-maroon-deep text-[11px] font-semibold inline-flex items-center gap-1 hover:bg-cream"
+          >
+            <ExternalLink className="w-3 h-3" /> Open
+          </a>
+
           <button
             type="button"
             onClick={handleEnlarge}
             disabled={!readyToEnlarge || Boolean(error)}
             aria-label="Enlarge saved biodata page"
-            className="min-h-[30px] px-2.5 rounded-lg border border-maroon/20 bg-white text-maroon-deep text-[11px] font-semibold inline-flex items-center gap-1 hover:bg-cream disabled:opacity-40"
+            className="min-h-[28px] px-2.5 rounded-lg border border-maroon/20 bg-white text-maroon-deep text-[11px] font-semibold inline-flex items-center gap-1 hover:bg-cream disabled:opacity-40"
           >
             <Maximize2 className="w-3 h-3" /> Enlarge
           </button>
@@ -357,24 +390,29 @@ export function SavedBiodataPdfViewer({ url, label, createdAt, onEnlarge }: Save
           <a
             href={url}
             download
-            className="min-h-[30px] px-2.5 rounded-lg bg-maroon-deep text-ivory text-[11px] font-bold inline-flex items-center gap-1 hover:bg-maroon"
+            className="min-h-[28px] px-2.5 rounded-lg bg-maroon-deep text-ivory text-[11px] font-bold inline-flex items-center gap-1 hover:bg-maroon"
           >
-            <Download className="w-3 h-3" /> Download
+            <Download className="w-3 h-3" /> {embedded ? "Save" : "Download"}
           </a>
         </div>
       </div>
 
       {/* Inline PDF stage (server HD image on older Chrome / Win 7, or PDF.js canvas on modern browsers) */}
-      <div ref={wrapRef} className="relative bg-[#F3ECE0] p-3 overflow-auto max-h-[640px] flex flex-col items-center">
+      <div
+        ref={wrapRef}
+        className={`relative bg-[#EDE4D5] p-3 overflow-auto ${
+          embedded ? "flex-1 min-h-0" : "max-h-[640px]"
+        }`}
+      >
         {(loading || rendering) && !error && (
-          <div className="flex items-center gap-2 py-8 text-xs font-semibold text-maroon-deep">
+          <div className="flex items-center justify-center gap-2 py-8 text-xs font-semibold text-maroon-deep">
             <Loader2 className="w-4 h-4 animate-spin text-[#9A6E1C]" />
             <span>{loading ? "Loading saved biodata PDF..." : "Rendering page preview..."}</span>
           </div>
         )}
 
         {error && (
-          <div className="w-full max-w-md rounded-xl border border-amber-300 bg-amber-50 p-4 text-center space-y-2.5 my-4">
+          <div className="mx-auto w-full max-w-md rounded-xl border border-amber-300 bg-amber-50 p-4 text-center space-y-2.5 my-4">
             <p className="text-xs font-semibold text-amber-950">{error}</p>
             <div className="flex items-center justify-center gap-2">
               <button
@@ -405,7 +443,7 @@ export function SavedBiodataPdfViewer({ url, label, createdAt, onEnlarge }: Save
               onClick={handleEnlarge}
               title="Click to enlarge"
               style={{ width: `${Math.round(Math.max(240, containerW - 24) * zoom)}px` }}
-              className="block max-w-none bg-white rounded-md shadow-md border border-maroon/10 cursor-zoom-in"
+              className="mx-auto block max-w-none bg-white rounded-md shadow-md border border-maroon/10 cursor-zoom-in"
             />
           ) : null
         ) : (
@@ -413,7 +451,7 @@ export function SavedBiodataPdfViewer({ url, label, createdAt, onEnlarge }: Save
             ref={canvasRef}
             onClick={handleEnlarge}
             title="Click to enlarge"
-            className={`bg-white rounded-md shadow-md border border-maroon/10 cursor-zoom-in ${
+            className={`mx-auto bg-white rounded-md shadow-md border border-maroon/10 cursor-zoom-in ${
               error || loading ? "hidden" : "block"
             }`}
           />

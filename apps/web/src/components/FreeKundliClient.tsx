@@ -649,15 +649,15 @@ export function FreeKundliClient({
 
         {/* 3 Distinct Coloured Heritage Cards: Birth Details (Left) | Family Details (Right Top) + Pandit Ji Details (Right Bottom) */}
         <div className={embedded ? "grid grid-cols-1 xl:grid-cols-[minmax(0,1.22fr)_minmax(0,1fr)] gap-4 items-start" : "space-y-4"}>
-          {/* Box 1 (Left): Birth Details — Deep Imperial Indigo */}
-          <fieldset className="rounded-2xl border border-[#2D477A] bg-[#162442] p-4 space-y-3.5 min-w-0 shadow-md">
-            <legend className="px-2.5 py-0.5 rounded-full bg-[#0E1930] border border-[#4A6EB0] text-[10.5px] font-bold uppercase tracking-widest text-[#E2ECFF]">
+          {/* Box 1 (Left): Birth Details — Warm Saffron-Parchment (richer shade) */}
+          <fieldset className="rounded-2xl border border-[#C9953D] bg-[#F7E3BA] p-4 space-y-3.5 min-w-0 shadow-sm">
+            <legend className="px-2.5 py-0.5 rounded-full bg-[#EACF97] border border-[#C9953D] text-[10.5px] font-bold uppercase tracking-widest text-[#4E1518]">
               {lang === "hi" ? "1. जन्म विवरण" : "1. Birth Details"}
             </legend>
 
             <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-3">
               <div>
-                <label htmlFor="fk-full-name" className="block text-[11px] font-semibold uppercase tracking-wider text-[#E2ECFF] mb-1">
+                <label htmlFor="fk-full-name" className="block text-[11px] font-semibold uppercase tracking-wider text-[#5C1A1B]/90 mb-1">
                   {lang === "hi" ? "पूरा नाम" : "Full Name"}
                 </label>
                 <input
@@ -667,12 +667,12 @@ export function FreeKundliClient({
                   maxLength={80}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full min-h-[42px] rounded-xl border border-[#4A6EB0] bg-white px-3 py-2 text-sm font-medium text-[#101C36] focus:outline-none focus:border-[#93C5FD]"
+                  className="w-full min-h-[42px] rounded-xl border border-[#C9953D]/85 bg-white px-3 py-2 text-sm font-medium text-maroon focus:outline-none focus:border-maroon"
                 />
               </div>
 
               <div>
-                <label htmlFor="fk-gender" className="block text-[11px] font-semibold uppercase tracking-wider text-[#E2ECFF] mb-1">
+                <label htmlFor="fk-gender" className="block text-[11px] font-semibold uppercase tracking-wider text-[#5C1A1B]/90 mb-1">
                   {lang === "hi" ? "लिंग (विवाह बल)" : "Gender (Vivah Bal)"}
                 </label>
                 <select
@@ -680,7 +680,7 @@ export function FreeKundliClient({
                   aria-label={lang === "hi" ? "लिंग (विवाह बल हेतु)" : "Gender (For Vivah Timing)"}
                   value={gender}
                   onChange={(e) => setGender(e.target.value as "male" | "female")}
-                  className="w-full min-h-[42px] rounded-xl border border-[#4A6EB0] bg-white px-3 py-2 text-sm text-[#101C36] focus:outline-none focus:border-[#93C5FD]"
+                  className="w-full min-h-[42px] rounded-xl border border-[#C9953D]/85 bg-white px-3 py-2 text-sm text-maroon focus:outline-none focus:border-maroon"
                 >
                   <option value="male">{lang === "hi" ? "वर / पुरुष (Surya Bal)" : "Male / Groom (Surya Bal)"}</option>
                   <option value="female">{lang === "hi" ? "वधू / महिला (Guru Bal)" : "Female / Bride (Guru Bal)"}</option>
@@ -692,7 +692,7 @@ export function FreeKundliClient({
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label htmlFor="fk-dob" className="block text-[11px] font-semibold uppercase tracking-wider text-[#E2ECFF] mb-1">
+                    <label htmlFor="fk-dob" className="block text-[11px] font-semibold uppercase tracking-wider text-[#5C1A1B]/90 mb-1">
                       {lang === "hi" ? "जन्म तिथि" : "Birth Date"}
                     </label>
                     <input
@@ -707,11 +707,11 @@ export function FreeKundliClient({
                         setLoadedFromProfile(false);
                         setDob(e.target.value);
                       }}
-                      className="w-full min-h-[42px] rounded-xl border border-[#4A6EB0] bg-white px-3 py-2 text-sm tabular-nums text-[#101C36] focus:outline-none focus:border-[#93C5FD]"
+                      className="w-full min-h-[42px] rounded-xl border border-[#C9953D]/85 bg-white px-3 py-2 text-sm tabular-nums text-maroon focus:outline-none focus:border-maroon"
                     />
                   </div>
                   <div>
-                    <label htmlFor="fk-time" className="block text-[11px] font-semibold uppercase tracking-wider text-[#E2ECFF] mb-1">
+                    <label htmlFor="fk-time" className="block text-[11px] font-semibold uppercase tracking-wider text-[#5C1A1B]/90 mb-1">
                       {lang === "hi" ? "जन्म समय" : "Birth Time"}
                     </label>
                     <input
@@ -724,7 +724,7 @@ export function FreeKundliClient({
                         userEditedRef.current = true;
                         setTime(e.target.value);
                       }}
-                      className="w-full min-h-[42px] rounded-xl border border-[#4A6EB0] bg-white px-3 py-2 text-sm tabular-nums text-[#101C36] disabled:opacity-60 disabled:bg-stone-200 focus:outline-none focus:border-[#93C5FD]"
+                      className="w-full min-h-[42px] rounded-xl border border-[#C9953D]/85 bg-white px-3 py-2 text-sm tabular-nums text-maroon disabled:opacity-55 disabled:bg-stone-100 focus:outline-none focus:border-maroon"
                     />
                   </div>
                 </div>
@@ -733,7 +733,6 @@ export function FreeKundliClient({
                   value={geo}
                   dobForGhati={dob}
                   lang={lang}
-                  tone="groom"
                   showCoordSummary
                   enableBrowseMode={embedded}
                   onChange={(next) => {
@@ -747,12 +746,12 @@ export function FreeKundliClient({
                   }}
                 />
 
-                <label className="inline-flex items-center gap-2 text-xs font-medium text-[#E2ECFF] cursor-pointer pt-0.5">
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-[#5C1A1B] cursor-pointer pt-0.5">
                   <input
                     type="checkbox"
                     checked={timeUnknown}
                     onChange={(e) => setTimeUnknown(e.target.checked)}
-                    className="h-4 w-4 rounded accent-[#93C5FD]"
+                    className="h-4 w-4 rounded accent-maroon"
                   />
                   <span>
                     {lang === "hi"
@@ -765,17 +764,17 @@ export function FreeKundliClient({
 
             {mode === "nakshatra" && (
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-                <select aria-label="Rashi (Moon sign)" value={rashiIndex} onChange={(e) => setRashiIndex(Number(e.target.value))} className="min-h-[42px] rounded-xl border border-[#4A6EB0] bg-white px-3 text-sm text-[#101C36]">
+                <select aria-label="Rashi (Moon sign)" value={rashiIndex} onChange={(e) => setRashiIndex(Number(e.target.value))} className="min-h-[42px] rounded-xl border border-[#C9953D]/85 bg-white px-3 text-sm text-maroon">
                   {RASHIS.map((r) => (
                     <option key={r.index} value={r.index}>{lang === "hi" ? r.hi : r.en}</option>
                   ))}
                 </select>
-                <select aria-label="Nakshatra" value={nakshatraIndex} onChange={(e) => setNakshatraIndex(Number(e.target.value))} className="min-h-[42px] rounded-xl border border-[#4A6EB0] bg-white px-3 text-sm text-[#101C36]">
+                <select aria-label="Nakshatra" value={nakshatraIndex} onChange={(e) => setNakshatraIndex(Number(e.target.value))} className="min-h-[42px] rounded-xl border border-[#C9953D]/85 bg-white px-3 text-sm text-maroon">
                   {NAKSHATRAS.map((n) => (
                     <option key={n.index} value={n.index}>{lang === "hi" ? n.hi : n.en}</option>
                   ))}
                 </select>
-                <select aria-label="Charan (pada)" value={charan} onChange={(e) => setCharan(Number(e.target.value))} className="min-h-[42px] rounded-xl border border-[#4A6EB0] bg-white px-3 text-sm text-[#101C36]">
+                <select aria-label="Charan (pada)" value={charan} onChange={(e) => setCharan(Number(e.target.value))} className="min-h-[42px] rounded-xl border border-[#C9953D]/85 bg-white px-3 text-sm text-maroon">
                   {[1, 2, 3, 4].map((p) => (
                     <option key={p} value={p}>Pada {p}</option>
                   ))}
@@ -784,23 +783,23 @@ export function FreeKundliClient({
             )}
 
             {/* Visual Border Design Preview Picker */}
-            <PatrikaBorderPicker lang={lang} value={borderStyle} onChange={setBorderStyle} tone="dark" />
+            <PatrikaBorderPicker lang={lang} value={borderStyle} onChange={setBorderStyle} />
 
-            {computed.error && <p className="text-xs font-semibold text-rose-300">{computed.error}</p>}
+            {computed.error && <p className="text-xs font-semibold text-rose-700">{computed.error}</p>}
           </fieldset>
 
           {/* Right Column: Two Separate Coloured Boxes (Family Details + Pandit Ji Details, Admin Only) */}
           {embedded && (
             <div className="flex flex-col gap-4 min-w-0">
-              {/* Box 2 (Right Top): Family Details — Deep Royal Maroon */}
+              {/* Box 2 (Right Top): Family Details — Kumkum-Rose (richer shade) */}
               {full && (
-                <fieldset className="rounded-2xl border border-[#8A3053] bg-[#4E1329] p-4 space-y-3 min-w-0 shadow-md">
-                  <legend className="px-2.5 py-0.5 rounded-full bg-[#380B1C] border border-[#A8486E] flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-widest text-[#FFE4EE]">
+                <fieldset className="rounded-2xl border border-[#CA7C8B] bg-[#F6D3DA] p-4 space-y-3 min-w-0 shadow-sm">
+                  <legend className="px-2.5 py-0.5 rounded-full bg-[#EBBCC6] border border-[#CA7C8B] flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-widest text-[#5B0F20]">
                     <span>{lang === "hi" ? "2. पारिवारिक विवरण" : "2. Family Details"}</span>
-                    <span className="text-[9px] font-semibold opacity-90">{lang === "hi" ? "· वैकल्पिक" : "· Admin"}</span>
+                    <span className="text-[9px] font-semibold opacity-85">{lang === "hi" ? "· वैकल्पिक" : "· Admin"}</span>
                   </legend>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#FFE0EC] -mt-0.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5B0F20]/85 -mt-0.5">
                     <span>
                       {lang === "hi" ? "पृष्ठ 2 पर नाम व गोत्र छपेंगे (खाली = बिंदु रेखा)" : "Prints on Page 2 · blank keeps dotted lines"}
                     </span>
@@ -816,7 +815,7 @@ export function FreeKundliClient({
                             gotra: "",
                           }))
                         }
-                        className="font-semibold text-[#F9A8D4] underline hover:text-white"
+                        className="font-semibold text-[#5B0F20] underline hover:text-maroon-deep"
                       >
                         {lang === "hi" ? "साफ करें" : "Clear"}
                       </button>
@@ -843,7 +842,7 @@ export function FreeKundliClient({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
-                      <label htmlFor="fk-father-name" className="block text-[11px] font-semibold uppercase tracking-wider text-[#FFE4EE] mb-1">
+                      <label htmlFor="fk-father-name" className="block text-[11px] font-semibold uppercase tracking-wider text-[#5B0F20]/90 mb-1">
                         {lang === "hi" ? "पिता का नाम (श्री)" : "Father's Name (Shree)"}
                       </label>
                       <input
@@ -854,11 +853,11 @@ export function FreeKundliClient({
                         disabled={familyStale}
                         onChange={(e) => setFamilyField("fatherName", e.target.value)}
                         placeholder={lang === "hi" ? "राजेश कुमार अग्रवाल" : "Rajesh Kumar Aggarwal"}
-                        className="w-full min-h-[40px] rounded-xl border border-[#A8486E] bg-white px-3 py-1.5 text-sm text-[#380B1C] disabled:opacity-65 focus:outline-none focus:border-[#F9A8D4]"
+                        className="w-full min-h-[40px] rounded-xl border border-[#CA7C8B]/85 bg-white px-3 py-1.5 text-sm text-maroon disabled:opacity-60 focus:outline-none focus:border-[#9B1420]"
                       />
                     </div>
                     <div>
-                      <label htmlFor="fk-mother-name" className="block text-[11px] font-semibold uppercase tracking-wider text-[#FFE4EE] mb-1">
+                      <label htmlFor="fk-mother-name" className="block text-[11px] font-semibold uppercase tracking-wider text-[#5B0F20]/90 mb-1">
                         {lang === "hi" ? "माता का नाम (श्रीमती)" : "Mother's Name (Smt.)"}
                       </label>
                       <input
@@ -869,11 +868,11 @@ export function FreeKundliClient({
                         disabled={familyStale}
                         onChange={(e) => setFamilyField("motherName", e.target.value)}
                         placeholder={lang === "hi" ? "सुनीता अग्रवाल" : "Sunita Aggarwal"}
-                        className="w-full min-h-[40px] rounded-xl border border-[#A8486E] bg-white px-3 py-1.5 text-sm text-[#380B1C] disabled:opacity-65 focus:outline-none focus:border-[#F9A8D4]"
+                        className="w-full min-h-[40px] rounded-xl border border-[#CA7C8B]/85 bg-white px-3 py-1.5 text-sm text-maroon disabled:opacity-60 focus:outline-none focus:border-[#9B1420]"
                       />
                     </div>
                     <div>
-                      <label htmlFor="fk-grandfather-name" className="block text-[11px] font-semibold uppercase tracking-wider text-[#FFE4EE] mb-1">
+                      <label htmlFor="fk-grandfather-name" className="block text-[11px] font-semibold uppercase tracking-wider text-[#5B0F20]/90 mb-1">
                         {lang === "hi" ? "दादा का नाम (श्री)" : "Grandfather's Name"}
                       </label>
                       <input
@@ -884,11 +883,11 @@ export function FreeKundliClient({
                         disabled={familyStale}
                         onChange={(e) => setFamilyField("grandfatherName", e.target.value)}
                         placeholder={lang === "hi" ? "रमेश चंद अग्रवाल" : "Ramesh Chand Aggarwal"}
-                        className="w-full min-h-[40px] rounded-xl border border-[#A8486E] bg-white px-3 py-1.5 text-sm text-[#380B1C] disabled:opacity-65 focus:outline-none focus:border-[#F9A8D4]"
+                        className="w-full min-h-[40px] rounded-xl border border-[#CA7C8B]/85 bg-white px-3 py-1.5 text-sm text-maroon disabled:opacity-60 focus:outline-none focus:border-[#9B1420]"
                       />
                     </div>
                     <div>
-                      <label htmlFor="fk-gotra" className="block text-[11px] font-semibold uppercase tracking-wider text-[#FFE4EE] mb-1">
+                      <label htmlFor="fk-gotra" className="block text-[11px] font-semibold uppercase tracking-wider text-[#5B0F20]/90 mb-1">
                         {lang === "hi" ? "गोत्र" : "Gotra"}
                       </label>
                       <input
@@ -899,7 +898,7 @@ export function FreeKundliClient({
                         disabled={familyStale}
                         onChange={(e) => setFamilyField("gotra", e.target.value)}
                         placeholder={lang === "hi" ? "सिंघल / भारद्वाज" : "Singhal / Bhardwaj"}
-                        className="w-full min-h-[40px] rounded-xl border border-[#A8486E] bg-white px-3 py-1.5 text-sm text-[#380B1C] disabled:opacity-65 focus:outline-none focus:border-[#F9A8D4]"
+                        className="w-full min-h-[40px] rounded-xl border border-[#CA7C8B]/85 bg-white px-3 py-1.5 text-sm text-maroon disabled:opacity-60 focus:outline-none focus:border-[#9B1420]"
                       />
                     </div>
                   </div>

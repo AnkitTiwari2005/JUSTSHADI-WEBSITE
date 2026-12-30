@@ -145,28 +145,28 @@ export interface KundliMatchingClientProps {
 
 const PARTNER_CARD_TONES = {
   groom: {
-    card: "border-[#2D477A] bg-[#162442] shadow-md",
-    header: "bg-[#0E1930] border-b border-[#2D477A]",
+    card: "border-[#476BB0] bg-[#264685] shadow-md",
+    header: "bg-[#1D376B] border-b border-[#476BB0]",
     title: "text-[#F8FAFF]",
     dot: "bg-[#93C5FD]",
-    badge: "bg-[#1F345E] border-[#4A6EB0] text-[#DBEAFE]",
-    label: "text-[#E2ECFF]",
-    input: "border-[#4A6EB0] bg-white focus:outline-none focus:border-[#93C5FD]",
-    select: "border-[#4A6EB0] bg-white text-[#101C36] focus:outline-none focus:border-[#93C5FD]",
+    badge: "bg-[#2E5299] border-[#6B93DB] text-[#EFF6FF]",
+    label: "text-[#EDF4FF]",
+    input: "border-[#6B93DB] bg-white focus:outline-none focus:border-[#BAE6FD]",
+    select: "border-[#6B93DB] bg-white text-[#14274E] focus:outline-none focus:border-[#BAE6FD]",
     check: "accent-[#93C5FD]",
-    note: "border-[#35538C] bg-[#101C36] text-[#DCE7FF]",
+    note: "border-[#476BB0] bg-[#1D376B] text-[#E6F0FF]",
   },
   bride: {
-    card: "border-[#8A3053] bg-[#4E1329] shadow-md",
-    header: "bg-[#380B1C] border-b border-[#8A3053]",
+    card: "border-[#AC4B71] bg-[#7D2448] shadow-md",
+    header: "bg-[#661B3A] border-b border-[#AC4B71]",
     title: "text-[#FFF5F8]",
-    dot: "bg-[#F9A8D4]",
-    badge: "bg-[#691C39] border-[#A8486E] text-[#FCE7F3]",
-    label: "text-[#FFE4EE]",
-    input: "border-[#A8486E] bg-white focus:outline-none focus:border-[#F9A8D4]",
-    select: "border-[#A8486E] bg-white text-[#380B1C] focus:outline-none focus:border-[#F9A8D4]",
-    check: "accent-[#F9A8D4]",
-    note: "border-[#8A3053] bg-[#380B1C] text-[#FFE0EC]",
+    dot: "bg-[#FBCFE8]",
+    badge: "bg-[#912E56] border-[#C97194] text-[#FDF2F8]",
+    label: "text-[#FFF0F5]",
+    input: "border-[#C97194] bg-white focus:outline-none focus:border-[#FBCFE8]",
+    select: "border-[#C97194] bg-white text-[#4A0E26] focus:outline-none focus:border-[#FBCFE8]",
+    check: "accent-[#FBCFE8]",
+    note: "border-[#AC4B71] bg-[#661B3A] text-[#FFE8F0]",
   },
 } as const;
 
@@ -678,8 +678,8 @@ export function KundliMatchingClient({
                 : lang === "hi" ? "वधू पक्ष" : "Bride";
 
             return (
-              <div key={side} className={`rounded-2xl border overflow-hidden ${tone.card}`}>
-                <div className={`px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2 ${tone.header}`}>
+              <div key={side} className={`rounded-2xl border ${tone.card}`}>
+                <div className={`rounded-t-2xl px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2 ${tone.header}`}>
                   <div className="flex items-center gap-2">
                     <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${tone.dot}`} aria-hidden="true" />
                     <h2 className={`font-serif text-lg font-bold ${tone.title}`}>{heading}</h2>

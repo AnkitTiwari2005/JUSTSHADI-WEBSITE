@@ -112,13 +112,13 @@ export function PatrikaPanditFields({
   stepLabel?: string;
 }) {
   return (
-    <fieldset className="rounded-2xl border border-[#2B6E4E] bg-[#103824] p-4 space-y-3 min-w-0 shadow-md">
-      <legend className="px-2.5 py-0.5 rounded-full bg-[#092417] border border-[#3E8E68] flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-widest text-[#DCFCE7]">
+    <fieldset className="rounded-2xl border border-[#76A67F] bg-[#D5E9D8] p-4 space-y-3 min-w-0 shadow-sm">
+      <legend className="px-2.5 py-0.5 rounded-full bg-[#BEDEC3] border border-[#76A67F] flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-widest text-[#113D22]">
         <span>{lang === "hi" ? `${stepLabel ?? ""}पंडित जी विवरण` : `${stepLabel ?? ""}Pandit Ji Details`}</span>
-        <span className="text-[9px] font-semibold opacity-90">{lang === "hi" ? "· मुखपृष्ठ" : "· Cover Box"}</span>
+        <span className="text-[9px] font-semibold opacity-85">{lang === "hi" ? "· मुखपृष्ठ" : "· Cover Box"}</span>
       </legend>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#DDF5E5] -mt-0.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#113D22]/85 -mt-0.5">
         <span>
           {lang === "hi" ? "पृष्ठ 1 के सफेद बॉक्स में छपता है" : "Prints inside the white box on Page 1"}
         </span>
@@ -132,7 +132,7 @@ export function PatrikaPanditFields({
                 panditAddress: DEFAULT_PANDIT_META.panditAddress,
               })
             }
-            className="font-semibold text-[#86EFAC] underline hover:text-white"
+            className="font-semibold text-[#113D22] underline hover:text-maroon"
           >
             {lang === "hi" ? "डिफ़ॉल्ट भरें" : "Default Pandit Ji"}
           </button>
@@ -140,7 +140,7 @@ export function PatrikaPanditFields({
             <button
               type="button"
               onClick={() => onChange({ panditName: "", panditPhone: "", panditAddress: "" })}
-              className="font-semibold text-[#FDE68A] underline hover:text-white"
+              className="font-semibold text-maroon underline hover:text-maroon-deep"
             >
               {lang === "hi" ? "साफ करें" : "Clear"}
             </button>
@@ -150,7 +150,7 @@ export function PatrikaPanditFields({
 
       <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] gap-2.5">
         <div>
-          <label htmlFor={`${idPrefix}-pandit-name`} className="block text-[11px] font-semibold uppercase tracking-wider text-[#E2F7EA] mb-1">
+          <label htmlFor={`${idPrefix}-pandit-name`} className="block text-[11px] font-semibold uppercase tracking-wider text-[#113D22]/90 mb-1">
             {lang === "hi" ? "निर्माता (पंडित जी)" : "Created by (Pandit Ji)"}
           </label>
           <input
@@ -160,11 +160,11 @@ export function PatrikaPanditFields({
             value={value.panditName ?? ""}
             onChange={(e) => onChange({ ...value, panditName: e.target.value })}
             placeholder={lang === "hi" ? "पं. संतोष कुमार शास्त्री" : "Pt. Santosh Kumar Shastri"}
-            className="w-full min-h-[40px] rounded-xl border border-[#3E8E68] bg-white px-3 py-1.5 text-sm text-[#092417] focus:outline-none focus:border-[#86EFAC]"
+            className="w-full min-h-[40px] rounded-xl border border-[#76A67F]/85 bg-white px-3 py-1.5 text-sm text-maroon focus:outline-none focus:border-[#174A2B]"
           />
         </div>
         <div>
-          <label htmlFor={`${idPrefix}-pandit-phone`} className="block text-[11px] font-semibold uppercase tracking-wider text-[#E2F7EA] mb-1">
+          <label htmlFor={`${idPrefix}-pandit-phone`} className="block text-[11px] font-semibold uppercase tracking-wider text-[#113D22]/90 mb-1">
             {lang === "hi" ? "पंडित जी का नंबर" : "Pandit Ji's Number"}
           </label>
           <input
@@ -174,11 +174,11 @@ export function PatrikaPanditFields({
             value={value.panditPhone ?? ""}
             onChange={(e) => onChange({ ...value, panditPhone: e.target.value })}
             placeholder={lang === "hi" ? "92502 31375" : "e.g. 92502 31375"}
-            className="w-full min-h-[40px] rounded-xl border border-[#3E8E68] bg-white px-3 py-1.5 text-sm tabular-nums text-[#092417] focus:outline-none focus:border-[#86EFAC]"
+            className="w-full min-h-[40px] rounded-xl border border-[#76A67F]/85 bg-white px-3 py-1.5 text-sm tabular-nums text-maroon focus:outline-none focus:border-[#174A2B]"
           />
         </div>
         <div className="sm:col-span-2">
-          <label htmlFor={`${idPrefix}-pandit-address`} className="block text-[11px] font-semibold uppercase tracking-wider text-[#E2F7EA] mb-1">
+          <label htmlFor={`${idPrefix}-pandit-address`} className="block text-[11px] font-semibold uppercase tracking-wider text-[#113D22]/90 mb-1">
             {lang === "hi" ? "पंडित जी का पता (वैकल्पिक)" : "Address of Pandit Ji (Optional)"}
           </label>
           <input
@@ -188,7 +188,7 @@ export function PatrikaPanditFields({
             value={value.panditAddress ?? ""}
             onChange={(e) => onChange({ ...value, panditAddress: e.target.value })}
             placeholder={lang === "hi" ? "कार्यालय A7/14, सेक्टर 15, रोहिणी, दिल्ली 110089" : "Office A7/14, Sector 15, Rohini, Delhi 110089"}
-            className="w-full min-h-[40px] rounded-xl border border-[#3E8E68] bg-white px-3 py-1.5 text-sm text-[#092417] focus:outline-none focus:border-[#86EFAC]"
+            className="w-full min-h-[40px] rounded-xl border border-[#76A67F]/85 bg-white px-3 py-1.5 text-sm text-maroon focus:outline-none focus:border-[#174A2B]"
           />
         </div>
       </div>

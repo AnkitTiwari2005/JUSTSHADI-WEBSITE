@@ -29,7 +29,7 @@ import { generateBiodataPdfBytes, getBiodataPdfFileName } from "@/lib/biodata-pd
 import { shareFormattedSummary } from "@/lib/share-summary";
 import { printBlackAndWhite } from "@/lib/print-ink";
 import { formatIstDateTime, type StaffRole, type StudioMemberDetailResponse } from "./studioTypes";
-import { SavedBiodataPdfViewer } from "./SavedBiodataPdfViewer";
+import { SourceBiodataSidePane } from "./SourceBiodataSidePane";
 
 interface MemberProfileViewModalProps {
   memberId: string | null;
@@ -121,6 +121,8 @@ export function MemberProfileViewModal({
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [showSourcePane, setShowSourcePane] = useState(true);
+  const [mobilePane, setMobilePane] = useState<"profile" | "source">("profile");
 
   const canManageSensitive = staffRole === "SUPER_ADMIN" || staffRole === "RM";
 
@@ -190,6 +192,8 @@ export function MemberProfileViewModal({
     if (!el) return;
     if (memberId) {
       setEditing(false);
+      setShowSourcePane(true);
+      setMobilePane("profile");
       if (!el.open && typeof el.showModal === "function") el.showModal();
       void loadDetail(memberId);
     } else {
@@ -204,9 +208,23 @@ export function MemberProfileViewModal({
     () => (detail?.media ?? []).filter((m) => m.mediaType === "PHOTO"),
     [detail?.media]
   );
+  const bioDocs = useMemo(
+    () => (detail?.media ?? []).filter((m) => m.mediaType === "BIODATA_DOC"),
+    [detail?.media]
+  );
+  const queueDocs = useMemo(
+    () => (detail?.sourceBiodatas ?? []).filter((d) => d.rawText?.trim() || d.filename),
+    [detail?.sourceBiodatas]
+  );
+  const textNotes = useMemo(
+    () => (detail?.notes ?? []).filter((n) => n.category === "BIODATA_SOURCE" && n.note.trim()),
+    [detail?.notes]
+  );
+  const hasSourceBiodata = bioDocs.length > 0 || queueDocs.length > 0 || textNotes.length > 0;
   const activePhoto = photos[activePhotoIdx] ?? photos[0] ?? null;
   const activePhotoOk = Boolean(activePhoto && !brokenUrls[activePhoto.previewUrl]);
   const p = detail?.profile ?? null;
+  const splitActive = !loading && Boolean(detail && p) && hasSourceBiodata && showSourcePane;
   const age = p?.dob ? computeAgeFromDob(p.dob) : null;
   const fullName = p ? `${p.firstName} ${p.lastName}`.trim() : detail?.user.memberCode ?? "Member Profile";
 
@@ -393,11 +411,13 @@ export function MemberProfileViewModal({
         onClick={(e) => {
           if (e.target === dialogRef.current && !saving) onClose();
         }}
-        className="js-profile-print m-auto w-[min(96vw,58rem)] max-h-[92vh] rounded-3xl border border-gold/45 bg-[#FAF6EF] p-0 text-ink shadow-2xl overflow-hidden backdrop:bg-[#1E050C]/70 backdrop:backdrop-blur-sm print:w-full print:max-w-none print:max-h-none print:rounded-none print:border-0 print:shadow-none print:bg-white"
+        className={`js-profile-print m-auto max-h-[92vh] rounded-3xl border border-gold/45 bg-[#FAF6EF] p-0 text-ink shadow-2xl overflow-hidden backdrop:bg-[#1E050C]/70 backdrop:backdrop-blur-sm transition-[width] duration-200 print:w-full print:max-w-none print:max-h-none print:rounded-none print:border-0 print:shadow-none print:bg-white ${
+          splitActive ? "w-[min(97vw,86rem)] lg:h-[92vh]" : "w-[min(96vw,58rem)]"
+        }`}
       >
-        <div className="max-h-[92vh] overflow-y-auto print:max-h-none print:overflow-visible">
+        <div className="flex flex-col max-h-[92vh] lg:h-full print:block print:h-auto print:max-h-none print:overflow-visible">
           {/* Top Action Bar */}
-          <div className="sticky top-0 z-20 px-5 sm:px-7 py-3 bg-[#2D0812] text-[#FAF6EF] border-b border-[#E2B45C]/30 flex flex-wrap items-center justify-between gap-2 print:hidden">
+          <div className="shrink-0 z-20 px-5 sm:px-7 py-3 bg-[#2D0812] text-[#FAF6EF] border-b border-[#E2B45C]/30 flex flex-wrap items-center justify-between gap-2 print:hidden">
             <div className="flex items-center gap-2 text-xs">
               <span className="font-mono font-bold text-[#F3D283]">{detail?.user.memberCode ?? "Loading..."}</span>
               {editing ? (
@@ -427,6 +447,21 @@ export function MemberProfileViewModal({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              {!loading && p && hasSourceBiodata && (
+                <button
+                  type="button"
+                  onClick={() => setShowSourcePane((v) => !v)}
+                  aria-pressed={showSourcePane}
+                  className={`inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-full text-[11px] font-semibold border transition-colors ${
+                    showSourcePane
+                      ? "bg-[#E2B45C]/20 border-[#E2B45C]/60 text-[#F6E2B3] hover:bg-[#E2B45C]/30"
+                      : "bg-white/10 border-white/15 text-[#FAF6EF] hover:bg-white/20"
+                  }`}
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>{showSourcePane ? "Hide Biodata Doc" : "Show Biodata Doc"}</span>
+                </button>
+              )}
               {editing ? (
                 <>
                   <button
@@ -526,8 +561,35 @@ export function MemberProfileViewModal({
             </div>
           </div>
 
+          {splitActive && (
+            <div className="lg:hidden px-4 py-2 bg-[#F3E9D8] border-b border-maroon/12 flex items-center gap-2 shrink-0 print:hidden">
+              <button
+                type="button"
+                onClick={() => setMobilePane("profile")}
+                className={`flex-1 min-h-[36px] rounded-xl text-xs font-bold transition-colors ${
+                  mobilePane === "profile"
+                    ? "bg-maroon-deep text-ivory shadow-xs"
+                    : "bg-cream text-maroon-deep border border-maroon/15"
+                }`}
+              >
+                {editing ? "Edit Profile" : "Profile Details"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobilePane("source")}
+                className={`flex-1 min-h-[36px] rounded-xl text-xs font-bold transition-colors ${
+                  mobilePane === "source"
+                    ? "bg-maroon-deep text-ivory shadow-xs"
+                    : "bg-cream text-maroon-deep border border-maroon/15"
+                }`}
+              >
+                Uploaded Biodata
+              </button>
+            </div>
+          )}
+
           {loading ? (
-            <div className="p-8 space-y-4">
+            <div className="flex-1 min-h-0 overflow-y-auto p-8 space-y-4">
               <div className="h-44 rounded-2xl bg-maroon/8 animate-pulse" />
               <div className="grid sm:grid-cols-2 gap-4">
                 <div className="h-40 rounded-2xl bg-maroon/8 animate-pulse" />
@@ -535,10 +597,39 @@ export function MemberProfileViewModal({
               </div>
             </div>
           ) : !detail || !p ? (
-            <div className="p-10 text-center text-sm text-[#5A444B]">
+            <div className="flex-1 min-h-0 overflow-y-auto p-10 text-center text-sm text-[#5A444B]">
               Could not load this member&apos;s profile details.
             </div>
-          ) : editing ? (
+          ) : (
+            <div
+              className={
+                splitActive
+                  ? "flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(380px,45%)_minmax(0,1fr)] overflow-hidden print:block print:overflow-visible"
+                  : "flex-1 min-h-0 overflow-y-auto print:overflow-visible"
+              }
+            >
+              {splitActive && (
+                <SourceBiodataSidePane
+                  bioDocs={bioDocs}
+                  queueDocs={queueDocs}
+                  textNotes={textNotes}
+                  onEnlarge={(url) => setLightboxUrl(url)}
+                  className={`${
+                    mobilePane === "source" ? "flex" : "hidden lg:flex"
+                  } min-h-0 h-full lg:border-r lg:border-maroon/15 print:hidden`}
+                />
+              )}
+
+              <div
+                className={
+                  splitActive
+                    ? `${
+                        mobilePane === "profile" ? "block" : "hidden lg:block"
+                      } min-h-0 h-full overflow-y-auto print:block print:h-auto print:overflow-visible`
+                    : ""
+                }
+              >
+                {editing ? (
             /* INLINE EDIT MODE RIGHT INSIDE THE SAME MODAL */
             <form onSubmit={saveEdits} className="p-5 sm:p-7 space-y-5 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-maroon/12">
@@ -794,7 +885,9 @@ export function MemberProfileViewModal({
                         type="button"
                         onClick={() => setLightboxUrl(activePhoto.previewUrl)}
                         aria-label={`Enlarge photo of ${fullName}`}
-                        className="w-44 sm:w-52 aspect-[3/4] rounded-2xl overflow-hidden border-2 border-[#E2B45C]/65 bg-[#3D0D1A] shadow-xl cursor-zoom-in transition-transform hover:scale-[1.015]"
+                        className={`${
+                          splitActive ? "w-40 xl:w-48" : "w-44 sm:w-52"
+                        } aspect-[3/4] rounded-2xl overflow-hidden border-2 border-[#E2B45C]/65 bg-[#3D0D1A] shadow-xl cursor-zoom-in transition-transform hover:scale-[1.015]`}
                       >
                         <img
                           src={activePhoto.previewUrl}
@@ -806,7 +899,11 @@ export function MemberProfileViewModal({
                         />
                       </button>
                     ) : (
-                      <div className="w-44 sm:w-52 aspect-[3/4] rounded-2xl border-2 border-[#E2B45C]/55 bg-gradient-to-br from-[#521526] to-[#2B0711] flex flex-col items-center justify-center gap-2 shadow-xl">
+                      <div
+                        className={`${
+                          splitActive ? "w-40 xl:w-48" : "w-44 sm:w-52"
+                        } aspect-[3/4] rounded-2xl border-2 border-[#E2B45C]/55 bg-gradient-to-br from-[#521526] to-[#2B0711] flex flex-col items-center justify-center gap-2 shadow-xl`}
+                      >
                         <span className="font-serif text-5xl font-bold text-[#F3DDA6] tracking-wider">
                           {initialsOf(p.firstName, p.lastName)}
                         </span>
@@ -921,7 +1018,7 @@ export function MemberProfileViewModal({
                 </section>
               )}
 
-              <div className="grid md:grid-cols-2 gap-4">
+              <div className={`grid grid-cols-1 ${splitActive ? "xl:grid-cols-2" : "md:grid-cols-2"} gap-4`}>
                 <section className="bg-cream border border-maroon/15 rounded-2xl p-5 space-y-2">
                   <h3 className="font-serif text-base font-bold text-maroon-deep flex items-center gap-2 pb-1 border-b border-maroon/10">
                     <User className="w-4 h-4 text-[#9A6E1C]" /> Personal &amp; Lifestyle
@@ -994,111 +1091,14 @@ export function MemberProfileViewModal({
                 </section>
               )}
 
-              {(() => {
-                const bioDocs = detail.media.filter((m) => m.mediaType === "BIODATA_DOC");
-                const queueDocs = (detail.sourceBiodatas ?? []).filter((d) => d.rawText?.trim() || d.filename);
-                const textNotes = detail.notes.filter((n) => n.category === "BIODATA_SOURCE" && n.note.trim());
-                if (bioDocs.length === 0 && queueDocs.length === 0 && textNotes.length === 0) return null;
-                return (
-                  <section className="bg-cream border border-gold/40 rounded-2xl p-5 space-y-3 print:hidden">
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-gold/25">
-                      <h3 className="font-serif text-base font-bold text-maroon-deep flex items-center gap-2">
-                        <FileText className="w-4 h-4 text-[#9A6E1C]" /> Uploaded Source Biodata
-                      </h3>
-                      <span className="text-[11px] font-semibold text-[#5A444B]">
-                        Staff-only · saved permanently with profile
-                      </span>
-                    </div>
-
-                    {bioDocs.length > 0 && (
-                      <div className="space-y-3">
-                        {bioDocs.map((doc) => {
-                          const isImg = Boolean(doc.mimeType?.startsWith("image/"));
-                          if (isImg) {
-                            return (
-                              <div
-                                key={doc.id}
-                                className="rounded-xl border border-maroon/15 bg-ivory p-3 flex flex-col gap-2.5"
-                              >
-                                <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-maroon/10">
-                                  <div className="text-xs font-bold text-maroon-deep">
-                                    Uploaded Biodata Image · <span className="font-normal text-[#5A444B]">{formatIstDateTime(doc.createdAt)}</span>
-                                  </div>
-                                  <a
-                                    href={doc.previewUrl}
-                                    download
-                                    className="min-h-[30px] px-2.5 rounded-lg bg-maroon-deep text-ivory text-[11px] font-bold inline-flex items-center gap-1 hover:bg-maroon"
-                                  >
-                                    <Download className="w-3 h-3" /> Download
-                                  </a>
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => setLightboxUrl(doc.previewUrl)}
-                                  className="group relative overflow-hidden rounded-lg border border-gold/30 bg-white block w-full"
-                                >
-                                  <img
-                                    src={doc.previewUrl}
-                                    alt="Uploaded source biodata"
-                                    className="w-full max-h-[560px] object-contain bg-white group-hover:scale-[1.01] transition-transform"
-                                  />
-                                </button>
-                              </div>
-                            );
-                          }
-                          return (
-                            <SavedBiodataPdfViewer
-                              key={doc.id}
-                              url={doc.previewUrl}
-                              label={`Saved Biodata PDF (${doc.id.slice(0, 8)})`}
-                              createdAt={doc.createdAt}
-                              onEnlarge={(dataUrl) => setLightboxUrl(dataUrl)}
-                            />
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    {queueDocs.map((qd) => (
-                      <details key={qd.id} className="rounded-xl border border-maroon/15 bg-ivory overflow-hidden">
-                        <summary className="cursor-pointer px-3.5 py-2.5 text-xs font-bold text-maroon-deep flex flex-wrap items-center justify-between gap-2 hover:bg-parchment/50">
-                          <span>
-                            {qd.filename || `Queue #${qd.queueNumber}`} · {qd.sourceFormat}
-                          </span>
-                          <span className="text-[11px] font-normal text-[#5A444B]">
-                            {formatIstDateTime(qd.approvedAt ?? qd.createdAt)}
-                          </span>
-                        </summary>
-                        {qd.rawText && (
-                          <pre className="p-3.5 border-t border-maroon/10 bg-white text-[11.5px] leading-relaxed font-mono whitespace-pre-wrap break-words max-h-72 overflow-y-auto text-[#2F1F24]">
-                            {qd.rawText}
-                          </pre>
-                        )}
-                      </details>
-                    ))}
-
-                    {textNotes.map((tn) => (
-                      <details key={tn.id} className="rounded-xl border border-maroon/15 bg-ivory overflow-hidden">
-                        <summary className="cursor-pointer px-3.5 py-2.5 text-xs font-bold text-maroon-deep flex flex-wrap items-center justify-between gap-2 hover:bg-parchment/50">
-                          <span>Saved Original Biodata Text</span>
-                          <span className="text-[11px] font-normal text-[#5A444B]">
-                            {formatIstDateTime(tn.createdAt)}
-                          </span>
-                        </summary>
-                        <pre className="p-3.5 border-t border-maroon/10 bg-white text-[11.5px] leading-relaxed font-mono whitespace-pre-wrap break-words max-h-72 overflow-y-auto text-[#2F1F24]">
-                          {tn.note}
-                        </pre>
-                      </details>
-                    ))}
-                  </section>
-                );
-              })()}
-
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5A444B] pt-1 border-t border-maroon/10">
                 <span>
                   Created: {formatIstDateTime(detail.user.createdAt)} · Last Login: {formatIstDateTime(detail.user.lastLoginAt)}
                 </span>
                 <span>JustShadi · Office A7/14, Sector 15, Rohini, Delhi 110089</span>
+              </div>
+            </div>
+                )}
               </div>
             </div>
           )}
