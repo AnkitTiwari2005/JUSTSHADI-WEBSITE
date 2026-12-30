@@ -145,28 +145,28 @@ export interface KundliMatchingClientProps {
 
 const PARTNER_CARD_TONES = {
   groom: {
-    card: "border-[#9FB6E0] bg-[#EFF4FC] shadow-xs",
-    header: "bg-[#E2EAFB] border-b border-[#9FB6E0]/70",
-    title: "text-[#1B336B]",
-    dot: "bg-[#1E3A8A]",
-    badge: "bg-white/85 border-[#9FB6E0] text-[#1E3A8A]",
-    label: "text-[#1B336B]/85",
-    input: "border-[#AFC2E3] bg-white focus:outline-none focus:border-[#1E3A8A]",
-    select: "border-[#9FB6E0] bg-white text-[#1B336B] focus:outline-none focus:border-[#1E3A8A]",
-    check: "accent-[#1E3A8A]",
-    note: "border-[#AFC2E3] bg-white/85 text-[#1B336B]/85",
+    card: "border-[#2D477A] bg-[#162442] shadow-md",
+    header: "bg-[#0E1930] border-b border-[#2D477A]",
+    title: "text-[#F8FAFF]",
+    dot: "bg-[#93C5FD]",
+    badge: "bg-[#1F345E] border-[#4A6EB0] text-[#DBEAFE]",
+    label: "text-[#E2ECFF]",
+    input: "border-[#4A6EB0] bg-white focus:outline-none focus:border-[#93C5FD]",
+    select: "border-[#4A6EB0] bg-white text-[#101C36] focus:outline-none focus:border-[#93C5FD]",
+    check: "accent-[#93C5FD]",
+    note: "border-[#35538C] bg-[#101C36] text-[#DCE7FF]",
   },
   bride: {
-    card: "border-[#E0A9BC] bg-[#FCF2F5] shadow-xs",
-    header: "bg-[#F7E1E9] border-b border-[#E0A9BC]/70",
-    title: "text-[#7A123C]",
-    dot: "bg-[#9D174D]",
-    badge: "bg-white/85 border-[#E0A9BC] text-[#9D174D]",
-    label: "text-[#7A123C]/85",
-    input: "border-[#E2AFC1] bg-white focus:outline-none focus:border-[#9D174D]",
-    select: "border-[#E0A9BC] bg-white text-[#7A123C] focus:outline-none focus:border-[#9D174D]",
-    check: "accent-[#9D174D]",
-    note: "border-[#E2AFC1] bg-white/85 text-[#7A123C]/85",
+    card: "border-[#8A3053] bg-[#4E1329] shadow-md",
+    header: "bg-[#380B1C] border-b border-[#8A3053]",
+    title: "text-[#FFF5F8]",
+    dot: "bg-[#F9A8D4]",
+    badge: "bg-[#691C39] border-[#A8486E] text-[#FCE7F3]",
+    label: "text-[#FFE4EE]",
+    input: "border-[#A8486E] bg-white focus:outline-none focus:border-[#F9A8D4]",
+    select: "border-[#A8486E] bg-white text-[#380B1C] focus:outline-none focus:border-[#F9A8D4]",
+    check: "accent-[#F9A8D4]",
+    note: "border-[#8A3053] bg-[#380B1C] text-[#FFE0EC]",
   },
 } as const;
 
@@ -746,7 +746,7 @@ export function KundliMatchingClient({
                           disabled={state.timeUnknown}
                           value={state.time}
                           onChange={(e) => setState({ ...state, time: e.target.value })}
-                          className={`w-full min-h-[44px] rounded-xl border px-3 py-2 text-sm text-maroon tabular-nums disabled:opacity-50 ${tone.input}`}
+                          className={`w-full min-h-[44px] rounded-xl border px-3 py-2 text-sm text-maroon tabular-nums disabled:opacity-75 disabled:bg-stone-200 ${tone.input}`}
                         />
                       </div>
                     </div>

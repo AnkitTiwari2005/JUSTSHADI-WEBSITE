@@ -60,32 +60,32 @@ const LOCATION_TONES: Record<LocationTone, {
     applyBtn: "bg-maroon text-gold-soft hover:bg-maroon-deep",
   },
   groom: {
-    label: "text-[#1B336B]/85",
-    link: "text-[#1E3A8A] underline decoration-[#93AEE0] underline-offset-2 hover:text-[#14275E]",
-    icon: "text-[#1E3A8A]/65",
-    searchBorder: "border-[#AFC2E3] focus:border-[#1E3A8A]",
-    browseBox: "border-[#A6BAE0]/75 bg-white/90",
-    browseTitle: "text-[#1B336B]/80",
-    selectBorder: "border-[#AFC2E3] focus:border-[#1E3A8A] focus:ring-[#1E3A8A]/10",
-    coordBox: "bg-white/80 border-[#AFC2E3]/70 text-[#1B336B]/85",
-    coordTag: "text-[#1E3A8A]",
-    subBox: "border-[#AFC2E3]/75 bg-white/80",
-    subInput: "border-[#AFC2E3] bg-white",
-    applyBtn: "bg-[#1E3A8A] text-white hover:bg-[#162C6B]",
+    label: "text-[#E2ECFF]",
+    link: "text-[#93C5FD] underline decoration-[#60A5FA]/70 underline-offset-2 hover:text-white",
+    icon: "text-[#1E3A8A]/75",
+    searchBorder: "border-[#4A6EB0] focus:border-[#93C5FD]",
+    browseBox: "border-[#35538C] bg-[#101C36]",
+    browseTitle: "text-[#CBD9F5]",
+    selectBorder: "border-[#4A6EB0] focus:border-[#93C5FD] focus:ring-[#93C5FD]/25",
+    coordBox: "bg-[#101C36] border-[#35538C] text-[#DCE7FF]",
+    coordTag: "text-[#93C5FD]",
+    subBox: "border-[#35538C] bg-[#101C36]",
+    subInput: "border-[#4A6EB0] bg-white text-[#101C36]",
+    applyBtn: "bg-[#E2ECFF] text-[#0E1930] font-bold hover:bg-white",
   },
   bride: {
-    label: "text-[#7A123C]/85",
-    link: "text-[#9D174D] underline decoration-[#DFA0B6] underline-offset-2 hover:text-[#6B0D32]",
-    icon: "text-[#9D174D]/65",
-    searchBorder: "border-[#E2AFC1] focus:border-[#9D174D]",
-    browseBox: "border-[#E0A9BC]/75 bg-white/90",
-    browseTitle: "text-[#7A123C]/80",
-    selectBorder: "border-[#E2AFC1] focus:border-[#9D174D] focus:ring-[#9D174D]/10",
-    coordBox: "bg-white/80 border-[#E2AFC1]/70 text-[#7A123C]/85",
-    coordTag: "text-[#9D174D]",
-    subBox: "border-[#E2AFC1]/75 bg-white/80",
-    subInput: "border-[#E2AFC1] bg-white",
-    applyBtn: "bg-[#9D174D] text-white hover:bg-[#7A123C]",
+    label: "text-[#FFE4EE]",
+    link: "text-[#F9A8D4] underline decoration-[#F472B6]/70 underline-offset-2 hover:text-white",
+    icon: "text-[#9D174D]/75",
+    searchBorder: "border-[#A8486E] focus:border-[#F9A8D4]",
+    browseBox: "border-[#8A3053] bg-[#380B1C]",
+    browseTitle: "text-[#FAD1E0]",
+    selectBorder: "border-[#A8486E] focus:border-[#F9A8D4] focus:ring-[#F9A8D4]/25",
+    coordBox: "bg-[#380B1C] border-[#8A3053] text-[#FFE0EC]",
+    coordTag: "text-[#F9A8D4]",
+    subBox: "border-[#8A3053] bg-[#380B1C]",
+    subInput: "border-[#A8486E] bg-white text-[#380B1C]",
+    applyBtn: "bg-[#FFE4EE] text-[#380B1C] font-bold hover:bg-white",
   },
 };
 
@@ -526,7 +526,11 @@ export function KundliLocationField({
               {lang === "hi" ? "लागू करें" : "Apply"}
             </button>
           </div>
-          {ghatiResult && <p className="text-[11px] font-medium text-emerald-800">{ghatiResult}</p>}
+          {ghatiResult && (
+            <p className={`text-[11px] font-medium ${tone === "default" ? "text-emerald-800" : "text-emerald-300"}`}>
+              {ghatiResult}
+            </p>
+          )}
         </div>
       )}
     </div>
