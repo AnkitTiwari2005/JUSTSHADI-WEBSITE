@@ -907,7 +907,7 @@ export function KundliMatchingClient({
                     <span className="inline-flex items-center gap-1 rounded-full bg-white/10 print:bg-white print:border print:border-[#C8963E]/60 px-3 py-1 text-xs font-medium text-ivory print:text-[#2D0812]">
                       {!report.doshaCards[2]!.assessed
                         ? lang === "hi" ? "मांगलिक नहीं जांचा" : "Manglik not checked"
-                        : report.doshaCards[2]!.cancelled
+                        : !report.doshaCards[2]!.present || report.doshaCards[2]!.cancelled
                         ? lang === "hi" ? "मांगलिक अनुकूल" : "Manglik Compatible"
                         : lang === "hi" ? "मांगलिक समीक्षा योग्य" : "Review Manglik"}
                     </span>

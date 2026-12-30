@@ -63,3 +63,93 @@ export const PLANET_FRIENDS: Record<string, { friends: string[]; neutral: string
   Venus: { friends: ["Mercury", "Saturn"], neutral: ["Mars", "Jupiter"] },
   Saturn: { friends: ["Mercury", "Venus"], neutral: ["Jupiter"] },
 };
+
+/** Canonical Vashya categories ordered to match VASHYA_MATRIX: 0=Quadruped, 1=Human, 2=Water, 3=Wild, 4=Insect. */
+export type VashyaCategoryIndex = 0 | 1 | 2 | 3 | 4;
+
+export const VASHYA_CATEGORY_LABELS: Record<VashyaCategoryIndex, { en: string; hi: string }> = {
+  0: { en: "Chatushpada", hi: "चतुष्पद" },
+  1: { en: "Manava", hi: "मानव" },
+  2: { en: "Jalachara", hi: "जलचर" },
+  3: { en: "Vanachara", hi: "वनचर" },
+  4: { en: "Keeta", hi: "कीट" },
+};
+
+/**
+ * Resolves the classical Vashya group for a natal Moon position, honouring the 15° half-sign split
+ * in Dhanu (0°–15° Human, 15°–30° Quadruped) and Makara (0°–15° Quadruped, 15°–30° Water).
+ */
+export function resolveVashyaCategory(
+  rashiIndex: number,
+  opts?: { degInSign?: number; nakshatraIndex?: number; pada?: number }
+): { index: VashyaCategoryIndex; en: string; hi: string } {
+  const safeRashi = ((Math.trunc(rashiIndex) % 12) + 12) % 12;
+  let deg = opts?.degInSign;
+  if (deg === undefined && opts?.nakshatraIndex !== undefined) {
+    const nakSpan = 360 / 27;
+    const pada = Math.max(1, Math.min(4, opts.pada ?? 1));
+    const lon = opts.nakshatraIndex * nakSpan + (pada - 0.5) * (nakSpan / 4);
+    if (Math.floor(lon / 30) % 12 === safeRashi) {
+      deg = lon % 30;
+    }
+  }
+
+  let idx: VashyaCategoryIndex;
+  if (safeRashi === 0 || safeRashi === 1) {
+    idx = 0; // Mesha, Vrishabha
+  } else if (safeRashi === 2 || safeRashi === 5 || safeRashi === 6 || safeRashi === 10) {
+    idx = 1; // Mithuna, Kanya, Tula, Kumbha
+  } else if (safeRashi === 3 || safeRashi === 11) {
+    idx = 2; // Karka, Meena
+  } else if (safeRashi === 4) {
+    idx = 3; // Simha
+  } else if (safeRashi === 7) {
+    idx = 4; // Vrishchika
+  } else if (safeRashi === 8) {
+    // Dhanu: 0°-15° Manava, 15°-30° Chatushpada
+    idx = deg !== undefined && deg < 15 ? 1 : 0;
+  } else {
+    // Makara: 0°-15° Chatushpada, 15°-30° Jalachara
+    idx = deg !== undefined && deg < 15 ? 0 : 2;
+  }
+
+  const label = VASHYA_CATEGORY_LABELS[idx];
+  return { index: idx, en: label.en, hi: label.hi };
+}
+
+/** Classical Vashya compatibility matrix [groomCategory][brideCategory] (max 2). */
+export const VASHYA_MATRIX: readonly (readonly number[])[] = [
+  // Quad, Human, Water, Wild, Insect
+  [2, 1, 1, 0, 1],     // 0: Quadruped (Chatushpada)
+  [1, 2, 0.5, 0, 1],   // 1: Human (Manava)
+  [1, 0.5, 2, 1, 1],   // 2: Water (Jalachara)
+  [0, 0, 0, 2, 0],     // 3: Wild (Vanachara)
+  [1, 1, 1, 0, 2],     // 4: Insect (Keeta)
+];
+
+/** Classical 14x14 symmetric Yoni Koota compatibility matrix (max 4, 0 = Mahavaira sworn enemy). */
+export const YONI_MATRIX: readonly (readonly number[])[] = [
+  // Horse, Eleph, Sheep, Serp, Dog, Cat, Rat, Cow, Buff, Tiger, Deer, Monk, Mong, Lion
+  [4, 2, 2, 3, 2, 2, 2, 1, 0, 1, 3, 3, 2, 1], // 0: Horse
+  [2, 4, 3, 3, 2, 2, 2, 2, 3, 1, 2, 3, 2, 0], // 1: Elephant
+  [2, 3, 4, 2, 1, 2, 1, 3, 3, 1, 2, 0, 3, 1], // 2: Sheep
+  [3, 3, 2, 4, 2, 1, 1, 1, 1, 2, 2, 2, 0, 2], // 3: Serpent
+  [2, 2, 1, 2, 4, 2, 1, 2, 2, 1, 0, 2, 1, 1], // 4: Dog
+  [2, 2, 2, 1, 2, 4, 0, 2, 2, 1, 3, 3, 2, 1], // 5: Cat
+  [2, 2, 1, 1, 1, 0, 4, 2, 2, 2, 2, 2, 1, 2], // 6: Rat
+  [1, 2, 3, 1, 2, 2, 2, 4, 3, 0, 3, 2, 2, 1], // 7: Cow
+  [0, 3, 3, 1, 2, 2, 2, 3, 4, 1, 2, 2, 2, 1], // 8: Buffalo
+  [1, 1, 1, 2, 1, 1, 2, 0, 1, 4, 1, 1, 2, 1], // 9: Tiger
+  [3, 2, 2, 2, 0, 3, 2, 3, 2, 1, 4, 2, 2, 1], // 10: Deer
+  [3, 3, 0, 2, 2, 3, 2, 2, 2, 1, 2, 4, 3, 2], // 11: Monkey
+  [2, 2, 3, 0, 1, 2, 1, 2, 2, 2, 2, 3, 4, 2], // 12: Mongoose
+  [1, 0, 1, 2, 1, 1, 2, 1, 1, 1, 1, 2, 2, 4], // 13: Lion
+];
+
+/** Classical Gana Koota matrix [groomGana][brideGana] where 0=Deva, 1=Manushya, 2=Rakshasa (max 6). */
+export const GANA_MATRIX: readonly (readonly number[])[] = [
+  // Bride: Deva, Manushya, Rakshasa
+  [6, 5, 1], // Groom: Deva
+  [6, 6, 0], // Groom: Manushya
+  [0, 0, 6], // Groom: Rakshasa
+];

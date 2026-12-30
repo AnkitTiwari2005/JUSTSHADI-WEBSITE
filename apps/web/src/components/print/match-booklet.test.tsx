@@ -98,3 +98,18 @@ test("Admin patrikaMeta prints Pandit Ji details inside Page 1 box, and Nakshatr
   const shortPages = [...shortHtml.matchAll(/data-page="(\d+)"/g)].map((m) => Number(m[1]));
   assert.deepEqual(shortPages, [1, 2, 3, 4, 5]);
 });
+
+test("Jatin Jain x Aditi Jain booklet renders exact 26/36 Gunas and non-contradictory Bhakoot Parihara", () => {
+  const report = calculateCompleteMatchReport(
+    { name: "जतिन जैन", mode: "birth", dob: "1996-10-21", time: "00:30", place: "रोहिणी, दिल्ली", lat: 28.7041, lng: 77.1025, tzOffsetHours: 5.5, ayanamsa: "lahiri", rahuMode: "true", gender: "male" },
+    { name: "अदिति जैन", mode: "birth", dob: "1997-11-16", time: "15:05", place: "रोहिणी, दिल्ली", lat: 28.7041, lng: 77.1025, tzOffsetHours: 5.5, ayanamsa: "lahiri", rahuMode: "true", gender: "female" },
+    "hi"
+  );
+  assert.equal(report.baseMatch.totalScore, 26);
+  const html = renderToStaticMarkup(<KundliMatchPrintBooklet report={report} lang="hi" borderStyle="classic" />);
+  assert.ok(html.includes("26 / 36 गुण"));
+  assert.ok(!html.includes("33 / 36"));
+  assert.ok(!html.includes("7/7 अंक"));
+  assert.ok(html.includes("0/7"));
+  assert.ok(html.includes("भकूट दोष: निरस्त") || html.includes("भकूट दोष"));
+});

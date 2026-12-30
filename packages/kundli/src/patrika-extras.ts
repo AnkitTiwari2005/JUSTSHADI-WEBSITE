@@ -358,13 +358,15 @@ export function computeAvakahadaExtras(report: FullPersonKundliReport): Avakahad
     : [3, 7, 10].includes(moonHouse) ? "tamra"
     : "lauha";
 
-  // Classical Nakshatra Paya (traditional 27-nakshatra grouping: Gold 1/6/11.. Silver 2/5/9.. Copper 3/7/10.. Iron 4/8/12)
-  const nMod = (nakIdx + 1) % 9;
+  // Classical Nakshatra Paya grouping (Gold: Ashwini, Bharani, Revati; Silver: Krittika/Rohini/Mrigashira/Punarvasu/Pushya/Hasta; Copper: Ardra/Ashlesha/Magha/Chitra/Swati/Vishakha; Iron: remainder)
   const nPayaKey: "swarna" | "rajat" | "tamra" | "lauha" =
-    [1, 2, 3].includes(nMod) ? "swarna"
-    : [4, 5].includes(nMod) ? "rajat"
-    : [6, 7].includes(nMod) ? "tamra"
-    : "lauha";
+    [0, 1, 26].includes(nakIdx)
+      ? "swarna"
+      : [2, 3, 4, 6, 7, 12].includes(nakIdx)
+        ? "rajat"
+        : [5, 8, 9, 13, 14, 15].includes(nakIdx)
+          ? "tamra"
+          : "lauha";
 
   return {
     vargaEn, vargaHi,

@@ -4,8 +4,20 @@ import {
   resolveMoonChartPosition,
   toJulianDay,
 } from "./astronomy.ts";
-import { computePlanetaryStateAtJd } from "./ephemeris.ts";
-import { NAKSHATRAS, PLANET_FRIENDS, RASHIS } from "./tables.ts";
+import {
+  computePlanetaryStateAtJd,
+  type AyanamsaSystem,
+  type RahuNodeMode,
+} from "./ephemeris.ts";
+import {
+  GANA_MATRIX,
+  NAKSHATRAS,
+  PLANET_FRIENDS,
+  RASHIS,
+  VASHYA_MATRIX,
+  YONI_MATRIX,
+  resolveVashyaCategory,
+} from "./tables.ts";
 
 export interface KundliPersonInput {
   name: string;
@@ -19,6 +31,121 @@ export interface KundliPersonInput {
   nakshatraIndex?: number;
   rashiIndex?: number;
   charan?: number;
+  ayanamsa?: AyanamsaSystem;
+  rahuMode?: RahuNodeMode;
+}
+
+export interface ManglikEvaluation {
+  level: "none" | "low" | "moderate" | "high";
+  labelEn: string;
+  labelHi: string;
+  isManglik: boolean;
+  cancelled: boolean;
+  marsSignIndex: number;
+  marsHouseLagna: number;
+  marsHouseMoon: number;
+  marsHouseVenus: number;
+  exceptionsEn: string[];
+  exceptionsHi: string[];
+}
+
+/**
+ * Shared Parashari Kuja (Manglik) evaluation used by both basic Ashtakoot and full Patrika reports,
+ * ensuring the Guna Milan card, Dosha card, and PDF report agree cleanly.
+ */
+export function evaluateParashariManglik(params: {
+  timeUnknown: boolean;
+  lagnaSign: number;
+  moonSign: number;
+  venusSign: number;
+  marsSign: number;
+  jupiterSign: number;
+  marsHouseLagna?: number;
+}): ManglikEvaluation {
+  const { timeUnknown, lagnaSign, marsSign, moonSign, venusSign, jupiterSign } = params;
+  const marsHouseLagna = params.marsHouseLagna ?? ((marsSign - lagnaSign + 12) % 12) + 1;
+  const marsHouseMoon = ((marsSign - moonSign + 12) % 12) + 1;
+  const marsHouseVenus = ((marsSign - venusSign + 12) % 12) + 1;
+  const doshaHouses = [1, 2, 4, 7, 8, 12];
+
+  const lagnaHit = !timeUnknown && doshaHouses.includes(marsHouseLagna);
+  const moonHit = doshaHouses.includes(marsHouseMoon);
+  const venusHit = doshaHouses.includes(marsHouseVenus);
+
+  const exceptionsEn: string[] = [];
+  const exceptionsHi: string[] = [];
+
+  if (marsSign === 0 || marsSign === 7) {
+    exceptionsEn.push("Mars occupies its own sign (Mesha/Vrishchika), softening Kuja severity.");
+    exceptionsHi.push("मंगल अपनी स्वराशि (मेष/वृश्चिक) में है — दोष अत्यंत न्यून।");
+  }
+  if (marsSign === 9) {
+    exceptionsEn.push("Mars is exalted in Makara (Capricorn), nullifying harshness.");
+    exceptionsHi.push("मंगल मकर राशि में उच्च का है — दोष स्वतः शांत।");
+  }
+  const jupAspectDist = ((marsSign - jupiterSign + 12) % 12) + 1;
+  if ([1, 5, 7, 9].includes(jupAspectDist)) {
+    exceptionsEn.push("Benefic Jupiter aspects/conjoins Mars (Guru Drishti cancellation).");
+    exceptionsHi.push("शुभ गुरु की युति या दृष्टि मंगल पर है — गुरु दृष्टि परिहार।");
+  }
+  if (marsSign === 4 || marsSign === 10) {
+    exceptionsEn.push("Mars in Simha (Leo) or Kumbha (Aquarius) diminishes Kuja aggravation.");
+    exceptionsHi.push("सिंह या कुंभ राशि के मंगल से मांगलिक प्रभाव शांत होता है।");
+  }
+  // Classical house + Rashi exemptions (Muhurta Chintamani / BPHS)
+  const lagnaBhanga =
+    lagnaHit &&
+    ((marsHouseLagna === 2 && (marsSign === 2 || marsSign === 5)) ||
+      (marsHouseLagna === 12 && (marsSign === 1 || marsSign === 6)) ||
+      (marsHouseLagna === 7 && (marsSign === 3 || marsSign === 9)) ||
+      (marsHouseLagna === 8 && (marsSign === 8 || marsSign === 11)));
+  if (lagnaBhanga) {
+    exceptionsEn.push(`Mars in House ${marsHouseLagna} sits in an exempted Rashi per Parashari rules.`);
+    exceptionsHi.push(`भाव ${marsHouseLagna} में स्थित मंगल की राशि को शास्त्रानुसार दोष-परिहार प्राप्त है।`);
+  }
+
+  let level: ManglikEvaluation["level"] = "none";
+  if (lagnaHit) {
+    if (marsHouseLagna === 1 || marsHouseLagna === 7 || marsHouseLagna === 8) level = "high";
+    else if (marsHouseLagna === 4 || marsHouseLagna === 12) level = "moderate";
+    else level = moonHit || venusHit ? "moderate" : "low";
+  } else if (moonHit && venusHit) {
+    level = "moderate";
+  } else if (moonHit || venusHit) {
+    level = "low";
+  }
+
+  const cancelled = level === "none" ? false : exceptionsEn.length > 0;
+  const labelEn =
+    level === "none"
+      ? "Non-Manglik"
+      : level === "high"
+      ? "High Manglik (Lagna/7th/8th)"
+      : level === "moderate"
+      ? "Anshik / Moderate Manglik"
+      : "Mild Chandra/Shukra Manglik";
+  const labelHi =
+    level === "none"
+      ? "मांगलिक नहीं"
+      : level === "high"
+      ? "उच्च मांगलिक"
+      : level === "moderate"
+      ? "आंशिक / मध्यम मांगलिक"
+      : "हल्का चंद्र/शुक्र मांगलिक";
+
+  return {
+    level,
+    labelEn,
+    labelHi,
+    isManglik: level !== "none" && !cancelled,
+    cancelled,
+    marsSignIndex: marsSign,
+    marsHouseLagna,
+    marsHouseMoon,
+    marsHouseVenus,
+    exceptionsEn,
+    exceptionsHi,
+  };
 }
 
 export interface KootaItem {
@@ -89,10 +216,15 @@ export function computePersonChart(person: KundliPersonInput) {
   if (person.mode === "nakshatra" && person.nakshatraIndex !== undefined) {
     const safeNakIdx = ((Math.trunc(person.nakshatraIndex) % 27) + 27) % 27;
     const nak = NAKSHATRAS[safeNakIdx] ?? NAKSHATRAS[0]!;
-    const rawRashiIdx = person.rashiIndex ?? Math.floor((nak.index * 13.333) / 30);
+    const nakSpan = 360 / 27;
+    const safeCharan = Math.max(1, Math.min(4, Math.trunc(person.charan ?? 1)));
+    const charanMidLon = nak.index * nakSpan + (safeCharan - 0.5) * (nakSpan / 4);
+    const rawRashiIdx = person.rashiIndex ?? Math.floor(charanMidLon / 30);
     const safeRashiIdx = ((Math.trunc(rawRashiIdx) % 12) + 12) % 12;
     const rashi = RASHIS[safeRashiIdx] ?? RASHIS[0]!;
-    const safeCharan = Math.max(1, Math.min(4, Math.trunc(person.charan ?? 1)));
+    const moonLon = Math.floor(charanMidLon / 30) % 12 === safeRashiIdx
+      ? charanMidLon
+      : safeRashiIdx * 30 + 15;
     return {
       name: person.name,
       rashi,
@@ -104,7 +236,7 @@ export function computePersonChart(person: KundliPersonInput) {
       isManglik: false,
       manglikCancelled: false,
       sunDeg: 0,
-      moonDeg: Number((nak.index * 13.333 + 3).toFixed(2)),
+      moonDeg: Number(moonLon.toFixed(2)),
       ayanamsa: 24.0,
       tithiIndex: 1,
     };
@@ -157,19 +289,35 @@ export function computePersonChart(person: KundliPersonInput) {
 
   // Same engine as the chart pages, so a member's match report and birth chart can never disagree. (The older low-precision
   // Moon formula was up to 0.28 degrees out: enough to put some births in the neighbouring nakshatra.)
-  const state = computePlanetaryStateAtJd({ jd, lat, lng });
-  const siderealOf = (key: "Sun" | "Moon" | "Mars") => state.planets.find((p) => p.key === key)!.siderealLon;
+  const state = computePlanetaryStateAtJd({
+    jd,
+    lat,
+    lng,
+    ayanamsa: person.ayanamsa,
+    rahuMode: person.rahuMode,
+  });
+  const siderealOf = (key: "Sun" | "Moon" | "Mars" | "Jupiter" | "Venus") =>
+    state.planets.find((p) => p.key === key)!.siderealLon;
   const moonDeg = siderealOf("Moon");
   const sunDeg = siderealOf("Sun");
   const marsDeg = siderealOf("Mars");
+  const jupDeg = siderealOf("Jupiter");
+  const venDeg = siderealOf("Venus");
   const lagnaIdx = state.lagnaSignIndex;
   const moonPos = resolveMoonChartPosition(moonDeg);
 
   const marsRashi = Math.floor(marsDeg / 30) % 12;
-  const marsHouse = ((marsRashi - lagnaIdx + 12) % 12) + 1;
-  const manglikHouses = new Set([1, 2, 4, 7, 8, 12]);
-  const isManglik = manglikHouses.has(marsHouse);
-  const manglikCancelled = marsRashi === 0 || marsRashi === 7 || marsRashi === 9; // Own/exalted Mars cancellation
+  const jupRashi = Math.floor(jupDeg / 30) % 12;
+  const venRashi = Math.floor(venDeg / 30) % 12;
+  const manglikEval = evaluateParashariManglik({
+    timeUnknown: Boolean(person.timeUnknown),
+    lagnaSign: lagnaIdx,
+    moonSign: moonPos.rashi.index,
+    venusSign: venRashi,
+    marsSign: marsRashi,
+    jupiterSign: jupRashi,
+  });
+  const marsHouse = person.timeUnknown ? 0 : manglikEval.marsHouseLagna;
   const tithiIndex = Math.floor(normDeg(moonDeg - sunDeg) / 12) + 1;
 
   return {
@@ -179,9 +327,9 @@ export function computePersonChart(person: KundliPersonInput) {
     charan: moonPos.charan,
     lagna: RASHIS[lagnaIdx]!,
     marsHouse,
-    manglikKnown: true,
-    isManglik,
-    manglikCancelled,
+    manglikKnown: !person.timeUnknown,
+    isManglik: manglikEval.level !== "none",
+    manglikCancelled: manglikEval.cancelled,
     sunDeg: Number(sunDeg.toFixed(2)),
     moonDeg: Number(moonDeg.toFixed(2)),
     ayanamsa: Number(state.ayanamsaDeg.toFixed(4)),
@@ -214,8 +362,18 @@ export function calculateAshtakootMatch(
   // 1. Varna (1)
   const varna = gChart.rashi.varna >= bChart.rashi.varna ? 1 : 0;
 
-  // 2. Vashya (2)
-  const vashya = gChart.rashi.vashya === bChart.rashi.vashya ? 2 : 1;
+  // 2. Vashya (2) — classical 5x5 matrix with 15° half-sign split for Dhanu & Makara
+  const gVashya = resolveVashyaCategory(gChart.rashi.index, {
+    degInSign: groom.mode === "birth" ? gChart.moonDeg % 30 : undefined,
+    nakshatraIndex: gChart.nakshatra.index,
+    pada: gChart.charan,
+  });
+  const bVashya = resolveVashyaCategory(bChart.rashi.index, {
+    degInSign: bride.mode === "birth" ? bChart.moonDeg % 30 : undefined,
+    nakshatraIndex: bChart.nakshatra.index,
+    pada: bChart.charan,
+  });
+  const vashya = VASHYA_MATRIX[gVashya.index]?.[bVashya.index] ?? 1;
 
   // 3. Tara (3)
   const diffG = ((bChart.nakshatra.index - gChart.nakshatra.index + 27) % 27) + 1;
@@ -225,40 +383,42 @@ export function calculateAshtakootMatch(
   const taraB = !badTaras.has(diffB % 9 || 9);
   const tara = taraG && taraB ? 3 : taraG || taraB ? 1.5 : 0;
 
-  // 4. Yoni (4)
-  const yoni =
-    gChart.nakshatra.yoni === bChart.nakshatra.yoni
-      ? 4
-      : Math.abs(gChart.nakshatra.yoni - bChart.nakshatra.yoni) <= 3
-        ? 3
-        : 2;
+  // 4. Yoni (4) — canonical 14x14 animal compatibility matrix (0..4)
+  const yoni = YONI_MATRIX[gChart.nakshatra.yoni]?.[bChart.nakshatra.yoni] ?? 2;
 
   // 5. Graha Maitri (5)
   const maitri = planetRelationScore(gChart.rashi.lord, bChart.rashi.lord);
 
-  // 6. Gana (6)
-  const gg = gChart.nakshatra.gana;
-  const bg = bChart.nakshatra.gana;
-  let gana = 0;
-  if (gg === bg) gana = 6;
-  else if (gg === 0 && bg === 1) gana = 6;
-  else if (gg === 1 && bg === 0) gana = 5;
-  else if ((gg === 0 && bg === 2) || (gg === 2 && bg === 0)) gana = 1;
-  else gana = 0;
+  // 6. Gana (6) — canonical asymmetric Groom x Bride Gana matrix (0..6)
+  const gana = GANA_MATRIX[gChart.nakshatra.gana]?.[bChart.nakshatra.gana] ?? 0;
 
-  // 7. Bhakoot (7) + Rashi/Graha Maitri cancellation check
+  // 7. Bhakoot (7) — standard Ashtakoot scores 0 when 2/12, 5/9, or 6/8; lord-friendship Parihara is noted separately
   const bhakootDist = ((bChart.rashi.index - gChart.rashi.index + 12) % 12) + 1;
-  const badBhakoot = bhakootDist === 2 || bhakootDist === 12 || bhakootDist === 5 || bhakootDist === 9 || bhakootDist === 6 || bhakootDist === 8;
-  const bhakootCancelled = badBhakoot && maitri >= 4;
-  const bhakoot = !badBhakoot || bhakootCancelled ? 7 : 0;
+  const badBhakoot =
+    bhakootDist === 2 ||
+    bhakootDist === 12 ||
+    bhakootDist === 5 ||
+    bhakootDist === 9 ||
+    bhakootDist === 6 ||
+    bhakootDist === 8;
+  const bhakootCancelled = badBhakoot && (gChart.rashi.lord === bChart.rashi.lord || maitri >= 4);
+  const bhakoot = badBhakoot ? 0 : 7;
 
-  // 8. Nadi (8) + Rashi/Nak cancellation
+  // 8. Nadi (8) — standard Ashtakoot scores 0 on same Nadi; Rashi/Nakshatra/Pada Bheda Parihara is noted separately
   const sameNadi = gChart.nakshatra.nadi === bChart.nakshatra.nadi;
+  const diffPadaBothBirth =
+    groom.mode === "birth" &&
+    bride.mode === "birth" &&
+    !groom.timeUnknown &&
+    !bride.timeUnknown &&
+    gChart.nakshatra.index === bChart.nakshatra.index &&
+    gChart.charan !== bChart.charan;
   const nadiCancelled =
     sameNadi &&
     ((gChart.rashi.index === bChart.rashi.index && gChart.nakshatra.index !== bChart.nakshatra.index) ||
-      (gChart.nakshatra.index === bChart.nakshatra.index && gChart.rashi.index !== bChart.rashi.index));
-  const nadi = !sameNadi || nadiCancelled ? 8 : 0;
+      (gChart.nakshatra.index === bChart.nakshatra.index && gChart.rashi.index !== bChart.rashi.index) ||
+      diffPadaBothBirth);
+  const nadi = sameNadi ? 0 : 8;
 
   const kootas: KootaItem[] = [
     {
@@ -321,8 +481,18 @@ export function calculateAshtakootMatch(
       labelHi: "भकूट",
       score: bhakoot,
       max: 7,
-      note: lang === "hi" ? "पारिवारिक समृद्धि एवं कल्याण" : "Family growth & prosperity",
-      noteHi: "पारिवारिक समृद्धि एवं कल्याण",
+      note:
+        lang === "hi"
+          ? badBhakoot && bhakootCancelled
+            ? "राशि स्वामियों की मैत्री से भकूट दोष परिहार प्राप्त"
+            : "पारिवारिक समृद्धि एवं कल्याण"
+          : badBhakoot && bhakootCancelled
+            ? "Family growth · Bhakoot Dosha cancelled by lord friendship"
+            : "Family growth & prosperity",
+      noteHi:
+        badBhakoot && bhakootCancelled
+          ? "राशि स्वामियों की मैत्री से भकूट दोष परिहार प्राप्त"
+          : "पारिवारिक समृद्धि एवं कल्याण",
     },
     {
       key: "nadi",
@@ -330,8 +500,18 @@ export function calculateAshtakootMatch(
       labelHi: "नाड़ी",
       score: nadi,
       max: 8,
-      note: lang === "hi" ? "स्वास्थ्य एवं संतान सुख" : "Health & progeny",
-      noteHi: "स्वास्थ्य एवं संतान सुख",
+      note:
+        lang === "hi"
+          ? sameNadi && nadiCancelled
+            ? "राशि/नक्षत्र/चरण भेद से नाड़ी दोष परिहार प्राप्त"
+            : "स्वास्थ्य एवं संतान सुख"
+          : sameNadi && nadiCancelled
+            ? "Health & lineage · Nadi Dosha cancelled by classical exception"
+            : "Health & progeny",
+      noteHi:
+        sameNadi && nadiCancelled
+          ? "राशि/नक्षत्र/चरण भेद से नाड़ी दोष परिहार प्राप्त"
+          : "स्वास्थ्य एवं संतान सुख",
     },
   ];
 
@@ -339,7 +519,7 @@ export function calculateAshtakootMatch(
   const groomActiveManglik = gChart.isManglik && !gChart.manglikCancelled;
   const brideActiveManglik = bChart.isManglik && !bChart.manglikCancelled;
   const manglikAssessed = gChart.manglikKnown && bChart.manglikKnown;
-  const manglikCompatible = groomActiveManglik === brideActiveManglik || (!groomActiveManglik && !brideActiveManglik);
+  const manglikCompatible = groomActiveManglik === brideActiveManglik;
 
   let verdict: KundliMatchResult["verdict"];
   if (totalScore >= 28) {
@@ -387,9 +567,9 @@ export function calculateAshtakootMatch(
     manglikCompatible,
     manglikAssessed,
     doshaSummary: {
-      nadiDosha: sameNadi && !nadiCancelled,
+      nadiDosha: sameNadi,
       nadiCancelled,
-      bhakootDosha: badBhakoot && !bhakootCancelled,
+      bhakootDosha: badBhakoot,
       bhakootCancelled,
     },
     groomSummary: gChart,

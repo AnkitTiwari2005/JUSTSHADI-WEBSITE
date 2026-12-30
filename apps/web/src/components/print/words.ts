@@ -26,6 +26,7 @@ export const VARGA_SHORT_HI: Record<string, string> = {
 
 export const HINDI: Record<string, string> = {
   Deva: "देव", Manushya: "मनुष्य", Rakshasa: "राक्षस", Adi: "आदि", Madhya: "मध्य", Antya: "अन्त्य",
+  Chatushpada: "चतुष्पद", Manava: "मानव", Jalachara: "जलचर", Vanachara: "वनचर", Keeta: "कीट",
   Horse: "अश्व", Elephant: "गज", Sheep: "मेष", Serpent: "सर्प", Dog: "श्वान", Cat: "मार्जार", Rat: "मूषक",
   Cow: "गौ", Buffalo: "महिष", Tiger: "व्याघ्र", Deer: "मृग", Monkey: "वानर", Mongoose: "नकुल", Lion: "सिंह",
   Mangala: "मंगला", Pingala: "पिंगला", Dhanya: "धान्या", Bhramari: "भ्रामरी", Bhadrika: "भद्रिका",
