@@ -83,7 +83,7 @@ export function BhavChalitPanel({ report, lang }: { report: FullPersonKundliRepo
         <div className="lg:col-span-7 rounded-3xl border border-gold/25 bg-cream p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="font-serif text-xl font-bold text-maroon">
+              <h3 className="font-serif text-xl font-bold text-maroon-deep">
                 {hi ? "भाव चलित: भाव मध्य व स्थानांतरित ग्रह" : "Bhav Chalit: 12 House Mid-Cusps & Shifts"}
               </h3>
               <p className="text-xs text-maroon/75 mt-0.5 tabular-nums">
@@ -152,7 +152,7 @@ export function DeepPanchangAndGhatPanel({
       {/* 1. Extended Avakahada & Ghat Chakra Side by Side */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
         <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-3">
-          <h3 className="font-serif text-xl font-bold text-maroon">
+          <h3 className="font-serif text-xl font-bold text-maroon-deep">
             {hi ? "विस्तृत अवकहड़ा चक्र" : "Extended Avakahada Chakra"}
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
@@ -185,7 +185,7 @@ export function DeepPanchangAndGhatPanel({
         {/* Ghat Chakra */}
         <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="font-serif text-xl font-bold text-maroon">
+            <h3 className="font-serif text-xl font-bold text-maroon-deep">
               {hi ? `घात चक्र (${ghat.rashiHi} राशि)` : `Ghat Chakra (${ghat.rashiEn} Moon Sign)`}
             </h3>
             <span className="text-[11px] font-semibold text-maroon/70">
@@ -223,7 +223,7 @@ export function DeepPanchangAndGhatPanel({
       {deepPanchang && (
         <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-5">
           <div>
-            <h3 className="font-serif text-xl font-bold text-maroon">
+            <h3 className="font-serif text-xl font-bold text-maroon-deep">
               {hi ? "सूक्ष्म पंचांग, संवत एवं समय संस्कार" : "Samvat, Deep Panchang & Time Corrections"}
             </h3>
             <p className="text-xs text-maroon/70 mt-0.5">
@@ -370,7 +370,7 @@ export function JaiminiPaddhatiPanel({ report, lang }: { report: FullPersonKundl
     <div className="space-y-6">
       <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-5">
         <div>
-          <h2 className="font-serif text-2xl font-bold text-maroon">
+          <h2 className="font-serif text-2xl font-bold text-maroon-deep">
             {hi ? "जैमिनी पद्धति (संपूर्ण विश्लेषण)" : "Jaimini Paddhati (Complete System)"}
           </h2>
           <p className="text-xs text-maroon/75 mt-0.5">
@@ -539,7 +539,7 @@ export function GrahaDrishtiAndKpPanel({ report, lang }: { report: FullPersonKun
     <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="font-serif text-xl font-bold text-maroon">
+          <h3 className="font-serif text-xl font-bold text-maroon-deep">
             {section === "drishti"
               ? hi ? "पाराशरी स्फुट ग्रह दृष्टि चक्र (विरूप)" : "Parashari Graha Drishti Matrix (Virupas)"
               : hi ? "कृष्णमूर्ति पद्धति (के.पी. भाव व उप-स्वामी)" : "Krishnamurti Paddhati (KP System)"}
@@ -716,7 +716,7 @@ export function GrahaMaitriAllThreePanel({ report, lang }: { report: FullPersonK
     <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="font-serif text-xl font-bold text-maroon">
+          <h3 className="font-serif text-xl font-bold text-maroon-deep">
             {hi ? "ग्रह मैत्री चक्र (नैसर्गिक, तात्कालिक व पंचधा)" : "Graha Maitri Chakras (All 3 Friendships)"}
           </h3>
           <p className="text-xs text-maroon/75 mt-0.5">{current.title}</p>

@@ -492,11 +492,11 @@ export function FreeKundliClient({
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           {embedded ? (
-            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-maroon tracking-tight">
+            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-maroon-deep tracking-tight">
               {lang === "hi" ? "जन्म कुंडली एवं वैदिक पत्रिका" : "Janam Kundli & Vedic Patrika Builder"}
             </h2>
           ) : (
-            <h1 className="font-serif text-3xl sm:text-4xl font-bold text-maroon tracking-tight">
+            <h1 className="font-serif text-3xl sm:text-4xl font-bold text-maroon-deep tracking-tight">
               {lang === "hi" ? "निःशुल्क जन्म कुंडली एवं ग्रह विश्लेषण" : "Free Janam Kundli & Vedic Patrika"}
             </h1>
           )}
@@ -1273,7 +1273,7 @@ export function FreeKundliClient({
               <div className="rounded-3xl border border-gold/30 bg-cream/90 p-5 space-y-6 shadow-sm">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-gold/20 pb-3">
                   <div>
-                    <h2 className="font-serif text-2xl font-bold text-maroon">
+                    <h2 className="font-serif text-2xl font-bold text-maroon-deep">
                       {lang === "hi" ? "सभी दशाएँ — संपूर्ण क्रम एवं अवधि" : "All Dashas — Complete Sequence & Periods"}
                     </h2>
                     <p className="text-xs text-maroon/75 mt-0.5">
@@ -1317,7 +1317,7 @@ export function FreeKundliClient({
                 <div className="rounded-2xl border border-gold/25 bg-white/80 p-4 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <h3 className="font-serif text-xl font-bold text-maroon">
+                      <h3 className="font-serif text-xl font-bold text-maroon-deep">
                         {lang === "hi" ? "1. विंशोत्तरी महादशा व अंतर्दशा (120 वर्ष)" : "1. Vimshottari Mahadasha & Antardasha"}
                       </h3>
                       <p className="text-xs text-maroon/75 mt-0.5 tabular-nums">
@@ -1576,7 +1576,7 @@ export function FreeKundliClient({
                         >
                           <summary className="cursor-pointer list-none px-4 py-3 flex flex-wrap items-center justify-between gap-3">
                             <div className="flex items-center gap-3">
-                              <span className="font-serif text-base font-bold text-maroon">{planetLabel(md.lord)}</span>
+                              <span className="font-serif text-base font-bold text-maroon-deep">{planetLabel(md.lord)}</span>
                               <span className="text-xs text-maroon/70 tabular-nums">({formatDashaSpan(spanDays(md.startDate, md.endDate), lang)})</span>
                               {md.isCurrent && (
                                 <span className="rounded-full bg-maroon px-2 py-0.5 text-[10px] font-bold text-gold-soft uppercase">
@@ -1619,7 +1619,7 @@ export function FreeKundliClient({
             <div className="space-y-6">
               <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-serif text-xl font-bold text-maroon">
+                  <h3 className="font-serif text-xl font-bold text-maroon-deep">
                     {lang === "hi" ? "अष्टकवर्ग एवं सर्वाष्टकवर्ग (337 बिंदु)" : "Bhinnashtakavarga & Sarvashtakavarga"}
                   </h3>
                   <span className="text-xs font-bold text-maroon tabular-nums">
@@ -1674,7 +1674,7 @@ export function FreeKundliClient({
           {/* Panel 6: 12 Shodashvarga */}
           {tab === "vargas" && (
             <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-3">
-              <h3 className="font-serif text-xl font-bold text-maroon">
+              <h3 className="font-serif text-xl font-bold text-maroon-deep">
                 {lang === "hi" ? "षोडशवर्ग तालिका (डी-1 से डी-60)" : "Shodashvarga Divisional Table (D1 – D60)"}
               </h3>
               <div tabIndex={0} role="region" aria-label="Divisional Charts" className="overflow-x-auto">

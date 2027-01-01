@@ -475,11 +475,11 @@ export function KundliMatchingClient({
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           {embedded ? (
-            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-maroon tracking-tight">
+            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-maroon-deep tracking-tight">
               {lang === "hi" ? "36-गुण अष्टकूट एवं 10 पोरुथम मिलान" : "36-Guna Ashtakoot & 10-Porutham Matchmaking"}
             </h2>
           ) : (
-            <h1 className="font-serif text-3xl sm:text-4xl font-bold text-maroon tracking-tight">
+            <h1 className="font-serif text-3xl sm:text-4xl font-bold text-maroon-deep tracking-tight">
               {lang === "hi" ? "36-गुण अष्टकूट एवं 10 पोरुथम मिलान" : "36-Guna Ashtakoot & 10-Porutham Milan"}
             </h1>
           )}
@@ -1064,13 +1064,13 @@ export function KundliMatchingClient({
                       const pct = Math.round((k.score / k.max) * 100);
                       return (
                         <tr key={k.key} className="hover:bg-ivory/50">
-                          <th scope="row" className="px-3 sm:px-4 py-3.5 text-base font-bold text-maroon">
+                          <th scope="row" className="px-3 sm:px-4 py-3.5 text-base font-bold text-maroon-deep">
                             {lang === "hi" ? k.labelHi : k.labelEn}
-                            <span className="mt-0.5 block text-[13px] font-medium leading-snug text-maroon/85 sm:hidden">{lang === "hi" ? k.noteHi ?? k.note : k.note}</span>
+                            <span className="mt-0.5 block text-[13px] font-medium leading-snug text-ink-muted sm:hidden">{lang === "hi" ? k.noteHi ?? k.note : k.note}</span>
                           </th>
-                          <td className="hidden sm:table-cell px-4 py-3.5 text-[15px] leading-snug text-maroon max-w-md">{lang === "hi" ? k.noteHi ?? k.note : k.note}</td>
-                          <td className="px-3 sm:px-4 py-3.5 text-xl font-bold text-maroon lining-nums tabular-nums whitespace-nowrap">
-                            {k.score} <span className="text-[15px] font-semibold text-maroon/75">/ {k.max}</span>
+                          <td className="hidden sm:table-cell px-4 py-3.5 text-[15px] leading-snug text-ink max-w-md">{lang === "hi" ? k.noteHi ?? k.note : k.note}</td>
+                          <td className="px-3 sm:px-4 py-3.5 text-xl font-bold text-maroon-deep lining-nums tabular-nums whitespace-nowrap">
+                            {k.score} <span className="text-[15px] font-semibold text-ink-muted">/ {k.max}</span>
                           </td>
                           <td className="px-3 sm:px-4 py-3.5 w-20 sm:w-40">
                             <div className="h-2.5 rounded-full bg-ivory overflow-hidden border border-gold/30">
@@ -1085,7 +1085,7 @@ export function KundliMatchingClient({
                     })}
                   </tbody>
                   <tfoot>
-                    <tr className="bg-ivory/90 font-bold text-maroon">
+                    <tr className="bg-ivory/90 font-bold text-maroon-deep">
                       <td className="px-3 sm:px-4 py-4 text-base">{lang === "hi" ? "कुल अष्टकूट योग" : "Aggregate Ashtakoot Score"}</td>
                       <td className="hidden sm:table-cell" />
                       <td className="px-3 sm:px-4 py-4 text-2xl lining-nums tabular-nums whitespace-nowrap">{report.baseMatch.totalScore} / 36</td>
@@ -1151,7 +1151,7 @@ export function KundliMatchingClient({
           {tab === "porutham" && (
             <div className="space-y-5">
               <div className={`rounded-2xl border p-4 ${report.porutham.criticalOk ? "border-emerald-200 bg-emerald-50/70" : "border-amber-200 bg-amber-50/70"}`}>
-                <h3 className="font-serif text-lg font-bold text-maroon">
+                <h3 className="font-serif text-lg font-bold text-maroon-deep">
                   {lang === "hi"
                     ? `${report.porutham.score} / 10 पोरुथम अनुकूल · ${report.porutham.verdictHi}`
                     : `${report.porutham.score} / 10 Poruthams Match · ${report.porutham.verdictEn}`}
@@ -1189,7 +1189,7 @@ export function KundliMatchingClient({
                         </span>
                       )}
                     </div>
-                    <h4 className="font-serif text-lg font-bold leading-tight text-maroon">
+                    <h4 className="font-serif text-lg font-bold leading-tight text-maroon-deep">
                       {lang === "hi" ? item.nameHi : item.nameEn}
                     </h4>
                     <p className="text-[13px] text-maroon/90 leading-relaxed">
@@ -1262,7 +1262,7 @@ export function KundliMatchingClient({
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className="font-serif text-lg font-bold text-maroon">
+                        <h3 className="font-serif text-lg font-bold text-maroon-deep">
                           {lang === "hi" ? dc.nameHi : dc.nameEn}
                         </h3>
                         <span

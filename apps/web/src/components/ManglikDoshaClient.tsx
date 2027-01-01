@@ -200,11 +200,11 @@ export function ManglikDoshaClient({
             {lang === "hi" ? "निःशुल्क कुज दोष व परिहार विश्लेषण" : "Lagna, Chandra & Shukra Kuja Review"}
           </p>
           {embedded ? (
-            <h2 className="mt-1 font-serif text-2xl sm:text-3xl font-bold text-maroon tracking-tight">
+            <h2 className="mt-1 font-serif text-2xl sm:text-3xl font-bold text-maroon-deep tracking-tight">
               {lang === "hi" ? "मांगलिक दोष व अपवाद (परिहार) जांच" : "Manglik Dosha & Cancellation Checker"}
             </h2>
           ) : (
-            <h1 className="mt-1 font-serif text-3xl sm:text-4xl font-bold text-maroon tracking-tight">
+            <h1 className="mt-1 font-serif text-3xl sm:text-4xl font-bold text-maroon-deep tracking-tight">
               {lang === "hi" ? "मांगलिक दोष व अपवाद (परिहार) जांच" : "Manglik Dosha & Cancellation Checker"}
             </h1>
           )}
@@ -442,7 +442,7 @@ export function ManglikDoshaClient({
                   ) : (
                     <ShieldAlert className="h-6 w-6 text-rose-700" />
                   )}
-                  <h2 className="font-serif text-2xl font-bold text-maroon">
+                  <h2 className="font-serif text-2xl font-bold text-maroon-deep">
                     {lang === "hi" ? m.labelHi : m.labelEn}
                   </h2>
                 </div>
@@ -461,24 +461,24 @@ export function ManglikDoshaClient({
               <div className="grid grid-cols-3 gap-3 pt-1">
                 <div className="rounded-2xl bg-cream border border-gold/20 p-3 text-center">
                   <p className="text-[10px] uppercase font-semibold text-maroon/70">{lang === "hi" ? "लग्न से मंगल" : "From Lagna"}</p>
-                  <p className="mt-0.5 font-serif text-xl font-bold text-maroon tabular-nums">
+                  <p className="mt-0.5 font-serif text-xl font-bold text-maroon-deep tabular-nums">
                     {report.timeUnknown ? "—" : `H-${m.marsHouseLagna}`}
                   </p>
                 </div>
                 <div className="rounded-2xl bg-cream border border-gold/20 p-3 text-center">
                   <p className="text-[10px] uppercase font-semibold text-maroon/70">{lang === "hi" ? "चंद्र से मंगल" : "From Moon"}</p>
-                  <p className="mt-0.5 font-serif text-xl font-bold text-maroon tabular-nums">H-{m.marsHouseMoon}</p>
+                  <p className="mt-0.5 font-serif text-xl font-bold text-maroon-deep tabular-nums">H-{m.marsHouseMoon}</p>
                 </div>
                 <div className="rounded-2xl bg-cream border border-gold/20 p-3 text-center">
                   <p className="text-[10px] uppercase font-semibold text-maroon/70">{lang === "hi" ? "शुक्र से मंगल" : "From Venus"}</p>
-                  <p className="mt-0.5 font-serif text-xl font-bold text-maroon tabular-nums">H-{m.marsHouseVenus}</p>
+                  <p className="mt-0.5 font-serif text-xl font-bold text-maroon-deep tabular-nums">H-{m.marsHouseVenus}</p>
                 </div>
               </div>
             </div>
 
             {/* Cancellations / Parihara */}
             <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-3">
-              <h3 className="font-serif text-lg font-bold text-maroon">
+              <h3 className="font-serif text-lg font-bold text-maroon-deep">
                 {lang === "hi" ? "पराशरी अपवाद एवं परिहार विश्लेषण" : "Parashari Exceptions & Cancellation Factors"}
               </h3>
               {(lang === "hi" ? m.exceptionsHi : m.exceptionsEn).length > 0 ? (
@@ -503,7 +503,7 @@ export function ManglikDoshaClient({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {marsGochar && (
                 <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-2">
-                  <h3 className="font-serif text-base font-bold text-maroon">
+                  <h3 className="font-serif text-base font-bold text-maroon-deep">
                     {lang === "hi" ? "वर्तमान मंगल गोचर" : "Current Mars Transit"}
                   </h3>
                   <p className="text-xs text-maroon/80">
@@ -519,7 +519,7 @@ export function ManglikDoshaClient({
               )}
 
               <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-2">
-                <h3 className="font-serif text-base font-bold text-maroon">
+                <h3 className="font-serif text-base font-bold text-maroon-deep">
                   {lang === "hi" ? "पारंपरिक उपाय व मिलान सलाह" : "Traditional Remedies & Next Steps"}
                 </h3>
                 <ul className="list-disc pl-4 space-y-1 text-xs text-maroon/80">

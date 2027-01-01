@@ -79,7 +79,7 @@ export function MatchAvakahadaAndFaladeshPanel({ report, lang }: { report: FullK
     <div className="space-y-6">
       {/* 2-Column Birth & Avakahada Comparison (matching PDF Page 2 layout) */}
       <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-4">
-        <h3 className="font-serif text-xl font-bold text-maroon">
+        <h3 className="font-serif text-xl font-bold text-maroon-deep">
           {full ? (hi ? "जन्म विवरण व अवकहड़ा तुलना" : "Birth Details & Avakahada Comparison") : hi ? "राशि व नक्षत्र तुलना" : "Rashi & Nakshatra Comparison"}
         </h3>
         <div tabIndex={0} role="region" aria-label={hi ? "वर-वधू अवकहड़ा तुलना" : "Avakahada Comparison Table"} className="overflow-x-auto rounded-2xl border border-gold/25 bg-white">
@@ -110,14 +110,14 @@ export function MatchAvakahadaAndFaladeshPanel({ report, lang }: { report: FullK
 
       {/* Complete 8-Koota Mutual Compatibility Reading & Summary Guidance */}
       <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-4">
-        <h3 className="font-serif text-xl font-bold text-maroon">
+        <h3 className="font-serif text-xl font-bold text-maroon-deep">
           {hi ? "अष्टकूट मिलान फलादेश (सभी 8 कूट व परामर्श)" : "Detailed 8-Koota Reading & Guidance"}
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {reading.kootas.map((k) => (
             <div key={k.key} className="rounded-2xl border border-gold/25 bg-white p-4 space-y-1">
               <div className="flex items-center justify-between gap-2">
-                <h4 className="font-serif text-base font-bold text-maroon">{k.title[lang]}</h4>
+                <h4 className="font-serif text-base font-bold text-maroon-deep">{k.title[lang]}</h4>
                 <span className="rounded-full bg-ivory px-2.5 py-0.5 text-xs font-bold text-maroon tabular-nums">
                   {k.score} / {k.max}
                 </span>
@@ -130,7 +130,7 @@ export function MatchAvakahadaAndFaladeshPanel({ report, lang }: { report: FullK
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {reading.summary.map((s) => (
             <div key={s.title.en} className="rounded-2xl border border-gold/30 border-t-4 border-t-maroon bg-white p-4 space-y-1">
-              <h4 className="font-serif text-base font-bold text-maroon">{s.title[lang]}</h4>
+              <h4 className="font-serif text-base font-bold text-maroon-deep">{s.title[lang]}</h4>
               <p className="text-xs text-maroon/80 leading-relaxed">{s.text[lang].replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, "$3-$2-$1")}</p>
             </div>
           ))}
@@ -240,7 +240,7 @@ export function MatchChartsDashasSavComparison({
 
       {/* Sarvashtakavarga 337 Bindus Comparison */}
       <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-3">
-        <h3 className="font-serif text-xl font-bold text-maroon">
+        <h3 className="font-serif text-xl font-bold text-maroon-deep">
           {hi ? "सर्वाष्टकवर्ग तुलना (337 बिंदु · 28+ अनुकूल)" : "Sarvashtakavarga Compared (337 Bindus · 28+ Supportive)"}
         </h3>
         <div tabIndex={0} role="region" aria-label={hi ? "सर्वाष्टकवर्ग तुलना" : "Sarvashtakavarga Comparison"} className="overflow-x-auto rounded-2xl border border-gold/25 bg-white">
@@ -284,7 +284,7 @@ export function MatchChartsDashasSavComparison({
           return (
             <div key={role} className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-4">
               <div>
-                <h3 className="font-serif text-lg font-bold text-maroon">{role}: {person.name}</h3>
+                <h3 className="font-serif text-lg font-bold text-maroon-deep">{role}: {person.name}</h3>
                 {mdNow && (
                   <p className="text-xs font-semibold text-maroon/80 mt-0.5 tabular-nums">
                     {hi ? "वर्तमान:" : "Active:"} {pName(mdNow.lord, lang)} {hi ? "महादशा" : "MD"}
@@ -368,7 +368,7 @@ export function MatchSadeSatiPanel({ report, lang }: { report: FullKundliMatchRe
 
   return (
     <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-3">
-      <h3 className="font-serif text-xl font-bold text-maroon">
+      <h3 className="font-serif text-xl font-bold text-maroon-deep">
         {hi ? "वर-वधू शनि साढ़ेसाती व ढैय्या तुलना" : "Groom & Bride Shani Sade Sati Status"}
       </h3>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">

@@ -137,7 +137,7 @@ export function PanditJiClient({
             </div>
           </div>
 
-          <h1 className="font-serif text-3xl sm:text-5xl font-bold text-maroon leading-tight tracking-tight">
+          <h1 className="font-serif text-3xl sm:text-5xl font-bold text-maroon-deep leading-tight tracking-tight">
             {lang === "hi" ? "पं. संतोष कुमार शास्त्री" : "Pt. Santosh Kumar Shastri"}
           </h1>
 
@@ -204,7 +204,7 @@ export function PanditJiClient({
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold-dark">
             {lang === "hi" ? "पाँच शास्त्रीय विशेषज्ञताएँ" : "Five Classical Disciplines"}
           </p>
-          <h2 className="mt-1 font-serif text-2xl sm:text-3xl font-bold text-maroon">
+          <h2 className="mt-1 font-serif text-2xl sm:text-3xl font-bold text-maroon-deep">
             {lang === "hi" ? "व्यक्तिगत परामर्श क्षेत्र" : "Advisory Scope & Services"}
           </h2>
         </div>
@@ -217,7 +217,7 @@ export function PanditJiClient({
                 <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-maroon/10 text-maroon">
                   <Icon className="h-5 w-5" />
                 </div>
-                <h3 className="font-serif text-lg font-bold text-maroon">
+                <h3 className="font-serif text-lg font-bold text-maroon-deep">
                   {lang === "hi" ? item.hiTitle : item.enTitle}
                 </h3>
                 <ul className="space-y-2 text-xs sm:text-sm text-maroon/80 leading-snug">
@@ -240,7 +240,7 @@ export function PanditJiClient({
       {/* Free Self-Service Tools Strip */}
       <section className="rounded-3xl border border-gold/25 bg-ivory/80 p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="space-y-2 max-w-xl">
-          <h2 className="font-serif text-2xl font-bold text-maroon">
+          <h2 className="font-serif text-2xl font-bold text-maroon-deep">
             {lang === "hi" ? "परामर्श से पहले निःशुल्क रिपोर्ट देखें" : "Prepare Your Charts Free Before Booking"}
           </h2>
           <p className="text-sm text-maroon/75">
@@ -264,7 +264,7 @@ export function PanditJiClient({
 
       {gallery.length > 0 && (
         <section className="space-y-4">
-          <h2 className="font-serif text-2xl font-bold text-maroon">
+          <h2 className="font-serif text-2xl font-bold text-maroon-deep">
             {lang === "hi" ? "कार्यालय एवं परामर्श झलकियाँ" : "Rohini Desk & Advisory Gallery"}
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -272,7 +272,7 @@ export function PanditJiClient({
               <div key={i} className="overflow-hidden rounded-2xl border border-gold/25 bg-cream">
                 <img src={g.imageUrl} alt={g.title} className="w-full h-56 object-cover object-[50%_18%]" />
                 <div className="p-3">
-                  <p className="font-serif text-sm font-bold text-maroon">{g.title}</p>
+                  <p className="font-serif text-sm font-bold text-maroon-deep">{g.title}</p>
                   <p className="text-xs text-maroon/70 mt-0.5">{g.caption}</p>
                 </div>
               </div>
@@ -284,7 +284,7 @@ export function PanditJiClient({
       {/* Consultation Booking Form */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <div className="lg:col-span-5 space-y-4">
-          <h2 className="font-serif text-2xl font-bold text-maroon">
+          <h2 className="font-serif text-2xl font-bold text-maroon-deep">
             {lang === "hi" ? "व्यक्तिगत परामर्श बुक करें" : "Book a Private Family Session"}
           </h2>
           <p className="text-sm text-maroon/75 leading-relaxed">

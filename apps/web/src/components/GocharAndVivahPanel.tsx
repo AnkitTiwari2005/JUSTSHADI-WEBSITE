@@ -179,7 +179,7 @@ export function GocharAndVivahPanel({
           <p className="text-[11px] font-semibold uppercase tracking-wider text-maroon/70">
             {lang === "hi" ? "शनि गोचर स्थिति" : "Shani (Saturn) Transit"}
           </p>
-          <p className="mt-1 font-serif text-base font-bold text-maroon">
+          <p className="mt-1 font-serif text-base font-bold text-maroon-deep">
             {lang === "hi" ? activeGochar.shaniTransit.statusHi : activeGochar.shaniTransit.statusEn}
           </p>
           <p className="mt-1 text-xs text-maroon/70">
@@ -193,7 +193,7 @@ export function GocharAndVivahPanel({
           <p className="text-[11px] font-semibold uppercase tracking-wider text-maroon/70">
             {lang === "hi" ? "गुरु (बृहस्पति) गोचर" : "Guru (Jupiter) Transit"}
           </p>
-          <p className="mt-1 font-serif text-base font-bold text-maroon">
+          <p className="mt-1 font-serif text-base font-bold text-maroon-deep">
             {verdictLabel(activeGochar.rows[4]!.verdict, lang)}
           </p>
           <p className="mt-1 text-xs text-maroon/70">
@@ -207,7 +207,7 @@ export function GocharAndVivahPanel({
           <p className="text-[11px] font-semibold uppercase tracking-wider text-maroon/70">
             {lang === "hi" ? "चंद्र बल व तारा बल" : "Chandra Bal & Tara Bal"}
           </p>
-          <p className="mt-1 font-serif text-base font-bold text-maroon">
+          <p className="mt-1 font-serif text-base font-bold text-maroon-deep">
             {lang === "hi"
               ? `${activeGochar.taraBal.nameHi} तारा (${activeGochar.taraBal.count}/27)`
               : `${activeGochar.taraBal.nameEn} Tara (${activeGochar.taraBal.count}/27)`}
@@ -222,7 +222,7 @@ export function GocharAndVivahPanel({
           <p className="text-[11px] font-semibold uppercase tracking-wider text-maroon/70">
             {lang === "hi" ? "राहु - केतु अक्ष" : "Rahu – Ketu Axis"}
           </p>
-          <p className="mt-1 font-serif text-base font-bold text-maroon">
+          <p className="mt-1 font-serif text-base font-bold text-maroon-deep">
             {lang === "hi" ? activeGochar.rows[7]!.signNameHi : activeGochar.rows[7]!.signNameEn} / {lang === "hi" ? activeGochar.rows[8]!.signNameHi : activeGochar.rows[8]!.signNameEn}
           </p>
           <p className="mt-1 text-xs text-maroon/70 tabular-nums">
@@ -318,7 +318,7 @@ export function GocharAndVivahPanel({
       {/* 24-Month Vivah Muhurat Section */}
       <div className="rounded-3xl border border-gold/25 bg-cream p-6 space-y-4">
         <div>
-          <h3 className="font-serif text-xl font-bold text-maroon">
+          <h3 className="font-serif text-xl font-bold text-maroon-deep">
             {lang === "hi" ? "विवाह मुहूर्त समय — अगले 24 महीने" : "Auspicious Vivah Timing — Next 24 Months"}
           </h3>
           <p className="text-xs text-maroon/70 mt-1">
