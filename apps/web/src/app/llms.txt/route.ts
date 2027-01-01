@@ -20,7 +20,7 @@ async function handleGET() {
     "- **6-Matrix Weighted Compatibility Engine**: Symmetric dealbreaker evaluation (age, height, weight, community, diet, own & maternal Gotra exclusion) combined with 6 compatibility axes and optional Likert Match DNA alignment.",
     "- **Progressive 4-Stage Onboarding**: 45-second registration capturing only essentials first; deeper family, horoscope, lifestyle, and privacy inputs unlocked progressively.",
     "- **Family Mode Co-Management**: Parents or guardians can be invited as co-manager delegates to review shortlists and coordinate introductions while primary ownership & deletion remain with the candidate.",
-    "- **Watermarked & Gated Portraits**: All uploaded photos undergo server-side EXIF stripping and SVG diagonal watermarking; employer details, surnames, and Gotras remain hidden from logged-out visitors.",
+    "- **Watermarked & Gated Portraits**: All uploaded photos undergo server-side EXIF stripping and SVG diagonal watermarking; employer details, full first names, and Gotras remain hidden from logged-out visitors.",
     "",
     "## Free Public Vedic & Planning Tools",
     `- [Full Kundli & Family Planning Tools Hub](${BRAND_INFO.siteUrl}/tools)`,

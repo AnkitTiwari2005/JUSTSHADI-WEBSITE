@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { gstInvoices, membershipPlans, platformSettings, subscriptions } from "@justshadi/db";
 import { MEMBERSHIP_PLANS } from "@justshadi/shared";
-import { getSessionContext } from "@/lib/auth";
+import { getSessionContext, isStaffRole } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { safeRoute } from "@/lib/api-safe";
 
@@ -26,7 +26,7 @@ async function handleGET(req: Request) {
   let activeSubscription: Partial<typeof subscriptions.$inferSelect> | null = null;
   let invoices: (typeof gstInvoices.$inferSelect)[] = [];
 
-  if (ctx) {
+  if (ctx && !isStaffRole(ctx.user.role)) {
     const [[sub], rows] = await Promise.all([
       db
         .select()

@@ -3,6 +3,7 @@ import { asc, desc, eq, inArray } from "drizzle-orm";
 import { notifications, pushTokens } from "@justshadi/db";
 import { checkRateLimit, getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
+import { maskNotificationNames } from "@/lib/notification-names";
 import { forbidStaff } from "@/lib/guards";
 import { safeRoute } from "@/lib/api-safe";
 
@@ -21,7 +22,7 @@ async function handleGET(req: Request) {
     .orderBy(desc(notifications.createdAt))
     .limit(30);
 
-  return NextResponse.json({ ok: true, items });
+  return NextResponse.json({ ok: true, items: await maskNotificationNames(db, items) });
 }
 
 async function handlePOST(req: Request) {

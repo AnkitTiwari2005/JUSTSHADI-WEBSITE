@@ -1,3 +1,6 @@
+import { asciiDigits, latinMonths } from "../biodata-hindi.ts";
+import { prepareDocument, rotate, toInkGray, type Gray } from "./image-prep.ts";
+import { textFromWords, type Word } from "./layout.ts";
 import { normalizeOcrText } from "./ocr-normalize.ts";
 import type { ExtractionProgress, OcrLanguageMode } from "./types.ts";
 
@@ -11,7 +14,7 @@ export interface EnhanceOcrOptions {
 }
 
 const BIODATA_CUE_TOKEN_RE =
-  /\b(name|dob|birth|age|height|weight|gotra|caste|sub[\s-]?caste|community|religion|father|mother|sibling|brother|sister|mobile|phone|contact|education|qualification|occupation|profession|income|salary|package|address|complexion|manglik|rashi|nakshatra|marital|native|hobbies|नाम|जन्म|गोत्र|पिता|माता|मोबाइल|शिक्षा|व्यवसाय)\b/gi;
+  /\b(name|dob|birth|age|height|weight|gotra|caste|sub[\s-]?caste|community|religion|father|mother|sibling|brother|sister|mobile|phone|contact|education|qualification|occupation|profession|income|salary|package|address|complexion|manglik|rashi|nakshatra|marital|native|hobbies)\b|नाम|जन्म|गोत्र|गौत्र|पिता|माता|मोबाइल|शिक्षा|व्यवसाय|पेशा|जाति|लम्बाई|पता/gi;
 
 // Precomputed 256-entry gamma 1.1 lookup table (identical output to Math.pow(v/255, 1.1)*255, ~10x faster)
 const GAMMA_LUT = Uint8Array.from({ length: 256 }, (_, v) => Math.round(Math.pow(v / 255, 1.1) * 255));
@@ -24,6 +27,9 @@ const DOB_RE = new RegExp(
 );
 const DATE_HITS_RE = new RegExp(DOB_RE.source, "gi");
 
+/** Hindi digits and month names, so a Hindi date of birth counts as one. */
+const hasDob = (text: string) => DOB_RE.test(latinMonths(asciiDigits(text)));
+
 /**
  * Scores an OCR output specifically for Indian marriage biodata extraction quality,
  * combining Tesseract confidence with actual biodata cue, phone, and date hits.
@@ -33,7 +39,7 @@ export function scoreOcrRead(text: string, confidence: number): number {
   const alnum = (cleaned.match(/[A-Za-z0-9\u0900-\u097F]/g) ?? []).length;
   const cueMatches = new Set((cleaned.match(BIODATA_CUE_TOKEN_RE) ?? []).map((t) => t.toLowerCase()));
   const phoneHits = (cleaned.match(/(?:\+?91[\s-]?)?[6-9]\d{9}\b/g) ?? []).length;
-  const dateHits = (cleaned.match(DATE_HITS_RE) ?? []).length;
+  const dateHits = (latinMonths(asciiDigits(cleaned)).match(DATE_HITS_RE) ?? []).length;
   const linePairHits = cleaned
     .split("\n")
     .filter((l) => /^[A-Za-z\u0900-\u097F][A-Za-z0-9\u0900-\u097F\s./()&'-]{1,28}[:\t]/.test(l)).length;
@@ -369,13 +375,192 @@ export function prepareCanvasForOcr(
   return out;
 }
 
+function canvasFromGray(page: Gray, longSide: number): HTMLCanvasElement {
+  const full = document.createElement("canvas");
+  full.width = page.width;
+  full.height = page.height;
+  const rgba = new Uint8ClampedArray(page.width * page.height * 4);
+  for (let i = 0, p = 0; i < page.data.length; i++, p += 4) {
+    rgba[p] = rgba[p + 1] = rgba[p + 2] = page.data[i]!;
+    rgba[p + 3] = 255;
+  }
+  full.getContext("2d")!.putImageData(new ImageData(rgba, page.width, page.height), 0, 0);
+
+  const scale = Math.min(3, longSide / Math.max(page.width, page.height));
+  const pad = 30;
+  const out = document.createElement("canvas");
+  out.width = Math.round(page.width * scale) + pad * 2;
+  out.height = Math.round(page.height * scale) + pad * 2;
+  const ctx = out.getContext("2d")!;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, out.width, out.height);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(full, pad, pad, out.width - pad * 2, out.height - pad * 2);
+  return out;
+}
+
+/** Fast blank-page check before OCR so white/uniform pages never burn worker cycles. */
+export function isCanvasMostlyBlank(canvas: HTMLCanvasElement): boolean {
+  if (canvas.width < 24 || canvas.height < 24) return true;
+  const thumb = document.createElement("canvas");
+  thumb.width = 24;
+  thumb.height = 24;
+  const ctx = thumb.getContext("2d");
+  if (!ctx) return false;
+  ctx.drawImage(canvas, 0, 0, 24, 24);
+  try {
+    const { data } = ctx.getImageData(0, 0, 24, 24);
+    let nonUniform = 0;
+    const base = ((data[0]! + data[1]! + data[2]!) / 3) | 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const lum = (data[i]! + data[i + 1]! + data[i + 2]!) / 3;
+      if (Math.abs(lum - base) > 22) nonUniform++;
+    }
+    return nonUniform < 8;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Merges missed high-value fields (phone numbers / DOB) recovered by alternate preprocessing passes
+ * into the highest-scoring primary OCR transcript without polluting clean body layout.
+ */
+export function mergeBiodataOcrReads(primary: string, backups: string[]): string {
+  const base = primary.trim();
+  if (!base || backups.length === 0) return base;
+  const extraLines: string[] = [];
+  const normBase = asciiDigits(base);
+  let needPhone = !PHONE_RE.test(normBase);
+  let needDob = !hasDob(normBase);
+
+  if (!needPhone && !needDob) return base;
+
+  for (const candidate of backups) {
+    if (!candidate.trim()) continue;
+    for (const rawLine of candidate.split("\n")) {
+      const line = rawLine.trim();
+      if (!line) continue;
+      const lineAscii = asciiDigits(line);
+      if (needPhone && PHONE_RE.test(lineAscii)) {
+        extraLines.push(/\b(?:mob|phone|contact|whatsapp|tel)/i.test(line) ? line : `Mobile: ${line.match(PHONE_RE)![0]}`);
+        needPhone = false;
+      }
+      if (needDob && hasDob(lineAscii)) {
+        extraLines.push(/\b(?:dob|birth|जन्म)/i.test(line) ? line : `DOB: ${lineAscii}`);
+        needDob = false;
+      }
+      if (!needPhone && !needDob) break;
+    }
+    if (!needPhone && !needDob) break;
+  }
+
+  return extraLines.length > 0 ? `${base}\n${extraLines.join("\n")}` : base;
+}
+
+/** Cleans up one already-cropped page image: sheet cut out, color-ink enhanced, lighting flattened, upright, form lines removed. */
+function prepareCleanPage(source: HTMLCanvasElement) {
+  const limit = Math.min(1, 2600 / Math.max(source.width, source.height));
+  let input = source;
+  if (limit < 1) {
+    input = document.createElement("canvas");
+    input.width = Math.round(source.width * limit);
+    input.height = Math.round(source.height * limit);
+    const ctx = input.getContext("2d")!;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(source, 0, 0, input.width, input.height);
+  }
+  const ctx = input.getContext("2d");
+  if (!ctx) return null;
+  const pixels = ctx.getImageData(0, 0, input.width, input.height);
+  return prepareDocument(toInkGray(pixels.data, input.width, input.height));
+}
+
+interface Read {
+  text: string;
+  conf: number;
+  score: number;
+}
+
+const cueCount = (text: string) => new Set((text.match(BIODATA_CUE_TOKEN_RE) ?? []).map((s) => s.toLowerCase())).size;
+
+/** A read good enough to stop at immediately: confident, rich biodata cues, and both phone and DOB. */
+const isStrong = (read: Read) =>
+  read.conf >= 78 && cueCount(read.text) >= 5 && PHONE_RE.test(asciiDigits(read.text)) && hasDob(read.text);
+
+const isSuspiciousHindiFallback = (read: Read): boolean => {
+  const txt = read.text;
+  if (!txt) return true;
+  if (read.conf < 66 || cueCount(txt) < 3) return true;
+  const weirdPunct = (txt.match(/[|¦~^_`\\{}\[\]<>©®¢§¥]/g) ?? []).length;
+  return weirdPunct / Math.max(1, txt.length) > 0.06;
+};
+
+function cropVerticalSlice(source: HTMLCanvasElement, yStartRatio: number, yEndRatio: number): HTMLCanvasElement {
+  const sy = Math.max(0, Math.floor(source.height * yStartRatio));
+  const ey = Math.min(source.height, Math.ceil(source.height * yEndRatio));
+  const ch = Math.max(24, ey - sy);
+  const c = document.createElement("canvas");
+  c.width = source.width;
+  c.height = ch;
+  const ctx = c.getContext("2d");
+  if (ctx) {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, c.width, ch);
+    ctx.drawImage(source, 0, sy, source.width, ch, 0, 0, c.width, ch);
+  }
+  return c;
+}
+
+export function devanagariShare(text: string): number {
+  const hindi = (text.match(/[\u0904-\u0939\u093E-\u094D]/g) ?? []).length;
+  const latin = (text.match(/[A-Za-z]/g) ?? []).length;
+  return hindi + latin ? hindi / (hindi + latin) : 0;
+}
+
 type TesseractWorker = Awaited<ReturnType<(typeof import("tesseract.js"))["createWorker"]>>;
+type EngineLanguage = "eng" | "eng+hin";
 
 let warmWorker: TesseractWorker | null = null;
-let warmWorkerLang = "";
+let warmWorkerLang: EngineLanguage | "" = "";
+let warmWorkerPromise: Promise<TesseractWorker> | null = null;
 let warmIdleTimer: ReturnType<typeof setTimeout> | null = null;
 let ocrQueue: Promise<unknown> = Promise.resolve();
-const WARM_WORKER_IDLE_MS = 90_000;
+const WARM_WORKER_IDLE_MS = 120_000;
+
+async function ensureWarmWorker(startLanguage: EngineLanguage): Promise<TesseractWorker> {
+  if (warmWorker) return warmWorker;
+  if (warmWorkerPromise) {
+    const w = await warmWorkerPromise;
+    return w;
+  }
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  warmWorkerPromise = (async () => {
+    const { createWorker } = await import("tesseract.js");
+    const created = await createWorker(startLanguage.split("+"), 1, {
+      workerPath: `${origin}/ocr/worker.min.js`,
+      corePath: `${origin}/ocr/core`,
+      langPath: `${origin}/ocr/lang`,
+      workerBlobURL: false,
+      gzip: true,
+    });
+    warmWorker = created;
+    warmWorkerLang = startLanguage;
+    return created;
+  })().finally(() => {
+    warmWorkerPromise = null;
+  });
+  return warmWorkerPromise;
+}
+
+/** Pre-warms the local Tesseract WASM engine silently in idle time so the first dropped scan extracts immediately. */
+export function prewarmBiodataOcrWorker(language: EngineLanguage = "eng"): void {
+  if (typeof window === "undefined") return;
+  if (warmWorker || warmWorkerPromise) return;
+  void ensureWarmWorker(language)
+    .then(() => scheduleWarmWorkerIdleDispose())
+    .catch(() => {});
+}
 
 async function disposeWarmWorker() {
   if (warmIdleTimer) {
@@ -385,36 +570,32 @@ async function disposeWarmWorker() {
   const w = warmWorker;
   warmWorker = null;
   warmWorkerLang = "";
-  if (w) {
-    await w.terminate().catch(() => {});
-  }
+  warmWorkerPromise = null;
+  if (w) await w.terminate().catch(() => {});
 }
 
 function scheduleWarmWorkerIdleDispose() {
   if (warmIdleTimer) clearTimeout(warmIdleTimer);
-  warmIdleTimer = setTimeout(() => {
-    void disposeWarmWorker();
-  }, WARM_WORKER_IDLE_MS);
+  warmIdleTimer = setTimeout(() => void disposeWarmWorker(), WARM_WORKER_IDLE_MS);
 }
 
+type RecognizeOptions = {
+  language?: OcrLanguageMode;
+  onProgress?: (p: ExtractionProgress) => void;
+  onMeta?: (meta: { avgConfidence: number; passesUsed: number; language: EngineLanguage }) => void;
+};
+
 /**
- * Runs self-hosted Tesseract.js OCR (`eng` or `eng+hin`) lazily inside the browser
- * with `workerBlobURL: false` under `/ocr/*` so no external CDN or CSP violations occur.
- * Reuses one warm worker across rapid office uploads (idle-terminated after 90s).
+ * Runs self-hosted Tesseract.js OCR lazily inside the browser with `workerBlobURL: false` under `/ocr/*`, so no
+ * external CDN or CSP violations occur. One warm engine is reused for back-to-back uploads (closed after 90s idle).
  *
- * Adaptive multi-pass biodata-scored engine:
- *  - Pass 1: Enhanced grayscale + unsharp mask (`PSM 4`, 2050px — fast & accurate on crisp scans)
- *  - Pass 2: Bradley local adaptive threshold (`PSM 6`, 2250px) — beats shadows & floral borders
- *  - Pass 3: Otsu global threshold (`PSM 3`, 2250px) — beats 2-column / photo-beside-text cards
- *  - Orientation fallback (90° / 270° / 180°) when a scanned photo is uploaded sideways/upside-down
+ * Each page is first cleaned up (see image-prep.ts) and read with column-aware layout. When that read is weak, the
+ * untouched picture is read with the older sharpen / adaptive / Otsu passes and whichever result scores best wins.
+ * In "auto" mode a quick look decides between English and English + Hindi.
  */
 export async function recognizeCanvasesWithOcr(
   canvases: HTMLCanvasElement[],
-  options: {
-    language?: OcrLanguageMode;
-    onProgress?: (p: ExtractionProgress) => void;
-    onMeta?: (meta: { avgConfidence: number; passesUsed: number }) => void;
-  } = {}
+  options: RecognizeOptions = {}
 ): Promise<string> {
   if (canvases.length === 0) return "";
   const task = ocrQueue.then(() => runRecognizeInternal(canvases, options));
@@ -422,41 +603,29 @@ export async function recognizeCanvasesWithOcr(
   return task;
 }
 
-async function runRecognizeInternal(
-  canvases: HTMLCanvasElement[],
-  options: {
-    language?: OcrLanguageMode;
-    onProgress?: (p: ExtractionProgress) => void;
-    onMeta?: (meta: { avgConfidence: number; passesUsed: number }) => void;
-  }
-): Promise<string> {
-  const langKey = options.language === "eng+hin" ? "eng+hin" : "eng";
-  const lang = langKey === "eng+hin" ? ["eng", "hin"] : ["eng"];
-  const origin = typeof window !== "undefined" ? window.location.origin : "";
+async function runRecognizeInternal(canvases: HTMLCanvasElement[], options: RecognizeOptions): Promise<string> {
+  const auto = !options.language || options.language === "auto";
+  // Start with single-script "eng" in auto mode (faster boot, zero Devanagari halo confusion on ornate Latin serif),
+  // and escalate seamlessly to "eng+hin" whenever Hindi/low-confidence cues indicate Devanagari content.
+  const startLanguage: EngineLanguage = options.language === "eng+hin" ? "eng+hin" : "eng";
 
-  const { createWorker, PSM } = await import("tesseract.js");
+  const { PSM } = await import("tesseract.js");
   if (warmIdleTimer) {
     clearTimeout(warmIdleTimer);
     warmIdleTimer = null;
   }
 
-  let worker = warmWorker && warmWorkerLang === langKey ? warmWorker : null;
-  if (!worker) {
-    await disposeWarmWorker();
-    options.onProgress?.({
-      phase: "running_ocr",
-      message: `Starting ${langKey === "eng+hin" ? "English + Hindi" : "English"} OCR engine...`,
-      percent: 14,
-    });
-    worker = await createWorker(lang, 1, {
-      workerPath: `${origin}/ocr/worker.min.js`,
-      corePath: `${origin}/ocr/core`,
-      langPath: `${origin}/ocr/lang`,
-      workerBlobURL: false,
-      gzip: true,
-    });
-    warmWorker = worker;
-    warmWorkerLang = langKey;
+  let language = startLanguage;
+  if (!warmWorker) {
+    options.onProgress?.({ phase: "running_ocr", message: "Starting high-accuracy OCR engine...", percent: 14 });
+  }
+  const engine = await ensureWarmWorker(startLanguage);
+
+  async function switchLanguage(next: EngineLanguage) {
+    language = next;
+    if (warmWorkerLang === next) return;
+    await engine.reinitialize(next, 1);
+    warmWorkerLang = next;
   }
 
   const texts: string[] = [];
@@ -464,110 +633,163 @@ async function runRecognizeInternal(
   let totalPasses = 0;
   let workerBroken = false;
 
-  async function runPass(canvas: HTMLCanvasElement, psm: string) {
-    await worker!.setParameters({
+  async function runPass(canvas: HTMLCanvasElement, psm: string): Promise<Read> {
+    await engine.setParameters({
       preserve_interword_spaces: "1",
       user_defined_dpi: "300",
       tessedit_pageseg_mode: psm as unknown as typeof PSM.AUTO,
     }).catch(() => {});
-    const res = await worker!.recognize(canvas);
-    const raw = (res?.data?.text ?? "").trim();
-    const conf = Number(res?.data?.confidence ?? 0);
-    const cleaned = normalizeOcrText(raw);
-    const score = scoreOcrRead(raw, conf);
+    const res = await engine.recognize(canvas, {}, { text: true, blocks: true });
     totalPasses++;
-    return { text: cleaned, conf, score };
+    const words: Word[] = (res?.data?.blocks ?? []).flatMap((block) =>
+      block.paragraphs.flatMap((p) =>
+        p.lines.flatMap((l) => l.words.map((w) => ({ text: w.text, confidence: w.confidence, ...w.bbox })))
+      )
+    );
+    const raw = (words.length ? textFromWords(words) : (res?.data?.text ?? "")).trim();
+    const conf = Number(res?.data?.confidence ?? 0);
+    return { text: normalizeOcrText(raw), conf, score: scoreOcrRead(raw, conf) };
   }
 
+  const better = (a: Read | null, b: Read) => (!a || b.score > a.score ? b : a);
+
   try {
+    await switchLanguage(startLanguage);
     for (let i = 0; i < canvases.length; i++) {
-      const pageBase = 20 + (i / canvases.length) * 72;
-      options.onProgress?.({
-        phase: "running_ocr",
-        message: `Reading page ${i + 1} of ${canvases.length} with OCR...`,
-        percent: Math.round(pageBase),
-      });
+      const rawCanvas = canvases[i]!;
+      if (isCanvasMostlyBlank(rawCanvas)) continue;
+
+      const at = (step: number) => Math.round(20 + ((i + step) / canvases.length) * 72);
+      const say = (message: string, step: number) =>
+        options.onProgress?.({ phase: "running_ocr", message, percent: at(step) });
+      say(`Trimming margins & cleaning page ${i + 1} of ${canvases.length}...`, 0);
       await new Promise((r) => setTimeout(r, 0));
 
-      const rawCanvas = canvases[i]!;
-      const pass1Canvas = prepareCanvasForOcr(rawCanvas, { sharpen: true, targetLongSide: 2050 });
-      let best = await runPass(pass1Canvas, String(PSM.SINGLE_COLUMN ?? "4"));
-      const bestCueCount = new Set((best.text.match(BIODATA_CUE_TOKEN_RE) ?? []).map((s) => s.toLowerCase())).size;
-      const hasPhone = PHONE_RE.test(best.text);
-      const hasDob = DOB_RE.test(best.text);
-      // Only stop after Pass 1 when confidence, cue count, phone, AND DOB are all cleanly read.
-      const pass1Strong = best.conf >= 76 && bestCueCount >= 4 && hasPhone && hasDob;
+      // Crop whitespace BEFORE perspective/lighting cleanup so 100% of OCR pixels read actual content.
+      const croppedRaw = cropWhiteMargins(rawCanvas);
+      const clean = prepareCleanPage(croppedRaw);
+      const cropCanvas = croppedRaw;
+      const allReads: Read[] = [];
+      let best: Read | null = null;
 
-      // Pass 2: Bradley adaptive local thresholding catches shaded scans, creases & floral wedding cards
-      if (!pass1Strong) {
-        options.onProgress?.({
-          phase: "running_ocr",
-          message: `Refining page ${i + 1} for sharper text...`,
-          percent: Math.round(pageBase + 25 / canvases.length),
-        });
-        await new Promise((r) => setTimeout(r, 0));
-        const adaptiveCanvas = prepareCanvasForOcr(rawCanvas, {
-          adaptive: true,
-          sharpen: true,
-          targetLongSide: 2250,
-        });
-        const pass2 = await runPass(adaptiveCanvas, String(PSM.SINGLE_BLOCK ?? "6"));
-        if (pass2.score > best.score) best = pass2;
+      const recordPass = async (canvas: HTMLCanvasElement, psm: string): Promise<Read> => {
+        const r = await runPass(canvas, psm);
+        allReads.push(r);
+        return r;
+      };
+
+      say(`Reading page ${i + 1} of ${canvases.length}...`, 0.2);
+      if (clean) {
+        best = better(best, await recordPass(canvasFromGray(clean.page, 2400), String(PSM.SINGLE_COLUMN ?? "4")));
+        if (best && ((clean.sideways && !isStrong(best)) || best.conf < 55)) {
+          say(`Checking orientation of page ${i + 1}...`, 0.35);
+          best = better(best, await recordPass(canvasFromGray(rotate(clean.page, 180), 2400), String(PSM.SINGLE_COLUMN ?? "4")));
+        }
       }
 
-      const midCueCount = new Set((best.text.match(BIODATA_CUE_TOKEN_RE) ?? []).map((s) => s.toLowerCase())).size;
-
-      // Pass 3: Otsu global + Auto layout handles 2-column / photo-beside-text magazine biodatas
-      if (best.conf < 65 || midCueCount < 4) {
-        options.onProgress?.({
-          phase: "running_ocr",
-          message: `Trying multi-column layout read on page ${i + 1}...`,
-          percent: Math.round(pageBase + 45 / canvases.length),
-        });
-        await new Promise((r) => setTimeout(r, 0));
-        const otsuCanvas = prepareCanvasForOcr(rawCanvas, { binarize: true, targetLongSide: 2250 });
-        const pass3 = await runPass(otsuCanvas, String(PSM.AUTO ?? "3"));
-        if (pass3.score > best.score) best = pass3;
+      if (!best || !isStrong(best)) {
+        say(`Enhancing ink & typography on page ${i + 1}...`, 0.5);
+        best = better(
+          best,
+          await recordPass(
+            prepareCanvasForOcr(cropCanvas, { sharpen: true, skipCrop: true, targetLongSide: 2500 }),
+            String(PSM.SINGLE_COLUMN ?? "4")
+          )
+        );
       }
 
-      // Orientation fallback when a mobile scan/photo was saved sideways or upside down
-      const bestAlnum = (best.text.match(/[A-Za-z0-9\u0900-\u097F]/g) ?? []).length;
-      if (best.conf < 46 && bestAlnum < 70) {
-        for (const deg of [90, 270, 180] as const) {
-          options.onProgress?.({
-            phase: "running_ocr",
-            message: `Checking ${deg}° rotation on page ${i + 1}...`,
-            percent: Math.round(pageBase + 58 / canvases.length),
-          });
-          const rotCanvas = prepareCanvasForOcr(rotateCanvas(rawCanvas, deg), {
-            adaptive: true,
-            targetLongSide: 1900,
-          });
-          const rotRes = await runPass(rotCanvas, String(PSM.AUTO ?? "3"));
-          if (rotRes.score > best.score + 8) {
-            best = rotRes;
-            if (best.conf >= 65) break;
+      if (!best || !isStrong(best)) {
+        say(`Deep adaptive thresholding on page ${i + 1}...`, 0.65);
+        best = better(
+          best,
+          await recordPass(
+            prepareCanvasForOcr(cropCanvas, { adaptive: true, sharpen: true, skipCrop: true, targetLongSide: 2550 }),
+            String(PSM.SINGLE_BLOCK ?? "6")
+          )
+        );
+      }
+
+      if (best && (!isStrong(best) || cueCount(best.text) < 5)) {
+        const layoutTarget = clean ? canvasFromGray(clean.page, 2400) : prepareCanvasForOcr(cropCanvas, { sharpen: true, skipCrop: true });
+        best = better(best, await recordPass(layoutTarget, String(PSM.AUTO ?? "3")));
+      }
+
+      // Auto-escalate to bilingual English+Hindi only when English passes look suspicious or lack biodata cues.
+      if (auto && language === "eng" && best && isSuspiciousHindiFallback(best)) {
+        say(`Checking Hindi / Devanagari script on page ${i + 1}...`, 0.78);
+        await switchLanguage("eng+hin");
+        if (clean) {
+          best = better(best, await recordPass(canvasFromGray(clean.page, 2400), String(PSM.SINGLE_COLUMN ?? "4")));
+        }
+        if (!best || !isStrong(best)) {
+          best = better(
+            best,
+            await recordPass(
+              prepareCanvasForOcr(cropCanvas, { adaptive: true, sharpen: true, skipCrop: true, targetLongSide: 2500 }),
+              String(PSM.SINGLE_BLOCK ?? "6")
+            )
+          );
+        }
+      }
+
+      // Targeted Phone & DOB crop booster when body extracted well but compressed mobile digits or DOB still missed.
+      if (best && cropCanvas.height >= 400) {
+        const normSoFar = asciiDigits(best.text);
+        if (!PHONE_RE.test(normSoFar) || !hasDob(normSoFar)) {
+          say(`Scanning header & contact bands closely on page ${i + 1}...`, 0.88);
+          const bandReads = [
+            cropVerticalSlice(cropCanvas, 0, 0.36),
+            cropVerticalSlice(cropCanvas, 0.64, 1),
+          ];
+          for (const band of bandReads) {
+            const boostCanvas = prepareCanvasForOcr(band, {
+              adaptive: true,
+              sharpen: true,
+              skipCrop: true,
+              targetLongSide: 2400,
+            });
+            best = better(best, await recordPass(boostCanvas, String(PSM.SPARSE_TEXT ?? "11")));
           }
         }
       }
 
-      confSum += best.conf;
-      if (best.text) texts.push(best.text);
+      // Last-resort 90/270/180 rotation rescue for sideways WhatsApp camera scans.
+      if (!best || (best.conf < 46 && (best.text.match(/[A-Za-z0-9\u0900-\u097F]/g) ?? []).length < 70)) {
+        for (const deg of [90, 270, 180] as const) {
+          say(`Checking ${deg}° rotation on page ${i + 1}...`, 0.94);
+          const turned = prepareCanvasForOcr(rotateCanvas(cropCanvas, deg), {
+            adaptive: true,
+            sharpen: true,
+            skipCrop: true,
+            targetLongSide: 2100,
+          });
+          const read = await recordPass(turned, String(PSM.AUTO ?? "3"));
+          best = better(best, read);
+          if (read.conf >= 65 && cueCount(read.text) >= 4) break;
+        }
+      }
+
+      if (best) {
+        const merged = mergeBiodataOcrReads(
+          best.text,
+          allReads.filter((r) => r !== best).map((r) => r.text)
+        );
+        confSum += best.conf;
+        if (merged) texts.push(merged);
+      }
     }
   } catch (err) {
     workerBroken = true;
     throw err;
   } finally {
-    if (workerBroken) {
-      await disposeWarmWorker();
-    } else {
-      scheduleWarmWorkerIdleDispose();
-    }
+    if (workerBroken) await disposeWarmWorker();
+    else scheduleWarmWorkerIdleDispose();
   }
 
   options.onMeta?.({
     avgConfidence: canvases.length ? Math.round(confSum / canvases.length) : 0,
     passesUsed: totalPasses,
+    language,
   });
 
   return texts.join("\n").trim();

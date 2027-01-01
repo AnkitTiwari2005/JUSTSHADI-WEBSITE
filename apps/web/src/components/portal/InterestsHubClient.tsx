@@ -7,6 +7,8 @@ import { EmptyState } from "@/components/EmptyState";
 import { Check, X, MessageCircle, Heart, Phone, RotateCcw } from "lucide-react";
 import { useToast } from "@/components/ToastProvider";
 import type { ScoredProfileWithExtras } from "@/lib/profile-service";
+import { useLanguage } from "@/components/LanguageContext";
+import { EXTRA_UI_DICT } from "@/lib/i18n-extended";
 
 interface InterestItem {
   id: string;
@@ -27,6 +29,9 @@ const EMPTY_COPY = {
 
 export default function InterestsHubPage() {
   const { toast } = useToast();
+  const { lang } = useLanguage();
+  const pt = EXTRA_UI_DICT[lang].portal;
+  const isHi = lang === "hi";
   const [tab, setTab] = useState<"received" | "sent" | "accepted" | "declined" | "shortlisted">("received");
   const [data, setData] = useState<{
     received: InterestItem[];
@@ -134,16 +139,17 @@ export default function InterestsHubPage() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
 
         <div>
-          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-maroon-deep">Interests &amp; Shortlist Hub</h1>
+          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-maroon-deep">{pt.interestsTitle}</h1>
+          <p className="text-xs text-ink-muted mt-1">{pt.interestsSub}</p>
         </div>
 
         <div className="flex flex-wrap gap-2">
           {[
-            ["received", `Received (${data.received.length})`],
-            ["sent", `Sent (${data.sent.length})`],
-            ["accepted", `Accepted (${data.accepted.length})`],
-            ["declined", `Declined (${data.declined.length})`],
-            ["shortlisted", `Shortlisted (${data.shortlisted.length})`],
+            ["received", `${isHi ? "प्राप्त" : "Received"} (${data.received.length})`],
+            ["sent", `${isHi ? "भेजे गए" : "Sent"} (${data.sent.length})`],
+            ["accepted", `${isHi ? "स्वीकृत" : "Accepted"} (${data.accepted.length})`],
+            ["declined", `${isHi ? "अस्वीकृत" : "Declined"} (${data.declined.length})`],
+            ["shortlisted", `${isHi ? "शॉर्टलिस्ट" : "Shortlisted"} (${data.shortlisted.length})`],
           ].map(([k, l]) => (
             <button
               key={k}
@@ -185,9 +191,28 @@ export default function InterestsHubPage() {
         ) : list.length === 0 ? (
           <EmptyState
             icon={<Heart className="w-7 h-7" />}
-            {...EMPTY_COPY[tab]}
-            primary={{ href: "/app/swipe", label: "Discover matches" }}
-            secondary={{ href: "/search", label: "Search with filters" }}
+            title={
+              isHi
+                ? tab === "received"
+                  ? "कोई प्रतीक्षारत प्रस्ताव नहीं"
+                  : tab === "sent"
+                    ? "अभी कोई रुचि नहीं भेजी गई"
+                    : tab === "accepted"
+                      ? "अभी कोई स्वीकृत रिश्ता नहीं"
+                      : tab === "declined"
+                        ? "कोई अस्वीकृत प्रस्ताव नहीं"
+                        : "शॉर्टलिस्ट खाली है"
+                : EMPTY_COPY[tab].title
+            }
+            body={
+              isHi
+                ? tab === "accepted"
+                  ? "दोनों परिवारों की स्वीकृति मिलते ही यहाँ सुरक्षित चैट व संपर्क खुलते हैं।"
+                  : "पसंदीदा प्रोफ़ाइल पर रुचि भेजें या दिल के चिह्न से शॉर्टलिस्ट करें।"
+                : EMPTY_COPY[tab].body
+            }
+            primary={{ href: "/app/swipe", label: isHi ? "रिश्ते खोजें" : "Discover matches" }}
+            secondary={{ href: "/search", label: isHi ? "फ़िल्टर से खोजें" : "Search with filters" }}
           />
         ) : (
           <div className="space-y-4">
@@ -218,27 +243,27 @@ export default function InterestsHubPage() {
                 <div className="flex flex-wrap gap-2">
                   {item.profile && (
                     <Link href={`/app/profile/${item.profile.userId}`} className="min-h-[38px] px-4 py-1.5 rounded-full border border-maroon/20 bg-white text-xs font-bold text-maroon-deep inline-flex items-center">
-                      View Profile
+                      {isHi ? "प्रोफ़ाइल देखें" : "View Profile"}
                     </Link>
                   )}
                   {tab === "received" && (
                     <>
                       <button type="button" onClick={() => respond(item.id, "ACCEPTED")} className="min-h-[38px] px-4 py-1.5 rounded-full bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1">
-                        <Check className="w-3.5 h-3.5" /> Accept
+                        <Check className="w-3.5 h-3.5" /> {isHi ? "स्वीकारें" : "Accept"}
                       </button>
                       <button type="button" onClick={() => respond(item.id, "DECLINED")} className="min-h-[38px] px-4 py-1.5 rounded-full bg-rose-50 text-rose-800 border border-rose-200 text-xs font-bold inline-flex items-center gap-1">
-                        <X className="w-3.5 h-3.5" /> Decline
+                        <X className="w-3.5 h-3.5" /> {isHi ? "अस्वीकार करें" : "Decline"}
                       </button>
                     </>
                   )}
                   {tab === "sent" && (
                     <button type="button" onClick={() => respond(item.id, "WITHDRAWN")} className="min-h-[38px] px-4 py-1.5 rounded-full bg-ivory text-ink-muted border border-maroon/15 text-xs font-bold">
-                      Withdraw
+                      {isHi ? "वापस लें" : "Withdraw"}
                     </button>
                   )}
                   {tab === "accepted" && item.profile && (
                     <Link href={`/app/chat?peerId=${item.profile.userId}`} className="min-h-[38px] px-4 py-1.5 rounded-full bg-maroon-deep text-ivory text-xs font-bold inline-flex items-center gap-1.5">
-                      <MessageCircle className="w-3.5 h-3.5" /> Open Safe Chat
+                      <MessageCircle className="w-3.5 h-3.5" /> {isHi ? "चैट खोलें" : "Open Safe Chat"}
                     </Link>
                   )}
                   {tab === "declined" && item.profile && (
@@ -249,7 +274,7 @@ export default function InterestsHubPage() {
                       className="min-h-[38px] px-4 py-1.5 rounded-full bg-maroon-deep text-ivory text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-60"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />{" "}
-                      {resendingId === item.id ? "Sending..." : "Resend Request"}
+                      {resendingId === item.id ? (isHi ? "भेज रहे हैं..." : "Sending...") : (isHi ? "पुनः भेजें" : "Resend Request")}
                     </button>
                   )}
                 </div>

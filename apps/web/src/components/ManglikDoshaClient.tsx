@@ -59,6 +59,8 @@ export function ManglikDoshaClient({
   const [ayanamsa, setAyanamsa] = useState<AyanamsaSystem>(defaultAyanamsa ?? "lahiri");
   const [rahuMode] = useState<RahuNodeMode>("true");
   const [pdfProgress, setPdfProgress] = useState<string | null>(null);
+  // Which of the two download buttons shows the page counter.
+  const [pdfInk, setPdfInk] = useState<"colour" | "bw">("colour");
   const [previewOpen, setPreviewOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -153,6 +155,7 @@ export function ManglikDoshaClient({
 
   async function handleDownloadDirectPdf(ink: "colour" | "bw" = "colour") {
     if (!report || pdfProgress) return;
+    setPdfInk(ink);
     setPdfProgress(lang === "hi" ? "तैयारी..." : "Preparing...");
     try {
       await loadBooklet();
@@ -299,7 +302,9 @@ export function ManglikDoshaClient({
             value={geo}
             dobForGhati={dob}
             lang={lang}
-            enableBrowseMode={embedded}
+            enableBrowseMode
+            compactBrowse={!embedded}
+            showCoordSummary
             onChange={setGeo}
             onTimeConverted={(hhmm) => {
               setTime(hhmm);
@@ -341,13 +346,30 @@ export function ManglikDoshaClient({
                     onClick={() => void handleDownloadDirectPdf("colour")}
                     className="inline-flex items-center gap-1.5 min-h-[40px] rounded-xl bg-maroon-deep text-ivory px-3.5 py-2 text-xs font-bold hover:bg-maroon transition-colors disabled:opacity-70"
                   >
-                    {pdfProgress ? <Loader2 className="h-3.5 w-3.5 animate-spin text-gold-soft" /> : <Download className="h-3.5 w-3.5 text-gold-soft" />}
+                    {pdfProgress && pdfInk === "colour" ? <Loader2 className="h-3.5 w-3.5 animate-spin text-gold-soft" /> : <Download className="h-3.5 w-3.5 text-gold-soft" />}
                     <span>
-                      {pdfProgress
+                      {pdfProgress && pdfInk === "colour"
                         ? `PDF ${pdfProgress}`
                         : lang === "hi"
                           ? "PDF डाउनलोड"
                           : "Download PDF"}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(pdfProgress)}
+                    onPointerEnter={preloadDirectPdf}
+                    onFocus={preloadDirectPdf}
+                    onClick={() => void handleDownloadDirectPdf("bw")}
+                    className="inline-flex items-center gap-1.5 min-h-[40px] rounded-xl border border-gold/30 bg-ivory px-3.5 py-2 text-xs font-semibold text-maroon hover:bg-gold-soft/20 disabled:opacity-70"
+                  >
+                    {pdfProgress && pdfInk === "bw" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                    <span>
+                      {pdfProgress && pdfInk === "bw"
+                        ? `PDF ${pdfProgress}`
+                        : lang === "hi"
+                          ? "B&W PDF डाउनलोड"
+                          : "Download B&W PDF"}
                     </span>
                   </button>
                 </>

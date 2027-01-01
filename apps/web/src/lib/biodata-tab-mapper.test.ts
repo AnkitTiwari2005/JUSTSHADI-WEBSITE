@@ -62,3 +62,29 @@ test("formatTabSummaryMeta builds concise status labels matching workspace pills
   });
   assert.equal(metaCreated.statusText, "Profile created");
 });
+
+test("the intake form leaves unstated fields blank and keeps stated ones", () => {
+  const bare = mapParsedBiodataToForms(parseBiodataText("Name: Ankit Tiwari\nMobile: 9876543210"));
+  assert.equal(bare.coreForm.diet, "");
+  assert.equal(bare.extendedForm.religion, "");
+  assert.equal(bare.extendedForm.maritalStatus, "");
+  assert.equal(bare.extendedForm.motherTongue, "");
+  assert.ok(bare.checkKeys.includes("maritalStatus"));
+
+  const full = mapParsedBiodataToForms(
+    parseBiodataText("Name: Ankit Tiwari\nMarital Status: Unmarried\nDiet: Vegetarian\nReligion: Hindu\nMother Tongue: Hindi")
+  );
+  assert.equal(full.coreForm.diet, "pure_veg");
+  assert.equal(full.extendedForm.religion, "hindu");
+  assert.equal(full.extendedForm.maritalStatus, "never_married");
+  assert.equal(full.extendedForm.motherTongue, "hindi");
+});
+
+test("a community guessed from the surname is offered, not filled in", () => {
+  const guessed = mapParsedBiodataToForms(parseBiodataText("Name: Neha Agarwal\nDate of Birth: 12/03/1996\n"));
+  assert.equal(guessed.coreForm.communitySlug, "");
+  assert.equal(guessed.coreForm.communitySuggestion, "agarwal");
+  const written = mapParsedBiodataToForms(parseBiodataText("Name: Neha Agarwal\nCaste: Brahmin\n"));
+  assert.equal(written.coreForm.communitySlug, "brahmin");
+  assert.equal(written.coreForm.communitySuggestion, "");
+});

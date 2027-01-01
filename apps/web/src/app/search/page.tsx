@@ -554,7 +554,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
               <p className="text-xs text-ink-muted mt-0.5">
                 <SearchLocaleText
                   k="subtitle"
-                  fallback="Ranked cleanly by 6-Matrix compatibility · Surname, employer & contact details stay gated"
+                  fallback="Ranked cleanly by 6-Matrix compatibility · Employer & contact details stay gated"
                 />
               </p>
               {activeChips.length > 0 && (

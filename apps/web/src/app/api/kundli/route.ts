@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { and, eq, or } from "drizzle-orm";
 import { profiles, userBlocks, users } from "@justshadi/db";
-import { calculateAshtakootMatch, type KundliPersonInput } from "@justshadi/kundli";
+import { calculateAshtakootMatch, computePlanetaryState, type KundliPersonInput } from "@justshadi/kundli";
 import { getClientIp, getSessionContext, readJsonBody } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { discoverableOnly, forbidStaff, isUuid, jsonError, requirePhoneVerified } from "@/lib/guards";
 import { safeRoute } from "@/lib/api-safe";
 import { checkSharedRateLimit } from "@/lib/shared-rate-limit";
-// demo profiles disabled
+import { publicName } from "@justshadi/shared";
 
 const MAX_NAME_LENGTH = 80;
 
@@ -27,6 +27,30 @@ function profileToKundliPerson(p: typeof profiles.$inferSelect): KundliPersonInp
   return { mode: "name", name: p.firstName };
 }
 
+function summarizeSky(person: KundliPersonInput) {
+  if (person.mode !== "birth" || !person.dob) return null;
+  const s = computePlanetaryState({
+    dob: person.dob,
+    time: person.time,
+    timeUnknown: person.timeUnknown,
+    lat: person.lat,
+    lng: person.lng,
+    tzOffsetHours: person.tzOffsetHours,
+  });
+  return {
+    lagnaSignIndex: s.lagnaSignIndex,
+    planets: s.planets.map((p) => ({
+      key: p.key,
+      shortEn: p.shortEn,
+      shortHi: p.shortHi,
+      siderealLon: Number(p.siderealLon.toFixed(2)),
+      signIndex: p.signIndex,
+      house: p.house,
+      retrograde: p.retrograde,
+    })),
+  };
+}
+
 async function handlePOST(req: Request) {
   try {
     // The ephemeris maths is CPU-heavy and this endpoint is public, so it is rate limited per client.
@@ -36,6 +60,8 @@ async function handlePOST(req: Request) {
     const body = await readJsonBody<{
       mode?: "profile_pair";
       targetUserId?: string;
+      /** profile_pair only: compare from a Nakshatra the member picked instead of their own birth details. */
+      self?: { nakshatraIndex?: unknown; rashiIndex?: unknown };
       groom?: KundliPersonInput;
       bride?: KundliPersonInput;
       lang?: "en" | "hi";
@@ -88,21 +114,36 @@ async function handlePOST(req: Request) {
               .limit(1)
           : [];
         if (cand && !blocked) {
-          targetPerson = profileToKundliPerson(cand.profile);
+          // The member's own first name still drives the name-syllable estimate, but only the short form is returned.
+          targetPerson = { ...profileToKundliPerson(cand.profile), displayName: publicName(cand.profile.firstName, cand.profile.lastName) };
           targetGender = cand.profile.gender;
         }
-      }
-      if (false) { // disabled syn- demo fallback
-        targetPerson = { mode: "name", name: "Member" }; // synthetic demo profiles have no birth data
       }
       if (!targetPerson) {
         return jsonError(404, "Member not found.");
       }
-      const selfPerson = profileToKundliPerson(ctx.profile);
+      const nak = Number(body.self?.nakshatraIndex);
+      const rashi = Number(body.self?.rashiIndex);
+      const selfPerson: KundliPersonInput =
+        body.self && Number.isInteger(nak) && nak >= 0 && nak < 27
+          ? {
+              mode: "nakshatra",
+              name: ctx.profile.firstName,
+              nakshatraIndex: nak,
+              rashiIndex: body.self.rashiIndex !== undefined && Number.isInteger(rashi) && rashi >= 0 && rashi < 12 ? rashi : undefined,
+            }
+          : profileToKundliPerson(ctx.profile);
       const groom = ctx.profile.gender === "groom" ? selfPerson : targetGender === "groom" ? targetPerson : selfPerson;
       const bride = groom === selfPerson ? targetPerson : selfPerson;
       const result = calculateAshtakootMatch(groom, bride, body.lang ?? "en");
-      return NextResponse.json({ ok: true, result });
+      return NextResponse.json({
+        ok: true,
+        result,
+        planetarySky: {
+          groom: summarizeSky(groom),
+          bride: summarizeSky(bride),
+        },
+      });
     }
 
     if (!body.groom || !body.bride) {
@@ -112,6 +153,9 @@ async function handlePOST(req: Request) {
     if ([body.groom, body.bride].some((p) => p.name != null && (typeof p.name !== "string" || p.name.length > MAX_NAME_LENGTH))) {
       return NextResponse.json({ ok: false, error: `Names can be at most ${MAX_NAME_LENGTH} characters.` }, { status: 422 });
     }
+    // displayName is set by the server for member comparisons only.
+    delete body.groom.displayName;
+    delete body.bride.displayName;
     const result = calculateAshtakootMatch(body.groom, body.bride, body.lang ?? "en");
     return NextResponse.json({ ok: true, result });
   } catch (err) {

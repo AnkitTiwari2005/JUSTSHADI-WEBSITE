@@ -1,11 +1,17 @@
 import { NextResponse } from "next/server";
-import { formatSessionDisplayName, getSessionContext } from "@/lib/auth";
+import { formatSessionDisplayName, getSessionContext, isStaffRole, wantsBodyToken } from "@/lib/auth";
 import { safeRoute } from "@/lib/api-safe";
 
 async function handleGET(req: Request) {
   const ctx = await getSessionContext(req);
   if (!ctx) {
     return NextResponse.json({ ok: true, signedIn: false, user: null });
+  }
+  if (wantsBodyToken(req) && isStaffRole(ctx.user.role)) {
+    return NextResponse.json(
+      { ok: false, error: "Staff accounts must use the website Admin Studio at /admin.", code: "STAFF_PORTAL_REQUIRED" },
+      { status: 403 }
+    );
   }
   return NextResponse.json({
     ok: true,

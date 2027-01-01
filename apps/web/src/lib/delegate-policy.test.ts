@@ -25,21 +25,27 @@ const DELEGATE_RULES: Record<string, Rule> = {
   "DELETE /api/app/safety": owner,
   "GET /api/app/safety": owner,
   "DELETE /api/app/family": owner,
+  "PATCH /api/app/family": owner,
   "POST /api/kundli/saved": owner,
+  "PATCH /api/kundli/saved": owner,
   "DELETE /api/kundli/saved": owner,
   "POST /api/media/upload": owner,
   "DELETE /api/media/[id]": owner,
   "POST /api/profile/match-dna": owner,
   "GET /api/profile/export": owner,
   "POST /api/billing/create-order": owner,
+  "POST /api/mobile/iap/verify": owner,
 
   "POST /api/app/shortlist": { needs: "canShortlist" },
+  "POST /api/app/family-reviews": { needs: "canShortlist" },
+  "DELETE /api/app/family-reviews": { needs: "canShortlist" },
   "POST /api/app/swipe": { needs: "canShortlist" },
   "POST /api/app/swipe/undo": { needs: "canRespondInterest" },
   "POST /api/app/interests": { needs: "canRespondInterest" },
   "PATCH /api/app/interests": { needs: "canRespondInterest" },
   "GET /api/app/chat": { needs: "canChat" },
   "POST /api/app/chat": { needs: "canChat" },
+  "PATCH /api/app/chat": { needs: "canChat" },
   "PATCH /api/profile/me": { needs: "canEditProfile" },
   "PATCH /api/profile/preferences": { needs: "canEditProfile" },
   "POST /api/profile/stage": { needs: "canEditProfile" },
@@ -89,7 +95,14 @@ test("privacy, pause and employer visibility stay with the account holder even f
   const ownerOnly = patch.indexOf("Only the account holder can change privacy settings or pause the profile.");
   const editing = patch.indexOf('requireDelegatePermission(ctx, "canEditProfile")');
   assert.ok(ownerOnly > 0 && ownerOnly < editing, "the owner-only check must run before the edit permission");
-  for (const field of ['body.action === "pause_toggle"', "body.hideEmployerPublicly", "body.photoVisibility"]) {
+  for (const field of [
+    'body.action === "pause_toggle"',
+    "body.hideEmployerPublicly",
+    "body.photoVisibility",
+    "body.contactVisibility",
+    "body.notifyViews",
+    "body.notifyInterestsMessages",
+  ]) {
     assert.ok(patch.slice(0, ownerOnly).includes(field), `${field} must be part of the owner-only check`);
   }
 });

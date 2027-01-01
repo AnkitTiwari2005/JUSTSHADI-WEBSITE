@@ -36,13 +36,13 @@ export interface ExtendedIntakeFormState {
 
 export const INITIAL_EXTENDED_FORM: ExtendedIntakeFormState = {
   subCaste: "",
-  religion: "hindu",
-  maritalStatus: "never_married",
+  religion: "",
+  maritalStatus: "",
   maternalGotra: "",
   grandmotherGotra: "",
   complexion: "",
   bloodGroup: "",
-  motherTongue: "hindi",
+  motherTongue: "",
   stateSlug: "",
   nativeCity: "",
   countryCode: "IN",
@@ -84,6 +84,8 @@ export interface CoreIntakeFormState {
   dob: string;
   mobile: string;
   communitySlug: string;
+  /** Guessed from the surname or gotra when no community is written. Offered to the desk, never filled in by itself. */
+  communitySuggestion?: string;
   ownGotra: string;
   citySlug: string;
   heightCm: string;

@@ -83,7 +83,7 @@ describe("unblocking", () => {
   const unblock = (token: string | undefined, targetId: string, actingAs?: string) =>
     call("DELETE", `/api/app/safety?targetId=${targetId}`, { base: BASE, token, headers: as(actingAs) });
 
-  it("lists only your own blocks with masked surnames, and removes only your own", async () => {
+  it("lists only your own blocks with masked first names, and removes only your own", async () => {
     const a = await makeMember("bride"), b = await makeMember("groom"), c = await makeMember("groom");
     await block(a.id, b.id);
     await block(c.id, a.id);
@@ -91,7 +91,7 @@ describe("unblocking", () => {
     const mine = await list(a.token);
     assert.equal(mine.status, 200);
     assert.deepEqual(mine.json.blocked.map((x: { id: string }) => x.id), [b.id]);
-    assert.match(mine.json.blocked[0].name, /^Rohan [A-Z]\.$/);
+    assert.match(mine.json.blocked[0].name, /^R\. \S+$/);
     assert.equal((await list(b.token)).json.blocked.length, 0);
 
     // The person who was blocked cannot lift the block, and nobody can lift someone else's.

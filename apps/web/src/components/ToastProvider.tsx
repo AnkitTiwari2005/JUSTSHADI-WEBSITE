@@ -124,7 +124,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               ? "border-amber-300 bg-[#FFFBF2] text-amber-950"
               : isOk
                 ? "border-emerald-300 bg-[#F7FCF9] text-emerald-950"
-                : "border-gold/40 bg-[#FFFDF9] text-[#2D0812]";
+                : "border-gold/40 bg-[#FFFDFC] text-[#480622]";
 
           return (
             <div

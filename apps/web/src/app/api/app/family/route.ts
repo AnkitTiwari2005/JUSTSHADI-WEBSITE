@@ -13,8 +13,9 @@ import {
   writeAuditLog,
 } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
-import { forbidStaff, requirePhoneVerified } from "@/lib/guards";
+import { forbidDelegate, forbidStaff, requirePhoneVerified } from "@/lib/guards";
 import { safeRoute } from "@/lib/api-safe";
+import { publicName } from "@justshadi/shared";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -63,7 +64,7 @@ async function handleGET(req: Request) {
       primaryUserId: m.primaryUserId,
       relationship: m.relationship,
       permissions: m.permissions,
-      displayName: `${m.firstName} ${m.lastName[0] ?? ""}.`,
+      displayName: publicName(m.firstName, m.lastName),
     })),
   });
 }
@@ -220,6 +221,59 @@ async function handleDELETE(req: Request) {
   return NextResponse.json({ ok: true });
 }
 
+async function handlePATCH(req: Request) {
+  if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
+  const ctx = await getSessionContext(req);
+  if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
+  const denied = forbidDelegate(ctx, "Only the primary member can change delegate permissions.");
+  if (denied) return denied;
+
+  const body = await readJsonBody<{
+    delegateRecordId?: string;
+    relationship?: string;
+    permissions?: { canShortlist?: boolean; canChat?: boolean; canRespondInterest?: boolean; canEditProfile?: boolean };
+  }>(req, 4 * 1024);
+  if (!body?.delegateRecordId || !UUID_RE.test(body.delegateRecordId)) {
+    return NextResponse.json({ ok: false, error: "Invalid delegate record id." }, { status: 400 });
+  }
+
+  const db = getDb();
+  const [existing] = await db
+    .select()
+    .from(familyDelegates)
+    .where(and(eq(familyDelegates.id, body.delegateRecordId), eq(familyDelegates.primaryUserId, ctx.user.id)))
+    .limit(1);
+  if (!existing) return NextResponse.json({ ok: false, error: "Family delegate record not found." }, { status: 404 });
+
+  const nextRel =
+    typeof body.relationship === "string" && body.relationship.trim()
+      ? body.relationship.trim().slice(0, 32)
+      : existing.relationship;
+  const nextPerms = body.permissions
+    ? {
+        canShortlist: Boolean(body.permissions.canShortlist),
+        canChat: Boolean(body.permissions.canChat),
+        canRespondInterest: Boolean(body.permissions.canRespondInterest),
+        canEditProfile: body.permissions.canEditProfile === true,
+      }
+    : existing.permissions;
+
+  const [updated] = await db
+    .update(familyDelegates)
+    .set({ relationship: nextRel, permissions: nextPerms })
+    .where(and(eq(familyDelegates.id, existing.id), eq(familyDelegates.primaryUserId, ctx.user.id)))
+    .returning();
+
+  await writeAuditLog(ctx.user.id, "FAMILY_DELEGATE_UPDATED", "family_delegates", existing.delegateUserId, {
+    relationship: nextRel,
+    permissions: nextPerms,
+  });
+  return NextResponse.json({ ok: true, delegate: updated });
+}
+
 export const GET = safeRoute(handleGET);
 export const POST = safeRoute(handlePOST);
+export const PATCH = safeRoute(handlePATCH);
 export const DELETE = safeRoute(handleDELETE);

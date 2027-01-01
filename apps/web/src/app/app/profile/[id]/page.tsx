@@ -7,6 +7,7 @@ import { getDb, hasDatabase } from "@/lib/db";
 import { getMemberQuotaSummary, getSingleProfileById } from "@/lib/profile-service";
 import { reserveProfileView } from "@/lib/profile-views";
 import { ProfileDetailClient } from "@/components/ProfileDetailClient";
+import { publicName } from "@justshadi/shared";
 
 export const dynamic = "force-dynamic";
 
@@ -65,7 +66,7 @@ export default async function FullProfilePage({ params }: { params: Promise<{ id
       ({ allowed } = await reserveProfileView({
         viewerId: ctx.effectiveUserId,
         viewedId: id,
-        viewerFirstName: ctx.profile?.firstName ?? "A verified member",
+        viewerName: publicName(ctx.profile?.firstName, ctx.profile?.lastName, "A verified member"),
         dailyLimit: quotas?.dailyViewLimit ?? null,
       }));
     } catch (err) {

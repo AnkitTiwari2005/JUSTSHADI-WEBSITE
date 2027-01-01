@@ -1,13 +1,15 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import { Copy, Globe, KeyRound, Plus, Shield, Trash2, Users } from "lucide-react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Copy, Film, Globe, KeyRound, Plus, RotateCcw, Shield, Trash2, Upload, Users, Video } from "lucide-react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/ToastProvider";
+import { compressShowcaseVideo, type CompressedShowcaseVideo } from "@/lib/client-video-compress";
 import { StudioTableSkeleton } from "./StudioSkeletons";
 import {
   formatIstDateTime,
   SITE_EDITORIAL_IMAGES,
+  type ShowcaseMediaConfigDTO,
   type StaffRole,
   type StudioCmsResponse,
   type StudioTeamMember,
@@ -70,6 +72,13 @@ export function StudioCmsTeamTab({
     assignedRole: "RM" as "RM" | "MODERATOR",
   });
   const [inviteLink, setInviteLink] = useState<string | null>(null);
+  const [showcaseCfg, setShowcaseCfg] = useState<ShowcaseMediaConfigDTO | null>(null);
+  const [videoKeepAudio, setVideoKeepAudio] = useState(false);
+  const [compressingVideo, setCompressingVideo] = useState(false);
+  const [compressProgress, setCompressProgress] = useState<{ stage: string; pct: number } | null>(null);
+  const [compressedDraft, setCompressedDraft] = useState<(CompressedShowcaseVideo & { previewUrl: string }) | null>(null);
+  const [uploadingShowcaseVideo, setUploadingShowcaseVideo] = useState(false);
+  const compressAbortRef = useRef<AbortController | null>(null);
 
   const isSuperAdmin = staffRole === "SUPER_ADMIN";
   const canEditContent = staffRole === "SUPER_ADMIN" || staffRole === "RM";
@@ -102,6 +111,7 @@ export function StudioCmsTeamTab({
           ga4MeasurementId: j.settings?.deskConfig?.ga4MeasurementId ?? "",
           gscVerification: j.settings?.deskConfig?.gscVerification ?? "",
         });
+        setShowcaseCfg(j.settings?.deskConfig?.showcaseMedia ?? { type: "image" });
       }
       if (tRes) {
         const tJson = (await tRes.json().catch(() => ({}))) as { ok?: boolean; staff?: StudioTeamMember[] };
@@ -399,7 +409,7 @@ export function StudioCmsTeamTab({
           ["faqs_jobs", `FAQs (${cms?.faqs.length ?? 0}) & Careers (${cms?.jobs.length ?? 0})`],
           ...(isSuperAdmin ? [["services", `Services (${cms?.services.length ?? 0})`]] : []),
           ...(isSuperAdmin ? [["seo", `SEO Directories (${cms?.directories.length ?? 0})`]] : []),
-          ...(isSuperAdmin ? [["site_analytics", "Site Contact & Analytics"]] : []),
+          ...(isSuperAdmin ? [["site_analytics", "Site Contact, Showcase Video & Analytics"]] : []),
           ...(isSuperAdmin ? [["team", `Staff Team & RBAC (${team.length})`]] : []),
         ].map(([id, label]) => (
           <button
@@ -489,9 +499,9 @@ export function StudioCmsTeamTab({
                 <div className="flex-1 min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <strong className="font-serif text-base text-maroon-deep">{st.coupleNames}</strong>
-                    <span className="text-[11px] text-[#5A444B]">Consent: {st.consentDocumentKey}</span>
+                    <span className="text-[11px] text-[#542C3D]">Consent: {st.consentDocumentKey}</span>
                   </div>
-                  <p className="text-[#4E3B41] italic">&ldquo;{st.quote}&rdquo;</p>
+                  <p className="text-[#542C3D] italic">&ldquo;{st.quote}&rdquo;</p>
                   {canEditContent && (
                     <div className="flex flex-wrap gap-2 pt-1">
                       <button
@@ -586,7 +596,7 @@ export function StudioCmsTeamTab({
                 className="w-full px-3 py-2 rounded-xl border border-maroon/20 bg-ivory text-base sm:text-xs font-mono"
               />
               <div className="p-3 rounded-xl bg-white border border-maroon/15 space-y-1.5">
-                <div className="text-[11px] font-bold uppercase text-[#5A444B] flex justify-between">
+                <div className="text-[11px] font-bold uppercase text-[#542C3D] flex justify-between">
                   <span>Google SERP Preview</span>
                   <span className={titleLen > 60 ? "text-amber-700" : "text-emerald-700"}>{titleLen}/60 chars</span>
                 </div>
@@ -602,7 +612,7 @@ export function StudioCmsTeamTab({
                   onChange={(e) => setBlogForm({ ...blogForm, seoTitle: e.target.value })}
                   className="w-full px-2.5 py-1.5 rounded-lg border border-maroon/15 bg-ivory mt-1"
                 />
-                <div className="flex justify-between text-[10px] text-[#5A444B]">
+                <div className="flex justify-between text-[10px] text-[#542C3D]">
                   <span>Meta Description</span>
                   <span className={descLen > 155 ? "text-amber-700" : "text-emerald-700"}>{descLen}/155 chars</span>
                 </div>
@@ -633,17 +643,17 @@ export function StudioCmsTeamTab({
                 <div className="flex justify-between items-start gap-2">
                   <div>
                     <div className="font-serif text-base font-bold text-maroon-deep">{post.title}</div>
-                    <div className="font-mono text-[11px] text-[#5A444B]">/blog/{post.slug}</div>
+                    <div className="font-mono text-[11px] text-[#542C3D]">/blog/{post.slug}</div>
                   </div>
                   <span
                     className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                      post.isPublished ? "bg-emerald-100 text-emerald-900" : "bg-parchment text-[#5A444B]"
+                      post.isPublished ? "bg-emerald-100 text-emerald-900" : "bg-parchment text-[#542C3D]"
                     }`}
                   >
                     {post.isPublished ? "Published" : "Draft"}
                   </span>
                 </div>
-                <p className="text-[#4E3B41]">{post.excerpt}</p>
+                <p className="text-[#542C3D]">{post.excerpt}</p>
                 {canEditContent && (
                   <div className="flex gap-2">
                     <button
@@ -733,7 +743,7 @@ export function StudioCmsTeamTab({
                       )}
                     </span>
                   </div>
-                  <p className="text-[#4E3B41]">{f.answer}</p>
+                  <p className="text-[#542C3D]">{f.answer}</p>
                 </div>
               ))}
             </div>
@@ -796,7 +806,7 @@ export function StudioCmsTeamTab({
                       )}
                     </span>
                   </div>
-                  <div className="text-[#7A5612]">{j.locationType}</div>
+                  <div className="text-[#875000]">{j.locationType}</div>
                 </div>
               ))}
             </div>
@@ -813,11 +823,11 @@ export function StudioCmsTeamTab({
               <div key={svc.slug} className="bg-cream border border-maroon/15 rounded-2xl p-4 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <strong className="font-serif text-base text-maroon-deep">{svc.name}</strong>
-                  <span className="font-mono text-[10px] text-[#5A444B]">/services/{svc.slug}</span>
+                  <span className="font-mono text-[10px] text-[#542C3D]">/services/{svc.slug}</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <label className="space-y-1">
-                    <span className="font-semibold text-[#4E3B41]">Display Label</span>
+                    <span className="font-semibold text-[#542C3D]">Display Label</span>
                     <input
                       value={d.priceLabel}
                       onChange={(e) => setServiceDrafts({ ...serviceDrafts, [svc.slug]: { ...d, priceLabel: e.target.value } })}
@@ -825,7 +835,7 @@ export function StudioCmsTeamTab({
                     />
                   </label>
                   <label className="space-y-1">
-                    <span className="font-semibold text-[#4E3B41]">Amount (₹)</span>
+                    <span className="font-semibold text-[#542C3D]">Amount (₹)</span>
                     <input
                       type="number"
                       value={d.priceInr}
@@ -835,7 +845,7 @@ export function StudioCmsTeamTab({
                   </label>
                 </div>
                 <label className="space-y-1 block">
-                  <span className="font-semibold text-[#4E3B41]">Tagline</span>
+                  <span className="font-semibold text-[#542C3D]">Tagline</span>
                   <textarea
                     rows={2}
                     value={d.tagline}
@@ -901,7 +911,7 @@ export function StudioCmsTeamTab({
             />
             <div role="region" tabIndex={0} aria-label="SEO directories" className="overflow-x-auto max-h-96">
               <table className="w-full text-left border-collapse">
-                <thead className="sticky top-0 bg-[#F4ECE0] border-b border-maroon/15 text-[#4E3B41]">
+                <thead className="sticky top-0 bg-[#FCE9E3] border-b border-maroon/15 text-[#542C3D]">
                   <tr>
                     <th className="py-2 px-3 font-bold uppercase">Route</th>
                     <th className="py-2 px-3 font-bold uppercase">SEO Title</th>
@@ -941,9 +951,10 @@ export function StudioCmsTeamTab({
       )}
 
       {subTab === "site_analytics" && isSuperAdmin && (
-        <form onSubmit={saveSiteAndAnalytics} className="bg-cream border border-maroon/15 rounded-2xl p-5 space-y-4 text-xs max-w-2xl">
+        <div className="grid lg:grid-cols-2 gap-6 items-start">
+        <form onSubmit={saveSiteAndAnalytics} className="bg-cream border border-maroon/15 rounded-2xl p-5 space-y-4 text-xs">
           <h2 className="font-serif text-lg font-bold text-maroon-deep flex items-center gap-1.5">
-            <Globe className="w-4 h-4 text-[#9A6E1C]" /> Brand SEO, Rohini Contact & Google Analytics (DPDP Consented)
+            <Globe className="w-4 h-4 text-[#875000]" /> Brand SEO, Rohini Contact & Google Analytics (DPDP Consented)
           </h2>
           <label className="block space-y-1">
             <span className="font-semibold text-maroon-deep">Global Site SEO Title</span>
@@ -1011,13 +1022,247 @@ export function StudioCmsTeamTab({
             Save Brand, Contact & Analytics Config
           </button>
         </form>
+
+        <div className="bg-cream border border-maroon/15 rounded-2xl p-5 space-y-4 text-xs">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="font-serif text-lg font-bold text-maroon-deep flex items-center gap-1.5">
+                <Film className="w-4 h-4 text-[#875000]" /> Homepage Bottom Showcase Media
+              </h2>
+              <p className="text-[11px] text-[#542C3D] mt-0.5 leading-relaxed">
+                By default the homepage bottom card shows the Rajasthani haveli couple portrait. Upload any MP4/MOV/WebM clip here—it is auto-transcoded in your browser to the lightest VP9 WebM / MP4 format with crisp WebP poster before saving.
+              </p>
+            </div>
+            <span
+              className={`px-2.5 py-1 rounded-full font-bold uppercase text-[10px] shrink-0 ${
+                showcaseCfg?.type === "video" ? "bg-emerald-100 text-emerald-900" : "bg-parchment text-maroon-deep"
+              }`}
+            >
+              {showcaseCfg?.type === "video" ? "Video Active" : "Default Image"}
+            </span>
+          </div>
+
+          <div className="rounded-2xl overflow-hidden border border-gold/40 bg-ivory aspect-[16/10] relative">
+            {compressedDraft ? (
+              <video
+                src={compressedDraft.previewUrl}
+                controls
+                playsInline
+                muted={!videoKeepAudio}
+                className="w-full h-full object-cover"
+              />
+            ) : showcaseCfg?.type === "video" && showcaseCfg.videoBlobKey ? (
+              <video
+                src={`/api/public/showcase-video?v=${encodeURIComponent(showcaseCfg.updatedAt ?? "1")}`}
+                poster={showcaseCfg.posterBlobKey ? `/api/public/showcase-video?poster=1&v=${encodeURIComponent(showcaseCfg.updatedAt ?? "1")}` : "/images/story-haveli-couple.webp"}
+                controls
+                playsInline
+                muted={showcaseCfg.mutedByDefault !== false}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <img
+                src="/images/story-haveli-couple.webp"
+                alt="Default homepage bottom showcase image"
+                className="w-full h-full object-cover object-top"
+              />
+            )}
+          </div>
+
+          {showcaseCfg?.type === "video" && !compressedDraft && (
+            <div className="p-3 rounded-xl bg-ivory border border-maroon/12 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div className="text-maroon-deep font-medium tabular-nums">
+                Active: <strong>{showcaseCfg.mimeType ?? "video/webm"}</strong> ·{" "}
+                {((showcaseCfg.byteSize ?? 0) / (1024 * 1024)).toFixed(2)} MB
+                {showcaseCfg.originalByteSize && showcaseCfg.originalByteSize > (showcaseCfg.byteSize ?? 0)
+                  ? ` (saved ${Math.round((1 - (showcaseCfg.byteSize ?? 0) / showcaseCfg.originalByteSize) * 100)}%)`
+                  : ""}
+                {showcaseCfg.width && showcaseCfg.height ? ` · ${showcaseCfg.width}x${showcaseCfg.height}` : ""}
+              </div>
+              <button
+                type="button"
+                disabled={uploadingShowcaseVideo}
+                onClick={async () => {
+                  setUploadingShowcaseVideo(true);
+                  try {
+                    const res = await fetch("/api/studio/showcase-video", { method: "DELETE" });
+                    const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+                    if (!res.ok || !j.ok) {
+                      toast.error(j.error ?? "Failed restoring default homepage image.");
+                      return;
+                    }
+                    setShowcaseCfg({ type: "image" });
+                    onSettingsUpdated();
+                    toast.success("Homepage bottom showcase restored to default image.");
+                  } finally {
+                    setUploadingShowcaseVideo(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-maroon/25 text-maroon-deep font-bold hover:bg-cream disabled:opacity-50"
+              >
+                <RotateCcw className="w-3 h-3" /> Restore Default Image
+              </button>
+            </div>
+          )}
+
+          <label className="flex items-center gap-2 text-[11px] font-medium text-maroon-deep cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={videoKeepAudio}
+              onChange={(e) => setVideoKeepAudio(e.target.checked)}
+              className="accent-maroon"
+            />
+            Keep audio track (off = lightest file size &amp; instant muted auto-play)
+          </label>
+
+          {compressProgress && (
+            <div className="p-3 rounded-xl bg-ivory border border-gold/45 space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-bold text-maroon-deep">
+                <span>{compressProgress.stage}</span>
+                <span className="tabular-nums">{compressProgress.pct}%</span>
+              </div>
+              <div className="h-2 rounded-full bg-parchment overflow-hidden">
+                <div
+                  className="h-full bg-maroon transition-all duration-200"
+                  style={{ width: `${compressProgress.pct}%` }}
+                />
+              </div>
+              {compressingVideo && (
+                <button
+                  type="button"
+                  onClick={() => compressAbortRef.current?.abort()}
+                  className="text-[11px] font-bold text-red-700 underline"
+                >
+                  Cancel compression
+                </button>
+              )}
+            </div>
+          )}
+
+          {compressedDraft && (
+            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-300 space-y-2 text-[11px]">
+              <div className="font-bold text-emerald-950">
+                Optimized Ready: {compressedDraft.codecLabel} · {compressedDraft.width}x{compressedDraft.height} ·{" "}
+                {compressedDraft.durationSec}s
+              </div>
+              <div className="text-emerald-900 tabular-nums">
+                Size reduced from <strong>{(compressedDraft.originalBytes / (1024 * 1024)).toFixed(2)} MB</strong> to{" "}
+                <strong>{(compressedDraft.compressedBytes / (1024 * 1024)).toFixed(2)} MB</strong>
+                {compressedDraft.originalBytes > compressedDraft.compressedBytes
+                  ? ` (${Math.round((1 - compressedDraft.compressedBytes / compressedDraft.originalBytes) * 100)}% lighter)`
+                  : ""}
+                {compressedDraft.trimmedTo60s ? " · Trimmed cleanly to 60s web highlight" : ""}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={uploadingShowcaseVideo}
+                  onClick={async () => {
+                    setUploadingShowcaseVideo(true);
+                    try {
+                      const fd = new FormData();
+                      const ext = compressedDraft.mimeType === "video/mp4" ? "mp4" : "webm";
+                      fd.append("video", compressedDraft.videoBlob, `showcase.${ext}`);
+                      if (compressedDraft.posterBlob) {
+                        fd.append("poster", compressedDraft.posterBlob, "poster.webp");
+                      }
+                      fd.append("originalByteSize", String(compressedDraft.originalBytes));
+                      fd.append("durationSec", String(compressedDraft.durationSec));
+                      fd.append("width", String(compressedDraft.width));
+                      fd.append("height", String(compressedDraft.height));
+                      fd.append("mutedByDefault", videoKeepAudio ? "false" : "true");
+
+                      const res = await fetch("/api/studio/showcase-video", { method: "POST", body: fd });
+                      const j = (await res.json().catch(() => ({}))) as {
+                        ok?: boolean;
+                        error?: string;
+                        showcaseMedia?: ShowcaseMediaConfigDTO;
+                      };
+                      if (!res.ok || !j.ok) {
+                        toast.error(j.error ?? "Failed saving compressed showcase video.");
+                        return;
+                      }
+                      URL.revokeObjectURL(compressedDraft.previewUrl);
+                      setCompressedDraft(null);
+                      setCompressProgress(null);
+                      setShowcaseCfg(j.showcaseMedia ?? { type: "video" });
+                      onSettingsUpdated();
+                      toast.success("Compressed showcase video is now live on the homepage!");
+                    } finally {
+                      setUploadingShowcaseVideo(false);
+                    }
+                  }}
+                  className="min-h-[38px] px-4 rounded-full bg-maroon-deep text-ivory font-bold inline-flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  {uploadingShowcaseVideo ? "Publishing..." : "Publish Video to Homepage"}
+                </button>
+                <button
+                  type="button"
+                  disabled={uploadingShowcaseVideo}
+                  onClick={() => {
+                    URL.revokeObjectURL(compressedDraft.previewUrl);
+                    setCompressedDraft(null);
+                    setCompressProgress(null);
+                  }}
+                  className="min-h-[38px] px-4 rounded-full border border-maroon/25 text-maroon-deep font-semibold"
+                >
+                  Discard Draft
+                </button>
+              </div>
+            </div>
+          )}
+
+          <label className="flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-full bg-ivory border border-dashed border-maroon/35 hover:border-maroon cursor-pointer font-bold text-maroon-deep">
+            <Video className="w-4 h-4 text-[#875000]" />
+            <span>{compressingVideo ? "Compressing video in browser..." : "Select & Auto-Compress Video Clip"}</span>
+            <input
+              type="file"
+              accept="video/mp4,video/webm,video/quicktime,video/*"
+              disabled={compressingVideo || uploadingShowcaseVideo}
+              className="sr-only"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (!file) return;
+                if (compressedDraft) {
+                  URL.revokeObjectURL(compressedDraft.previewUrl);
+                  setCompressedDraft(null);
+                }
+                const controller = new AbortController();
+                compressAbortRef.current = controller;
+                setCompressingVideo(true);
+                setCompressProgress({ stage: "Starting optimizer", pct: 2 });
+                try {
+                  const res = await compressShowcaseVideo(file, {
+                    keepAudio: videoKeepAudio,
+                    signal: controller.signal,
+                    onProgress: (stage, pct) => setCompressProgress({ stage, pct }),
+                  });
+                  setCompressedDraft({
+                    ...res,
+                    previewUrl: URL.createObjectURL(res.videoBlob),
+                  });
+                } catch (err) {
+                  const msg = err instanceof Error ? err.message : "Could not optimize video.";
+                  if (!/cancelled/i.test(msg)) toast.error(msg);
+                  setCompressProgress(null);
+                } finally {
+                  compressAbortRef.current = null;
+                  setCompressingVideo(false);
+                }
+              }}
+            />
+          </label>
+        </div>
+        </div>
       )}
 
       {subTab === "team" && isSuperAdmin && (
         <div className="grid lg:grid-cols-5 gap-6 text-xs">
           <form onSubmit={inviteStaff} className="lg:col-span-2 bg-cream border border-maroon/15 rounded-2xl p-5 space-y-3 h-fit">
             <h2 className="font-serif text-lg font-bold text-maroon-deep flex items-center gap-1.5">
-              <KeyRound className="w-4 h-4 text-[#9A6E1C]" /> Invite Rohini Staff Member
+              <KeyRound className="w-4 h-4 text-[#875000]" /> Invite Rohini Staff Member
             </h2>
             <input aria-label="10-Digit Mobile"
               required
@@ -1066,7 +1311,7 @@ export function StudioCmsTeamTab({
 
           <div className="lg:col-span-3 bg-cream border border-maroon/15 rounded-2xl p-5 space-y-3">
             <h3 className="font-serif text-lg font-bold text-maroon-deep flex items-center gap-1.5">
-              <Users className="w-4 h-4 text-[#9A6E1C]" /> Active Rohini Team Roster
+              <Users className="w-4 h-4 text-[#875000]" /> Active Rohini Team Roster
             </h3>
             {resetLinkCard && (
               <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-300 space-y-1.5">
@@ -1100,7 +1345,7 @@ export function StudioCmsTeamTab({
                 <div key={m.id} className="p-3.5 rounded-xl bg-ivory border border-maroon/12 flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <Shield className="w-3.5 h-3.5 text-[#9A6E1C]" />
+                      <Shield className="w-3.5 h-3.5 text-[#875000]" />
                       <strong className="text-maroon-deep">{m.email ?? m.memberCode}</strong>
                       <span className="px-2 py-0.5 rounded-full bg-parchment font-bold text-maroon-deep">{m.staffRole}</span>
                       <span
@@ -1111,7 +1356,7 @@ export function StudioCmsTeamTab({
                         {m.accountStatus}
                       </span>
                     </div>
-                    <div className="text-[11px] text-[#5A444B] tabular-nums mt-0.5">
+                    <div className="text-[11px] text-[#542C3D] tabular-nums mt-0.5">
                       {m.memberCode} · {m.phoneE164} · {m.activeSessions} active sessions · Last login {formatIstDateTime(m.lastLoginAt)}
                     </div>
                   </div>

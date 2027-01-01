@@ -12,6 +12,7 @@ import {
   animate,
 } from "motion/react";
 import { Pause, Play } from "lucide-react";
+import { useLanguage } from "@/components/LanguageContext";
 
 /**
  * Global Motion Provider with reduced-motion awareness and top scroll hairline.
@@ -180,8 +181,6 @@ export function TiltedCard({
         rotateX,
         rotateY,
         y: liftY,
-        transformStyle: "preserve-3d",
-        backfaceVisibility: "hidden",
       }}
       whileHover={{ scale: 1.014 }}
       transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
@@ -306,9 +305,13 @@ export function RevealInView({
  */
 export function MarqueeStrip({
   items,
+  hiItems,
 }: {
   items: { en: string; dev: string }[];
+  hiItems?: readonly { en: string; dev: string }[];
 }) {
+  const { lang } = useLanguage();
+  const resolvedItems = lang === "hi" && hiItems ? hiItems : items;
   const [paused, setPaused] = useState(false);
 
   return (
@@ -320,7 +323,7 @@ export function MarqueeStrip({
         <div className={`mask-fade-x flex w-max animate-marquee ${paused ? "is-paused" : ""}`}>
           {[0, 1].map((loop) => (
             <div key={loop} aria-hidden={loop === 1} className="flex shrink-0 items-center">
-              {items.map((item) => (
+              {resolvedItems.map((item) => (
                 <div key={`${loop}-${item.en}`} className="flex items-center">
                   <span className="whitespace-nowrap px-6 sm:px-8 font-serif text-lg sm:text-xl italic text-gold-soft">
                     {item.en}{" "}

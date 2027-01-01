@@ -9,8 +9,8 @@ export default function manifest(): MetadataRoute.Manifest {
       "Blue-Shield ID verified Indian matrimony, 36-Guna bilingual Kundli Milan, Gotra exclusion & Family Mode.",
     start_url: "/",
     display: "standalone",
-    background_color: "#FAF6EF",
-    theme_color: "#2D0812",
+    background_color: "#FFF9F6",
+    theme_color: "#480622",
     orientation: "portrait-primary",
     icons: [
       {

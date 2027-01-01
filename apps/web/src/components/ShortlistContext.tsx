@@ -10,10 +10,13 @@ import type { ProfileCardData } from "@/lib/profile-cards";
 import { useToast } from "@/components/ToastProvider";
 import { BlueShieldHeritageBadge } from "@/components/BespokeSvgElements";
 import { FamilyMatchCompareModal } from "@/components/FamilyMatchCompareModal";
+import { publicName } from "@justshadi/shared";
 
 export interface ShortlistedProfileSnap {
   userId: string;
   displayName: string;
+  /** 2 = initial plus surname. Entries saved earlier in the browser carry the full first name. */
+  nameFormat?: number;
   age: number;
   heightLabel: string;
   cityLabel: string;
@@ -37,6 +40,8 @@ interface ShortlistContextValue {
   signedIn: boolean;
   isStaff: boolean;
   isSaved: (userId: string) => boolean;
+  /** Brings a saved entry's name up to date from a freshly loaded card. */
+  refreshName: (userId: string, displayName: string) => void;
   toggleProfile: (profile: ProfileCardData) => void;
   addProfile: (profile: ProfileCardData, silent?: boolean) => void;
   removeProfile: (userId: string) => void;
@@ -55,6 +60,7 @@ function toSnap(p: ProfileCardData, signedIn: boolean): ShortlistedProfileSnap {
   return {
     userId: p.userId,
     displayName: p.displayName,
+    nameFormat: 2,
     age: p.age,
     heightLabel: p.heightLabel,
     cityLabel: p.cityLabel,
@@ -79,7 +85,7 @@ function safeParseSnaps(raw: string | null): ShortlistedProfileSnap[] {
   try {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
+    const snaps = parsed.filter(
       (x): x is ShortlistedProfileSnap =>
         Boolean(x) &&
         typeof x === "object" &&
@@ -87,6 +93,13 @@ function safeParseSnaps(raw: string | null): ShortlistedProfileSnap[] {
         typeof x.displayName === "string" &&
         typeof x.photoUrl === "string"
     );
+    return snaps.map((x) => {
+      if (x.nameFormat === 2) return x;
+      // Old form "Ankit T.": shorten now; the full surname returns the next time the card is shown.
+      const words = x.displayName.trim().split(/\s+/);
+      const surname = words.length > 1 ? words.pop()! : "";
+      return { ...x, displayName: publicName(words.join(" "), surname) };
+    });
   } catch {
     return [];
   }
@@ -97,6 +110,7 @@ const ShortlistContext = createContext<ShortlistContextValue>({
   signedIn: false,
   isStaff: false,
   isSaved: () => false,
+  refreshName: () => {},
   toggleProfile: () => {},
   addProfile: () => {},
   removeProfile: () => {},
@@ -167,6 +181,18 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
   const isSaved = useCallback(
     (userId: string) => items.some((i) => i.userId === userId),
     [items]
+  );
+
+  const refreshName = useCallback(
+    (userId: string, displayName: string) => {
+      setItems((prev) => {
+        if (!prev.some((i) => i.userId === userId && (i.displayName !== displayName || i.nameFormat !== 2))) return prev;
+        const next = prev.map((i) => (i.userId === userId ? { ...i, displayName, nameFormat: 2 } : i));
+        persist(next);
+        return next;
+      });
+    },
+    [persist]
   );
 
   const toggleProfile = useCallback(
@@ -284,7 +310,7 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
           "",
         ].filter(Boolean);
       }),
-      "_Surnames, employers & contacts remain privacy-gated until mutual acceptance._",
+      "_First names are shortened; employers & contacts stay private until mutual acceptance._",
       "Rohini Desk: *011-41424098* · https://justshadi.in",
     ];
     return lines.join("\n");
@@ -329,7 +355,7 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <ShortlistContext.Provider
-      value={{ items, signedIn, isStaff, isSaved, toggleProfile, addProfile, removeProfile, clearAll, openDrawer, closeDrawer, openCompare }}
+      value={{ items, signedIn, isStaff, isSaved, refreshName, toggleProfile, addProfile, removeProfile, clearAll, openDrawer, closeDrawer, openCompare }}
     >
       {children}
 
@@ -362,7 +388,7 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
                 <p className="text-[11px] text-ivory/75 truncate">
                   {signedIn
                     ? "Synced cleanly across your family account"
-                    : "Saved locally · Private surnames & numbers protected"}
+                    : "Saved locally · Private names & numbers protected"}
                 </p>
               </div>
             </div>

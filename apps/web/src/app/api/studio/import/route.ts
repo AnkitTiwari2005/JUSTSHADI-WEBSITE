@@ -23,6 +23,7 @@ import { safeRoute } from "@/lib/api-safe";
 import {
   DIET_VALUES,
   buildProfileExtensionFields,
+  MARITAL_VALUES,
   capStr,
   extractCsvExtensions,
   sanitizeHobbies,
@@ -129,6 +130,16 @@ function describeImportRowError(err: unknown): string {
   return "database rejected this profile entry";
 }
 
+// A CSV row is imported exactly as written: an empty cell stays empty. These only read the same word written differently.
+const snake = (v: string) => v.trim().toLowerCase().replace(/[\s/-]+/g, "_");
+const CSV_GENDERS: Record<string, "bride" | "groom"> = {
+  bride: "bride", female: "bride", f: "bride", girl: "bride", "वधू": "bride", "महिला": "bride",
+  groom: "groom", male: "groom", m: "groom", boy: "groom", "वर": "groom", "पुरुष": "groom",
+};
+const MARITAL_ALIASES: Record<string, string> = {
+  unmarried: "never_married", single: "never_married", widow: "widow_widower", widower: "widow_widower", widowed: "widow_widower",
+};
+
 function parseCsvRows(csvText: string): { rows: ImportRow[]; dropped: string[]; truncated: boolean } {
   const lines = csvText
     .split(/\r?\n/)
@@ -150,32 +161,40 @@ function parseCsvRows(csvText: string): { rows: ImportRow[]; dropped: string[]; 
       return "";
     };
     const firstName = getCol("first_name", "firstname");
-    const lastName = getCol("last_name", "lastname") || "Member";
+    const lastName = getCol("last_name", "lastname");
     const mobile = getCol("mobile");
     if (!firstName || !mobile) {
       dropped.push(`Row ${i + 1} (${firstName || "no name"}): first_name and mobile are both required`);
       continue;
     }
-    const rawGender = (getCol("gender") || "bride").toLowerCase();
+    // Gender decides the legal age and who sees the profile, so it is never guessed.
+    const gender = CSV_GENDERS[getCol("gender").trim().toLowerCase()];
+    if (!gender) {
+      dropped.push(`Row ${i + 1} (${firstName}): gender is required, write bride or groom`);
+      continue;
+    }
     const h = Number(getCol("height_cm") || 0);
     const w = Number(getCol("weight_kg") || 0);
     const ext = extractCsvExtensions(getCol);
+    const maritalRaw = snake(getCol("marital_status", "marital"));
+    if (ext.manglikStatus) ext.manglikStatus = snake(ext.manglikStatus);
     out.push({
       firstName,
       lastName,
-      gender: rawGender === "groom" ? "groom" : "bride",
+      gender,
       // No more silent default DOB (it fabricated an age for members with a missing/garbled date): the row is rejected below.
       dob: getCol("dob"),
       mobile,
-      communitySlug: getCol("community_slug", "community") || "agarwal",
+      communitySlug: getCol("community_slug", "community"),
       ownGotra: getCol("own_gotra", "gotra") || undefined,
-      citySlug: getCol("city_slug", "city") || "new-delhi",
+      citySlug: getCol("city_slug", "city"),
       heightCm: Number.isFinite(h) && h >= 120 && h <= 225 ? Math.round(h) : undefined,
       weightKg: Number.isFinite(w) && w >= 35 && w <= 160 ? Math.round(w) : undefined,
       educationDetail: getCol("education") || undefined,
       occupationTitle: getCol("occupation") || undefined,
-      diet: getCol("diet") || "pure_veg",
+      diet: snake(getCol("diet")) || undefined,
       ...ext,
+      ...(maritalRaw ? { maritalStatus: MARITAL_ALIASES[maritalRaw] ?? maritalRaw } : {}),
     });
   }
   return { rows: out, dropped, truncated: lines.length - 1 > MAX_CSV_ROWS };
@@ -205,18 +224,18 @@ async function handlePOST(req: Request) {
   // The single-row path used to trust the raw JSON object (a missing/non-string field threw a 500 mid-import).
   const coerceRow = (r: Partial<Record<keyof ImportRow, unknown>>): ImportRow => ({
     firstName: str(r.firstName, 60),
-    lastName: str(r.lastName, 60) || "Member",
+    lastName: str(r.lastName, 60),
     gender: r.gender === "groom" ? "groom" : "bride",
     dob: str(r.dob, 10),
     mobile: str(r.mobile, 20),
-    communitySlug: str(r.communitySlug, 48) || "agarwal",
+    communitySlug: str(r.communitySlug, 48),
     subCaste: capStr(r.subCaste, 60),
     religion: str(r.religion, 32) || undefined,
     maritalStatus: str(r.maritalStatus, 32) || undefined,
     ownGotra: str(r.ownGotra, 60) || undefined,
     maternalGotra: capStr(r.maternalGotra, 60),
     grandmotherGotra: capStr(r.grandmotherGotra, 60),
-    citySlug: str(r.citySlug, 60) || "new-delhi",
+    citySlug: str(r.citySlug, 60),
     stateSlug: str(r.stateSlug, 60) || undefined,
     metroCluster: str(r.metroCluster, 40) || undefined,
     countryCode: str(r.countryCode, 4) || undefined,
@@ -235,7 +254,7 @@ async function handlePOST(req: Request) {
     occupationTitle: capStr(r.occupationTitle, 120),
     employerName: capStr(r.employerName, 120),
     incomeBracketPersonal: capStr(r.incomeBracketPersonal, 48),
-    diet: str(r.diet, 32) || "pure_veg",
+    diet: str(r.diet, 32) || undefined,
     birthTime: str(r.birthTime, 12) || undefined,
     birthTimeUnknown: bool(r.birthTimeUnknown),
     birthPlace: capStr(r.birthPlace, 120),
@@ -260,6 +279,7 @@ async function handlePOST(req: Request) {
   const preSkipped: string[] = [...parsed.dropped];
   for (const r of parsed.rows) {
     if (!r.firstName || !r.mobile) preSkipped.push(`${r.firstName || "Row"} (first name and mobile are both required)`);
+    else if (r.maritalStatus && !MARITAL_VALUES.has(r.maritalStatus)) preSkipped.push(`${r.firstName} (marital status "${r.maritalStatus}" is not one of ${[...MARITAL_VALUES].join(", ")})`);
     else if (r.diet && !DIET_VALUES.has(r.diet)) preSkipped.push(`${r.firstName} (diet "${r.diet}" is not one of ${[...DIET_VALUES].join(", ")})`);
     else rows.push(r);
   }
@@ -353,8 +373,8 @@ async function handlePOST(req: Request) {
       createdUserId = u.id;
 
       const rawComm = r.communitySlug.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-");
-      const comm = (COMMUNITY_CANONICAL_MAP[rawComm] ?? (rawComm || "agarwal")).slice(0, 48);
-      const citySlug = r.citySlug.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "new-delhi";
+      const comm = (COMMUNITY_CANONICAL_MAP[rawComm] ?? rawComm).slice(0, 48);
+      const citySlug = r.citySlug.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
       // Approve the queue item in the same transaction: it can produce one account, and only if that account exists.
       if (queueItemId) {
@@ -375,7 +395,7 @@ async function handlePOST(req: Request) {
           status: "APPROVED",
           sourceFormat: str(body.sourceFormat, 32) || "Workspace",
           filename: str(body.filename, 180),
-          candidateName: `${r.firstName} ${r.lastName || "Family"}`.trim().slice(0, 140),
+          candidateName: `${r.firstName} ${r.lastName}`.trim().slice(0, 140),
           gender: r.gender,
           age: importAge,
           cityLabel: citySlug,
@@ -397,7 +417,6 @@ async function handlePOST(req: Request) {
         ...r,
         communitySlug: comm,
         citySlug,
-        religion: r.religion ?? (comm === "jain" ? "jain" : comm === "sikh" ? "sikh" : "hindu"),
       });
 
       await tx.insert(profiles).values({
@@ -405,12 +424,13 @@ async function handlePOST(req: Request) {
         createdFor: r.gender === "bride" ? "daughter" : "son",
         gender: r.gender,
         firstName: r.firstName.trim().slice(0, 60),
-        lastName: (r.lastName || "Family").trim().slice(0, 60),
+        lastName: r.lastName.trim().slice(0, 60),
         dob: r.dob,
         religion: ext.religion,
         communitySlug: comm,
         subCaste: ext.subCaste,
         maritalStatus: ext.maritalStatus,
+        childrenStatus: ext.maritalStatus === "never_married" ? "none" : "",
         ownGotra: r.ownGotra?.trim().slice(0, 60) ?? null,
         maternalGotra: ext.maternalGotra,
         grandmotherGotra: ext.grandmotherGotra,
@@ -434,10 +454,10 @@ async function handlePOST(req: Request) {
         educationDetail: capStr(r.educationDetail, 140) ?? null,
         college: ext.college,
         professionSector: ext.professionSector,
-        occupationTitle: capStr(r.occupationTitle, 120) ?? "Verified Family Profile",
+        occupationTitle: capStr(r.occupationTitle, 120) ?? null,
         employerName: ext.employerName,
         incomeBracketPersonal: ext.incomeBracketPersonal,
-        diet: ext.diet ?? "pure_veg",
+        diet: ext.diet,
         birthTime: ext.birthTime,
         birthTimeUnknown: ext.birthTimeUnknown,
         birthPlace: ext.birthPlace,
@@ -465,10 +485,10 @@ async function handlePOST(req: Request) {
         preferredGender: r.gender === "groom" ? "bride" : "groom",
         ageMin: 21,
         ageMax: 35,
-        acceptedReligions: [ext.religion],
-        acceptedCommunities: [comm],
+        acceptedReligions: ext.religion ? [ext.religion] : [],
+        acceptedCommunities: comm ? [comm] : [],
         acceptedMaritalStatuses:
-          ext.maritalStatus === "never_married" ? ["never_married"] : ["never_married", ext.maritalStatus],
+          !ext.maritalStatus || ext.maritalStatus === "never_married" ? ["never_married"] : ["never_married", ext.maritalStatus],
         excludeSameGotra: true,
       });
 

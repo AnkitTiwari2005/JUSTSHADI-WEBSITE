@@ -24,6 +24,8 @@ import {
   BlueShieldHeritageBadge,
   MandapCrestLogo,
 } from "@/components/BespokeSvgElements";
+import { useLanguage } from "@/components/LanguageContext";
+import { EXTRA_UI_DICT } from "@/lib/i18n-extended";
 
 interface SwipeActionRecord {
   profile: ProfileCardData;
@@ -40,6 +42,8 @@ export function SwipeDeck({
   isStaff?: boolean;
 }) {
   const { toast } = useToast();
+  const { lang } = useLanguage();
+  const sw = EXTRA_UI_DICT[lang].swipe;
   const { addProfile, removeProfile } = useShortlist();
   const [index, setIndex] = useState(0);
   const [history, setHistory] = useState<SwipeActionRecord[]>([]);
@@ -165,10 +169,10 @@ export function SwipeDeck({
         className="bg-cream border border-gold/40 rounded-3xl p-8 text-center max-w-lg mx-auto shadow-lift"
       >
         <MandapCrestLogo size={54} className="mx-auto mb-3" />
-        <h3 className="font-serif text-3xl font-semibold text-maroon-deep">Curated stack complete</h3>
+        <h3 className="font-serif text-3xl font-semibold text-maroon-deep">{sw.doneHeading}</h3>
         <p className="text-sm text-ink-muted mt-2 mb-6">
-          {history.filter((h) => h.action === "RIGHT_LIKE").length} shortlisted / interested ·{" "}
-          {history.filter((h) => h.action === "LEFT_PASS").length} passed (used to tune your 6-Matrix feed).
+          {sw.doneSubtitle} ({history.filter((h) => h.action === "RIGHT_LIKE").length} ♥ ·{" "}
+          {history.filter((h) => h.action === "LEFT_PASS").length} ✕)
         </p>
         <div className="flex flex-wrap justify-center gap-3">
           <button
@@ -180,13 +184,13 @@ export function SwipeDeck({
             }}
             className="min-h-[44px] px-6 py-2.5 rounded-full bg-maroon-deep text-ivory font-semibold text-sm hover:bg-maroon"
           >
-            Replay Curated Stack
+            {sw.undoBtn}
           </button>
           <Link
             href={isStaff ? "/studio" : signedIn ? "/app" : "/register"}
             className="min-h-[44px] px-6 py-2.5 rounded-full border border-maroon/25 text-maroon-deep font-semibold text-sm flex items-center"
           >
-            {isStaff ? "Open Studio Desk →" : signedIn ? "Open Member Portal →" : "Register Free to Save →"}
+            {sw.searchBtn}
           </Link>
         </div>
       </motion.div>
@@ -258,13 +262,13 @@ export function SwipeDeck({
               style={{ opacity: rightStampOpacity }}
               className="pointer-events-none absolute top-4 left-4 z-30 px-3.5 py-1.5 rounded-full bg-emerald-700 text-white font-bold text-xs tracking-widest shadow-lg border border-white/40"
             >
-              RIGHT · INTEREST ♥
+              {sw.passRight}
             </motion.div>
             <motion.div
               style={{ opacity: leftStampOpacity }}
               className="pointer-events-none absolute top-4 right-4 z-30 px-3.5 py-1.5 rounded-full bg-rose-700 text-white font-bold text-xs tracking-widest shadow-lg border border-white/40"
             >
-              LEFT · PASS ✕
+              {sw.passLeft}
             </motion.div>
 
             {/* Unobstructed Studio Portrait Column */}
@@ -281,15 +285,15 @@ export function SwipeDeck({
               />
               <div className="absolute inset-x-0 top-3 z-20 px-3 flex items-center justify-between gap-2 pointer-events-none">
                 <span className="px-2.5 py-0.5 rounded-full bg-maroon-deep/85 backdrop-blur-md border border-gold/40 text-gold-soft text-[11px] font-bold uppercase tracking-wider tabular-nums">
-                  {index + 1} / {profiles.length} · Watermarked
+                  {index + 1} / {profiles.length} · {sw.watermarked}
                 </span>
               </div>
               <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-maroon-deep/65 to-transparent" />
               <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[11px] font-medium text-ivory/95">
                 <span className="inline-flex items-center gap-1">
-                  <Lock className="w-3 h-3 text-gold-soft" /> Contacts private
+                  <Lock className="w-3 h-3 text-gold-soft" /> {sw.contactsPrivate}
                 </span>
-                <span className="tabular-nums">{current.age} yrs · {current.heightLabel}</span>
+                <span className="tabular-nums">{current.age} {sw.yrs} · {current.heightLabel}</span>
               </div>
             </div>
 
@@ -374,16 +378,16 @@ export function SwipeDeck({
                       className="p-2.5 rounded-xl bg-ivory-deep border border-gold/45 space-y-1.5 text-[11px]"
                     >
                       <div className="font-bold text-maroon-deep uppercase tracking-wider flex items-center justify-between">
-                        <span>6-Matrix Score</span>
+                        <span>{sw.fitTitle}</span>
                         <span className="tabular-nums">{score}/100</span>
                       </div>
                       {[
-                        ["1. Culture & Gotra", current.match.matrixScores.cultural],
-                        ["2. Physical Fit", current.match.matrixScores.physical],
-                        ["3. Location & Move", current.match.matrixScores.geography],
-                        ["4. Career & Income", current.match.matrixScores.career],
-                        ["5. Diet & Lifestyle", current.match.matrixScores.lifestyle],
-                        ["6. Family & Kundli", current.match.matrixScores.familyAstro],
+                        [sw.matrices[0], current.match.matrixScores.cultural],
+                        [sw.matrices[1], current.match.matrixScores.physical],
+                        [sw.matrices[2], current.match.matrixScores.geography],
+                        [sw.matrices[3], current.match.matrixScores.career],
+                        [sw.matrices[4], current.match.matrixScores.lifestyle],
+                        [sw.matrices[5], current.match.matrixScores.familyAstro],
                       ].map(([lbl, val]) => (
                         <div key={String(lbl)}>
                           <div className="flex justify-between font-medium">
@@ -418,7 +422,7 @@ export function SwipeDeck({
                 )}
 
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10.5px] text-ink-muted hidden sm:inline">Drag ← / → or keys</span>
+                  <span className="text-[10.5px] text-ink-muted hidden sm:inline">{sw.dragHint}</span>
                   <div className="flex items-center justify-center gap-3 mx-auto sm:mx-0">
                     <MagnetWrapper strength={5}>
                       <button

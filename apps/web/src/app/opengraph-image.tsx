@@ -22,12 +22,12 @@ export default function OpenGraphImage() {
         style={{
           width: "100%",
           height: "100%",
-          background: "linear-gradient(135deg, #2D0812 0%, #440E1D 58%, #21050C 100%)",
+          background: "linear-gradient(135deg, #480622 0%, #A50F50 58%, #340318 100%)",
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
           padding: "56px 68px",
-          color: "#FAF6EF",
+          color: "#FFF9F6",
           fontFamily: "serif",
         }}
       >
@@ -49,23 +49,23 @@ export default function OpenGraphImage() {
                 gap: "14px",
                 padding: "10px 20px",
                 borderRadius: "999px",
-                border: "1px solid rgba(200,150,62,0.5)",
-                background: "rgba(255,255,255,0.06)",
+                border: "1px solid rgba(238,157,12,0.55)",
+                background: "rgba(255,255,255,0.08)",
                 fontSize: 20,
-                color: "#F3DDA6",
+                color: "#F5C672",
               }}
             >
               JustShadi · Bhagyodya Matrimonial House (Est. 2005)
             </div>
           </div>
-          <div style={{ fontSize: 18, color: "#E7C582" }}>New Delhi · Pan-India · NRI</div>
+          <div style={{ fontSize: 18, color: "#F5C672" }}>New Delhi · Pan-India · NRI</div>
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: "18px", maxWidth: "960px" }}>
-          <div style={{ fontSize: 64, fontWeight: 700, lineHeight: 1.08, color: "#FFFDF9" }}>
+          <div style={{ fontSize: 64, fontWeight: 700, lineHeight: 1.08, color: "#FFFDFC" }}>
             Where Family Heritage Meets Verified Certainty.
           </div>
-          <div style={{ fontSize: 28, lineHeight: 1.38, color: "#F1E7D6", fontFamily: "sans-serif" }}>
+          <div style={{ fontSize: 28, lineHeight: 1.38, color: "#FCE9E3", fontFamily: "sans-serif" }}>
             Blue-Shield ID Verified Profiles · Bilingual 36-Guna Kundli Milan · Own &amp; Maternal Gotra Exclusion · Family Mode
           </div>
         </div>
@@ -75,10 +75,10 @@ export default function OpenGraphImage() {
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
-            borderTop: "1px solid rgba(200,150,62,0.35)",
+            borderTop: "1px solid rgba(238,157,12,0.4)",
             paddingTop: "24px",
             fontSize: 21,
-            color: "#F3DDA6",
+            color: "#F5C672",
             fontFamily: "sans-serif",
           }}
         >

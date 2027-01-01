@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   Lock,
@@ -19,6 +20,8 @@ import { SpotlightCard, TiltedCard } from "@/components/ReactBitsMotion";
 import { BlueShieldHeritageBadge, CompatibilityFitArc } from "@/components/BespokeSvgElements";
 import { ProtectedPortrait } from "@/components/ProtectedPortrait";
 import { useShortlist } from "@/components/ShortlistContext";
+import { useLanguage } from "@/components/LanguageContext";
+import { EXTRA_UI_DICT } from "@/lib/i18n-extended";
 
 export function ProfileCard({
   profile,
@@ -35,8 +38,12 @@ export function ProfileCard({
 }) {
   const modalRef = useRef<HTMLDialogElement>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const { lang } = useLanguage();
+  const pc = EXTRA_UI_DICT[lang].profileCard;
   const shortlistCtx = useShortlist();
   const fav = typeof isShortlisted === "boolean" ? isShortlisted : shortlistCtx.isSaved(profile.userId);
+  const { refreshName } = shortlistCtx;
+  useEffect(() => refreshName(profile.userId, profile.displayName), [refreshName, profile.userId, profile.displayName]);
   const score = getDisplayMatchScore(profile, signedIn);
 
   useEffect(() => {
@@ -55,6 +62,7 @@ export function ProfileCard({
   }
 
   return (
+    <>
     <TiltedCard maxTilt={3.5} className="h-full">
       <SpotlightCard className="h-full bg-cream border border-maroon/12 rounded-2xl shadow-card hover:shadow-lift hover:border-gold/60 transition-shadow duration-300 flex flex-col">
         <article className="h-full flex flex-col">
@@ -104,16 +112,16 @@ export function ProfileCard({
                   )}
                 </div>
                 <p className="text-[11px] text-ivory/90 mt-0.5 tabular-nums truncate">
-                  {profile.age} yrs · {profile.heightLabel} · {profile.cityLabel}
+                  {profile.age} {pc.yrs} · {profile.heightLabel} · {profile.cityLabel}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setPreviewOpen(true)}
                 className="min-h-[28px] px-2 py-0.5 rounded-lg bg-ivory/95 text-maroon-deep text-[11px] font-bold tabular-nums shrink-0 hover:bg-gold-soft transition-colors"
-                title="View 6-Matrix Breakdown"
+                title={pc.matrixHeading}
               >
-                {!signedIn && score === 0 ? "6-Matrix" : `${score}% Fit`}
+                {!signedIn && score === 0 ? pc.matrixLabel : `${score}${pc.fitSuffix}`}
               </button>
             </div>
           </div>
@@ -122,19 +130,19 @@ export function ProfileCard({
           <div className="p-4 flex-1 flex flex-col justify-between gap-3 text-[13px]">
             <dl className="divide-y divide-maroon/10 text-[13px] text-ink">
               <div className="py-1 flex items-baseline justify-between gap-2">
-                <dt className="text-ink-muted shrink-0">Community</dt>
+                <dt className="text-ink-muted shrink-0">{pc.community}</dt>
                 <dd className="font-semibold text-maroon-deep text-right truncate">
                   {profile.communityLabel} · {profile.ownGotra}
                 </dd>
               </div>
               <div className="py-1 flex items-baseline justify-between gap-2">
-                <dt className="text-ink-muted shrink-0">Physical &amp; Diet</dt>
+                <dt className="text-ink-muted shrink-0">{pc.physicalDiet}</dt>
                 <dd className="font-medium text-right truncate">
                   {[profile.weightLabel, profile.dietLabel].filter(Boolean).join(" · ")}
                 </dd>
               </div>
               <div className="py-1 flex items-baseline justify-between gap-2">
-                <dt className="text-ink-muted shrink-0">Education</dt>
+                <dt className="text-ink-muted shrink-0">{pc.education}</dt>
                 <dd className="font-medium text-right truncate">{profile.educationLabel}</dd>
               </div>
             </dl>
@@ -143,10 +151,10 @@ export function ProfileCard({
               <div className="flex items-center justify-between text-[11px] text-ink-muted">
                 <span className="flex items-center gap-1 truncate">
                   <Lock className="w-3 h-3 text-gold-dark shrink-0" />
-                  <span className="truncate">Watermarked · Contacts private</span>
+                  <span className="truncate">{pc.watermarkedPrivate}</span>
                 </span>
                 {profile.isElite && (
-                  <span className="font-bold text-gold-dark uppercase tracking-wider text-[11px] shrink-0">Elite</span>
+                  <span className="font-bold text-gold-dark uppercase tracking-wider text-[11px] shrink-0">{pc.elite}</span>
                 )}
               </div>
 
@@ -156,13 +164,13 @@ export function ProfileCard({
                   onClick={() => setPreviewOpen(true)}
                   className="min-h-[44px] sm:min-h-[40px] px-2.5 py-1.5 rounded-xl border border-gold/40 bg-ivory text-maroon-deep font-semibold text-xs shadow-sm hover:border-gold hover:bg-cream transition-all"
                 >
-                  Quick Biodata
+                  {pc.quickBiodata}
                 </button>
                 <Link
                   href={signedIn ? `/app/profile/${profile.userId}` : `/register?next=/app/profile/${profile.userId}`}
                   className="btn-3d btn-shimmer min-h-[44px] sm:min-h-[40px] px-2.5 py-1.5 rounded-xl bg-gradient-to-b from-maroon to-maroon-deep text-ivory font-semibold text-xs flex items-center justify-center hover:brightness-110 transition-all"
                 >
-                  Connect →
+                  {pc.connect}
                 </Link>
               </div>
             </div>
@@ -170,8 +178,11 @@ export function ProfileCard({
         </article>
       </SpotlightCard>
 
-      {/* Lazy Native <dialog> Quick Biodata & 6-Matrix Fit Modal (mounted only on open) */}
-      {previewOpen && (
+    </TiltedCard>
+
+      {/* Lazy Native <dialog> Quick Biodata & 6-Matrix Fit Modal (mounted only on open).
+          It lives on <body>, outside the tilting 3D card: Firefox can leave a dialog inside it blank. */}
+      {previewOpen && createPortal(
         <dialog
           ref={modalRef}
           aria-labelledby={`modal-title-${profile.userId}`}
@@ -206,7 +217,7 @@ export function ProfileCard({
                   )}
                 </div>
                 <p className="text-xs sm:text-sm text-ivory/85 mt-0.5">
-                  {profile.age} yrs · {profile.heightLabel} · {profile.communityLabel} (Own: {profile.ownGotra}, Maternal: {profile.maternalGotra})
+                  {profile.age} {pc.yrs} · {profile.heightLabel} · {profile.communityLabel}{signedIn ? ` (${pc.own}: ${profile.ownGotra}, ${pc.maternal}: ${profile.maternalGotra})` : ` · ${pc.modalGotraShownAfter}`}
                 </p>
               </div>
             </div>
@@ -214,7 +225,7 @@ export function ProfileCard({
               <CompatibilityFitArc value={score} max={100} label="Fit" size={58} tone="dark" />
               <button
                 type="button"
-                aria-label="Close profile preview"
+                aria-label={pc.closePreview}
                 onClick={() => {
                   modalRef.current?.close();
                   setPreviewOpen(false);
@@ -230,33 +241,33 @@ export function ProfileCard({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="p-3 rounded-2xl bg-cream border border-maroon/10 flex items-center gap-2.5">
                 <MapPin className="w-4 h-4 text-gold-dark shrink-0" />
-                <div><strong>City:</strong> {profile.cityLabel}</div>
+                <div><strong>{pc.city}:</strong> {profile.cityLabel}</div>
               </div>
               <div className="p-3 rounded-2xl bg-cream border border-maroon/10 flex items-center gap-2.5">
                 <Ruler className="w-4 h-4 text-gold-dark shrink-0" />
-                <div><strong>Physical:</strong> {[profile.heightLabel, profile.weightLabel].filter(Boolean).join(" · ")}</div>
+                <div><strong>{pc.physical}:</strong> {[profile.heightLabel, profile.weightLabel].filter(Boolean).join(" · ")}</div>
               </div>
               <div className="p-3 rounded-2xl bg-cream border border-maroon/10 flex items-center gap-2.5">
                 <GraduationCap className="w-4 h-4 text-gold-dark shrink-0" />
-                <div><strong>Education:</strong> {profile.educationLabel}</div>
+                <div><strong>{pc.education}:</strong> {profile.educationLabel}</div>
               </div>
               <div className="p-3 rounded-2xl bg-cream border border-maroon/10 flex items-center gap-2.5">
                 <Briefcase className="w-4 h-4 text-gold-dark shrink-0" />
-                <div><strong>Profession:</strong> {profile.professionLabel}</div>
+                <div><strong>{pc.profession}:</strong> {profile.professionLabel}</div>
               </div>
               <div className="p-3 rounded-2xl bg-cream border border-maroon/10 flex items-center gap-2.5">
                 <Utensils className="w-4 h-4 text-gold-dark shrink-0" />
-                <div><strong>Lifestyle:</strong> {profile.dietLabel} · {profile.manglikLabel}</div>
+                <div><strong>{pc.lifestyle}:</strong> {profile.dietLabel} · {profile.manglikLabel}</div>
               </div>
               <div className="p-3 rounded-2xl bg-cream border border-maroon/10 flex items-center gap-2.5">
                 <Users className="w-4 h-4 text-gold-dark shrink-0" />
-                <div><strong>Family:</strong> {profile.familyLabel}</div>
+                <div><strong>{pc.family}:</strong> {profile.familyLabel}</div>
               </div>
             </div>
 
             {profile.prompts.length > 0 && (
               <div className="space-y-2.5">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-gold-dark">Personal Q&amp;A Prompts</h3>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-gold-dark">{pc.promptsHeading}</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {profile.prompts.map((pr) => (
                     <div key={pr.q} className="p-4 rounded-2xl bg-cream border border-maroon/10">
@@ -271,17 +282,17 @@ export function ProfileCard({
             {profile.match && (
               <div className="p-4 rounded-2xl bg-ivory-deep border border-gold/40 space-y-2.5 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-maroon-deep uppercase tracking-wider">6-Matrix 100-Point Engine Breakdown</span>
+                  <span className="font-bold text-maroon-deep uppercase tracking-wider">{pc.matrixHeading}</span>
                   <span className="font-bold text-gold-dark tabular-nums">{score}/100</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2">
                   {[
-                    ["1. Culture & Gotra Gate", profile.match.matrixScores.cultural],
-                    ["2. Physical (Height/Weight)", profile.match.matrixScores.physical],
-                    ["3. Location & Relocation", profile.match.matrixScores.geography],
-                    ["4. Education & Career", profile.match.matrixScores.career],
-                    ["5. Lifestyle & Diet", profile.match.matrixScores.lifestyle],
-                    ["6. Family Values & Kundli", profile.match.matrixScores.familyAstro],
+                    [pc.matrices[0], profile.match.matrixScores.cultural],
+                    [pc.matrices[1], profile.match.matrixScores.physical],
+                    [pc.matrices[2], profile.match.matrixScores.geography],
+                    [pc.matrices[3], profile.match.matrixScores.career],
+                    [pc.matrices[4], profile.match.matrixScores.lifestyle],
+                    [pc.matrices[5], profile.match.matrixScores.familyAstro],
                   ].map(([lbl, val]) => (
                     <div key={String(lbl)}>
                       <div className="flex justify-between font-medium mb-1">
@@ -299,7 +310,7 @@ export function ProfileCard({
 
             <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-maroon/10">
               <span className="text-xs text-ink-muted flex items-center gap-1.5">
-                <Lock className="w-4 h-4 text-gold-dark shrink-0" /> Full surname, employer &amp; contact unlock after registration &amp; consent.
+                <Lock className="w-4 h-4 text-gold-dark shrink-0" /> Employer &amp; contact unlock after registration &amp; consent.
               </span>
               <Link
                 href={`/app/profile/${profile.userId}`}
@@ -314,8 +325,9 @@ export function ProfileCard({
             </div>
           </div>
         </div>
-        </dialog>
+        </dialog>,
+        document.body
       )}
-    </TiltedCard>
+    </>
   );
 }

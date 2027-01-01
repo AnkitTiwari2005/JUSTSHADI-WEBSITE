@@ -6,6 +6,7 @@ import {
   hashPasswordAsync,
   verifyPasswordAsync,
   familyDelegates,
+  memberPrivacySettings,
   notifications,
   profileMedia,
   profilePrompts,
@@ -18,8 +19,10 @@ import {
 import { checkRateLimit, clearSessionCookies, getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { forbidDelegate, forbidStaff, isUuid, jsonError, requireDelegatePermission } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
+import { maskNotificationNames } from "@/lib/notification-names";
 import { getMemberQuotaSummary, invalidateDirectoryCache } from "@/lib/profile-service";
 import { safeRoute } from "@/lib/api-safe";
+import { publicName } from "@justshadi/shared";
 
 /** Maximum age of the current sign-in for irreversible actions such as account erasure. */
 const RECENT_LOGIN_MS = 30 * 60 * 1000;
@@ -47,7 +50,7 @@ async function handleGET(req: Request) {
   if (staffBlocked) return staffBlocked;
 
   // Independent reads are sent together; one after another they made this page wait nine round trips.
-  const [quotas, prompts, media, kundlis, notifs, viewRows, delegatingFor] = await Promise.all([
+  const [quotas, prompts, media, kundlis, notifs, viewRows, delegatingFor, privacyRows] = await Promise.all([
     getMemberQuotaSummary(ctx.effectiveUserId, ctx.activePlanCode),
     db.select().from(profilePrompts).where(eq(profilePrompts.userId, ctx.effectiveUserId)),
     db.select().from(profileMedia).where(eq(profileMedia.userId, ctx.effectiveUserId)),
@@ -80,6 +83,12 @@ async function handleGET(req: Request) {
       .from(familyDelegates)
       .innerJoin(profiles, eq(familyDelegates.primaryUserId, profiles.userId))
       .where(eq(familyDelegates.delegateUserId, ctx.user.id)),
+    db
+      .select()
+      .from(memberPrivacySettings)
+      .where(eq(memberPrivacySettings.userId, ctx.effectiveUserId))
+      .limit(1)
+      .catch(() => []),
   ]);
 
   // Who Viewed You: Gold/Platinum or FREE_PROMO see names; otherwise the count only.
@@ -101,9 +110,14 @@ async function handleGET(req: Request) {
       primaryUserId: d.primaryUserId,
       relationship: d.relationship,
       permissions: d.permissions,
-      displayName: `${d.firstName} ${d.lastName[0] ?? ""}.`,
+      displayName: publicName(d.firstName, d.lastName),
     })),
     profile: ctx.profile,
+    privacySettings: {
+      contactVisibility: privacyRows[0]?.contactVisibility ?? "ACCEPTED_ONLY",
+      notifyViews: privacyRows[0]?.notifyViews ?? true,
+      notifyInterestsMessages: privacyRows[0]?.notifyInterestsMessages ?? true,
+    },
     preferences: ctx.preferences,
     prompts,
     media: media.map((m) => ({
@@ -116,12 +130,12 @@ async function handleGET(req: Request) {
     })),
     quotas,
     savedKundlis: kundlis,
-    notifications: notifs,
+    notifications: await maskNotificationNames(db, notifs),
     whoViewedCount: viewRows.length,
     whoViewedYou: canSeeViewers
       ? viewRows.map((v) => ({
           userId: v.viewerId,
-          displayName: `${v.firstName} ${v.lastName[0] ?? ""}.`,
+          displayName: publicName(v.firstName, v.lastName),
           citySlug: v.citySlug,
           communitySlug: v.communitySlug,
           viewedAt: v.viewedAt.toISOString(),
@@ -146,10 +160,14 @@ async function handlePATCH(req: Request) {
     data?: unknown;
     hideEmployerPublicly?: boolean;
     photoVisibility?: "ALL_SIGNED_IN" | "ACCEPTED_ONLY" | "ON_REQUEST";
+    contactVisibility?: "ACCEPTED_ONLY" | "FAMILY_APPROVAL" | "CHAT_ONLY";
+    notifyViews?: boolean;
+    notifyInterestsMessages?: boolean;
     isPaused?: boolean;
     bioShort?: string;
     confirmDelete?: string;
     mediaId?: string;
+    notificationId?: string;
     currentPassword?: string;
     newPassword?: string;
   }>(req);
@@ -161,10 +179,11 @@ async function handlePATCH(req: Request) {
   const db = getDb();
 
   if (body.action === "mark_notifications_read") {
+    const singleId = body.notificationId && isUuid(body.notificationId) ? body.notificationId : null;
     await db
       .update(notifications)
       .set({ readAt: new Date() })
-      .where(eq(notifications.userId, ctx.user.id));
+      .where(singleId ? and(eq(notifications.userId, ctx.user.id), eq(notifications.id, singleId)) : eq(notifications.userId, ctx.user.id));
     return NextResponse.json({ ok: true });
   }
 
@@ -240,7 +259,14 @@ async function handlePATCH(req: Request) {
   }
 
   // Who may see the member, and whether they are listed at all, is the member's own consent: never a delegate's.
-  if (body.action === "pause_toggle" || body.hideEmployerPublicly !== undefined || body.photoVisibility !== undefined) {
+  if (
+    body.action === "pause_toggle" ||
+    body.hideEmployerPublicly !== undefined ||
+    body.photoVisibility !== undefined ||
+    body.contactVisibility !== undefined ||
+    typeof body.notifyViews === "boolean" ||
+    typeof body.notifyInterestsMessages === "boolean"
+  ) {
     const ownerOnly = forbidDelegate(ctx, "Only the account holder can change privacy settings or pause the profile.");
     if (ownerOnly) return ownerOnly;
   }
@@ -322,8 +348,49 @@ async function handlePATCH(req: Request) {
       .where(and(eq(profileMedia.userId, ctx.effectiveUserId), eq(profileMedia.mediaType, "PHOTO")));
   }
 
+  const validContactVis =
+    body.contactVisibility === "ACCEPTED_ONLY" ||
+    body.contactVisibility === "FAMILY_APPROVAL" ||
+    body.contactVisibility === "CHAT_ONLY";
+  const hasChannelPref = typeof body.notifyViews === "boolean" || typeof body.notifyInterestsMessages === "boolean";
+  if (validContactVis || hasChannelPref) {
+    const [existingPriv] = await db
+      .select()
+      .from(memberPrivacySettings)
+      .where(eq(memberPrivacySettings.userId, ctx.effectiveUserId))
+      .limit(1);
+    const nextContact = validContactVis ? body.contactVisibility! : (existingPriv?.contactVisibility ?? "ACCEPTED_ONLY");
+    const nextNotifyViews = typeof body.notifyViews === "boolean" ? body.notifyViews : (existingPriv?.notifyViews ?? true);
+    const nextNotifyMsgs =
+      typeof body.notifyInterestsMessages === "boolean"
+        ? body.notifyInterestsMessages
+        : (existingPriv?.notifyInterestsMessages ?? true);
+    await db
+      .insert(memberPrivacySettings)
+      .values({
+        userId: ctx.effectiveUserId,
+        contactVisibility: nextContact,
+        notifyViews: nextNotifyViews,
+        notifyInterestsMessages: nextNotifyMsgs,
+        updatedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: memberPrivacySettings.userId,
+        set: {
+          contactVisibility: nextContact,
+          notifyViews: nextNotifyViews,
+          notifyInterestsMessages: nextNotifyMsgs,
+          updatedAt: new Date(),
+        },
+      });
+  }
+
   const touched =
-    typeof body.hideEmployerPublicly === "boolean" || typeof body.bioShort === "string" || Boolean(body.photoVisibility);
+    typeof body.hideEmployerPublicly === "boolean" ||
+    typeof body.bioShort === "string" ||
+    Boolean(body.photoVisibility) ||
+    validContactVis ||
+    hasChannelPref;
   if (!touched) return jsonError(400, "Unsupported action.");
   invalidateDirectoryCache(
     body.hideEmployerPublicly === true

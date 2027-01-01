@@ -18,6 +18,20 @@ export interface StaffUserSession {
   memberCode: string;
 }
 
+export interface ShowcaseMediaConfigDTO {
+  type: "image" | "video";
+  videoBlobKey?: string;
+  posterBlobKey?: string;
+  mimeType?: string;
+  byteSize?: number;
+  originalByteSize?: number;
+  durationSec?: number;
+  width?: number;
+  height?: number;
+  mutedByDefault?: boolean;
+  updatedAt?: string;
+}
+
 export interface DeskConfigDTO {
   announcementLink?: string;
   supportPhone?: string;
@@ -31,6 +45,7 @@ export interface DeskConfigDTO {
   consultMinutes?: number;
   kundliGateEnabled?: boolean;
   intakeSecondCheck?: boolean;
+  showcaseMedia?: ShowcaseMediaConfigDTO;
 }
 
 export interface PlatformSettingsDTO {

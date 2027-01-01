@@ -1,3 +1,5 @@
+import { jaiminiLord, nakshatraPayaKey } from "./advanced.ts";
+import { naamVarga } from "./astronomy.ts";
 import { RASHIS, NAKSHATRAS } from "./tables.ts";
 import {
   computeBaladiAvastha,
@@ -13,6 +15,7 @@ import {
   wrapDeg,
   type AyanamsaSystem,
   type PlanetKey,
+  aberrationDeg,
 } from "./ephemeris.ts";
 import type { FullPersonKundliReport } from "./advanced.ts";
 
@@ -314,16 +317,6 @@ export function computeJaiminiKarakas(report: FullPersonKundliReport): JaiminiKa
 // ==========================================
 // 3. AVAKAHADA EXTRAS (Varga, Yunja, Hansak, Dual Paya)
 // ==========================================
-const VARGA_BY_NAKSHATRA: readonly [string, string][] = [
-  ["Garuda (Eagle)", "गरुड़"], ["Marjar (Cat)", "मार्जार"], ["Mesh (Ram)", "मेष"], ["Sarp (Serpent)", "सर्प"],
-  ["Mrig (Deer)", "मृग"], ["Shwan (Dog)", "श्वान"], ["Marjar (Cat)", "मार्जार"], ["Mesh (Ram)", "मेष"],
-  ["Marjar (Cat)", "मार्जार"], ["Mushak (Mouse)", "मूषक"], ["Mushak (Mouse)", "मूषक"], ["Gaj (Elephant)", "गज"],
-  ["Garuda (Eagle)", "गरुड़"], ["Singh (Lion)", "सिंह"], ["Mesh (Ram)", "मेष"], ["Singh (Lion)", "सिंह"],
-  ["Mrig (Deer)", "मृग"], ["Mrig (Deer)", "मृग"], ["Shwan (Dog)", "श्वान"], ["Vaanar (Monkey)", "वानर"],
-  ["Gaj (Elephant)", "गज"], ["Vaanar (Monkey)", "वानर"], ["Singh (Lion)", "सिंह"], ["Garuda (Eagle)", "गरुड़"],
-  ["Singh (Lion)", "सिंह"], ["Gaj (Elephant)", "गज"], ["Gaj (Elephant)", "गज"],
-];
-
 const HANSAK_BY_ELEMENT: readonly [string, string][] = [
   ["Agni (Fire)", "अग्नि"],
   ["Bhumi (Earth)", "भूमि"],
@@ -344,11 +337,10 @@ export function computeAvakahadaExtras(report: FullPersonKundliReport): Avakahad
   const asc = report.timeUnknown ? rashiIdx : report.lagnaSignIndex;
   const moonHouse = ((rashiIdx - asc + 12) % 12) + 1;
 
-  const [vargaEn, vargaHi] = VARGA_BY_NAKSHATRA[nakIdx]!;
-  // Yunja: classical Purva / Madhya / Antya grouping by nakshatra remainder
-  const yMod = nakIdx % 3;
+  const { en: vargaEn, hi: vargaHi } = naamVarga(nakIdx, report.avakahada.pada);
+  // Yunja: Purva is Revati to Mrigashira, Madhya Ardra to Anuradha, Antya Jyeshtha to Uttara Bhadrapada.
   const [yunjaEn, yunjaHi] =
-    yMod === 0 ? ["Adi (Purva)", "आदि"] : yMod === 1 ? ["Madhya", "मध्य"] : ["Antya", "अंत्य"];
+    nakIdx === 26 || nakIdx <= 4 ? ["Adi (Purva)", "आदि"] : nakIdx <= 16 ? ["Madhya", "मध्य"] : ["Antya", "अंत्य"];
   const [hansakEn, hansakHi] = HANSAK_BY_ELEMENT[rashiIdx % 4]!;
 
   // Classical Rashi Paya from Moon's house counted from Lagna
@@ -358,15 +350,7 @@ export function computeAvakahadaExtras(report: FullPersonKundliReport): Avakahad
     : [3, 7, 10].includes(moonHouse) ? "tamra"
     : "lauha";
 
-  // Classical Nakshatra Paya grouping (Gold: Ashwini, Bharani, Revati; Silver: Krittika/Rohini/Mrigashira/Punarvasu/Pushya/Hasta; Copper: Ardra/Ashlesha/Magha/Chitra/Swati/Vishakha; Iron: remainder)
-  const nPayaKey: "swarna" | "rajat" | "tamra" | "lauha" =
-    [0, 1, 26].includes(nakIdx)
-      ? "swarna"
-      : [2, 3, 4, 6, 7, 12].includes(nakIdx)
-        ? "rajat"
-        : [5, 8, 9, 13, 14, 15].includes(nakIdx)
-          ? "tamra"
-          : "lauha";
+  const nPayaKey = nakshatraPayaKey(nakIdx);
 
   return {
     vargaEn, vargaHi,
@@ -564,7 +548,11 @@ export function computeDeepPanchang(
     report.tzOffsetHours
   );
 
-  const sunAt = (jd: number) => sunHeliocentricEarthPos(jd - 2451545.0).sunTropicalLon;
+  // The apparent Sun (aberration included), the same as the planet table prints.
+  const sunAt = (jd: number) => {
+    const lon = sunHeliocentricEarthPos(jd - 2451545.0).sunTropicalLon;
+    return wrapDeg(lon + aberrationDeg(lon, lon));
+  };
   const moonAt = (jd: number) => moonTropicalLon(jd - 2451545.0);
   const sidSun = (jd: number) => wrapDeg(sunAt(jd) - getAyanamsaDeg(jd, ay));
   const sidMoon = (jd: number) => wrapDeg(moonAt(jd) - getAyanamsaDeg(jd, ay));
@@ -876,7 +864,8 @@ export function computeJaiminiPaddhati(report: FullPersonKundliReport): JaiminiP
   const arudhaPadas: ArudhaPadaItem[] = [];
   for (let h = 1; h <= 12; h++) {
     const houseSign = (asc + h - 1) % 12;
-    const lord = RASHI_LORDS[houseSign]!;
+    // Scorpio and Aquarius take the stronger of their two lords, as the Chara Dasha does.
+    const lord = jaiminiLord(houseSign, report.planets);
     const lordSign = signOfPlanet(lord);
     const dist = (lordSign - houseSign + 12) % 12;
     let padaSign = (lordSign + dist) % 12;
@@ -952,11 +941,14 @@ export function computeJaiminiPaddhati(report: FullPersonKundliReport): JaiminiP
     const { sunriseHours } = computeSunriseSunsetHours(report.dob, report.lat, report.lng, report.tzOffsetHours);
     const [hh, mm] = report.time.split(":").map(Number);
     let elapsedMin = ((hh ?? 12) + (mm ?? 0) / 60 - sunriseHours) * 60;
-    if (elapsedMin < 0) elapsedMin += 1440;
+    // A birth before sunrise belongs to the day that began at the previous sunrise.
+    const beforeSunrise = elapsedMin < 0;
+    if (beforeSunrise) elapsedMin += 1440;
     const srH = Math.floor(((sunriseHours % 24) + 24) % 24);
     const srM = Math.floor((((sunriseHours % 24) + 24) % 24 - srH) * 60);
     const jdSr = toJulianDayExact(report.dob, `${String(srH).padStart(2, "0")}:${String(srM).padStart(2, "0")}`, report.tzOffsetHours);
-    const sunSrSid = wrapDeg(sunHeliocentricEarthPos(jdSr - 2451545.0).sunTropicalLon - getAyanamsaDeg(jdSr, report.ayanamsa));
+    const jdStart = beforeSunrise ? jdSr - 1 : jdSr;
+    const sunSrSid = wrapDeg(sunHeliocentricEarthPos(jdStart - 2451545.0).sunTropicalLon - getAyanamsaDeg(jdStart, report.ayanamsa));
     blSign = Math.floor(wrapDeg(sunSrSid + (elapsedMin / 120) * 30) / 30) % 12;
     hlSign = Math.floor(wrapDeg(sunSrSid + (elapsedMin / 60) * 30) / 30) % 12;
     glSign = Math.floor(wrapDeg(sunSrSid + (elapsedMin / 24) * 30) / 30) % 12;

@@ -11,3 +11,4 @@ export * from "./milan-faladesh.ts";
 export * from "./dasha-levels.ts";
 export * from "./patrika-extras.ts";
 export * from "./bhava-nakshatra-faladesh.ts";
+export * from "./saturn-ingress.ts";

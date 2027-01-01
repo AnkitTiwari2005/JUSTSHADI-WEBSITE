@@ -78,7 +78,7 @@ async function handlePOST(req: Request) {
     });
   } catch (err) {
     if (err instanceof PdfPreviewError) {
-      const msg = err.status === 413 ? "PDF is larger than 4.2 MB; use inline browser preview." : "Could not render PDF preview.";
+      const msg = err.status === 413 ? "This PDF is too large or too complex for this preview; use the browser preview." : "Could not render PDF preview.";
       return NextResponse.json({ ok: false, error: msg }, { status: err.status });
     }
     throw err;

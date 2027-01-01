@@ -27,7 +27,7 @@ function MemberThumb({
     return (
       <div
         aria-hidden="true"
-        className={`${sizeClass} rounded-xl shrink-0 border border-gold/40 bg-gradient-to-br from-[#3D0D1A] to-[#23060E] text-[#F3DDA6] font-serif text-sm font-bold flex items-center justify-center select-none`}
+        className={`${sizeClass} rounded-xl shrink-0 border border-gold/40 bg-gradient-to-br from-[#770B39] to-[#23060E] text-[#F5C672] font-serif text-sm font-bold flex items-center justify-center select-none`}
       >
         {initials}
       </div>
@@ -132,7 +132,7 @@ export function StudioMembersTab({ staffRole, initialQuery = "", searchNonce = 0
       <section className="bg-cream border border-maroon/15 rounded-2xl p-4 space-y-3 print:hidden">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative flex-1 min-w-[220px]">
-            <Search className="w-4 h-4 text-[#5A444B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-[#542C3D] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
               value={q}
@@ -236,7 +236,7 @@ export function StudioMembersTab({ staffRole, initialQuery = "", searchNonce = 0
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5A444B] tabular-nums">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#542C3D] tabular-nums">
           <div className="inline-flex items-center gap-1.5">
             <SlidersHorizontal className="w-3.5 h-3.5" />
             Showing <strong>{members.length}</strong> of <strong>{total.toLocaleString("en-IN")}</strong> family accounts
@@ -269,7 +269,7 @@ export function StudioMembersTab({ staffRole, initialQuery = "", searchNonce = 0
             <h2 id="studio-members-table-title" className="font-serif text-lg font-bold text-maroon-deep">
               Registered Brides, Grooms & Office Families
             </h2>
-            <span className="text-xs text-[#5A444B] tabular-nums shrink-0 whitespace-nowrap">
+            <span className="text-xs text-[#542C3D] tabular-nums shrink-0 whitespace-nowrap">
               Page {page} of {totalPages}
             </span>
           </div>
@@ -296,11 +296,11 @@ export function StudioMembersTab({ staffRole, initialQuery = "", searchNonce = 0
                       {m.accountStatus}
                     </span>
                   </div>
-                  <div className="text-[11px] text-[#5A444B] tabular-nums truncate">
+                  <div className="text-[11px] text-[#542C3D] tabular-nums truncate">
                     {m.memberCode} · {m.gender === "bride" ? "Bride" : "Groom"} · {m.age ?? "—"}y · {m.phoneE164}
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <span className="capitalize text-[#4E3B41]">
+                    <span className="capitalize text-[#542C3D]">
                       {m.communitySlug} · {m.citySlug.replace(/-/g, " ")} · <strong>{m.activePlanCode}</strong>
                     </span>
                     <div className="flex flex-wrap gap-1.5 shrink-0">
@@ -324,7 +324,7 @@ export function StudioMembersTab({ staffRole, initialQuery = "", searchNonce = 0
               </div>
             ))}
             {members.length === 0 && (
-              <div className="p-8 text-center text-sm text-[#5A444B]">
+              <div className="p-8 text-center text-sm text-[#542C3D]">
                 No members matched your current search criteria.
               </div>
             )}
@@ -337,7 +337,7 @@ export function StudioMembersTab({ staffRole, initialQuery = "", searchNonce = 0
             className="hidden md:block overflow-x-auto"
           >
             <table className="w-full text-left border-collapse text-xs">
-              <thead className="sticky top-0 z-10 bg-[#F4ECE0] border-b border-maroon/15 text-[#4E3B41]">
+              <thead className="sticky top-0 z-10 bg-[#FCE9E3] border-b border-maroon/15 text-[#542C3D]">
                 <tr>
                   <th className="py-3 px-4 font-bold uppercase tracking-wider">Member</th>
                   <th className="py-3 px-3 font-bold uppercase tracking-wider">Community / Gotra</th>
@@ -361,7 +361,7 @@ export function StudioMembersTab({ staffRole, initialQuery = "", searchNonce = 0
                           >
                             {m.firstName} {m.lastName}
                           </button>
-                          <div className="text-[11px] text-[#5A444B] tabular-nums">
+                          <div className="text-[11px] text-[#542C3D] tabular-nums">
                             {m.memberCode} · {m.gender === "bride" ? "Bride" : "Groom"} · {m.age ?? "—"}y · {m.phoneE164}
                           </div>
                         </div>
@@ -370,12 +370,12 @@ export function StudioMembersTab({ staffRole, initialQuery = "", searchNonce = 0
 
                     <td className="py-3 px-3 min-w-[150px]">
                       <div className="font-semibold text-maroon-deep capitalize">{m.communitySlug}</div>
-                      <div className="text-[11px] text-[#5A444B]">Gotra: {m.ownGotra ?? "Not set"}</div>
+                      <div className="text-[11px] text-[#542C3D]">Gotra: {m.ownGotra ?? "Not set"}</div>
                     </td>
 
                     <td className="py-3 px-3 min-w-[170px]">
                       <div className="font-semibold capitalize text-ink">{m.citySlug.replace(/-/g, " ")}</div>
-                      <div className="text-[11px] text-[#5A444B] truncate max-w-[210px]">
+                      <div className="text-[11px] text-[#542C3D] truncate max-w-[210px]">
                         {m.occupationTitle ?? m.educationDetail ?? "Profile incomplete"}
                       </div>
                     </td>
@@ -386,7 +386,7 @@ export function StudioMembersTab({ staffRole, initialQuery = "", searchNonce = 0
                           className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
                             m.blueShieldVerified
                               ? "bg-sky-100 text-sky-900 border border-sky-300"
-                              : "bg-parchment text-[#5A444B]"
+                              : "bg-parchment text-[#542C3D]"
                           }`}
                         >
                           {m.blueShieldVerified ? "Blue-Shield" : m.officeBiodataVerified ? "Office Verified" : "Pending"}
@@ -395,7 +395,7 @@ export function StudioMembersTab({ staffRole, initialQuery = "", searchNonce = 0
                           {m.activePlanCode}
                         </span>
                       </div>
-                      <div className="text-[11px] text-[#5A444B] mt-1 tabular-nums">
+                      <div className="text-[11px] text-[#542C3D] mt-1 tabular-nums">
                         {m.photoCount} photo{m.photoCount === 1 ? "" : "s"} · {m.profileCompletionPct}%
                       </div>
                     </td>
@@ -437,7 +437,7 @@ export function StudioMembersTab({ staffRole, initialQuery = "", searchNonce = 0
 
                 {members.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="py-10 text-center text-sm text-[#5A444B]">
+                    <td colSpan={6} className="py-10 text-center text-sm text-[#542C3D]">
                       No members matched your current search criteria.
                     </td>
                   </tr>

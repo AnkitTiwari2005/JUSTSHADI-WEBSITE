@@ -413,15 +413,15 @@ export function BrandSignatureEffects() {
               {p.star ? (
                 <path
                   d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z"
-                  fill={p.gold ? "#E7C983" : "#FFFDF9"}
-                  stroke="#C8963E"
+                  fill={p.gold ? "#F5C672" : "#FFFDFC"}
+                  stroke="#EE9D0C"
                   strokeWidth="0.9"
                 />
               ) : (
                 <path
                   d="M12 2C15.5 7 18 11 12 22C6 11 8.5 7 12 2Z"
-                  fill={p.gold ? "#C8963E" : "#FAF6EF"}
-                  stroke="#2D0812"
+                  fill={p.gold ? "#EE9D0C" : "#FFF9F6"}
+                  stroke="#480622"
                   strokeWidth="0.9"
                 />
               )}

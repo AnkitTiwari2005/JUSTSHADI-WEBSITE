@@ -8,6 +8,7 @@ import { useSearchParams } from "next/navigation";
 import { Crown, FileText, ShieldCheck, CheckCircle2 } from "lucide-react";
 import { useToast } from "@/components/ToastProvider";
 import { BRAND_INFO, MEMBERSHIP_PLANS } from "@justshadi/shared";
+import { useLanguage } from "@/components/LanguageContext";
 
 interface InvoiceRow {
   id: string;
@@ -53,6 +54,8 @@ type BillingStatus = {
 function UpgradeInner() {
   const sp = useSearchParams();
   const { toast } = useToast();
+  const { lang } = useLanguage();
+  const isHi = lang === "hi";
   const initialPlan = (sp.get("plan") ?? "gold").toUpperCase();
   const initialCycle = sp.get("cycle") === "annual" ? "annual" : "monthly";
 
@@ -192,7 +195,7 @@ function UpgradeInner() {
           name: "JustShadi · Bhagyodya Matrimonial",
           description: j.description ?? `${j.planName ?? selectedPlan} Membership`,
           order_id: j.orderId,
-          theme: { color: "#2D0812" },
+          theme: { color: "#480622" },
           handler: (response: {
             razorpay_order_id: string;
             razorpay_payment_id: string;
@@ -223,10 +226,16 @@ function UpgradeInner() {
     return (
       <div className="py-16 bg-ivory min-h-[82vh] text-center space-y-4">
         <div className="max-w-md mx-auto px-4 bg-cream border border-gold/40 rounded-3xl p-8 space-y-4">
-          <h1 className="font-serif text-3xl font-bold text-maroon-deep">Sign In to Manage Membership</h1>
-          <p className="text-xs text-ink-muted">Upgrade plans, view GST tax invoices, or download past receipts from your member account.</p>
+          <h1 className="font-serif text-3xl font-bold text-maroon-deep">
+            {isHi ? "सदस्यता प्रबंधन के लिए लॉग इन करें" : "Sign In to Manage Membership"}
+          </h1>
+          <p className="text-xs text-ink-muted">
+            {isHi
+              ? "अपने सदस्य खाते से प्लान अपग्रेड करें और GST कर चालान डाउनलोड करें।"
+              : "Upgrade plans, view GST tax invoices, or download past receipts from your member account."}
+          </p>
           <Link href="/login?next=/app/upgrade" className="inline-flex min-h-[44px] px-6 rounded-full bg-maroon-deep text-ivory text-xs font-bold items-center">
-            Sign In to Continue →
+            {isHi ? "आगे बढ़ने के लिए लॉग इन करें →" : "Sign In to Continue →"}
           </Link>
         </div>
       </div>
@@ -243,21 +252,32 @@ function UpgradeInner() {
 
         <div className="bg-maroon-deep jali text-ivory rounded-3xl p-7 shadow-lift space-y-2">
           <div className="text-xs font-bold uppercase tracking-widest text-gold-soft inline-flex items-center gap-1.5">
-            <Crown className="w-4 h-4" /> Server-Verified Razorpay &amp; GST Billing
+            <Crown className="w-4 h-4" /> {isHi ? "सत्यापित Razorpay व GST बिलिंग" : "Server-Verified Razorpay & GST Billing"}
           </div>
-          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-white">Membership Upgrade &amp; GST Invoices</h1>
+          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-white">
+            {isHi ? "सदस्यता अपग्रेड व GST चालान" : "Membership Upgrade & GST Invoices"}
+          </h1>
           {activeSub && (
             <p className="text-xs text-ivory/85">
-              Current active tier: <strong className="text-gold-soft">{activeSub.planCode}</strong> (Valid through {activeSub.endsAt.slice(0, 10)})
+              {isHi ? "वर्तमान सक्रिय प्लान:" : "Current active tier:"}{" "}
+              <strong className="text-gold-soft">{activeSub.planCode}</strong>{" "}
+              ({isHi ? "वैध:" : "Valid through"} {activeSub.endsAt.slice(0, 10)})
             </p>
           )}
         </div>
 
         {pricingMode === "FREE_PROMO" ? (
           <div className="bg-emerald-50 border border-emerald-200 rounded-3xl p-6 space-y-2 text-sm text-emerald-950">
-            <strong className="flex items-center gap-2"><ShieldCheck className="w-5 h-5 text-emerald-700" /> Promotional Free Mode is Active Site-Wide</strong>
+            <strong className="flex items-center gap-2">
+              <ShieldCheck className="w-5 h-5 text-emerald-700" />{" "}
+              {isHi ? "पूरे मंच पर प्रारंभिक निःशुल्क ऑफर सक्रिय है" : "Promotional Free Mode is Active Site-Wide"}
+            </strong>
             <p className="text-xs leading-relaxed">
-              JustShadi is currently operating in <strong>Promotional Free Mode</strong> — meaning all verified members enjoy chat, interests &amp; discovery free. Paid checkouts remain paused automatically while launch pricing is active.
+              {isHi ? (
+                <>JustShadi अभी <strong>प्रारंभिक निःशुल्क ऑफर</strong> के अंतर्गत चल रहा है — सत्यापित सदस्यों के लिए चैट, रुचियाँ व खोज निःशुल्क खुले हैं।</>
+              ) : (
+                <>JustShadi is currently operating in <strong>Promotional Free Mode</strong> — meaning all verified members enjoy chat, interests &amp; discovery free. Paid checkouts remain paused automatically while launch pricing is active.</>
+              )}
             </p>
           </div>
         ) : (
@@ -280,10 +300,10 @@ function UpgradeInner() {
 
               <div className="inline-flex bg-white p-1 rounded-full border border-maroon/15 text-xs font-bold">
                 <button type="button" onClick={() => setCycle("monthly")} className={`px-4 py-1.5 rounded-full ${cycle === "monthly" ? "bg-maroon-deep text-ivory" : "text-ink-muted"}`}>
-                  Monthly
+                  {isHi ? "मासिक" : "Monthly"}
                 </button>
                 <button type="button" onClick={() => setCycle("annual")} className={`px-4 py-1.5 rounded-full ${cycle === "annual" ? "bg-maroon-deep text-ivory" : "text-ink-muted"}`}>
-                  Annual (Save 30%)
+                  {isHi ? "वार्षिक (30% बचत)" : "Annual (Save 30%)"}
                 </button>
               </div>
 

@@ -34,7 +34,7 @@ describe("list card whitelists", () => {
     assert.equal(guestEducationLabel("masters"), "Master's");
     assert.equal(guestEducationLabel("iit_iim"), "Premier Degree");
     assert.doesNotMatch(guestEducationLabel("iit_iim"), /·|University|College|Institute|IIT|IIM/i);
-    assert.equal(guestEducationLabel(null), "Graduate");
+    assert.equal(guestEducationLabel(null), "Education not stated");
     assert.equal(guestEducationLabel("MBA, Delhi University"), "Graduate");
   });
 });

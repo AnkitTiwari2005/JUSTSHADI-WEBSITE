@@ -1,5 +1,6 @@
 import { findCityByName } from "./cities.ts";
 import { RASHIS, NAKSHATRAS, PLANET_FRIENDS } from "./tables.ts";
+import { saturnStretchOn } from "./saturn-ingress.ts";
 
 export type AyanamsaSystem = "lahiri" | "raman";
 export type RahuNodeMode = "true" | "mean";
@@ -188,8 +189,8 @@ export function toJulianDayExact(dob: string, time = "12:00", tzOffsetHours = 5.
 
 export function getAyanamsaDeg(jd: number, system: AyanamsaSystem = "lahiri"): number {
   const T = (jd - 2451545.0) / 36525.0;
-  const baseJ2000 = system === "raman" ? 22.410556 : 23.853056; // 22°24'38" Raman vs 23°51'11" Lahiri
-  return baseJ2000 + (50.28792 * T * 100) / 3600;
+  const baseJ2000 = system === "raman" ? 22.410791 : 23.857092; // mean values at J2000, Lahiri (Chitrapaksha) 23°51'26"
+  return baseJ2000 + (50.28796 * T * 100 + 1.11 * T * T) / 3600; // precession in longitude, linear and quadratic terms
 }
 
 function solveKepler(Mdeg: number, e: number): number {
@@ -223,6 +224,11 @@ export function sunHeliocentricEarthPos(d: number): { sunTropicalLon: number; xe
     rSun: R,
     M_sun: M,
   };
+}
+
+/** Annual aberration in longitude: the Earth's own motion shifts every body by up to 20.5 arc-seconds. */
+export function aberrationDeg(bodyLon: number, sunLon: number): number {
+  return (-20.4955 / 3600) * Math.cos((sunLon - bodyLon) * DEG2RAD);
 }
 
 /** Longitude terms of the lunar theory in Meeus, "Astronomical Algorithms", table 47.A: [D, M, M', F, 1e-6 degrees]. */
@@ -498,7 +504,7 @@ function computeChalitHouse(lon: number, cusps: { midLon: number }[]): number {
 
 export function sunSiderealLonAtJd(jd: number, system: AyanamsaSystem = "lahiri"): number {
   const earth = sunHeliocentricEarthPos(jd - 2451545.0);
-  return wrapDeg(earth.sunTropicalLon - getAyanamsaDeg(jd, system));
+  return wrapDeg(earth.sunTropicalLon + aberrationDeg(earth.sunTropicalLon, earth.sunTropicalLon) - getAyanamsaDeg(jd, system));
 }
 
 export function computePlanetaryStateAtJd(params: {
@@ -558,15 +564,18 @@ export function computePlanetaryStateAtJd(params: {
     const satTrop = planetGeocentricTropicalLon("Saturn", dj, earth);
     const rahuTrop = rahuTropicalLon(dj, rahuMode);
     const ketuTrop = wrapDeg(rahuTrop + 180);
+    const sunApparent = wrapDeg(earth.sunTropicalLon + aberrationDeg(earth.sunTropicalLon, earth.sunTropicalLon));
+    const seen = (lon: number) => wrapDeg(lon + aberrationDeg(lon, earth.sunTropicalLon));
 
+    const at = (trop: number) => ({ trop, sid: wrapDeg(trop - ay) });
     return {
-      Sun: { trop: earth.sunTropicalLon, sid: wrapDeg(earth.sunTropicalLon - ay) },
-      Moon: { trop: moonTrop, sid: wrapDeg(moonTrop - ay) },
-      Mars: { trop: marsTrop, sid: wrapDeg(marsTrop - ay) },
-      Mercury: { trop: mercTrop, sid: wrapDeg(mercTrop - ay) },
-      Jupiter: { trop: jupTrop, sid: wrapDeg(jupTrop - ay) },
-      Venus: { trop: venTrop, sid: wrapDeg(venTrop - ay) },
-      Saturn: { trop: satTrop, sid: wrapDeg(satTrop - ay) },
+      Sun: at(sunApparent),
+      Moon: at(moonTrop),
+      Mars: at(seen(marsTrop)),
+      Mercury: at(seen(mercTrop)),
+      Jupiter: at(seen(jupTrop)),
+      Venus: at(seen(venTrop)),
+      Saturn: at(seen(satTrop)),
       Rahu: { trop: rahuTrop, sid: wrapDeg(rahuTrop - ay) },
       Ketu: { trop: ketuTrop, sid: wrapDeg(ketuTrop - ay) },
     };
@@ -717,52 +726,44 @@ export function computeSunriseSunsetHours(
   lng = 77.209,
   tzOffsetHours = 5.5
 ): { sunriseHours: number; sunsetHours: number; sunriseStr: string; sunsetStr: string } {
-  const [y, m, d] = dob.split("-").map(Number);
-  const dateObj = new Date(Date.UTC(y!, (m! - 1), d!));
-  const startOfYear = new Date(Date.UTC(y!, 0, 0));
-  const dayOfYear = Math.floor((dateObj.getTime() - startOfYear.getTime()) / 86400000);
-
-  const gamma = ((2 * Math.PI) / 365) * (dayOfYear - 1);
-  const eqtime =
-    229.18 *
-    (0.000075 +
-      0.001868 * Math.cos(gamma) -
-      0.032077 * Math.sin(gamma) -
-      0.014615 * Math.cos(2 * gamma) -
-      0.040849 * Math.sin(2 * gamma));
-  const decl =
-    0.006918 -
-    0.399912 * Math.cos(gamma) +
-    0.070257 * Math.sin(gamma) -
-    0.006758 * Math.cos(2 * gamma) +
-    0.000907 * Math.sin(2 * gamma) -
-    0.002697 * Math.cos(3 * gamma) +
-    0.00148 * Math.sin(3 * gamma);
-
-  const zenith = 90.833 * DEG2RAD;
+  const midnight = toJulianDayExact(dob, "00:00", tzOffsetHours);
   const latRad = lat * DEG2RAD;
-  const cosHa = Math.cos(zenith) / (Math.cos(latRad) * Math.cos(decl)) - Math.tan(latRad) * Math.tan(decl);
-  const clampedCos = Math.max(-0.99, Math.min(0.99, cosHa));
-  const haDeg = Math.acos(clampedCos) * RAD2DEG;
 
-  const sunriseMins = 720 - 4 * (lng + haDeg) - eqtime + tzOffsetHours * 60;
-  const sunsetMins = 720 - 4 * (lng - haDeg) - eqtime + tzOffsetHours * 60;
+  // Local clock hours at which the Sun's upper limb crosses the horizon (refraction included: -0.833 degrees).
+  const crossing = (side: -1 | 1): number => {
+    let hours = 12 + side * 6;
+    for (let i = 0; i < 4; i++) {
+      const jd = midnight + hours / 24;
+      const d = jd - 2451545.0;
+      const T = d / 36525.0;
+      const lon = sunHeliocentricEarthPos(d).sunTropicalLon;
+      const lam = (lon + aberrationDeg(lon, lon)) * DEG2RAD;
+      const eps = (23.439291 - 0.0130042 * T) * DEG2RAD;
+      const ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam)) * RAD2DEG;
+      const decl = Math.asin(Math.sin(eps) * Math.sin(lam));
+      const gmst = 280.46061837 + 360.98564736629 * d + 0.000387933 * T * T;
+      const hourAngle = ((wrapDeg(gmst + lng - ra) + 180) % 360) - 180;
+      const cosH = (Math.sin(-0.833 * DEG2RAD) - Math.sin(latRad) * Math.sin(decl)) / (Math.cos(latRad) * Math.cos(decl));
+      const target = side * Math.acos(Math.max(-1, Math.min(1, cosH))) * RAD2DEG;
+      const miss = ((wrapDeg(target - hourAngle) + 180) % 360) - 180;
+      hours += (miss / 360.98564736629) * 24;
+    }
+    return hours;
+  };
 
-  const fmt = (minsTotal: number): string => {
-    const mins = ((minsTotal % 1440) + 1440) % 1440;
+  const sunriseHours = crossing(-1);
+  const sunsetHours = crossing(1);
+
+  const fmt = (hours: number): string => {
+    const mins = ((Math.round(hours * 60) % 1440) + 1440) % 1440;
     const hh24 = Math.floor(mins / 60);
-    const mm = Math.round(mins % 60) % 60;
+    const mm = mins % 60;
     const ampm = hh24 >= 12 ? "PM" : "AM";
     const hh12 = ((hh24 + 11) % 12) + 1;
     return `${String(hh12).padStart(2, "0")}:${String(mm).padStart(2, "0")} ${ampm}`;
   };
 
-  return {
-    sunriseHours: sunriseMins / 60,
-    sunsetHours: sunsetMins / 60,
-    sunriseStr: fmt(sunriseMins),
-    sunsetStr: fmt(sunsetMins),
-  };
+  return { sunriseHours, sunsetHours, sunriseStr: fmt(sunriseHours), sunsetStr: fmt(sunsetHours) };
 }
 
 export function convertGhatiPalToTime(params: {
@@ -830,6 +831,46 @@ const LUNAR_MASAS: [string, string][] = [
   ["Ashwin", "आश्विन"], ["Kartika", "कार्तिक"], ["Margashirsha", "मार्गशीर्ष"],
   ["Pausha", "पौष"], ["Magha", "माघ"], ["Phalguna", "फाल्गुन"],
 ];
+
+const elongationAtJd = (jd: number) => {
+  const d = jd - 2451545.0;
+  return wrapDeg(moonTropicalLon(d) - sunHeliocentricEarthPos(d).sunTropicalLon);
+};
+
+/** The new moon nearest to `guess` (within a day and a half of it). */
+function newMoonNear(guess: number): number {
+  let lo = guess - 1.5;
+  let hi = guess + 1.5;
+  for (let i = 0; i < 20; i++) {
+    const mid = (lo + hi) / 2;
+    if (elongationAtJd(mid) > 180) lo = mid;
+    else hi = mid;
+  }
+  return hi;
+}
+
+/**
+ * The lunar month containing `jd`. A month is named after the Sun's sign at the new moon that opens it; when the Sun has not
+ * changed sign by the next new moon the month is Adhik (intercalary). In the Purnimanta reckoning the dark fortnight
+ * belongs to the following month, except inside an Adhik month, which keeps its own name throughout.
+ */
+export function lunarMonthAt(jd: number): { amantaIdx: number; purnimantaIdx: number; adhik: boolean } {
+  const elong = elongationAtJd(jd);
+  const start = newMoonNear(jd - elong / 12.1907);
+  const next = newMoonNear(start + 29.53059);
+  const sunSignAt = (t: number) => Math.floor(sunSiderealLonAtJd(t, "lahiri") / 30) % 12;
+  const startSign = sunSignAt(start);
+  const adhik = sunSignAt(next) === startSign;
+  const amantaIdx = (startSign + 1) % 12;
+  const purnimantaIdx = elong >= 180 && !adhik ? (amantaIdx + 1) % 12 : amantaIdx;
+  return { amantaIdx, purnimantaIdx, adhik };
+}
+
+/** Vikram Samvat turns over on Chaitra Shukla Pratipada, in March or April. */
+function vikramYearFor(gregorianYear: number, month: number, amantaIdx: number): number {
+  const inNewSamvat = month > 4 || ((month === 3 || month === 4) && amantaIdx <= 1);
+  return gregorianYear + (inNewSamvat ? 57 : 56);
+}
 
 export function computePanchang(params: {
   dob: string;
@@ -901,35 +942,15 @@ export function computePanchang(params: {
     [karanaEn, karanaHi] = movables[(halfTithi - 1) % 7]!;
   }
 
-  // Exact lunar Masa from the Sun's sidereal sign at the preceding New Moon (Amavasya).
   const jdBirth = toJulianDayExact(params.dob, effectiveTime, tz);
-  const elongationAt = (jd: number) => {
-    const dj = jd - 2451545.0;
-    return wrapDeg(moonTropicalLon(dj) - sunHeliocentricEarthPos(dj).sunTropicalLon);
+  const { amantaIdx, purnimantaIdx, adhik } = lunarMonthAt(jdBirth);
+  const masa = (idx: number): [string, string] => {
+    const [en, hi] = LUNAR_MASAS[idx]!;
+    return adhik ? [`Adhik ${en}`, `अधिक ${hi}`] : [en, hi];
   };
-  let prevNmJd = jdBirth;
-  const curElong = elongationAt(jdBirth);
-  if (curElong > 0.1) {
-    // Moon moves ~12.19°/day relative to Sun; step directly near preceding New Moon, then bisect.
-    const approxJd = jdBirth - curElong / 12.1907;
-    let lo = approxJd - 1.5;
-    let hi = approxJd + 1.5;
-    for (let i = 0; i < 16; i++) {
-      const mid = (lo + hi) / 2;
-      const e = elongationAt(mid);
-      if (e > 180) lo = mid;
-      else hi = mid;
-    }
-    prevNmJd = hi;
-  }
-  const prevNmSunSign = Math.floor(sunSiderealLonAtJd(prevNmJd, "lahiri") / 30) % 12;
-  const amantaIdx = (prevNmSunSign + 1) % 12;
-  const purnimantaIdx = pakshaEn === "Krishna" ? (amantaIdx + 1) % 12 : amantaIdx;
 
-  // Vikram Samvat starts on Chaitra Shukla Pratipada (amantaIdx === 0); Shaka is ~135 years behind Vikram.
-  const inNewSamvat = m! > 4 || ((m! === 3 || m! === 4) && amantaIdx <= 1);
-  const vikramSamvat = y! + (inNewSamvat ? 57 : 56);
-  const shakaSamvat = y! - (inNewSamvat ? 78 : 79);
+  const vikramSamvat = vikramYearFor(y!, m!, amantaIdx);
+  const shakaSamvat = vikramSamvat - 135;
 
   return {
     weekdayEn: VARA_EN[wdIdx]!,
@@ -943,10 +964,10 @@ export function computePanchang(params: {
     yogaNameHi,
     karanaNameEn: karanaEn,
     karanaNameHi: karanaHi,
-    masaAmantaEn: LUNAR_MASAS[amantaIdx]![0],
-    masaAmantaHi: LUNAR_MASAS[amantaIdx]![1],
-    masaPurnimantaEn: LUNAR_MASAS[purnimantaIdx]![0],
-    masaPurnimantaHi: LUNAR_MASAS[purnimantaIdx]![1],
+    masaAmantaEn: masa(amantaIdx)[0],
+    masaAmantaHi: masa(amantaIdx)[1],
+    masaPurnimantaEn: masa(purnimantaIdx)[0],
+    masaPurnimantaHi: masa(purnimantaIdx)[1],
     vikramSamvat,
     shakaSamvat,
     sunrise: sunriseStr,
@@ -955,37 +976,49 @@ export function computePanchang(params: {
   };
 }
 
-// Lookup approximate Gregorian YYYY-MM-DD from Vikram Samvat + Purnimanta Masa + Paksha + Tithi (1..15)
+/**
+ * Gregorian date (IST, Delhi sunrise) for a Vikram Samvat date in the Purnimanta reckoning. The date is the day whose
+ * sunrise tithi matches; a tithi that never touches a sunrise belongs to the day on which it begins.
+ */
 export function convertVikramSamvatToGregorian(params: {
   vikramYear: number;
   masaIndex: number; // 0 = Chaitra .. 11 = Phalguna
   paksha: "Shukla" | "Krishna";
   tithiDay: number; // 1..15
 }): string {
-  const approxGregYear = params.masaIndex >= 9 ? params.vikramYear - 56 : params.vikramYear - 57;
-  // Chaitra Shukla 1 anchors around ~March 26 + synodic shifts, refine using binary step against Moon-Sun elongation
-  const approxDayOffset = Math.round(params.masaIndex * 29.5306 + (params.paksha === "Krishna" ? -15 : 0) + params.tithiDay - 1);
-  const anchorMs = Date.UTC(approxGregYear, 2, 26) + approxDayOffset * 86400000;
-  let bestDate = new Date(anchorMs);
-  const targetAngle = ((params.paksha === "Krishna" ? 15 : 0) + (params.tithiDay - 0.5)) * 12;
-
-  let bestDiff = 999;
-  for (let delta = -20; delta <= 20; delta++) {
-    const dt = new Date(anchorMs + delta * 86400000);
-    const dobStr = dt.toISOString().slice(0, 10);
-    const jd = toJulianDayExact(dobStr, "12:00", 5.5);
-    const d = jd - 2451545.0;
-    const sun = sunHeliocentricEarthPos(d).sunTropicalLon;
-    const moon = moonTropicalLon(d);
-    const angle = wrapDeg(moon - sun);
-    let err = Math.abs(angle - targetAngle);
-    if (err > 180) err = 360 - err;
-    if (err < bestDiff) {
-      bestDiff = err;
-      bestDate = dt;
-    }
+  // A few years lose a month (Kshaya Masa); its days are then counted under the month before it.
+  for (const masaIndex of [params.masaIndex, (params.masaIndex + 11) % 12]) {
+    const hit = findSamvatDate({ ...params, masaIndex });
+    if (hit) return hit;
   }
-  return bestDate.toISOString().slice(0, 10);
+  return new Date(Date.UTC(params.vikramYear - 57, 2, 26)).toISOString().slice(0, 10);
+}
+
+function findSamvatDate(params: { vikramYear: number; masaIndex: number; paksha: "Shukla" | "Krishna"; tithiDay: number }): string | null {
+  const wanted = (params.paksha === "Krishna" ? 15 : 0) + Math.max(1, Math.min(15, Math.trunc(params.tithiDay)));
+  const from = Date.UTC(params.vikramYear - 57, 1, 15);
+  let skipped: string | null = null;
+  let previous: { iso: string; tithi: number } | null = null;
+
+  for (let day = 0; day < 440; day++) {
+    const iso = new Date(from + day * 86400000).toISOString().slice(0, 10);
+    const rise = toJulianDayExact(iso, "00:00", 5.5) + computeSunriseSunsetHours(iso).sunriseHours / 24;
+    const tithi = Math.floor(elongationAtJd(rise) / 12) + 1;
+    const matches = (jd: number) => {
+      const month = lunarMonthAt(jd);
+      if (month.adhik || month.purnimantaIdx !== params.masaIndex) return false;
+      const [y, m] = iso.split("-").map(Number);
+      return vikramYearFor(y!, m!, month.amantaIdx) === params.vikramYear;
+    };
+    if (tithi === wanted && matches(rise)) return iso;
+    // The wanted tithi began and ended between two sunrises.
+    if (!skipped && previous && (wanted - previous.tithi + 30) % 30 === 1 && (tithi - wanted + 30) % 30 === 1) {
+      const rise0 = toJulianDayExact(previous.iso, "00:00", 5.5) + 1;
+      if (matches(rise0)) skipped = previous.iso;
+    }
+    previous = { iso, tithi };
+  }
+  return skipped;
 }
 
 // ==========================================
@@ -1082,6 +1115,53 @@ export function nowIstDateTime(nowMs: number = Date.now()): { date: string; time
   return { date: istIso.slice(0, 10), time: istIso.slice(11, 16) };
 }
 
+export interface MuhuratDay {
+  sunSignIndex: number;
+  jupSignIndex: number;
+  kharmas: boolean;
+  chaturmas: boolean;
+  adhikMaas: boolean;
+  guruAsta: boolean;
+  shukraAsta: boolean;
+}
+
+/**
+ * Chaturmas runs from Devshayani (Ashadha Shukla Ekadashi) to Devuthani (Kartika Shukla Ekadashi). `amantaIdx` is the
+ * amanta lunar month (0 = Chaitra) and `tithi` runs 1 to 30 from the new moon. Marriages resume on Devuthani itself.
+ */
+function inChaturmas(amantaIdx: number, adhik: boolean, tithi: number): boolean {
+  if (amantaIdx === 3) return !adhik && tithi >= 11;
+  if (amantaIdx === 7) return adhik || tithi < 11;
+  return amantaIdx > 3 && amantaIdx < 7;
+}
+
+const muhuratDays = new Map<string, MuhuratDay>();
+
+/** The traditional bars on marriage for one Indian calendar day, with the sky read at 06:00 IST. */
+export function muhuratDay(dob: string, ayanamsa: AyanamsaSystem = "lahiri"): MuhuratDay {
+  const key = `${dob}|${ayanamsa}`;
+  const known = muhuratDays.get(key);
+  if (known) return known;
+  const state = computePlanetaryState({ dob, time: "06:00", ayanamsa });
+  const sun = state.planets[0]!;
+  const moon = state.planets[1]!;
+  const jup = state.planets[4]!;
+  const tithi = Math.floor(wrapDeg(moon.siderealLon - sun.siderealLon) / 12) + 1;
+  const month = lunarMonthAt(state.jd);
+  const day: MuhuratDay = {
+    sunSignIndex: sun.signIndex,
+    jupSignIndex: jup.signIndex,
+    kharmas: sun.signIndex === 8 || sun.signIndex === 11, // Dhanu or Meena
+    chaturmas: inChaturmas(month.amantaIdx, month.adhik, tithi),
+    adhikMaas: month.adhik,
+    guruAsta: jup.combust,
+    shukraAsta: state.planets[5]!.combust,
+  };
+  if (muhuratDays.size > 4000) muhuratDays.clear();
+  muhuratDays.set(key, day);
+  return day;
+}
+
 export function computeGocharSky(
   dateStr?: string,
   ayanamsa: AyanamsaSystem = "lahiri",
@@ -1093,21 +1173,29 @@ export function computeGocharSky(
   const dob = hasExplicitDate ? dateStr! : istNow!.date;
   const time = timeStr && /^\d{2}:\d{2}(:\d{2})?$/.test(timeStr) ? timeStr.slice(0, 5) : istNow ? istNow.time : "12:00";
   const state = computePlanetaryState({ dob, time, lat: 28.6139, lng: 77.209, tzOffsetHours: 5.5, ayanamsa, rahuMode });
-  const sun = state.planets[0]!;
-  const jup = state.planets[4]!;
-  const ven = state.planets[5]!;
-
-  // Chaturmas check: roughly Sun from Ashadha (around Gemini/Cancer cusp ~ 88..118) or Sun in Signs 3,4,5,6 (Cancer..Libra mid)
-  // Exact lunar Tithi check: Shukla Ekadashi in Ashadha to Shukla Ekadashi in Kartika (~Jun 25 to Nov 5 solar sidereal range 82° to 202°)
-  const chaturmas = sun.siderealLon >= 82 && sun.siderealLon <= 202;
-  const kharmas = sun.signIndex === 8 || sun.signIndex === 11; // Dhanu or Meena
-  const guruAsta = jup.combust;
-  const shukraAsta = ven.combust;
+  const { chaturmas, kharmas, guruAsta, shukraAsta } = muhuratDay(dob, ayanamsa);
 
   // Approximate next sign ingress scan for Mars (2), Jupiter (4), Saturn (6), Rahu (7), Ketu (8)
   const nextIngress: Record<number, { date: string; nextSignIndex: number }> = {};
   const baseMs = Date.parse(`${dob}T12:00:00Z`);
-  for (const pIdx of [2, 4, 6, 7, 8]) {
+  // Saturn comes from the exact table, so this page and the Sade Sati page can never disagree by a day.
+  const shani = saturnStretchOn(dob, ayanamsa);
+  const saturn = state.planets[6]!;
+  if (saturn.signIndex !== shani.sign) {
+    const degree = (saturn.signIndex + 1) % 12 === shani.sign ? 0 : 29.99;
+    state.planets[6] = {
+      ...saturn,
+      signIndex: shani.sign,
+      signNameEn: rashiShort(shani.sign),
+      signNameHi: RASHIS[shani.sign]!.hi,
+      degreeInSign: degree,
+      dms: formatDms(degree),
+    };
+  }
+  const afterShani = saturnStretchOn(shani.endDate, ayanamsa);
+  nextIngress[6] = { date: shani.endDate, nextSignIndex: afterShani.sign };
+
+  for (const pIdx of [2, 4, 7, 8]) {
     const startSign = state.planets[pIdx]!.signIndex;
     const stepDays = pIdx === 2 ? 7 : pIdx === 4 ? 14 : 21;
     const maxDays = pIdx === 2 ? 220 : 950;

@@ -556,6 +556,68 @@ dialog::backdrop {
 [data-pdf-ink="bw"] [data-ink="fill"] {
   background-color: #000 !important;
 }
+:root {
+  --c-maroon: 165 15 80;
+  --c-maroon-deep: 72 6 34;
+  --c-maroon-mid: 119 11 57;
+  --c-maroon-soft: 181 58 112;
+  --c-gold: 238 157 12;
+  --c-gold-soft: 245 198 114;
+  --c-gold-dark: 135 80 0;
+  --c-ivory: 255 249 246;
+  --c-ivory-deep: 252 233 227;
+  --c-cream: 255 253 252;
+  --c-ink: 42 12 25;
+  --c-ink-muted: 84 44 61;
+  --c-vermilion: 176 17 72;
+  --c-peacock: 14 110 99;
+  --c-saffron: 223 129 26;
+  --c-parchment: 250 227 219;
+}
+
+@layer base {
+  body {
+    background-color: rgb(var(--c-ivory));
+    background-image:
+      radial-gradient(ellipse 90% 45% at 15% 0%, rgba(238, 157, 12, 0.08), transparent 65%),
+      radial-gradient(ellipse 75% 40% at 88% 8%, rgba(165, 15, 80, 0.06), transparent 65%);
+    color: rgb(var(--c-ink));
+  }
+  :focus-visible {
+    outline: 3px solid rgb(var(--c-gold));
+  }
+}
+
+.jali {
+  background-image: url("data:image/svg+xml,%3Csvg width='56' height='56' viewBox='0 0 56 56' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23EE9D0C' stroke-opacity='0.14' stroke-width='1'%3E%3Cpath d='M28 0L56 28L28 56L0 28Z'/%3E%3Ccircle cx='28' cy='28' r='9'/%3E%3Ccircle cx='28' cy='28' r='2' fill='%23EE9D0C' fill-opacity='0.16'/%3E%3C/g%3E%3C/svg%3E");
+}
+.jali-dark {
+  background-image: url("data:image/svg+xml,%3Csvg width='56' height='56' viewBox='0 0 56 56' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23770B39' stroke-opacity='0.055' stroke-width='1'%3E%3Cpath d='M28 0L56 28L28 56L0 28Z'/%3E%3Ccircle cx='28' cy='28' r='9'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* Classic Patrika & Printable Booklet isolation — strictly preserves heirloom burgundy/ochre/Cormorant palette in all PDFs */
+.js-patrika,
+.js-pdf-classic-theme {
+  --c-maroon: 92 17 36;
+  --c-maroon-deep: 45 8 18;
+  --c-maroon-mid: 74 14 28;
+  --c-maroon-soft: 124 34 56;
+  --c-gold: 200 150 62;
+  --c-gold-soft: 231 201 131;
+  --c-gold-dark: 133 86 15;
+  --c-ivory: 250 246 239;
+  --c-ivory-deep: 241 231 214;
+  --c-cream: 255 253 249;
+  --c-ink: 31 18 21;
+  --c-ink-muted: 66 48 53;
+  --c-vermilion: 158 27 50;
+  --c-peacock: 15 107 92;
+  --c-saffron: 201 106 16;
+  --c-parchment: 245 238 223;
+  --font-serif-display: "Cormorant Garamond";
+  --font-dm-sans: "DM Sans";
+}
+
 .js-patrika {
   width: 198mm;
   margin: 0 auto;
@@ -831,11 +893,11 @@ dialog::backdrop {
     z-index: 3;
   }
   .js-hero-arch-rim {
-    border-color: rgba(200, 150, 62, 0.85) !important;
+    border-color: rgba(238, 157, 12, 0.85) !important;
     animation: jsArchRimPulse 4.4s ease-in-out infinite;
   }
 
-  /* Effect D: Candlelight Gold Dust Motes in Dark Maroon Sections */
+  /* Effect D: Candlelight Marigold Dust Motes in Dark Wine Sections */
   .js-fx-dust-layer {
     position: absolute;
     inset: 0;
@@ -849,7 +911,7 @@ dialog::backdrop {
     width: 5px;
     height: 5px;
     border-radius: 9999px;
-    background: radial-gradient(circle, #fff5d6 0%, #e7c983 48%, rgba(200, 150, 62, 0) 100%);
+    background: radial-gradient(circle, #fff5d6 0%, #f5c672 48%, rgba(238, 157, 12, 0) 100%);
     opacity: 0;
     will-change: transform, opacity;
     animation: jsDustFloat 7.5s linear infinite;
@@ -885,28 +947,28 @@ dialog::backdrop {
 .bg-cream.rounded-2xl {
   box-shadow:
     inset 0 1px 0 0 rgba(255, 255, 255, 0.92),
-    inset 0 -1px 0 0 rgba(92, 17, 36, 0.06),
-    0 1px 2px rgba(45, 8, 18, 0.05),
-    0 12px 26px -12px rgba(45, 8, 18, 0.14);
+    inset 0 -1px 0 0 rgba(165, 15, 80, 0.06),
+    0 1px 2px rgba(72, 6, 34, 0.05),
+    0 12px 26px -12px rgba(72, 6, 34, 0.14);
 }
 
 .btn-3d {
   box-shadow:
-    inset 0 1px 0 0 rgba(255, 248, 224, 0.35),
-    0 4px 0 0 rgba(28, 4, 11, 0.88),
-    0 12px 22px -8px rgba(45, 8, 18, 0.34);
-  transition: transform 0.18s cubic-bezier(0.23, 1, 0.32, 1), box-shadow 0.18s ease, background-color 0.18s ease;
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.25),
+    0 4px 0 0 rgba(48, 3, 22, 0.88),
+    0 10px 20px -10px rgba(72, 6, 34, 0.7);
+  transition: transform 0.18s cubic-bezier(0.23, 1, 0.32, 1), box-shadow 0.18s ease, background-color 0.18s ease, filter 0.18s ease;
 }
 
 .btn-3d:active {
   transform: translateY(2px);
   box-shadow:
-    inset 0 1px 0 0 rgba(255, 248, 224, 0.25),
-    0 1px 0 0 rgba(28, 4, 11, 0.88),
-    0 4px 10px -4px rgba(45, 8, 18, 0.3);
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.2),
+    0 1px 0 0 rgba(48, 3, 22, 0.88),
+    0 4px 10px -4px rgba(72, 6, 34, 0.35);
 }
 
-/* Effect E: Metallic Gold Rim Glow on fine-pointer hover for interactive cards only */
+/* Effect E: Metallic Marigold Rim Glow on fine-pointer hover for interactive cards only */
 a.rounded-3xl:not(.sticky):not(.fixed):not(.absolute),
 a.rounded-2xl:not(.sticky):not(.fixed):not(.absolute),
 button.rounded-3xl:not(.sticky):not(.fixed):not(.absolute),
@@ -917,23 +979,24 @@ button.rounded-2xl:not(.sticky):not(.fixed):not(.absolute),
 @media (hover: hover) and (pointer: fine) {
   .btn-3d:hover {
     transform: translateY(-2px);
+    filter: brightness(1.08);
     box-shadow:
-      inset 0 1px 0 0 rgba(255, 248, 224, 0.45),
-      0 6px 0 0 rgba(28, 4, 11, 0.9),
-      0 18px 28px -8px rgba(45, 8, 18, 0.38);
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.35),
+      0 6px 0 0 rgba(48, 3, 22, 0.9),
+      0 18px 28px -8px rgba(72, 6, 34, 0.45);
   }
   a.rounded-3xl:not(.sticky):not(.fixed):not(.absolute):hover,
   a.rounded-2xl:not(.sticky):not(.fixed):not(.absolute):hover,
   button.rounded-3xl:not(.sticky):not(.fixed):not(.absolute):hover,
   button.rounded-2xl:not(.sticky):not(.fixed):not(.absolute):hover,
   [data-interactive-card="true"]:hover {
-    border-color: rgba(200, 150, 62, 0.78);
+    border-color: rgba(238, 157, 12, 0.78);
     transform: translateY(-2px);
     box-shadow:
-      inset 0 1px 0 0 rgba(255, 250, 232, 0.95),
-      inset 0 -2px 0 0 rgba(200, 150, 62, 0.16),
-      0 0 0 1px rgba(231, 201, 131, 0.4),
-      0 18px 34px -12px rgba(45, 8, 18, 0.18);
+      inset 0 1px 0 0 rgba(255, 250, 244, 0.95),
+      inset 0 -2px 0 0 rgba(238, 157, 12, 0.16),
+      0 0 0 1px rgba(245, 198, 114, 0.42),
+      0 18px 34px -12px rgba(72, 6, 34, 0.18);
   }
   .js-spotlight-glow {
     transition: opacity 0.22s ease;
@@ -948,13 +1011,13 @@ button.rounded-2xl:not(.sticky):not(.fixed):not(.absolute),
   border: 1px solid transparent;
 }
 [data-fx-step-idx][data-fx-step-active="1"] {
-  background: rgba(255, 253, 249, 0.98);
-  border-color: rgba(200, 150, 62, 0.72);
-  box-shadow: 0 18px 34px -14px rgba(45, 8, 18, 0.16);
+  background: rgba(255, 253, 252, 0.98);
+  border-color: rgba(238, 157, 12, 0.72);
+  box-shadow: 0 18px 34px -14px rgba(72, 6, 34, 0.16);
   transform: translateY(-4px);
 }
 [data-fx-step-idx][data-fx-step-active="0"] {
-  border-color: rgba(92, 17, 36, 0.08);
+  border-color: rgba(165, 15, 80, 0.09);
 }
 
 /* Inactive steps fade their artwork only, so the text stays readable. */
@@ -1037,17 +1100,17 @@ button.rounded-2xl:not(.sticky):not(.fixed):not(.absolute),
     radial-gradient(120% 90% at 50% 0%, var(--mono-glow), transparent 70%),
     linear-gradient(165deg, var(--mono-top), var(--mono-bottom));
 }
-.js-mono-maroon { --mono-top: #5a1830; --mono-bottom: #2b0913; --mono-glow: rgba(228, 193, 120, 0.28); }
+.js-mono-maroon { --mono-top: #A50F50; --mono-bottom: #480622; --mono-glow: rgba(245, 198, 114, 0.28); }
 .js-mono-marigold { --mono-top: #8a4b16; --mono-bottom: #3a1608; --mono-glow: rgba(255, 210, 130, 0.3); }
 .js-mono-plum { --mono-top: #46204a; --mono-bottom: #1d0b22; --mono-glow: rgba(232, 180, 190, 0.26); }
-.js-mono-sage { --mono-top: #24463a; --mono-bottom: #0d1f19; --mono-glow: rgba(200, 220, 170, 0.24); }
+.js-mono-sage { --mono-top: #0E6E63; --mono-bottom: #083933; --mono-glow: rgba(200, 235, 220, 0.24); }
 .js-monogram-arch {
   margin-top: 9cqh;
   width: 62cqw;
   height: 62cqh;
-  border: 1px solid rgba(228, 193, 120, 0.6);
+  border: 1px solid rgba(245, 198, 114, 0.65);
   border-radius: 999px 999px 10px 10px;
-  box-shadow: inset 0 0 0 4px rgba(228, 193, 120, 0.1);
+  box-shadow: inset 0 0 0 4px rgba(245, 198, 114, 0.12);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1055,15 +1118,15 @@ button.rounded-2xl:not(.sticky):not(.fixed):not(.absolute),
   gap: 2.5cqh;
 }
 .js-monogram-initials {
-  font-family: var(--font-serif-display), "Cormorant Garamond", serif;
+  font-family: var(--font-serif-display), "Playfair Display", Georgia, serif;
   font-size: min(24cqw, 22cqh);
   font-weight: 600;
   line-height: 1;
   letter-spacing: 0.04em;
   color: #f4dfb0;
 }
-.js-monogram-rule { width: 18cqw; height: 1px; background: linear-gradient(90deg, transparent, #e4c178, transparent); }
-.js-monogram-note { font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(250, 246, 239, 0.85); text-align: center; padding: 0 6px; }
+.js-monogram-rule { width: 18cqw; height: 1px; background: linear-gradient(90deg, transparent, #f5c672, transparent); }
+.js-monogram-note { font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(255, 249, 246, 0.88); text-align: center; padding: 0 6px; }
 @container (max-width: 170px) {
   .js-monogram-rule, .js-monogram-note { display: none; }
   .js-monogram-arch { margin-top: 8cqh; width: 78cqw; height: 84cqh; }
@@ -1077,7 +1140,7 @@ button.rounded-2xl:not(.sticky):not(.fixed):not(.absolute),
   height: 4px;
   z-index: 120;
   pointer-events: none;
-  background: rgba(200, 150, 62, 0.18);
+  background: rgba(238, 157, 12, 0.18);
   overflow: hidden;
 }
 .js-nav-progress > span {
@@ -1085,8 +1148,8 @@ button.rounded-2xl:not(.sticky):not(.fixed):not(.absolute),
   height: 100%;
   width: 100%;
   transform-origin: left center;
-  background: linear-gradient(90deg, #7a1f34, #c8963e 55%, #e7c983);
-  box-shadow: 0 0 10px rgba(200, 150, 62, 0.8);
+  background: linear-gradient(90deg, #A50F50, #EE9D0C 55%, #F5C672);
+  box-shadow: 0 0 10px rgba(238, 157, 12, 0.8);
   animation: js-nav-grow 8s cubic-bezier(0.1, 0.7, 0.2, 1) both;
 }
 @keyframes js-nav-grow {
@@ -1096,7 +1159,7 @@ button.rounded-2xl:not(.sticky):not(.fixed):not(.absolute),
   100% { transform: scaleX(0.94); }
 }
 .js-skel {
-  background: linear-gradient(90deg, rgba(92, 20, 38, 0.07) 25%, rgba(200, 150, 62, 0.18) 45%, rgba(92, 20, 38, 0.07) 65%);
+  background: linear-gradient(90deg, rgba(165, 15, 80, 0.07) 25%, rgba(238, 157, 12, 0.18) 45%, rgba(165, 15, 80, 0.07) 65%);
   background-size: 300% 100%;
   animation: js-skel-sweep 1.4s ease-in-out infinite;
 }

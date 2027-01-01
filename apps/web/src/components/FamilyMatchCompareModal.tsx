@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, Download, Loader2, Lock, Share2, ShieldAlert, ShieldCheck, X, Printer } from "lucide-react";
-import { NAKSHATRAS, RASHIS, calculateAshtakootMatch } from "@justshadi/kundli";
+import { NAKSHATRAS, RASHIS } from "@justshadi/kundli";
 import type { ShortlistedProfileSnap } from "@/components/ShortlistContext";
 import { useLanguage } from "@/components/LanguageContext";
 import { useToast } from "@/components/ToastProvider";
@@ -26,7 +26,7 @@ export function FamilyMatchCompareModal({
   const { toast } = useToast();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const compareSheetRef = useRef<HTMLElement>(null);
-  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState<false | "colour" | "bw">(false);
 
   const [seekerOwnGotra, setSeekerOwnGotra] = useState("");
   const [seekerMamaGotra, setSeekerMamaGotra] = useState("");
@@ -52,58 +52,76 @@ export function FamilyMatchCompareModal({
   const normalizedOwn = seekerOwnGotra.trim().toLowerCase();
   const normalizedMama = seekerMamaGotra.trim().toLowerCase();
 
+  // A member's card carries only "A. Tiwari", so a first-letter estimate from it would be wrong. When a Nakshatra is picked,
+  // the server compares it with the member's real chart and returns the score.
+  const [picked, setPicked] = useState<Record<string, { score: string; label: string }>>({});
+  const profileKey = profiles.map((p) => p.userId).join(",");
+  // Answers already fetched, so going back to an earlier choice does not spend the server's Kundli request limit again.
+  const pickedCache = useRef(new Map<string, { score: string; label: string }>());
+
+  useEffect(() => {
+    setPicked({});
+    if (!open || !signedIn || seekerNakIdx === "") return;
+    const controller = new AbortController();
+    for (const userId of profileKey.split(",").filter(Boolean)) {
+      const cacheKey = [userId, seekerNakIdx, seekerRashiIdx, lang].join("|");
+      const known = pickedCache.current.get(cacheKey);
+      if (known) {
+        setPicked((prev) => ({ ...prev, [userId]: known }));
+        continue;
+      }
+      void fetch("/api/kundli", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          mode: "profile_pair",
+          targetUserId: userId,
+          lang,
+          self: { nakshatraIndex: Number(seekerNakIdx), ...(seekerRashiIdx !== "" ? { rashiIndex: Number(seekerRashiIdx) } : {}) },
+        }),
+      })
+        .then(async (r) => {
+          const j = (await r.json()) as { ok?: boolean; result?: { totalScore: number; verdict: { titleEn: string; titleHi: string } } };
+          if (r.status === 429) {
+            const label = lang === "hi" ? "कुछ मिनट बाद फिर कोशिश करें" : "Please try again in a few minutes";
+            setPicked((prev) => ({ ...prev, [userId]: { score: "—", label } }));
+          }
+          if (!j.ok || !j.result) return;
+          const { totalScore, verdict } = j.result;
+          const found = { score: `${totalScore}/36`, label: lang === "hi" ? verdict.titleHi : verdict.titleEn };
+          pickedCache.current.set(cacheKey, found);
+          setPicked((prev) => ({ ...prev, [userId]: found }));
+        })
+        .catch(() => {});
+    }
+    return () => controller.abort();
+  }, [open, signedIn, lang, profileKey, seekerNakIdx, seekerRashiIdx]);
+
   const gunaScores = useMemo(() => {
     const map: Record<string, { score: string; label: string; isEstimated: boolean }> = {};
-    const hasCustomNak = seekerNakIdx !== "";
     for (const p of profiles) {
-      if (hasCustomNak) {
-        try {
-          const res = calculateAshtakootMatch(
-            {
-              name: "Seeker",
-              mode: "nakshatra",
-              nakshatraIndex: Number(seekerNakIdx),
-              rashiIndex: seekerRashiIdx !== "" ? Number(seekerRashiIdx) : undefined,
-            },
-            {
-              name: p.displayName.replace(/[^A-Za-z]/g, "") || "Match",
-              mode: "name",
-            },
-            lang
-          );
-          map[p.userId] = {
-            score: `${res.totalScore}/36`,
-            label: `${lang === "hi" ? res.verdict.titleHi : res.verdict.titleEn} · Namakshar Est.`,
-            isEstimated: true,
-          };
-          continue;
-        } catch {}
-      }
-      if (typeof p.gunaScoreOutOf36 === "number" && p.gunaScoreOutOf36 > 0) {
+      const fromPick = seekerNakIdx !== "" ? picked[p.userId] : undefined;
+      if (fromPick) {
+        map[p.userId] = { ...fromPick, isEstimated: false };
+      } else if (typeof p.gunaScoreOutOf36 === "number" && p.gunaScoreOutOf36 > 0) {
         map[p.userId] = {
           score: `${p.gunaScoreOutOf36}/36`,
           label: lang === "hi" ? "प्री-स्कोर अष्टकूट" : "Pre-matched Ashtakoot",
           isEstimated: false,
         };
       } else {
-        try {
-          const res = calculateAshtakootMatch(
-            { name: "Seeker", mode: "nakshatra", nakshatraIndex: 9, rashiIndex: 4 },
-            { name: p.displayName.replace(/[^A-Za-z]/g, "") || "Match", mode: "name" },
-            lang
-          );
-          map[p.userId] = {
-            score: `${res.totalScore}/36`,
-            label: lang === "hi" ? "नाम अक्षर अनुमान (सहेजी राशि चुनें)" : "Namakshar Est. (pick Rashi above)",
-            isEstimated: true,
-          };
-        } catch {
-          map[p.userId] = { score: "— / 36", label: "Enter chart", isEstimated: true };
-        }
+        map[p.userId] = {
+          score: "— / 36",
+          label: !signedIn
+            ? lang === "hi" ? "गुण मिलान के लिए साइन-इन करें" : "Sign in to compare charts"
+            : lang === "hi" ? "ऊपर अपना नक्षत्र चुनें" : "Pick your Nakshatra above",
+          isEstimated: true,
+        };
       }
     }
     return map;
-  }, [lang, profiles, seekerNakIdx, seekerRashiIdx]);
+  }, [lang, profiles, seekerNakIdx, signedIn, picked]);
 
   function getGotraStatus(p: ShortlistedProfileSnap) {
     const pOwn = (p.ownGotra ?? "").trim().toLowerCase();
@@ -145,7 +163,7 @@ export function FamilyMatchCompareModal({
       ...profiles.map((p, i) => {
         const guna = gunaScores[p.userId]?.score ?? "—/36";
         const fit = !signedIn && p.matchScore === 0 ? "6-Matrix" : `${p.matchScore}% Fit`;
-        return `*${i + 1}. ${p.displayName}* · ${fit} · Guna: ${guna}\n• ${p.age} yrs, ${p.heightLabel} | ${p.cityLabel}\n• Gotra: ${p.ownGotra || "Protected"} | Diet: ${p.dietLabel || "Pure Veg"}\n• Career: ${p.educationLabel}${p.professionLabel ? ` · ${p.professionLabel}` : ""}`;
+        return `*${i + 1}. ${p.displayName}* · ${fit} · Guna: ${guna}\n• ${p.age} yrs, ${p.heightLabel} | ${p.cityLabel}\n• Gotra: ${p.ownGotra || "Protected"} | Diet: ${p.dietLabel || "Diet not stated"}\n• Career: ${p.educationLabel}${p.professionLabel ? ` · ${p.professionLabel}` : ""}`;
       }),
       "",
       "Compare & manage safely on https://justshadi.in",
@@ -242,7 +260,7 @@ export function FamilyMatchCompareModal({
       label: hi ? "खान-पान व मांगलिक" : "Diet & Manglik",
       render: (p) => (
         <div>
-          <span className="font-medium">{p.dietLabel || "Pure Veg"}</span>
+          <span className="font-medium">{p.dietLabel || "Diet not stated"}</span>
           {p.manglikLabel && <span className="text-[11px] text-ink-muted block">{p.manglikLabel}</span>}
         </div>
       ),
@@ -416,7 +434,7 @@ export function FamilyMatchCompareModal({
           <div className="px-5 py-3.5 bg-cream border-t border-gold/35 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
             <span className="text-[11px] text-ink-muted inline-flex items-center gap-1.5">
               <Check className="w-3.5 h-3.5 text-emerald-700" />
-              {hi ? "परिवार-सुरक्षित प्रिंट शीट में उपनाम व नंबर गोपनीय रहते हैं।" : "Surnames & contact numbers remain gated inside family printouts."}
+              {hi ? "परिवार प्रिंट शीट में पूरा नाम व नंबर गोपनीय रहते हैं।" : "First names are shortened and contact numbers stay private in family printouts."}
             </span>
             <div className="flex flex-wrap items-center gap-2">
               <a
@@ -430,12 +448,12 @@ export function FamilyMatchCompareModal({
               </a>
               <button
                 type="button"
-                disabled={downloadingPdf || profiles.length < 2}
+                disabled={Boolean(downloadingPdf) || profiles.length < 2}
                 onPointerEnter={preloadDirectPdf}
                 onFocus={preloadDirectPdf}
                 onClick={async () => {
                   if (!compareSheetRef.current || downloadingPdf || profiles.length < 2) return;
-                  setDownloadingPdf(true);
+                  setDownloadingPdf("colour");
                   try {
                     const filename = `JustShadi-Family-Comparison-${profiles.length}-Matches.pdf`;
                     await downloadElementPdf({
@@ -453,8 +471,37 @@ export function FamilyMatchCompareModal({
                 }}
                 className="min-h-[40px] px-4 py-2 rounded-xl bg-maroon-deep text-ivory text-xs font-bold inline-flex items-center gap-1.5 hover:bg-maroon shadow-xs disabled:opacity-50"
               >
-                {downloadingPdf ? <Loader2 className="w-3.5 h-3.5 animate-spin text-gold-soft" /> : <Download className="w-3.5 h-3.5 text-gold-soft" />}
-                {downloadingPdf ? (hi ? "PDF बन रहा है..." : "Building PDF...") : hi ? "PDF डाउनलोड करें" : "Download PDF"}
+                {downloadingPdf === "colour" ? <Loader2 className="w-3.5 h-3.5 animate-spin text-gold-soft" /> : <Download className="w-3.5 h-3.5 text-gold-soft" />}
+                {downloadingPdf === "colour" ? (hi ? "PDF बन रहा है..." : "Building PDF...") : hi ? "PDF डाउनलोड करें" : "Download PDF"}
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(downloadingPdf) || profiles.length < 2}
+                onPointerEnter={preloadDirectPdf}
+                onFocus={preloadDirectPdf}
+                onClick={async () => {
+                  if (!compareSheetRef.current || downloadingPdf || profiles.length < 2) return;
+                  setDownloadingPdf("bw");
+                  try {
+                    const filename = `JustShadi-Family-Comparison-${profiles.length}-Matches-BW.pdf`;
+                    await downloadElementPdf({
+                      element: compareSheetRef.current,
+                      filename,
+                      ink: "bw",
+                      backgroundColor: "#ffffff",
+                      revealOffscreen: true,
+                    });
+                    toast.success(hi ? "तुलना PDF डाउनलोड हो गया!" : "Comparison PDF downloaded directly!");
+                  } catch {
+                    toast.error(hi ? "PDF डाउनलोड नहीं हो सका — प्रिंट आज़माएं।" : "Could not generate PDF directly. Try Print instead.");
+                  } finally {
+                    setDownloadingPdf(false);
+                  }
+                }}
+                className="min-h-[40px] px-3.5 py-2 rounded-xl border border-maroon/30 bg-white text-maroon-deep text-xs font-bold inline-flex items-center gap-1.5 hover:bg-cream disabled:opacity-50"
+              >
+                {downloadingPdf === "bw" ? <Loader2 className="w-3.5 h-3.5 animate-spin " /> : <Download className="w-3.5 h-3.5" />}
+                {downloadingPdf === "bw" ? (hi ? "PDF बन रहा है..." : "Building PDF...") : hi ? "B&W PDF डाउनलोड" : "Download B&W PDF"}
               </button>
               <button
                 type="button"

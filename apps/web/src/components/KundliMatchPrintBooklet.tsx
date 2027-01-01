@@ -212,7 +212,7 @@ export function KundliMatchPrintBooklet({
               ascendant={ascendant}
               ascLabel={kind !== "chandra" && !unknown ? t("Asc", "लग्न") : undefined}
               label={`${person.name} ${kind}`}
-              width={184}
+              width={214}
             />
           </div>
         );
@@ -355,6 +355,13 @@ export function KundliMatchPrintBooklet({
               <p style={{ fontSize: 13, fontWeight: 600, marginTop: 4, lineHeight: 1.38 }}>
                 {hi ? baseMatch.verdict.summaryHi : baseMatch.verdict.summaryEn}
               </p>
+              {[groom, bride].map((person) =>
+                person.moonDoubt ? (
+                  <p key={person.name} style={{ fontSize: 11.5, fontWeight: 700, color: RED, marginTop: 4, lineHeight: 1.32 }}>
+                    {person.name}: {person.moonDoubt[lang]}
+                  </p>
+                ) : null
+              )}
             </div>
             <Stack gap={7}>
               <FactGrid

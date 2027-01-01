@@ -34,7 +34,8 @@ const EDUCATION_TIER_LABELS: Record<string, string> = {
 
 /** Guests see the level of education, never the free-text detail (which usually names the institution). */
 export function guestEducationLabel(tier: string | null | undefined): string {
-  return EDUCATION_TIER_LABELS[tier ?? ""] ?? "Graduate";
+  if (!tier) return "Education not stated";
+  return EDUCATION_TIER_LABELS[tier] ?? "Graduate";
 }
 
 function baseCard(p: ScoredProfileWithExtras): ProfileCardData {

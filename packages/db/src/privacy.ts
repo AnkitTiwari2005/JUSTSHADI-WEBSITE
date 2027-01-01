@@ -19,11 +19,13 @@ const {
   crmLeads,
   dpdpConsents,
   familyDelegates,
+  familyReviews,
   gstInvoices,
   interests,
   interestSends,
   mediaBlobs,
   memberNotes,
+  memberPrivacySettings,
   notifications,
   otpVerifications,
   partnerPreferences,
@@ -100,6 +102,10 @@ export async function eraseMemberAccount(db: AnyDb, userId: string): Promise<Era
     await tx.delete(partnerPreferences).where(eq(partnerPreferences.userId, userId));
     await tx.delete(swipes).where(or(eq(swipes.actorId, userId), eq(swipes.targetId, userId)));
     await tx.delete(shortlists).where(or(eq(shortlists.userId, userId), eq(shortlists.targetId, userId)));
+    await tx
+      .delete(familyReviews)
+      .where(or(eq(familyReviews.primaryUserId, userId), eq(familyReviews.reviewerUserId, userId), eq(familyReviews.targetUserId, userId)));
+    await tx.delete(memberPrivacySettings).where(eq(memberPrivacySettings.userId, userId));
     await tx.delete(interests).where(or(eq(interests.senderId, userId), eq(interests.receiverId, userId)));
     await tx.delete(interestSends).where(or(eq(interestSends.senderId, userId), eq(interestSends.receiverId, userId)));
     await tx.delete(profileViews).where(or(eq(profileViews.viewerId, userId), eq(profileViews.viewedId, userId)));
@@ -267,6 +273,8 @@ export async function buildMemberDataExport(db: AnyDb, userId: string) {
     jobApplications,
     enquiries,
     intakeItems,
+    privacySettingsRows,
+    familyReviewRows,
   ] = await Promise.all([
     db.select().from(profilePrompts).where(eq(profilePrompts.userId, userId)),
     db.select().from(profileMedia).where(eq(profileMedia.userId, userId)),
@@ -297,6 +305,19 @@ export async function buildMemberDataExport(db: AnyDb, userId: string) {
     phone10 ? db.select().from(cmsJobApplications).where(samePhone(cmsJobApplications.mobile, phone10)) : Promise.resolve([]),
     phone10 ? db.select().from(crmLeads).where(samePhone(crmLeads.mobile, phone10)) : Promise.resolve([]),
     db.select().from(biodataIntakeItems).where(myIntakeItems(userId, phone10)),
+    db.select().from(memberPrivacySettings).where(eq(memberPrivacySettings.userId, userId)).limit(1),
+    db
+      .select({
+        primaryUserId: familyReviews.primaryUserId,
+        reviewerUserId: familyReviews.reviewerUserId,
+        targetUserId: familyReviews.targetUserId,
+        vote: familyReviews.vote,
+        tags: familyReviews.tags,
+        note: familyReviews.note,
+        updatedAt: familyReviews.updatedAt,
+      })
+      .from(familyReviews)
+      .where(or(eq(familyReviews.primaryUserId, userId), eq(familyReviews.reviewerUserId, userId))),
   ]);
 
   const threads = await db
@@ -326,6 +347,7 @@ export async function buildMemberDataExport(db: AnyDb, userId: string) {
       lastLoginAt: user.lastLoginAt,
     },
     profile: profile ?? null,
+    privacySettings: privacySettingsRows[0] ?? null,
     partnerPreferences: preferences ?? null,
     profilePrompts: prompts,
     media: media.map((m) => ({
@@ -368,6 +390,7 @@ export async function buildMemberDataExport(db: AnyDb, userId: string) {
       relationship: d.relationship,
       permissions: d.permissions,
     })),
+    familyReviews: familyReviewRows,
     billing: {
       subscriptions: subs,
       orders: orders.map((o) => ({ ...o, razorpayPaymentId: o.razorpayPaymentId })),

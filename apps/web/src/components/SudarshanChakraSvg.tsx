@@ -111,17 +111,17 @@ export function SudarshanChakraSvg({
               </title>
               <defs>
                 <radialGradient id={gradDial} cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor="#FFFDF9" />
-                  <stop offset="68%" stopColor="#FAF6EF" />
+                  <stop offset="0%" stopColor="#FFFDFC" />
+                  <stop offset="68%" stopColor="#FFF9F6" />
                   <stop offset="100%" stopColor="#F2E7D3" />
                 </radialGradient>
                 <radialGradient id={gradCore} cx="45%" cy="40%" r="60%">
                   <stop offset="0%" stopColor="#6C152B" />
-                  <stop offset="100%" stopColor="#2D0812" />
+                  <stop offset="100%" stopColor="#480622" />
                 </radialGradient>
                 <linearGradient id={gradGoldRing} x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#E7C983" />
-                  <stop offset="50%" stopColor="#C8963E" />
+                  <stop offset="0%" stopColor="#F5C672" />
+                  <stop offset="50%" stopColor="#EE9D0C" />
                   <stop offset="100%" stopColor="#8C5E14" />
                 </linearGradient>
               </defs>
@@ -201,7 +201,7 @@ export function SudarshanChakraSvg({
                       d={wedgePath}
                       fill={isSelected ? "#D97706" : isMarriageAxis ? "#F59E0B" : "transparent"}
                       fillOpacity={isSelected ? 0.22 : isMarriageAxis ? 0.08 : 0}
-                      stroke="#8B1D24"
+                      stroke="#A50F50"
                       strokeOpacity={isSelected ? 0.85 : 0.28}
                       strokeWidth={isSelected ? 1.6 : 0.9}
                       vectorEffect="non-scaling-stroke"
@@ -215,7 +215,7 @@ export function SudarshanChakraSvg({
                       dominantBaseline="middle"
                       fontSize="9.5"
                       fontWeight={isSelected ? "800" : "700"}
-                      fill={isSelected ? "#8B1D24" : "#85560F"}
+                      fill={isSelected ? "#A50F50" : "#875000"}
                     >
                       H{sec.houseNumber}
                     </text>
@@ -292,7 +292,7 @@ export function SudarshanChakraSvg({
                       dominantBaseline="middle"
                       fontSize="8.5"
                       fontWeight="700"
-                      fill="#8B1D24"
+                      fill="#A50F50"
                       style={{ fontVariantNumeric: "tabular-nums" }}
                     >
                       {sec.sun.signIndex + 1}
@@ -321,14 +321,14 @@ export function SudarshanChakraSvg({
 
               {/* Center Royal Seal */}
               <circle cx={cx} cy={cy} r={rCore} fill={`url(#${gradCore})`} stroke={`url(#${gradGoldRing})`} strokeWidth="2.5" />
-              <circle cx={cx} cy={cy} r={rCore - 6} fill="none" stroke="#E7C983" strokeOpacity="0.45" strokeWidth="0.9" strokeDasharray="2 3" />
-              <text x={cx} y={cy - 14} textAnchor="middle" dominantBaseline="middle" fontSize="9" fontWeight="700" fill="#E7C983" letterSpacing="1.8">
+              <circle cx={cx} cy={cy} r={rCore - 6} fill="none" stroke="#F5C672" strokeOpacity="0.45" strokeWidth="0.9" strokeDasharray="2 3" />
+              <text x={cx} y={cy - 14} textAnchor="middle" dominantBaseline="middle" fontSize="9" fontWeight="700" fill="#F5C672" letterSpacing="1.8">
                 {lang === "hi" ? "सुदर्शन" : "SUDARSHAN"}
               </text>
-              <text x={cx} y={cy + 3} textAnchor="middle" dominantBaseline="middle" fontSize="13.5" fontWeight="700" fill="#FFFDF9" fontFamily="serif">
+              <text x={cx} y={cy + 3} textAnchor="middle" dominantBaseline="middle" fontSize="13.5" fontWeight="700" fill="#FFFDFC" fontFamily="serif">
                 {lang === "hi" ? `भाव ${selectedHouse}` : `House ${selectedHouse}`}
               </text>
-              <text x={cx} y={cy + 19} textAnchor="middle" dominantBaseline="middle" fontSize="8" fill="#E7C983">
+              <text x={cx} y={cy + 19} textAnchor="middle" dominantBaseline="middle" fontSize="8" fill="#F5C672">
                 {lang === "hi" ? "लग्न · चंद्र · सूर्य" : "Lagna · Moon · Sun"}
               </text>
             </svg>
@@ -342,7 +342,7 @@ export function SudarshanChakraSvg({
               <span className="w-3 h-3 rounded-full bg-[#E0F2FE] border border-[#0F766E]" /> {lang === "hi" ? "मध्य: चंद्र" : "Middle: Moon"}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-full bg-[#FFE4E6] border border-[#8B1D24]" /> {lang === "hi" ? "बाह्य: सूर्य" : "Outer: Sun"}
+              <span className="w-3 h-3 rounded-full bg-[#FFE4E6] border border-[#A50F50]" /> {lang === "hi" ? "बाह्य: सूर्य" : "Outer: Sun"}
             </span>
           </div>
         </div>

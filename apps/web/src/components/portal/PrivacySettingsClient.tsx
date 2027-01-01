@@ -10,6 +10,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/ToastProvider";
 import { compressPhotoForUpload } from "@/lib/client-photo";
 import { AccountSecurityCards } from "@/components/portal/AccountSecurityCards";
+import { useLanguage } from "@/components/LanguageContext";
 
 interface MediaEntry {
   id: string;
@@ -29,6 +30,8 @@ type MeForSettings = {
 export default function PrivacySettingsPage() {
   const router = useRouter();
   const { toast } = useToast();
+  const { lang } = useLanguage();
+  const isHi = lang === "hi";
   const [hideEmployer, setHideEmployer] = useState(true);
   const [photoVis, setPhotoVis] = useState<"ALL_SIGNED_IN" | "ACCEPTED_ONLY" | "ON_REQUEST">("ALL_SIGNED_IN");
   const [isPaused, setIsPaused] = useState(false);
@@ -277,7 +280,7 @@ export default function PrivacySettingsPage() {
     return (
       <div className="py-16 text-center">
         <Link href="/login" className="px-6 py-3 rounded-full bg-maroon-deep text-ivory text-xs font-bold">
-          Sign In for Privacy &amp; Settings →
+          {isHi ? "गोपनीयता व सेटिंग्स के लिए लॉग इन करें →" : "Sign In for Privacy & Settings →"}
         </Link>
       </div>
     );
@@ -289,11 +292,15 @@ export default function PrivacySettingsPage() {
 
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <span className="text-xs font-bold uppercase tracking-widest text-gold-dark">DPDP 2023 Member Controls</span>
-            <h1 className="font-serif text-3xl sm:text-4xl font-bold text-maroon-deep mt-1">Privacy, Media &amp; Verification</h1>
+            <span className="text-xs font-bold uppercase tracking-widest text-gold-dark">
+              {isHi ? "DPDP 2023 सदस्य नियंत्रण" : "DPDP 2023 Member Controls"}
+            </span>
+            <h1 className="font-serif text-3xl sm:text-4xl font-bold text-maroon-deep mt-1">
+              {isHi ? "गोपनीयता, मीडिया व सत्यापन" : "Privacy, Media & Verification"}
+            </h1>
           </div>
           <button type="button" onClick={() => setStageModalOpen(true)} className="px-5 py-2.5 rounded-full bg-maroon-deep text-ivory text-xs font-bold">
-            Edit Progressive Bio / Family Details →
+            {isHi ? "बायोडाटा व पारिवारिक विवरण संपादित करें →" : "Edit Progressive Bio / Family Details →"}
           </button>
         </div>
 
@@ -304,32 +311,34 @@ export default function PrivacySettingsPage() {
           {/* Privacy Visibility */}
           <div className="bg-cream border border-gold/40 rounded-3xl p-6 space-y-4 shadow-card text-sm">
             <h2 className="font-serif text-2xl font-bold text-maroon-deep flex items-center gap-2">
-              <Lock className="w-5 h-5 text-gold-dark" /> Visibility &amp; Privacy Toggles
+              <Lock className="w-5 h-5 text-gold-dark" /> {isHi ? "दृश्यता व गोपनीयता विकल्प" : "Visibility & Privacy Toggles"}
             </h2>
             <div className="space-y-2 text-xs">
-              <label className="block font-bold">Who can view your clear profile photos?</label>
+              <label className="block font-bold">{isHi ? "आपकी स्पष्ट फ़ोटो कौन देख सकता है?" : "Who can view your clear profile photos?"}</label>
               <select aria-label="Who can view your clear profile photos?"
                 value={photoVis}
                 onChange={(e) => setPhotoVis(e.target.value as typeof photoVis)}
                 className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white"
               >
-                <option value="ALL_SIGNED_IN">All signed-in members (watermarked)</option>
-                <option value="ACCEPTED_ONLY">Only Accepted Matches</option>
-                <option value="ON_REQUEST">Only on Individual Photo Request Approval</option>
+                <option value="ALL_SIGNED_IN">{isHi ? "सभी लॉग-इन सदस्य (वॉटरमार्क सहित)" : "All signed-in members (watermarked)"}</option>
+                <option value="ACCEPTED_ONLY">{isHi ? "केवल स्वीकृत रिश्ते" : "Only Accepted Matches"}</option>
+                <option value="ON_REQUEST">{isHi ? "केवल व्यक्तिगत अनुरोध स्वीकृति पर" : "Only on Individual Photo Request Approval"}</option>
               </select>
             </div>
             <label className="flex items-center gap-2.5 text-xs text-ink-muted">
               <input type="checkbox" checked={hideEmployer} onChange={(e) => setHideEmployer(e.target.checked)} className="accent-maroon" />
-              Hide exact employer / company name until interest accepted
+              {isHi ? "रुचि स्वीकृति तक नियोक्ता / कंपनी का नाम गोपनीय रखें" : "Hide exact employer / company name until interest accepted"}
             </label>
             <button type="button" onClick={savePrivacy} className="min-h-[42px] px-6 rounded-full bg-maroon-deep text-ivory text-xs font-bold">
-              Save Privacy Preferences
+              {isHi ? "गोपनीयता प्राथमिकता सहेजें" : "Save Privacy Preferences"}
             </button>
 
             <div className="pt-4 border-t border-maroon/10 flex items-center justify-between gap-3">
               <div className="text-xs">
-                <strong className="text-maroon-deep block">Pause Profile Temporarily</strong>
-                <span className="text-ink-muted">Hide from Search &amp; Swipe without losing chats or saved Kundlis.</span>
+                <strong className="text-maroon-deep block">{isHi ? "प्रोफ़ाइल अस्थायी रूप से रोकें" : "Pause Profile Temporarily"}</strong>
+                <span className="text-ink-muted">
+                  {isHi ? "चैट व कुंडली सुरक्षित रखते हुए खोज से अस्थायी रूप से हटें।" : "Hide from Search & Swipe without losing chats or saved Kundlis."}
+                </span>
               </div>
               <button
                 type="button"
@@ -338,7 +347,8 @@ export default function PrivacySettingsPage() {
                   isPaused ? "bg-amber-600 text-white" : "border border-maroon/20 bg-white text-maroon-deep"
                 }`}
               >
-                <PauseCircle className="w-4 h-4" /> {isPaused ? "Paused (Resume)" : "Pause Profile"}
+                <PauseCircle className="w-4 h-4" />{" "}
+                {isPaused ? (isHi ? "रोका गया (पुनः चालू करें)" : "Paused (Resume)") : (isHi ? "प्रोफ़ाइल रोकें" : "Pause Profile")}
               </button>
             </div>
           </div>

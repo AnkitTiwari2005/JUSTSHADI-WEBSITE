@@ -216,7 +216,7 @@ export function StudioBillingTab({
         <section className="bg-cream border border-maroon/15 rounded-2xl p-5 space-y-3 text-xs">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#7A5612]">Global Monetization Switch</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#875000]">Global Monetization Switch</p>
               <h2 className="font-serif text-lg font-bold text-maroon-deep">
                 {currentMode === "PAID_ACTIVE" ? "Paid Active Subscriptions" : "Launch Free Promo Mode"}
               </h2>
@@ -256,15 +256,15 @@ export function StudioBillingTab({
               </button>
             </div>
           ) : (
-            <p className="text-[#5A444B]">Only Super Admin can toggle global pricing mode.</p>
+            <p className="text-[#542C3D]">Only Super Admin can toggle global pricing mode.</p>
           )}
         </section>
 
         <section className="bg-cream border border-maroon/15 rounded-2xl p-5 space-y-3 text-xs">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#7A5612]">Public Gallery Privacy Guard</p>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#875000]">Public Gallery Privacy Guard</p>
             <h2 className="font-serif text-lg font-bold text-maroon-deep flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-[#9A6E1C]" /> Default New-Upload Photo Policy
+              <ShieldCheck className="w-4 h-4 text-[#875000]" /> Default New-Upload Photo Policy
             </h2>
           </div>
           <select
@@ -280,7 +280,7 @@ export function StudioBillingTab({
             <option value="ACCEPTED_ONLY">Mutual Accepted Interest Only</option>
             <option value="ON_REQUEST">Strict On Request Approval Only</option>
           </select>
-          <label className="inline-flex items-center gap-2 font-medium text-[#4E3B41]">
+          <label className="inline-flex items-center gap-2 font-medium text-[#542C3D]">
             <input
               type="checkbox"
               disabled={!isSuperAdmin}
@@ -307,13 +307,13 @@ export function StudioBillingTab({
       <section className="bg-cream border border-maroon/15 rounded-2xl p-5 space-y-3">
         <div className="flex flex-wrap justify-between items-center gap-2">
           <h3 className="font-serif text-lg font-bold text-maroon-deep">Membership Tiers, Pricing & Quotas</h3>
-          <span className="text-xs font-semibold text-[#7A5612] tabular-nums">
+          <span className="text-xs font-semibold text-[#875000] tabular-nums">
             {data?.activeSubscriptionsCount ?? 0} Active Subscriptions
           </span>
         </div>
         <div role="region" tabIndex={0} aria-label="Membership plan matrix" className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
-            <thead className="sticky top-0 bg-[#F4ECE0] border-b border-maroon/15 text-[#4E3B41]">
+            <thead className="sticky top-0 bg-[#FCE9E3] border-b border-maroon/15 text-[#542C3D]">
               <tr>
                 <th className="py-2.5 px-3 font-bold uppercase">Plan</th>
                 <th className="py-2.5 px-3 font-bold uppercase">Monthly (₹)</th>
@@ -404,18 +404,18 @@ export function StudioBillingTab({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="font-serif text-lg font-bold text-maroon-deep">Rohini Desk Manual Plan Activation & GST Receipt</h3>
-            <p className="text-[#5A444B]">
+            <p className="text-[#542C3D]">
               {isSuperAdmin ? "Super Admin: unlimited grants." : "RM limit: max 365 days & ₹25,000 per activation."}
             </p>
           </div>
-          <div className="px-3 py-1.5 rounded-xl bg-ivory border border-maroon/15 tabular-nums text-[#4E3B41]">
+          <div className="px-3 py-1.5 rounded-xl bg-ivory border border-maroon/15 tabular-nums text-[#542C3D]">
             18% GST Breakdown: Taxable <strong>{formatInr(gstBase)}</strong> + GST <strong>{formatInr(gstTax)}</strong> ={" "}
             <strong className="text-maroon-deep">{formatInr(gross)}</strong>
           </div>
         </div>
 
         <div className="relative">
-          <Search className="w-3.5 h-3.5 text-[#5A444B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-3.5 h-3.5 text-[#542C3D] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input aria-label="Search member by name / code / mobile to auto-fill"
             type="search"
             value={memberSearch}
@@ -439,7 +439,7 @@ export function StudioBillingTab({
                   <span className="font-semibold text-maroon-deep">
                     {s.firstName} {s.lastName} ({s.memberCode})
                   </span>
-                  <span className="font-mono text-[#5A444B]">{s.phoneE164}</span>
+                  <span className="font-mono text-[#542C3D]">{s.phoneE164}</span>
                 </button>
               ))}
             </div>
@@ -587,7 +587,7 @@ export function StudioBillingTab({
         <div role="region" tabIndex={0} aria-label="Billing ledger" className="overflow-x-auto max-h-[380px]">
           {ledgerTab === "invoices" ? (
             <table className="w-full text-left border-collapse text-xs tabular-nums">
-              <thead className="sticky top-0 bg-[#F4ECE0] border-b border-maroon/15 text-[#4E3B41]">
+              <thead className="sticky top-0 bg-[#FCE9E3] border-b border-maroon/15 text-[#542C3D]">
                 <tr>
                   <th className="py-2.5 px-4 font-bold uppercase">Invoice #</th>
                   <th className="py-2.5 px-3 font-bold uppercase">Member</th>
@@ -610,7 +610,7 @@ export function StudioBillingTab({
                     <td className="py-2.5 px-3">{formatInr(inv.subtotalInr)}</td>
                     <td className="py-2.5 px-3">{formatInr(inv.gstAmountInr)}</td>
                     <td className="py-2.5 px-3 font-bold text-maroon-deep">{formatInr(inv.totalInr)}</td>
-                    <td className="py-2.5 px-3 text-[#5A444B]">{formatIstDateTime(inv.issuedAt)}</td>
+                    <td className="py-2.5 px-3 text-[#542C3D]">{formatIstDateTime(inv.issuedAt)}</td>
                     <td className="py-2.5 px-4 text-right">
                       <a
                         href={`/api/billing/invoice/${inv.id}`}
@@ -627,7 +627,7 @@ export function StudioBillingTab({
             </table>
           ) : (
             <table className="w-full text-left border-collapse text-xs tabular-nums">
-              <thead className="sticky top-0 bg-[#F4ECE0] border-b border-maroon/15 text-[#4E3B41]">
+              <thead className="sticky top-0 bg-[#FCE9E3] border-b border-maroon/15 text-[#542C3D]">
                 <tr>
                   <th className="py-2.5 px-4 font-bold uppercase">Razorpay Order</th>
                   <th className="py-2.5 px-3 font-bold uppercase">Kind / Plan</th>
@@ -647,7 +647,7 @@ export function StudioBillingTab({
                     <td className="py-2.5 px-3">{o.firstName ?? o.memberCode ?? "Guest"}</td>
                     <td className="py-2.5 px-3 font-bold">{formatInr(o.amountPaise / 100)}</td>
                     <td className="py-2.5 px-3 font-bold">{o.status}</td>
-                    <td className="py-2.5 px-3 text-[#5A444B]">{formatIstDateTime(o.createdAt)}</td>
+                    <td className="py-2.5 px-3 text-[#542C3D]">{formatIstDateTime(o.createdAt)}</td>
                   </tr>
                 ))}
               </tbody>

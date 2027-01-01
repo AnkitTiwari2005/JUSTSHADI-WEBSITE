@@ -20,7 +20,7 @@ async function handleGET() {
     "",
     "## 1. Safety, Privacy & DPDP Act 2023 Architecture",
     "- Minimum registration age strictly enforced: 18+ years for brides, 21+ years for grooms.",
-    "- Logged-out directory and search views redact full surnames, exact employer names, own/maternal Gotras, email/phone numbers, and watermarked full-resolution access.",
+    "- Logged-out directory and search views shorten first names to an initial and redact exact employer names, own/maternal Gotras, email/phone numbers, and watermarked full-resolution access.",
     "- Every portrait processed via `/api/media/upload` strips EXIF GPS/device metadata and renders an inline diagonal `justshadi.in` watermark.",
     "- In-platform deletion removes personal biodata, portraits, videos, saved horoscopes, and family delegates under DPDP Act 2023 Sec. 12.",
     "",

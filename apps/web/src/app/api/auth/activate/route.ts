@@ -34,6 +34,12 @@ async function handleGET(req: Request) {
   if (!user) {
     return NextResponse.json({ ok: false, error: "This activation link is invalid or has expired (48h window)." }, { status: 404, headers: NO_STORE });
   }
+  if (wantsBodyToken(req) && isStaffRole(user.role)) {
+    return NextResponse.json(
+      { ok: false, error: "Staff accounts must activate and sign in on the website at /admin.", code: "STAFF_PORTAL_REQUIRED" },
+      { status: 403, headers: NO_STORE }
+    );
+  }
   const [prof] = await db.select().from(profiles).where(eq(profiles.userId, user.id)).limit(1);
 
   return NextResponse.json(
@@ -78,6 +84,20 @@ async function handlePOST(req: Request) {
 
     const db = getDb();
     const tokenHash = sha256Hex(token);
+    const isMobileClient = wantsBodyToken(req);
+    if (isMobileClient) {
+      const [candidate] = await db
+        .select({ role: users.role })
+        .from(users)
+        .where(and(eq(users.activationTokenHash, tokenHash), gt(users.activationExpiresAt, new Date())))
+        .limit(1);
+      if (candidate && isStaffRole(candidate.role)) {
+        return NextResponse.json(
+          { ok: false, error: "Staff accounts must activate and sign in on the website at /admin.", code: "STAFF_PORTAL_REQUIRED" },
+          { status: 403, headers: NO_STORE }
+        );
+      }
+    }
     const passwordHash = await hashPasswordAsync(password);
 
     // One atomic statement consumes the token: two parallel requests can never both succeed, and suspended /

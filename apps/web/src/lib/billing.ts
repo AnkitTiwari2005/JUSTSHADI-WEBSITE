@@ -219,3 +219,189 @@ export function sandboxPaymentsAllowed(): boolean {
   if (process.env.RAZORPAY_KEY_SECRET) return false;
   return process.env.NODE_ENV !== "production" || process.env.ALLOW_SANDBOX_PAYMENTS === "true";
 }
+
+/**
+ * Fulfills or renews an Apple App Store / Google Play In-App Purchase membership atomically,
+ * reusing the canonical `computeMembershipPeriod` upgrade/stacking rules and GST ledger.
+ */
+export async function fulfillStoreIapMembership(
+  db: Db,
+  args: {
+    userId: string;
+    actorUserId: string;
+    store: "apple" | "google";
+    productId: string;
+    planCode: "SILVER" | "GOLD" | "PLATINUM" | "ELITE";
+    billingCycle: "MONTHLY" | "ANNUAL";
+    paymentReference: string;
+    amountInr: number;
+    periodEndsAt?: Date | null;
+  }
+): Promise<{
+  status: "fulfilled" | "already_fulfilled";
+  planCode: string;
+  invoiceId: string | null;
+  invoiceNumber: string | null;
+  endsAt: Date | null;
+}> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`iap:${args.userId}`}))`);
+
+    const [existingSub] = await tx
+      .select()
+      .from(subscriptions)
+      .where(and(eq(subscriptions.userId, args.userId), eq(subscriptions.paymentReference, args.paymentReference)))
+      .limit(1);
+
+    if (existingSub) {
+      const [inv] = await tx.select().from(gstInvoices).where(eq(gstInvoices.subscriptionId, existingSub.id)).limit(1);
+      return {
+        status: "already_fulfilled" as const,
+        planCode: existingSub.planCode,
+        invoiceId: inv?.id ?? null,
+        invoiceNumber: inv?.invoiceNumber ?? null,
+        endsAt: existingSub.endsAt ?? null,
+      };
+    }
+
+    const nowMs = Date.now();
+    const durationDays = args.billingCycle === "ANNUAL" ? 365 : 30;
+    const planRows = await tx
+      .select({ code: membershipPlans.code, monthlyInr: membershipPlans.monthlyInr, annualInr: membershipPlans.annualInr })
+      .from(membershipPlans);
+    const planMap = new Map<string, PlanPrice>(planRows.map((p) => [p.code, p]));
+    const activePaid = await tx
+      .select({
+        planCode: subscriptions.planCode,
+        billingCycle: subscriptions.billingCycle,
+        startsAt: subscriptions.startsAt,
+        endsAt: subscriptions.endsAt,
+        valueInr: subscriptions.valueInr,
+      })
+      .from(subscriptions)
+      .where(and(eq(subscriptions.userId, args.userId), eq(subscriptions.status, "ACTIVE"), ne(subscriptions.planCode, "FREE"), gt(subscriptions.endsAt, new Date(nowMs))));
+
+    const orderedPlan = planMap.get(args.planCode);
+    const period = orderedPlan
+      ? computeMembershipPeriod({
+          nowMs,
+          ordered: orderedPlan,
+          orderedCycle: args.billingCycle,
+          durationDays,
+          plans: planMap,
+          active: activePaid,
+        })
+      : {
+          planCode: args.planCode,
+          endsAt: new Date(nowMs + durationDays * DAY_MS),
+          mode: "new" as const,
+          bonusDays: 0,
+          billingCycle: args.billingCycle,
+          carriedInr: 0,
+        };
+
+    const endsAt =
+      args.periodEndsAt && args.periodEndsAt.getTime() > period.endsAt.getTime()
+        ? args.periodEndsAt
+        : period.endsAt;
+
+    await tx.update(subscriptions).set({ status: "EXPIRED" }).where(and(eq(subscriptions.userId, args.userId), eq(subscriptions.status, "ACTIVE")));
+    const [sub] = await tx
+      .insert(subscriptions)
+      .values({
+        userId: args.userId,
+        planCode: period.planCode,
+        billingCycle: period.billingCycle,
+        valueInr: Math.round(args.amountInr + period.carriedInr),
+        status: "ACTIVE",
+        paymentReference: args.paymentReference,
+        endsAt,
+      })
+      .returning();
+
+    const gst = computeGstBreakdown(Math.round(args.amountInr));
+    const invoiceNumber = await nextInvoiceNumber(tx);
+    const [memberProf] = await tx.select({ stateSlug: profiles.stateSlug }).from(profiles).where(eq(profiles.userId, args.userId)).limit(1);
+    const [inv] = await tx
+      .insert(gstInvoices)
+      .values({
+        invoiceNumber,
+        userId: args.userId,
+        subscriptionId: sub?.id ?? null,
+        subtotalInr: gst.subtotalInr,
+        gstAmountInr: gst.gstAmountInr,
+        totalInr: gst.totalInr,
+        customerGstin: null,
+        placeOfSupply: resolvePlaceOfSupply({ customerGstin: null, billingState: null, profileStateSlug: memberProf?.stateSlug }),
+      })
+      .returning();
+
+    await tx.insert(notifications).values({
+      userId: args.userId,
+      kind: "SUBSCRIPTION_ACTIVE",
+      title: `${period.planCode} Membership Activated`,
+      body: `Store purchase (${args.store === "apple" ? "App Store" : "Google Play"}) verified · Invoice ${invoiceNumber}.`,
+      href: "/app/upgrade",
+    });
+
+    return {
+      status: "fulfilled" as const,
+      planCode: period.planCode,
+      invoiceId: inv?.id ?? null,
+      invoiceNumber,
+      endsAt,
+    };
+  });
+}
+
+/**
+ * Handles Apple/Google refund, revocation, or store expiration events consistently with Razorpay refunds:
+ * expires the refunded/revoked store period and restores any valid unrefunded earlier paid plan.
+ */
+export async function revokeStoreIapMembership(
+  db: Db,
+  paymentReference: string,
+  reason: "REFUNDED" | "REVOKED" | "EXPIRED"
+): Promise<{ ok: boolean; userId: string | null; restoredEarlierPlan: boolean }> {
+  return db.transaction(async (tx) => {
+    const [bought] = await tx.select().from(subscriptions).where(eq(subscriptions.paymentReference, paymentReference)).limit(1);
+    if (!bought) return { ok: false, userId: null, restoredEarlierPlan: false };
+
+    let restoredEarlierPlan = false;
+    if (bought.status === "ACTIVE") {
+      await tx.update(subscriptions).set({ status: "EXPIRED" }).where(eq(subscriptions.id, bought.id));
+      const candidates = await tx
+        .select({ id: subscriptions.id })
+        .from(subscriptions)
+        .where(
+          and(
+            eq(subscriptions.userId, bought.userId),
+            eq(subscriptions.status, "EXPIRED"),
+            ne(subscriptions.id, bought.id),
+            ne(subscriptions.planCode, "FREE"),
+            gt(subscriptions.endsAt, new Date()),
+            sql`${subscriptions.startsAt} < ${bought.startsAt}`
+          )
+        )
+        .orderBy(sql`${subscriptions.endsAt} DESC`)
+        .limit(5);
+      const restore = candidates[0];
+      if (restore) {
+        await tx.update(subscriptions).set({ status: "ACTIVE" }).where(eq(subscriptions.id, restore.id));
+        restoredEarlierPlan = true;
+      }
+    }
+
+    await tx.insert(notifications).values({
+      userId: bought.userId,
+      kind: "SUBSCRIPTION_UPDATED",
+      title: `Membership ${reason === "EXPIRED" ? "Ended" : "Reversed"}`,
+      body: restoredEarlierPlan
+        ? "Your prior membership period has been restored automatically."
+        : "Your store subscription status has been updated.",
+      href: "/app/upgrade",
+    });
+
+    return { ok: true, userId: bought.userId, restoredEarlierPlan };
+  });
+}

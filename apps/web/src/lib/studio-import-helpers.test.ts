@@ -47,7 +47,7 @@ test("buildProfileExtensionFields safely rejects invalid enums and invalid birth
     charan: 9,
     countryCode: "INVALID",
   });
-  assert.equal(res.maritalStatus, "never_married");
+  assert.equal(res.maritalStatus, "");
   assert.equal(res.diet, null);
   assert.equal(res.birthTime, null);
   assert.equal(res.birthTimeUnknown, true);
@@ -81,4 +81,18 @@ test("sanitizeBirthTime, sanitizeHobbies, and extractCsvExtensions normalize inp
   assert.equal(csvExt.maritalStatus, "divorced");
   assert.equal(csvExt.incomeBracketPersonal, "18-24 LPA");
   assert.equal(csvExt.ownHouse, true);
+});
+
+test("nothing is filled in for what a row does not say", () => {
+  const res = buildProfileExtensionFields({ citySlug: "jaipur" });
+  assert.equal(res.religion, "");
+  assert.equal(res.maritalStatus, "");
+  assert.equal(res.motherTongue, null);
+  assert.equal(res.diet, null);
+  assert.equal(res.educationTier, null);
+  assert.equal(res.familyType, null);
+  // The city somebody lives in is not where they were born.
+  assert.equal(res.birthPlace, null);
+  assert.equal(res.birthLat, null);
+  assert.equal(res.birthLng, null);
 });

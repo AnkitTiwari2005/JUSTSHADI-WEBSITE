@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getClientIp, getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
-import { forbidDelegate, requirePhoneVerified } from "@/lib/guards";
+import { forbidDelegate, forbidStaff, requirePhoneVerified } from "@/lib/guards";
 import {
   MAX_MEDIA_FILE_BYTES,
   MAX_MEDIA_REQUEST_BYTES,
@@ -24,6 +24,8 @@ async function handlePOST(req: Request) {
   }
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Sign in to upload media." }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
 
   // Uploads (especially ID documents) belong to the account owner: never a family delegate, never an unverified phone.
   const denied = forbidDelegate(ctx, "Family delegates cannot upload media for this account.") ?? requirePhoneVerified(ctx);

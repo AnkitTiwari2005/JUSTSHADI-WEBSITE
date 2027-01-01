@@ -4,7 +4,20 @@ import {
   normalizeIndianMobile,
   parseIsoDate,
 } from "@justshadi/shared";
-import { searchKundliCities } from "@justshadi/kundli";
+import { findCityByName } from "@justshadi/kundli";
+import {
+  DAY_PERIOD_WORDS_RE,
+  HINDI_KEY_ALIASES,
+  asciiDigits,
+  dayPeriod,
+  hasDevanagari,
+  hindiCommunity,
+  latinCareerWords,
+  latinHeightUnits,
+  latinMonths,
+  latinPlaces,
+  romanSpellings,
+} from "./biodata-hindi.ts";
 import { GST_STATES } from "./gst-states.ts";
 
 export type GenderValue = "bride" | "groom";
@@ -81,6 +94,12 @@ export interface ParsedBiodata {
     dobEstimated: boolean;
     /** True when the number could be someone else's, or there was more than one to choose from. */
     mobileNeedsCheck: boolean;
+    /** The biodata itself said these; otherwise the value is a placeholder for the desk to confirm. */
+    religionStated: boolean;
+    motherTongueStated: boolean;
+    maritalStated: boolean;
+    /** The living city was taken from the birth place because nothing else was given. */
+    cityInferred: boolean;
     warnings: string[];
   };
 }
@@ -256,7 +275,7 @@ const MONTHS: Record<string, string> = {
 };
 
 const NON_NAME_HEADER_RE =
-  /^(?:[|\s*]*)(bio[\s-]?data|curriculum[\s-]?vitae|resume|profile|shri\s+ganesh|shree\s+ganesh|om\b|ganeshay|shubh\s+vivah|personal\s+details|personal\s+information|basic\s+details|family\s+details|contact\s+details|education|profession|horoscope|kundli|page\s+\d+|justshadi|jeevansathi|shaadi\.com|bharatmatrimony)/i;
+  /^(?:[|\s*॥।]*)(वैवाहिक|बायो\s?डाटा|बायोडाटा|परिचय|व्यक्तिगत|पारिवारिक|श्री\s+गणेश|ॐ|marriage|matrimonial|registration|.*\bform\b|bio[\s-]?data|curriculum[\s-]?vitae|resume|profile|shri\s+ganesh|shree\s+ganesh|om\b|ganeshay|shubh\s+vivah|personal\s+details|personal\s+information|basic\s+details|family\s+details|contact\s+details|education|profession|horoscope|kundli|page\s+\d+|justshadi|jeevansathi|shaadi\.com|bharatmatrimony)/i;
 
 const KEY_ALIASES: Array<[string, FieldKey]> = [
   // Multi-word aliases first (matched longest-first)
@@ -363,6 +382,9 @@ const KEY_ALIASES: Array<[string, FieldKey]> = [
   ["blood group", "bloodGroup"],
   ["skin tone", "complexion"],
   ["eating habits", "diet"],
+  ["eating habit", "diet"],
+  ["food habits", "diet"],
+  ["food habit", "diet"],
   ["food preference", "diet"],
   ["dietary habits", "diet"],
   ["dietary preference", "diet"],
@@ -590,8 +612,14 @@ const KEY_ALIASES: Array<[string, FieldKey]> = [
   ["संपर्क सूत्र", "mobile"],
 ];
 
-const SORTED_KEY_ALIASES = [...KEY_ALIASES].sort((a, b) => b[0].length - a[0].length);
-const KEY_LOOKUP = new Map<string, FieldKey>(KEY_ALIASES);
+const ALL_KEY_ALIASES: Array<[string, FieldKey]> = [
+  ...KEY_ALIASES,
+  ...Object.entries(HINDI_KEY_ALIASES).flatMap(([key, labels]) =>
+    labels.map((label): [string, FieldKey] => [label.normalize("NFC"), key as FieldKey])
+  ),
+];
+const SORTED_KEY_ALIASES = [...ALL_KEY_ALIASES].sort((a, b) => b[0].length - a[0].length);
+const KEY_LOOKUP = new Map<string, FieldKey>(ALL_KEY_ALIASES);
 
 function cleanSpace(s: string | undefined | null): string {
   return (s ?? "").replace(/\u0000/g, "").replace(/\u00A0/g, " ").replace(/\s+/g, " ").trim();
@@ -624,11 +652,11 @@ function splitCandidateName(rawName: string): {
     .trim();
 
   let salutationCue: GenderValue | null = null;
-  if (/^(miss|ms\.?|mrs\.?|km\.?|kumari|smt\.?|कुमारी|सुश्री|श्रीमती)\s+/iu.test(cleaned)) salutationCue = "bride";
-  else if (/^(mr\.?|shri|shree|master|श्री)\s+/iu.test(cleaned)) salutationCue = "groom";
+  if (/^(miss|ms\.?|mrs\.?|km\.?|kumari|smt\.?|sau\.?|ayushmati|कुमारी|सुश्री|श्रीमती|आयुष्मती|सौ\.?\s?कां\.?|कु\.)\s+/iu.test(cleaned)) salutationCue = "bride";
+  else if (/^(mr\.?|shri|shree|master|chi\.|श्री|चि\.|चिरंजीव)\s+/iu.test(cleaned)) salutationCue = "groom";
 
   cleaned = cleaned
-    .replace(/^(miss|ms\.?|mrs\.?|km\.?|kumari|smt\.?|mr\.?|shri|shree|late|कुमारी|सुश्री|श्रीमती|श्री)\s+/giu, "")
+    .replace(/^(miss|ms\.?|mrs\.?|km\.?|kumari|smt\.?|sau\.?|ayushmati|mr\.?|shri|shree|late|chi\.|कुमारी|सुश्री|श्रीमती|श्री|आयुष्मती|सौ\.?\s?कां\.?|कु\.|चि\.|चिरंजीव|स्व\.)\s+/giu, "")
     .trim();
   // Remove relational suffixes e.g. "S/o Mr. ..." or "D/o ..."
   const relIdx = cleaned.search(/\b(s\/o|d\/o|son of|daughter of)\b/i);
@@ -653,7 +681,7 @@ function splitCandidateName(rawName: string): {
 }
 
 function normalizeRawLines(rawText: string): string[] {
-  return rawText
+  return asciiDigits(rawText.normalize("NFC"))
     .replace(/\uFEFF/g, "")
     .replace(/[\u200B-\u200D]/g, "")
     .replace(/[’‘]/g, "'")
@@ -696,16 +724,23 @@ function canonicalKeyLookup(rawKey: string): FieldKey | null {
   if (direct) return direct;
   // Also preserve dot forms like "res. address" when dotted, or dotless forms like "m status"
   const noDots = cleaned.replace(/\./g, "").replace(/\s+/g, " ").trim();
-  return KEY_LOOKUP.get(noDots) ?? null;
+  const dotless = KEY_LOOKUP.get(noDots);
+  if (dotless) return dotless;
+  // Bilingual forms label a row in both languages: "जन्म समय / Time of Birth".
+  const halves = cleaned.split(/\s*\/\s*/);
+  if (halves.length === 2 && hasDevanagari(halves[0]!) !== hasDevanagari(halves[1]!)) {
+    return canonicalKeyLookup(halves[0]!) ?? canonicalKeyLookup(halves[1]!);
+  }
+  return null;
 }
 
 function detectSectionHeading(line: string): SectionKind | null {
   const norm = cleanSpace(line).toLowerCase().replace(/^[*#=\-|]+|[*#=\-|]+$/g, "").trim();
   if (norm.length > 48) return null;
-  if (/^(personal\s+(details|information|info|profile)|basic\s+details|candidate\s+details|व्यक्तिगत\s+विवरण)/.test(norm)) {
+  if (/^(personal\s+(details|information|info|profile)|basic\s+details|candidate\s+details|व्यक्तिगत\s+(विवरण|जानकारी))/.test(norm)) {
     return "personal";
   }
-  if (/^(education\s*(&|and)?\s*(career|profession|occupation)|career\s*(&|and)?\s*education|educational\s+details|professional\s+details|career\s+details|शिक्षा\s+एवं\s+व्यवसाय)/.test(norm)) {
+  if (/^(education\s*(&|and)?\s*(career|profession|occupation)|career\s*(&|and)?\s*education|educational\s+details|professional\s+details|career\s+details|शिक्षा\s+(एवं|और|व)\s+व्यवसाय|शैक्षणिक\s+विवरण)/.test(norm)) {
     return "education_career";
   }
   if (/^(hobbies\s*(&|and)\s*interests?|interests?\s*(&|and)\s*hobbies|रुचि)/.test(norm)) {
@@ -714,7 +749,7 @@ function detectSectionHeading(line: string): SectionKind | null {
   if (/^(horoscope|kundli|astro|astrological|birth\s+details|कुंडली)/.test(norm)) {
     return "astro";
   }
-  if (/^(family\s+(details|background|information|info|profile)|parivar|पारिवारिक\s+विवरण)/.test(norm)) {
+  if (/^(family\s+(details|background|information|info|profile)|parivar|पारिवारिक\s+(विवरण|जानकारी|परिचय))/.test(norm)) {
     return "family";
   }
   if (/^(contact\s+(details|information|info)|address\s+details|residential\s+details|संपर्क)/.test(norm)) {
@@ -793,7 +828,7 @@ function matchKeyValueLine(line: string): KeyValueHit | null {
 }
 
 export function parseDobFlexible(raw: string): string {
-  const s = cleanSpace(raw)
+  const s = cleanSpace(latinMonths(asciiDigits(raw)))
     .replace(/\([^)]*\)/g, " ")
     // Strip ordinals & OCR-garbled superscript suffixes (e.g. `18th`, `18"`, `18°`, `18’`, `18*`, `18™`, `18ᵗʰ`)
     .replace(/\b(\d{1,2})\s*(?:st|nd|rd|th|t[hln]|ᵗʰ|ˢᵗ|ⁿᵈ|ʳᵈ|["'“”’`°*™^]+)/gi, "$1")
@@ -844,8 +879,8 @@ export function parseDobFlexible(raw: string): string {
   return "";
 }
 
-export function parseHeightToCm(raw: string): number | null {
-  const s = cleanSpace(raw);
+export function parseHeightToCm(raw: string, options: { unitsRequired?: boolean } = {}): number | null {
+  const s = cleanSpace(latinHeightUnits(asciiDigits(raw)));
   if (!s) return null;
 
   const cmMatch = s.match(/\b(\d{3})\s*(?:cm|cms|centimeter|centimeters)\b/i);
@@ -870,6 +905,9 @@ export function parseHeightToCm(raw: string): number | null {
     }
   }
 
+  // Scanning a whole page, a bare "6.5" is more likely an income than a height.
+  if (options.unitsRequired) return null;
+
   // Indian shorthand comma/dot format: "5,4" or "5.8 Feet" or "5.8"
   const compactFt = s.match(/\b([4-7])\s*[.,]\s*(\d{1,2})\b(?:\s*(?:feet|ft))?/i);
   if (compactFt) {
@@ -893,7 +931,7 @@ export function parseWeightToKg(raw: string): number | null {
 
 export function parseBirthTimeAndPlace(
   raw: string,
-  fallbackCitySlug = "new-delhi"
+  fallbackCitySlug = ""
 ): {
   birthTime: string;
   birthTimeUnknown: boolean;
@@ -902,15 +940,24 @@ export function parseBirthTimeAndPlace(
   birthLng: number | null;
   birthTz: number | null;
 } {
-  const cleaned = cleanSpace(raw);
+  const cleaned = cleanSpace(latinMonths(asciiDigits(raw)));
   let birthTime = "";
   let birthTimeUnknown = true;
 
-  const tm = cleaned.match(/(\d{1,2})[:.](\d{2})\s*(am|pm|a\.m\.|p\.m\.)?/i);
+  // Dates go first: the "14.03" of a dotted date must not be read as a time.
+  const withoutDates = cleaned
+    .replace(/\b(?:19|20)\d{2}[\/\-.\s]\d{1,2}[\/\-.\s]\d{1,2}\b/g, " ")
+    .replace(/\b\d{1,2}[\/\-.\s]\d{1,2}[\/\-.\s](?:19|20)?\d{2}\b/g, " ");
+  const period = dayPeriod(withoutDates);
+  const tm =
+    withoutDates.match(/(\d{1,2})\s*[:.]\s*(\d{2})\s*(am|pm|a\.m\.|p\.m\.)?/i) ??
+    withoutDates.match(/(\d{1,2})\s*(?:बजकर\s*(\d{1,2})\s*मिनट|()(?=\s*बजे))()/) ??
+    withoutDates.match(/\b(\d{1,2})()\s*(am|pm|a\.m\.|p\.m\.)(?![a-z])/i);
   if (tm) {
     let hh = Number(tm[1]);
-    const mm = Number(tm[2]);
-    const ap = (tm[3] ?? "").replace(/\./g, "").toUpperCase();
+    const mm = Number(tm[2] || 0);
+    let ap = (tm[3] ?? "").replace(/\./g, "").toUpperCase();
+    if (!ap && period) ap = period === "night" ? (hh === 12 || hh < 5 ? "AM" : "PM") : period.toUpperCase();
     if (ap === "PM" && hh < 12) hh += 12;
     if (ap === "AM" && hh === 12) hh = 0;
     if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
@@ -919,30 +966,33 @@ export function parseBirthTimeAndPlace(
     }
   }
 
+  // The place stays as the family wrote it (Hindi or English).
   const rawPlace = cleanSpace(
-    cleaned
-      .replace(/\b(?:19|20)\d{2}[\/\-.\s]\d{1,2}[\/\-.\s]\d{1,2}\b/g, "")
-      .replace(/\b\d{1,2}[\/\-.\s]\d{1,2}[\/\-.\s](?:19|20)?\d{2}\b/g, "")
-      .replace(/\d{1,2}[:.]\d{2}\s*(?:am|pm|a\.m\.|p\.m\.)?/gi, "")
+    withoutDates
+      .replace(/\d{1,2}\s*[:.]\s*\d{2}\s*(?:am|pm|a\.m\.|p\.m\.)?/gi, " ")
+      .replace(/\b\d{1,2}\s*(?:am|pm)\b/gi, " ")
+      .replace(DAY_PERIOD_WORDS_RE, " ")
       .replace(/[*]+/g, "")
   );
   const placeSegments = rawPlace
     .split(/[·|]/)
-    .map((s) => cleanSpace(s.replace(/^[,;\-–—\s]+|[,;\-–—\s]+$/g, "")))
+    .map((s) => cleanSpace(s.replace(/^[,;:\-–—\s\d]+|[,;:\-–—\s]+$/g, "")))
     .filter(Boolean);
-  const placeCandidate = cleanSpace(placeSegments.join(", "));
+  // A few Latin letters in front of a Hindi place are the remains of a smudged label.
+  const placeCandidate = cleanSpace(placeSegments.join(", ")).replace(/^[A-Za-z]{1,4}\s+(?=[\u0900-\u097F])/, "");
 
-  const lookupToken = (placeCandidate.split(",")[0] ?? fallbackCitySlug).replace(/[-_]/g, " ").trim();
+  // Coordinates only for a city named exactly: a near miss would cast the kundli for the wrong place.
   let birthLat: number | null = null;
   let birthLng: number | null = null;
   let birthTz: number | null = null;
-  if (lookupToken) {
-    const hit = searchKundliCities(lookupToken, 1)[0];
-    if (hit) {
-      birthLat = hit.lat;
-      birthLng = hit.lng;
-      birthTz = hit.tzOffsetHours;
-    }
+  const hit = latinPlaces(placeCandidate || fallbackCitySlug.replace(/-/g, " "))
+    .split(",")
+    .map((part) => findCityByName(part.replace(/[-_]/g, " ")))
+    .find(Boolean);
+  if (hit) {
+    birthLat = hit.lat;
+    birthLng = hit.lng;
+    birthTz = hit.tzOffsetHours;
   }
 
   return {
@@ -974,13 +1024,16 @@ function mapReligion(raw: string): string {
     l.includes("जिनेन्द्र")
   )
     return "jain";
-  if (l.includes("sikh") || l.includes("सिख") || l.includes("ੴ")) return "sikh";
+  if (l.includes("sikh") || l.includes("सिख") || l.includes("सिक्ख") || l.includes("ੴ")) return "sikh";
   if (l.includes("christian") || l.includes("ईसाई")) return "christian";
-  if (l.includes("muslim") || l.includes("islam")) return "muslim";
-  if (l.includes("buddh")) return "buddhist";
+  if (l.includes("muslim") || l.includes("islam") || l.includes("मुस्लिम")) return "muslim";
+  if (l.includes("buddh") || l.includes("बौद्ध")) return "buddhist";
   if (l.includes("hindu") || l.includes("सनातन") || l.includes("हिंदू") || l.includes("हिन्दू")) return "hindu";
   return "";
 }
+
+/** A gotra with brackets or bars in it is OCR noise. Leaving it blank gets it checked; keeping it hides the problem. */
+const readableGotra = (value: string) => (/[\[\]{}|<>=~\\]/.test(value) ? "" : value);
 
 function mapCommunityAndGotra(
   casteRaw: string,
@@ -988,7 +1041,7 @@ function mapCommunityAndGotra(
   religion: string,
   lastName: string
 ): { communitySlug: string; subCaste: string; ownGotra: string } {
-  let ownGotra = cleanSpace(gotraRaw)
+  let ownGotra = cleanSpace(readableGotra(gotraRaw))
     .replace(/\b(?:gotra|gothra|gorta|self)\b[:\s]*/gi, "")
     .replace(/\([^)]*\)/g, "")
     .trim();
@@ -997,11 +1050,14 @@ function mapCommunityAndGotra(
 
   let slug = "";
   for (const [k, canonical] of Object.entries(COMMUNITY_CANONICAL_MAP)) {
-    if (c.includes(k)) {
+    // Whole words only: "Jatav" is not Jat and a "Sikhwal" Brahmin is not Sikh.
+    if (new RegExp(`(?<![a-z])${k}s?(?![a-z])`).test(c)) {
       slug = canonical;
       break;
     }
   }
+
+  if (!slug) slug = hindiCommunity(c);
 
   if (!slug) {
     if (/\b(agarwal|aggarwal|agrawal|bania[-\s]*agarwal)\b/i.test(c)) slug = "agarwal";
@@ -1024,10 +1080,10 @@ function mapCommunityAndGotra(
     else if (/\b(caste no bar)\b/i.test(c)) slug = "caste-no-bar";
   }
 
-  // Fallback inference from surname / gotra only when Caste didn't lock a distinct community
+  // Fallback inference from surname / gotra only when no caste was written at all
   const lnLow = lastName.toLowerCase().trim();
   const gotraLow = ownGotra.toLowerCase().trim();
-  if (!slug) {
+  if (!slug && !casteRaw.trim()) {
     if (gotraLow && KNOWN_AGARWAL_GOTRAS.has(gotraLow)) slug = "agarwal";
     else if (lnLow && KNOWN_AGARWAL_GOTRAS.has(lnLow)) slug = "agarwal";
     else if (gotraLow && KNOWN_JAIN_GOTRAS.has(gotraLow)) slug = "jain";
@@ -1047,7 +1103,8 @@ function mapCommunityAndGotra(
   }
 
   return {
-    communitySlug: (slug || "agarwal").slice(0, 48),
+    // Unknown stays blank: the desk chooses, the parser never makes up a community.
+    communitySlug: slug.slice(0, 48),
     subCaste,
     ownGotra: ownGotra ? smartNameCase(ownGotra).slice(0, 60) : "",
   };
@@ -1055,6 +1112,7 @@ function mapCommunityAndGotra(
 
 function mapMaritalStatus(raw: string): MaritalStatusValue {
   const s = cleanSpace(raw).toLowerCase();
+  if (/अविवाहित/.test(s)) return "never_married";
   if (/awaiting\s*divorce|divorce\s*in\s*process|mutual\s*divorce\s*pending/.test(s)) return "awaiting_divorce";
   if (/divorc|separated|talaq|तलाक/.test(s)) return "divorced";
   if (/widow|विधवा|विधुर/.test(s)) return "widow_widower";
@@ -1069,7 +1127,7 @@ function mapDiet(raw: string): DietValue | "" {
   if (d.includes("no onion") || d.includes("no-onion") || d.includes("without onion") || d.includes("swaminarayan")) return "no_onion_garlic";
   if (d.includes("egg")) return "eggetarian";
   if (d.includes("non-veg") || d.includes("non veg") || d.includes("nonveg") || d.includes("मांसाहारी")) return "non_veg";
-  if (d.includes("veg") || d.includes("शाकाहारी")) return "pure_veg";
+  if (d.includes("veg") || d.includes("शाकाहारी") || d.includes("निरामिष")) return "pure_veg";
   return "";
 }
 
@@ -1078,7 +1136,7 @@ function mapManglik(raw: string): ManglikStatusValue {
   if (!m) return "dont_know";
   if (m.includes("partial") || m.includes("anshik") || m.includes("आंशिक")) return "anshik_manglik";
   if (m === "no" || m.includes("non") || m.includes("not manglik") || m.includes("नहीं")) return "non_manglik";
-  if (m === "yes" || m.includes("manglik") || m.includes("मांगलिक") || m.includes("हाँ")) return "manglik";
+  if (m === "yes" || m.includes("manglik") || m.includes("मांगलिक") || m.includes("हाँ") || m.includes("हां")) return "manglik";
   return "dont_know";
 }
 
@@ -1113,8 +1171,11 @@ function mapProfessionSector(occRaw: string, eduRaw: string): string {
   return "other";
 }
 
-function mapLocation(rawLoc: string, addressRaw: string, nativeRaw: string, stateRaw: string, fallbackPlace = "") {
-  const combined = `${rawLoc} , ${addressRaw} , ${stateRaw} , ${nativeRaw} , ${fallbackPlace}`.trim();
+function mapLocation(cityText: string, addressText: string, nativeRaw: string, stateText: string, fallbackPlace = "") {
+  const rawLoc = latinPlaces(cityText);
+  const addressRaw = latinPlaces(addressText);
+  const stateRaw = latinPlaces(stateText);
+  const combined = `${rawLoc} , ${addressRaw} , ${stateRaw} , ${latinPlaces(nativeRaw)} , ${fallbackPlace}`.trim();
   const low = combined.toLowerCase();
 
   let countryCode = "IN";
@@ -1186,6 +1247,14 @@ function mapLocation(rawLoc: string, addressRaw: string, nativeRaw: string, stat
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "")
       .slice(0, 80);
+  } else {
+    // A city outside the list above, named in the address: "12, Vijay Nagar, Indore".
+    const city = addressRaw
+      .split(",")
+      .reverse()
+      .map((part) => findCityByName(part.replace(/[-\s]*\b\d{6}\b/g, "")))
+      .find(Boolean);
+    if (city) citySlug = city.id;
   }
 
   let stateSlug = "";
@@ -1231,7 +1300,7 @@ function mapLocation(rawLoc: string, addressRaw: string, nativeRaw: string, stat
             : "";
 
   return {
-    citySlug: citySlug || "new-delhi",
+    citySlug,
     stateSlug,
     metroCluster,
     countryCode,
@@ -1265,11 +1334,11 @@ function collectPhonesFromText(lines: string[]): ExtractedContactNumber[] {
     if (!trimmed) continue;
 
     let labelHint = prevContext;
-    if (/father|pita|shri\s+[a-z]+/i.test(trimmed)) labelHint = "Father / Family";
-    else if (/mother|mata|smt/i.test(trimmed)) labelHint = "Mother";
-    else if (/brother/i.test(trimmed)) labelHint = "Brother";
-    else if (/sister/i.test(trimmed)) labelHint = "Sister";
-    else if (/uncle/i.test(trimmed)) labelHint = "Uncle";
+    if (/father|pita|shri\s+[a-z]+|पिता/i.test(trimmed)) labelHint = "Father / Family";
+    else if (/mother|mata|smt|माता/i.test(trimmed)) labelHint = "Mother";
+    else if (/brother|भाई/i.test(trimmed)) labelHint = "Brother";
+    else if (/sister|बहन/i.test(trimmed)) labelHint = "Sister";
+    else if (/uncle|चाचा|मामा|ताऊ|फूफा/i.test(trimmed)) labelHint = "Uncle";
     else if (CANDIDATE_PHONE_RE.test(trimmed)) labelHint = "Candidate";
     else if (/whatsapp/i.test(trimmed)) labelHint = "WhatsApp";
     else if (/^(contact|mobile|phone|ph|mob|tel)\b/i.test(trimmed)) labelHint = "Contact";
@@ -1305,6 +1374,8 @@ function inferNameFromFilename(filenameHint?: string): string {
     .replace(/\.[^.]+$/, "")
     .replace(/[_-]+/g, " ")
     .replace(/\b(biodata|bio\s*data|profile|cv|resume|final|updated|new|pdf|docx|justshadi)\b/gi, " ")
+    // Camera, scanner and messaging-app file names ("IMG-20250101-WA0003") are not anyone's name.
+    .replace(/(?<![a-z])(img|image|photo|pic|scan|scanned|screenshot|screen\s*shot|whatsapp|camscanner|wa|dsc|pxl|doc|document|file|copy|page|form|marriage|matrimonial|at|am|pm)(?![a-z])/gi, " ")
     .replace(/\b(ballabhgarh|faridabad|tri\s*nagar|delhi|new\s*delhi|rohini|noida|gurgaon|gurugram|chandigarh|jaipur|mumbai)\b/gi, " ")
     .replace(/\d+/g, " ")
     .replace(/\s+/g, " ")
@@ -1326,6 +1397,7 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
   let activeMultiKey: FieldKey | null = null;
 
   let rawName = "";
+  let nameIsGuess = false;
   let explicitFirstName = "";
   let explicitLastName = "";
   let explicitGender: GenderValue | null = null;
@@ -1408,6 +1480,8 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
       // 2. Match explicit or space-column key/value line
       const hit = matchKeyValueLine(seg);
     if (hit) {
+      // Stray OCR punctuation left between the label and its value ("=~ Homemaker", ":. नहीं").
+      hit.value = hit.value.replace(/^[~:;=|.·_\-–—\s]+(?=\S)/, "");
       activeMultiKey = hit.value ? null : hit.key;
       lastOpenParenKey = null;
       const val = hit.value;
@@ -1441,7 +1515,10 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
 
       switch (hit.key) {
         case "fullName":
-          if (!rawName && val) rawName = val;
+          if ((!rawName || nameIsGuess) && val) {
+            rawName = val;
+            nameIsGuess = false;
+          }
           break;
         case "firstName":
           if (val) explicitFirstName = smartNameCase(val);
@@ -1450,12 +1527,12 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
           if (val) explicitLastName = smartNameCase(val);
           break;
         case "gender":
-          if (/\b(female|bride|girl|woman|f|वधू|लड़की)\b/i.test(val)) explicitGender = "bride";
-          else if (/\b(male|groom|boy|man|m|वर|लड़का)\b/i.test(val)) explicitGender = "groom";
+          if (/\b(female|bride|girl|woman|f)\b|महिला|स्त्री|वधू|लड़की|कन्या/i.test(val)) explicitGender = "bride";
+          else if (/\b(male|groom|boy|man|m)\b|पुरुष|लड़का|^वर(?![\u0900-\u097F])/i.test(val)) explicitGender = "groom";
           break;
         case "lookingFor":
-          if (/\b(bride|girl|वधू)\b/i.test(val)) explicitGender = "groom";
-          else if (/\b(groom|boy|वर)\b/i.test(val)) explicitGender = "bride";
+          if (/\b(bride|girl)\b|वधू|कन्या|लड़की/i.test(val)) explicitGender = "groom";
+          else if (/\b(groom|boy)\b|लड़का|(?<![\u0900-\u097F])वर(?![\u0900-\u097F])/i.test(val)) explicitGender = "bride";
           break;
         case "dob":
           if (val) {
@@ -1742,6 +1819,7 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
           section === "personal"
         ) {
           rawName = segTrimmed;
+          nameIsGuess = true;
           continue;
         }
       }
@@ -1843,14 +1921,19 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
   if (explicitGender) {
     gender = explicitGender;
     genderConfidence = "explicit";
-  } else if (/\b(d\/o|daughter of|कुमारी|पुत्री)\b/i.test(rawText)) {
+  } else if (/\b(d\/o|daughter of)\b|पुत्री|सुपुत्री|वधू का (नाम|बायो)/i.test(rawText)) {
     gender = "bride";
     genderConfidence = "explicit";
-  } else if (/\b(s\/o|son of|पुत्र)\b/i.test(rawText)) {
+  } else if (/\b(s\/o|son of)\b|(?<![\u0900-\u097F])(सु)?पुत्र(?![\u0900-\u097F])|वर का (नाम|बायो)/i.test(rawText)) {
     gender = "groom";
     genderConfidence = "explicit";
   } else if (split.salutationCue) {
     gender = split.salutationCue;
+  } else if (/\bkaur\b/i.test(`${firstName} ${lastName}`)) {
+    gender = "bride";
+  } else if (/\bsingh$/i.test(lastName) && mapReligion(`${religionRaw} ${casteRaw}`) === "sikh") {
+    // Harpreet, Jaspreet and many Sikh names are used by both; "Singh" or "Kaur" settles it.
+    gender = "groom";
   } else if (/\b(he is|his hobbies|himself|looking for bride)\b/i.test(rawText)) {
     gender = "groom";
   } else if (/\b(she is|her hobbies|herself|looking for groom)\b/i.test(rawText)) {
@@ -1860,8 +1943,9 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
       .replace(/^(dr\.?|ca|er\.?|adv\.?)\s+/i, "")
       .split(/\s+/)[0]
       ?.toLowerCase();
-    if (firstWord && MALE_FIRST_NAMES.has(firstWord)) gender = "groom";
-    else if (firstWord && FEMALE_FIRST_NAMES.has(firstWord)) gender = "bride";
+    const spellings = !firstWord ? [] : hasDevanagari(firstWord) ? romanSpellings(firstWord) : [firstWord];
+    if (spellings.some((n) => MALE_FIRST_NAMES.has(n))) gender = "groom";
+    else if (spellings.some((n) => FEMALE_FIRST_NAMES.has(n))) gender = "bride";
   }
 
   if (genderConfidence === "inferred") {
@@ -1887,7 +1971,7 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
   const email = emailMatch ? emailMatch[0].toLowerCase() : "";
 
   // Physical
-  const heightNum = parseHeightToCm(heightRaw) ?? parseHeightToCm(rawText.slice(0, 1200));
+  const heightNum = parseHeightToCm(heightRaw) ?? parseHeightToCm(rawText.slice(0, 1200), { unitsRequired: true });
   const weightNum = parseWeightToKg(weightRaw);
 
   // Education & Career (sized cleanly to Postgres profiles varchar caps: 140 / 120)
@@ -1897,11 +1981,14 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
     if (colFrom?.[1]) college = cleanSpace(colFrom[1]).slice(0, 120);
   }
   const occupation = cleanSpace(occupationParts.join("; ")).slice(0, 120);
-  const educationTier = mapEducationTier(education);
-  const professionSector = mapProfessionSector(occupation, education);
+  const educationTier = mapEducationTier(latinCareerWords(education));
+  const professionSector = mapProfessionSector(latinCareerWords(occupation), latinCareerWords(education));
 
   // Religion / Community / Gotra
-  const religion = mapReligion(religionRaw) || (/jain/i.test(`${casteRaw} ${lastName}`) ? "jain" : "hindu");
+  // A caste such as "Jat Sikh" or "Digambar Jain" states the religion even when there is no Religion row.
+  const statedReligion =
+    mapReligion(religionRaw) || (/sikh|सिख/i.test(casteRaw) ? "sikh" : /jain|जैन/i.test(casteRaw) ? "jain" : "");
+  const religion = statedReligion || (/jain/i.test(lastName) ? "jain" : "hindu");
   let effectiveSubCaste = subCasteRaw;
   if (religion === "jain" && !effectiveSubCaste) {
     const sectM = rawText.match(/\b(Digambar|Shwetambar|Svetambar|Terapanth|Sthanakvasi|Murtipujak|Deravasi)\b/i);
@@ -1913,8 +2000,8 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
     religion,
     lastName
   );
-  const maternalGotra = cleanSpace(maternalGotraRaw.replace(/\b(?:gotra|mama)\b/gi, "")).slice(0, 60);
-  const grandmotherGotra = cleanSpace(grandmotherGotraRaw.replace(/\b(?:gotra|dadi)\b/gi, "")).slice(0, 60);
+  const maternalGotra = cleanSpace(readableGotra(maternalGotraRaw).replace(/\b(?:gotra|mama)\b/gi, "")).slice(0, 60);
+  const grandmotherGotra = cleanSpace(readableGotra(grandmotherGotraRaw).replace(/\b(?:gotra|dadi)\b/gi, "")).slice(0, 60);
 
   // Geography
   let loc = mapLocation(
@@ -1929,8 +2016,12 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
   const birth = parseBirthTimeAndPlace(birthCombined, loc.citySlug);
 
   // If no explicit living city/address/native/state was provided, fall back to parsed birth place.
+  let cityInferred = false;
   if (!cityRaw && addressParts.length === 0 && nativeParts.length === 0 && !stateRaw && birth.birthPlace) {
-    loc = mapLocation("", "", "", "", birth.birthPlace);
+    const place = latinPlaces(birth.birthPlace);
+    loc = mapLocation("", "", "", "", place);
+    if (!loc.citySlug) loc = mapLocation("", place, "", "");
+    cityInferred = Boolean(loc.citySlug);
   }
 
   // Family synthesis (aligned to Postgres profiles varchar caps: 100 / 100 / 180)
@@ -2026,6 +2117,10 @@ export function parseBiodataText(rawText: string, opts: ParseBiodataOptions = {}
       gender: genderConfidence,
       dobEstimated,
       mobileNeedsCheck: picked.needsCheck,
+      religionStated: Boolean(statedReligion) || religion === "jain",
+      motherTongueStated: Boolean(motherTongue),
+      maritalStated: Boolean(maritalRaw),
+      cityInferred,
       warnings,
     },
   };

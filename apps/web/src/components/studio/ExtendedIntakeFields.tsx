@@ -41,7 +41,7 @@ export function ExtendedIntakeFields({
 
   const filledCount = [
     value.maternalGotra,
-    value.maritalStatus !== "never_married" ? value.maritalStatus : "",
+    value.maritalStatus,
     value.incomeBracketPersonal,
     value.employerName,
     value.birthTime,
@@ -112,7 +112,7 @@ export function ExtendedIntakeFields({
         <div className="p-4 pt-3 border-t border-maroon/10 space-y-5">
           {/* Cultural & Marital */}
           <div className="space-y-2.5">
-            <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7A5612]">
+            <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#875000]">
               Cultural &amp; Gotra Exclusion
             </div>
             <div className={twoColGrid}>
@@ -125,6 +125,7 @@ export function ExtendedIntakeFields({
                   onChange={(e) => patch("maritalStatus", e.target.value)}
                   className={fieldClass("maritalStatus")}
                 >
+                  <option value="">Not stated</option>
                   <option value="never_married">Never Married</option>
                   <option value="divorced">Divorced</option>
                   <option value="awaiting_divorce">Awaiting Divorce</option>
@@ -173,7 +174,7 @@ export function ExtendedIntakeFields({
 
           {/* Career & Education Tiers */}
           <div className="space-y-2.5 pt-3 border-t border-maroon/10">
-            <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7A5612]">
+            <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#875000]">
               Education Tiers, Firm &amp; Income
             </div>
             <div className={twoColGrid}>
@@ -249,7 +250,7 @@ export function ExtendedIntakeFields({
 
           {/* Kundli & Origin */}
           <div className="space-y-2.5 pt-3 border-t border-maroon/10">
-            <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7A5612]">
+            <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#875000]">
               Janam Kundli &amp; Hometown
             </div>
             <div className={twoColGrid}>
@@ -335,7 +336,7 @@ export function ExtendedIntakeFields({
 
           {/* Family & Bio */}
           <div className="space-y-2.5 pt-3 border-t border-maroon/10">
-            <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7A5612]">
+            <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#875000]">
               Family Details &amp; Summary
             </div>
             <div className={twoColGrid}>

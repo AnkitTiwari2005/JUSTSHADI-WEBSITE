@@ -40,6 +40,7 @@ import {
   type FullPersonKundliReport,
   type PlanetKey,
   type RahuNodeMode,
+  currentAndComingDhaiya,
 } from "@justshadi/kundli";
 import {
   FactGrid,
@@ -109,6 +110,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
   const drishtiMatrix = useMemo(() => (report.mode === "birth" ? computeGrahaDrishtiMatrix(report) : null), [report]);
   const trikonaRatnas = useMemo(() => computeTrikonaRatnas(report), [report]);
   const twelveBhavas = useMemo(() => (report.mode === "birth" ? computeTwelveBhavaFaladesh(report) : []), [report]);
+  const dhaiyaNow = currentAndComingDhaiya(report.sadeSati);
   const avExtras = useMemo(() => computeAvakahadaExtras(report), [report]);
   const deepPanchang = useMemo(() => (report.mode === "birth" ? computeDeepPanchang(report, lang, gender) : null), [report, lang, gender]);
   const shubh = useMemo(() => computeShubhVichar(report), [report]);
@@ -191,9 +193,10 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
   const moonNote = unknown ? (
     <Note tone="warn">
       {t(
-        "Birth time is not known: charts and houses are drawn from the Moon sign, and degrees are for 12:00 noon.",
-        "जन्म समय ज्ञात नहीं है: कुंडली व भाव चंद्र राशि से बनाए गए हैं और अंश दोपहर 12 बजे के हैं।",
+        "Birth time is not known: charts and houses are drawn from the Moon sign, degrees are for 12:00 noon, and Dasha dates are approximate.",
+        "जन्म समय ज्ञात नहीं है: कुंडली व भाव चंद्र राशि से बनाए गए हैं, अंश दोपहर 12:00 बजे के हैं और दशा तिथियाँ अनुमानित हैं।"
       )}
+      {report.moonDoubt ? ` ${report.moonDoubt[lang]}` : ""}
     </Note>
   ) : null;
 
@@ -503,7 +506,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                   <Heading>{t("Avakahada Chakra", "अवकहड़ा चक्र")}</Heading>
                   <div style={{ marginTop: 6 }}>
                     <PTable
-                      size={13.5}
+                      size={15}
                       align="left"
                       colWidths={["39%", "61%"]}
                       rows={kvRows([
@@ -529,7 +532,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                   <Heading>{t("Ghat Chakra", "घात चक्र")}</Heading>
                   <div style={{ marginTop: 6 }}>
                     <PTable
-                      size={13.5}
+                      size={15}
                       align="left"
                       colWidths={["35%", "65%"]}
                       firstColNoWrap
@@ -1004,7 +1007,18 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
       )}
 
       {/* Dedicated Page 14: Krishnamurti Paddhati (KP System — Placidus Cusps & Sign/Star/Sub/Sub-Sub Lords) */}
-      {kpSystem && (
+      {/* KP cusps move about one degree every four minutes, so without a birth time the page keeps its number but prints no figures. */}
+      {kpSystem && unknown && (
+        <PatrikaPage {...next()} title={t("Krishnamurti Paddhati (KP System)", "कृष्णमूर्ति पद्धति (के.पी. कुंडली)")}>
+          <Note>
+            {t(
+              "KP house cusps and sub-lords need the exact birth time. It was not given, so this page is left blank instead of printing figures that could be wrong.",
+              "के.पी. भाव कस्प व उप स्वामी के लिए सटीक जन्म समय आवश्यक है। समय न होने के कारण गलत आँकड़े छापने के बजाय यह पृष्ठ रिक्त रखा गया है।"
+            )}
+          </Note>
+        </PatrikaPage>
+      )}
+      {kpSystem && !unknown && (
         <PatrikaPage
           {...next()}
           title={t("Krishnamurti Paddhati (KP System)", "कृष्णमूर्ति पद्धति (के.पी. कुंडली)")}
@@ -1315,7 +1329,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                 >
                   <div style={{ background: RED, color: "#FFF4D6", padding: "6px 8px", textAlign: "center", borderBottom: `1.5px solid ${GOLD}` }}>
                     <p style={{ fontSize: 13.5, fontWeight: 800, lineHeight: 1.2 }}>{hi ? rc.titleHi : rc.titleEn}</p>
-                    <p style={{ fontSize: 10.2, opacity: 0.92, marginTop: 1 }}>{hi ? rc.lordRoleHi : rc.lordRoleEn}</p>
+                    <p style={{ fontSize: 10.2, marginTop: 1 }}>{hi ? rc.lordRoleHi : rc.lordRoleEn}</p>
                   </div>
                   <div style={{ padding: "7px 8px", fontSize: 11.2, lineHeight: 1.42, display: "flex", flexDirection: "column", gap: 4, flex: 1 }}>
                     <p style={{ textAlign: "center", fontWeight: 800, color: col.ink, background: "#FFF3DA", borderRadius: 6, padding: "2px 4px" }}>
@@ -1564,7 +1578,7 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                       }}
                     >
                       <div>{`${mdShort} / ${planetName(adKey)} · ${adSpan}${ad.isCurrent ? " ★" : ""}`}</div>
-                      <div style={{ fontSize: 10.0, fontWeight: 600, opacity: ad.isCurrent ? 0.92 : 0.8 }}>
+                      <div style={{ fontSize: 10.0, fontWeight: 600 }}>
                         {`${date(ad.startDate)} – ${date(ad.endDate)}`}
                       </div>
                     </div>
@@ -1665,19 +1679,22 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
       {praanaChunks.map((groupSlice, pIdx) => {
         const firstG = groupSlice[0]!;
         const lastG = groupSlice[groupSlice.length - 1]!;
+        // Up to six cycles fit two to a row, in type that can be read without a magnifier.
+        const roomy = groupSlice.length <= 6;
+        const bodySize = roomy ? 12.4 : borderStyle === "swastik" ? 9.0 : 9.1;
         return (
           <PatrikaPage
             key={`praana-1month-${pIdx}`}
             {...next()}
             title={`${t("Praana Dasha (1-Month Schedule)", "प्राण दशा (आगामी 1 माह)")}${praanaChunks.length > 1 ? ` ${pIdx + 1}/${praanaChunks.length}` : ""}`}
-            subtitle={`${formatDashaIst(firstG.sookshma.startMs, true)} – ${formatDashaIst(lastG.sookshma.endMs, true)} · ${praanaWindowGroups.length} ${t("Sookshma cycles × 9 Praanas (30 days)", "सूक्ष्म चक्र × 9 प्राण दशा (30 दिन अवधि)")}`}
+            subtitle={`${formatDashaIst(firstG.sookshma.startMs, true)} – ${formatDashaIst(lastG.sookshma.endMs, true)} · ${praanaWindowGroups.length} ${t("Sookshma cycles × 9 Praanas · next 30 days", "सूक्ष्म चक्र × 9 प्राण दशा · अगले 30 दिन")}`}
           >
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: borderStyle === "swastik" ? 5 : 6 }}>
+            <div style={{ display: "grid", gridTemplateColumns: `repeat(${roomy ? 2 : 3}, minmax(0, 1fr))`, gap: roomy ? 10 : borderStyle === "swastik" ? 5 : 6 }}>
               {groupSlice.map((g, gi) => {
                 const isCurSd = g.sookshma.isCurrent;
                 const sdCol = getPlanetColor(g.sookshma.lord).ink;
                 const sdSpan = formatDashaSpan(g.sookshma.durationDays, lang);
-                const padY = borderStyle === "swastik" ? "1.95px" : "2.15px";
+                const padY = roomy ? "3.4px" : borderStyle === "swastik" ? "1.95px" : "2.15px";
                 return (
                   <div
                     key={`${g.mdLord}-${g.adLord}-${g.pdLord}-${g.sookshma.lord}-${g.sookshma.startMs}-${gi}`}
@@ -1694,18 +1711,18 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                         color: isCurSd ? "#FFF4D6" : sdCol,
                         padding: borderStyle === "swastik" ? "2px 4px" : "2.2px 4px",
                         borderBottom: `1px solid ${GOLD}`,
-                        fontSize: 9.8,
+                        fontSize: roomy ? 13 : 9.8,
                         fontWeight: 800,
                         textAlign: "center",
                         lineHeight: 1.16,
                       }}
                     >
                       <div>{`${planetName(g.mdLord)}/${planetName(g.adLord)}/${planetName(g.pdLord)} · ${t("SD", "सू.")}:${planetName(g.sookshma.lord)}${isCurSd ? " ★" : ""}`}</div>
-                      <div style={{ fontSize: 8.6, fontWeight: 600, opacity: isCurSd ? 0.92 : 0.82 }}>
+                      <div style={{ fontSize: roomy ? 11.4 : 8.6, fontWeight: 600 }}>
                         {`${formatDashaCompactIst(g.sookshma.startMs)} – ${formatDashaCompactIst(g.sookshma.endMs)} · ${sdSpan}`}
                       </div>
                     </div>
-                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: borderStyle === "swastik" ? 9.0 : 9.1, lineHeight: 1.2 }}>
+                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: bodySize, lineHeight: 1.2 }}>
                       <tbody>
                         {g.praanas.map((prd, ri) => (
                           <tr
@@ -2035,15 +2052,15 @@ export function FreeKundliPrintBooklet({ report, lang = "en", gender = "male", a
                   ])}
                 />
               )}
-              {report.sadeSati.dhaiya.length > 0 && (
+              {dhaiyaNow.length > 0 && (
                 <>
-                  <Heading>{t("Shani Dhaiya (Kantak 4th & Ashtama 8th)", "शनि ढैय्या (कंटक 4था व अष्टम 8वाँ)")}</Heading>
+                  <Heading>{t("Shani Dhaiya: Now & Coming (Kantak 4th, Ashtama 8th)", "शनि ढैय्या: वर्तमान व आगामी (कंटक 4था, अष्टम 8वाँ)")}</Heading>
                   <PTable
                     compact
                     size={10.6}
-                    highlight={(r) => Boolean(report.sadeSati.dhaiya[r]?.isCurrent)}
+                    highlight={(r) => Boolean(dhaiyaNow[r]?.isCurrent)}
                     head={[t("Phase", "चरण"), t("Sign", "राशि"), t("From", "से"), t("To", "तक"), t("Span", "अंतराल")]}
-                    rows={report.sadeSati.dhaiya.slice(0, 4).map((dh) => [
+                    rows={dhaiyaNow.map((dh) => [
                       hi ? dh.phaseHi : dh.phaseEn,
                       hi ? dh.signHi : dh.signEn,
                       date(dh.startDate),

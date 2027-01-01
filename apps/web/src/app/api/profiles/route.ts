@@ -40,7 +40,9 @@ async function handleGET(req: Request) {
   const manglikOnly = searchParams.get("manglikOnly") === "true";
   const verifiedOnly = searchParams.get("verifiedOnly") === "true";
   const withPhotoOnly = searchParams.get("withPhoto") === "true";
+  const includeMustHaveBlocked = searchParams.get("includeMustHaveBlocked") === "true";
   const incomeMin = finiteInt(searchParams.get("incomeMin"), 0, 0, 10);
+  const gunaMin = finiteInt(searchParams.get("gunaMin"), 0, 0, 36);
 
   const ctx = await getSessionContext(req);
   const isGuest = !ctx;
@@ -96,16 +98,21 @@ async function handleGET(req: Request) {
   };
 
   const canonicalComm = comm ? (COMMUNITY_CANONICAL_MAP[comm] ?? comm) : "";
+  let hiddenByMustHaveCount = 0;
   const filtered = all
     .filter((p) => {
       if (g === "bride" && p.gender !== "bride") return false;
       if (g === "groom" && p.gender !== "groom") return false;
-      // "g=all" is deliberate browsing; otherwise this is discovery, which respects Must-Have rules.
-      if (requestedGender !== "all" && failsMustHaves(p, lookingFor)) return false;
       if (p.age < rawAgeMin || p.age > rawAgeMax) return false;
       // Guests may only narrow by coarse, already-public attributes (gender, age, religion, community, city, name search).
       // Detailed attribute filters would let an anonymous caller probe hidden fields one query at a time.
-      if (isGuest) return matchesCoarse(p);
+      if (isGuest) {
+        if (requestedGender !== "all" && failsMustHaves(p, lookingFor)) {
+          hiddenByMustHaveCount++;
+          return false;
+        }
+        return matchesCoarse(p);
+      }
       if (religion && p.raw.religion.toLowerCase() !== religion) return false;
       if ((p.raw.heightCm ?? 165) < heightMinCm || (p.raw.heightCm ?? 165) > heightMaxCm) return false;
       if ((p.raw.weightKg ?? 65) < weightMinKg || (p.raw.weightKg ?? 65) > weightMaxKg) return false;
@@ -127,9 +134,15 @@ async function handleGET(req: Request) {
       if (verifiedOnly && !p.blueShieldVerified) return false;
       if (withPhotoOnly && (!p.photoUrl || p.photoUrl.includes("placeholder") || p.photoUrl.includes("no-portrait") || p.photoAccessGranted === false)) return false;
       if (manglikOnly && p.raw.manglikStatus === "non_manglik") return false;
+      if (gunaMin > 0 && (p.raw.gunaScoreOutOf36 ?? 0) < gunaMin) return false;
       if (q) {
         const hay = `${p.displayName} ${p.cityLabel} ${p.communityLabel} ${p.educationLabel} ${p.professionLabel}`.toLowerCase();
         if (!hay.includes(q)) return false;
+      }
+      // "g=all" is deliberate browsing; otherwise discovery hides Must-Have mismatches unless signed-in member requests Show.
+      if (requestedGender !== "all" && failsMustHaves(p, lookingFor)) {
+        hiddenByMustHaveCount++;
+        if (!includeMustHaveBlocked) return false;
       }
       return true;
     })
@@ -162,6 +175,7 @@ async function handleGET(req: Request) {
       pageSize,
       totalPages: isGuest ? Math.min(totalPages, 3) : totalPages,
       signedIn: !isGuest,
+      hiddenByMustHaveCount: isGuest ? 0 : hiddenByMustHaveCount,
       profiles,
     },
     { headers: { "Cache-Control": "private, no-store" } }

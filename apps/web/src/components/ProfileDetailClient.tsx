@@ -319,7 +319,7 @@ export function ProfileDetailClient({
                 </div>
                 <h1 className="font-serif text-3xl sm:text-5xl font-bold text-maroon-deep mt-1">{profile.displayName}</h1>
                 <p className="text-sm text-ink-muted mt-1">
-                  {profile.age} yrs · {profile.heightLabel} ({profile.weightLabel}) · Own Gotra: <strong>{profile.ownGotra}</strong> · Maternal: {profile.maternalGotra}
+                  {profile.age} yrs · {profile.heightLabel}{profile.weightLabel ? ` (${profile.weightLabel})` : ""} · Own Gotra: <strong>{profile.ownGotra}</strong> · Maternal: {profile.maternalGotra}
                 </p>
               </div>
 
@@ -388,7 +388,7 @@ export function ProfileDetailClient({
                 </div>
               ) : (
                 <div className="p-4 rounded-2xl bg-maroon-deep text-ivory flex flex-wrap items-center justify-between gap-3 text-xs">
-                  <span className="flex items-center gap-2"><Lock className="w-4 h-4 text-gold-soft" /> Surname, employer &amp; contact stay hidden until you sign in &amp; match.</span>
+                  <span className="flex items-center gap-2"><Lock className="w-4 h-4 text-gold-soft" /> Employer &amp; contact stay hidden until you sign in &amp; match.</span>
                   <Link href={`/register?next=${encodeURIComponent(`/app/profile/${targetId}`)}`} className="px-5 py-2 rounded-full bg-gold text-maroon-deep font-bold">
                     Register Free in 45s →
                   </Link>

@@ -18,6 +18,7 @@ import {
   TRIKONA_RATNA_GUIDELINES,
   type FullPersonKundliReport,
   type PlanetKey,
+  currentAndComingDhaiya,
 } from "@justshadi/kundli";
 import { date, HINDI, localizeSyllablesInText, stripLatinParens } from "@/components/print/words";
 
@@ -260,9 +261,9 @@ export function ShubhRatnaDoshaSadeSatiFaladeshPanel({
           ))}
         </div>
 
-        {report.sadeSati.dhaiya.length > 0 && (
+        {currentAndComingDhaiya(report.sadeSati).length > 0 && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
-            {report.sadeSati.dhaiya.slice(0, 4).map((dh, idx) => (
+            {currentAndComingDhaiya(report.sadeSati).map((dh, idx) => (
               <div key={idx} className={`rounded-xl border px-3 py-2 ${dh.isCurrent ? "border-maroon bg-amber-50 font-bold" : "border-gold/20 bg-white"}`}>
                 <p className="text-maroon font-semibold">{hi ? dh.phaseHi : dh.phaseEn} · {hi ? dh.signHi : dh.signEn}</p>
                 <p className="font-mono text-[11px] text-maroon/75 tabular-nums mt-0.5">{date(dh.startDate)} – {date(dh.endDate)}</p>

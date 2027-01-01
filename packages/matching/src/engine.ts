@@ -237,7 +237,8 @@ export function evaluateMatch(
   // Matrix 1: Cultural, Identity & Marital (20%)
   // -------------------------------------------------------------------------
   let cultural = 75;
-  if (seekerPrefs.acceptedReligions.length > 0) {
+  // A blank religion, community or marital status is "not stated": it is not scored as a mismatch.
+  if (candidate.religion && seekerPrefs.acceptedReligions.length > 0) {
     const rels = seekerPrefs.acceptedReligions.map(norm);
     if (!rels.includes("any") && !rels.includes("inter-faith") && !rels.includes(norm(candidate.religion))) {
       cultural -= 20;
@@ -246,7 +247,9 @@ export function evaluateMatch(
   }
   const sComm = canonicalCommunity(seeker.communitySlug);
   const cComm = canonicalCommunity(candidate.communitySlug);
-  if (seekerPrefs.acceptedCommunities.length === 0 || seekerPrefs.acceptedCommunities.map(canonicalCommunity).includes(cComm)) {
+  if (!candidate.communitySlug) {
+    // Unknown community: neither a bonus nor a penalty.
+  } else if (seekerPrefs.acceptedCommunities.length === 0 || seekerPrefs.acceptedCommunities.map(canonicalCommunity).includes(cComm)) {
     cultural += sComm === cComm ? 20 : 12;
     if (sComm === cComm) highlights.push(`Same community (${candidate.communitySlug})`);
   } else {
@@ -258,7 +261,7 @@ export function evaluateMatch(
     cultural = clamp(cultural + 5);
     highlights.push("Gotra safe");
   }
-  if (seeker.maritalStatus !== candidate.maritalStatus && seekerPrefs.acceptedMaritalStatuses.includes(candidate.maritalStatus) === false) {
+  if (candidate.maritalStatus && seeker.maritalStatus !== candidate.maritalStatus && seekerPrefs.acceptedMaritalStatuses.includes(candidate.maritalStatus) === false) {
     cultural -= 15;
   }
   cultural = clamp(cultural);

@@ -1,1 +1,17 @@
 apps/mobile
+.git
+node_modules
+**/node_modules
+.next
+**/.next
+.expo
+**/.expo
+*.tsbuildinfo
+**/*.tsbuildinfo
+.env
+.env.*
+!.env.example
+coverage
+apps/web/public/workers
+apps/web/public/ocr
+.tmp-*

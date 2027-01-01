@@ -96,12 +96,12 @@ async function sendResendAdminOtpEmail(email: string, code: string, roleLabel: s
         to: [email],
         subject: `JustShadi Studio Admin Sign-In Code: ${code}`,
         text: `Your ${roleLabel} verification code for JustShadi Studio Desk is ${code}. It expires in 10 minutes. If you did not request this login, lock your account with a Super Admin immediately.`,
-        html: `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:0 auto;padding:24px;background:#FAF6EF;border:1px solid #C89B3C;border-radius:16px;color:#2D0812">
-  <p style="font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#7A5612;margin:0 0 8px">JustShadi Studio Desk · Authorized Staff</p>
+        html: `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:0 auto;padding:24px;background:#FFF9F6;border:1px solid #C89B3C;border-radius:16px;color:#480622">
+  <p style="font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#875000;margin:0 0 8px">JustShadi Studio Desk · Authorized Staff</p>
   <h2 style="margin:0 0 12px;font-size:22px">${roleLabel} Verification Code</h2>
   <p style="font-size:14px;line-height:1.5;margin:0 0 18px">Enter this single-use 6-digit code in the Admin Portal within 10 minutes:</p>
-  <div style="font-size:28px;font-weight:800;letter-spacing:0.25em;padding:14px 18px;background:#2D0812;color:#F3E5AB;border-radius:12px;text-align:center">${code}</div>
-  <p style="font-size:12px;color:#5A444B;margin:16px 0 0">Never forward this code. If you did not initiate this request, alert the Super Admin.</p>
+  <div style="font-size:28px;font-weight:800;letter-spacing:0.25em;padding:14px 18px;background:#480622;color:#F5C672;border-radius:12px;text-align:center">${code}</div>
+  <p style="font-size:12px;color:#542C3D;margin:16px 0 0">Never forward this code. If you did not initiate this request, alert the Super Admin.</p>
 </div>`,
       }),
       signal: controller.signal,

@@ -75,10 +75,14 @@ export async function extractFromDocx(
       .sort()
       .slice(0, 12);
 
-    for (const name of mediaNames) {
-      const ext = name.split(".").pop()?.toLowerCase() ?? "jpeg";
-      const mime = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
-      const candidate = await compressImageFn(files[name]!, name.split("/").pop() ?? "portrait.jpg", mime, ".docx media");
+    const extractedImgs = await Promise.all(
+      mediaNames.map(async (name) => {
+        const ext = name.split(".").pop()?.toLowerCase() ?? "jpeg";
+        const mime = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
+        return compressImageFn(files[name]!, name.split("/").pop() ?? "portrait.jpg", mime, ".docx media");
+      })
+    );
+    for (const candidate of extractedImgs) {
       if (candidate) images.push(candidate);
     }
   }

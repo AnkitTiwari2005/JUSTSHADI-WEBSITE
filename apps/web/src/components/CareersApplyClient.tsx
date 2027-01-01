@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, Briefcase } from "lucide-react";
 import { useToast } from "@/components/ToastProvider";
+import { useLanguage } from "@/components/LanguageContext";
 
 export function CareersApplyClient({
   jobs,
@@ -11,6 +12,8 @@ export function CareersApplyClient({
   jobs: { id: string; sortOrder: number; title: string; locationType: string; description: string }[];
 }) {
   const { toast } = useToast();
+  const { lang } = useLanguage();
+  const isHi = lang === "hi";
   const [selectedJobId, setSelectedJobId] = useState(jobs[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
   const [okMsg, setOkMsg] = useState("");
@@ -20,12 +23,16 @@ export function CareersApplyClient({
     return (
       <div className="bg-cream border border-gold/40 rounded-3xl p-8 text-center space-y-3 shadow-card max-w-2xl">
         <Briefcase className="w-8 h-8 text-gold-dark mx-auto" />
-        <h2 className="font-serif text-2xl font-bold text-maroon-deep">No Active Openings Published Today</h2>
+        <h2 className="font-serif text-2xl font-bold text-maroon-deep">
+          {isHi ? "वर्तमान में कोई पद रिक्त नहीं है" : "No Active Openings Published Today"}
+        </h2>
         <p className="text-sm text-ink-muted">
-          We periodically hire Relationship Managers, Kundli Scholars, and Engineers for our Rohini desk. You may share an introductory note via Contact Us or check back soon.
+          {isHi
+            ? "हम रोहिणी केंद्र के लिए समय-समय पर रिलेशनशिप मैनेजर, ज्योतिष विद्वान व इंजीनियरों की नियुक्ति करते हैं।"
+            : "We periodically hire Relationship Managers, Kundli Scholars, and Engineers for our Rohini desk. You may share an introductory note via Contact Us or check back soon."}
         </p>
         <Link href="/contact" className="inline-flex min-h-[44px] px-6 rounded-full bg-maroon-deep text-ivory text-xs font-bold items-center">
-          Contact Our Rohini Office →
+          {isHi ? "हमारे रोहिणी कार्यालय से संपर्क करें →" : "Contact Our Rohini Office →"}
         </Link>
       </div>
     );
@@ -89,16 +96,16 @@ export function CareersApplyClient({
               onClick={() => setSelectedJobId(job.id)}
               className="min-h-[40px] px-4 rounded-full bg-maroon-deep text-ivory text-xs font-bold self-start"
             >
-              Select to Apply ↓
+              {isHi ? "आवेदन करने के लिए चुनें ↓" : "Select to Apply ↓"}
             </button>
           </div>
         ))}
       </div>
 
       <form onSubmit={onSubmit} className="bg-cream border border-gold/40 rounded-3xl p-6 sm:p-8 shadow-card space-y-4 text-sm max-w-3xl">
-        <h3 className="font-serif text-2xl font-bold text-maroon-deep">Apply Online</h3>
+        <h3 className="font-serif text-2xl font-bold text-maroon-deep">{isHi ? "ऑनलाइन आवेदन करें" : "Apply Online"}</h3>
         <div>
-          <label className="block text-xs font-bold uppercase mb-1">Role *</label>
+          <label className="block text-xs font-bold uppercase mb-1">{isHi ? "पद चुनें *" : "Role *"}</label>
           <select aria-label="Role" name="jobId" value={selectedJobId} onChange={(e) => setSelectedJobId(e.target.value)} required className="w-full min-h-[44px] px-3.5 rounded-xl border border-maroon/20 bg-white">
             {jobs.map((j) => (
               <option key={j.id} value={j.id}>{j.title}</option>
@@ -106,11 +113,11 @@ export function CareersApplyClient({
           </select>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-          <input aria-label="Full Name" name="applicantName" required placeholder="Full Name *" className="min-h-[44px] px-3.5 rounded-xl border border-maroon/20 bg-white" />
-          <input aria-label="10-digit Mobile" name="mobile" required type="tel" placeholder="10-digit Mobile *" className="min-h-[44px] px-3.5 rounded-xl border border-maroon/20 bg-white" />
-          <input aria-label="Email Address" name="email" required type="email" placeholder="Email Address *" className="min-h-[44px] px-3.5 rounded-xl border border-maroon/20 bg-white" />
+          <input aria-label="Full Name" name="applicantName" required placeholder={isHi ? "पूरा नाम *" : "Full Name *"} className="min-h-[44px] px-3.5 rounded-xl border border-maroon/20 bg-white" />
+          <input aria-label="10-digit Mobile" name="mobile" required type="tel" placeholder={isHi ? "10-अंकीय मोबाइल *" : "10-digit Mobile *"} className="min-h-[44px] px-3.5 rounded-xl border border-maroon/20 bg-white" />
+          <input aria-label="Email Address" name="email" required type="email" placeholder={isHi ? "ईमेल पता *" : "Email Address *"} className="min-h-[44px] px-3.5 rounded-xl border border-maroon/20 bg-white" />
         </div>
-        <textarea aria-label="Relevant matchmaking, customer advisory, or engineering experience (plus LinkedIn/portfolio link)" name="note" rows={3} placeholder="Relevant matchmaking, customer advisory, or engineering experience (plus LinkedIn/portfolio link)..." className="w-full p-3.5 rounded-xl border border-maroon/20 bg-white" />
+        <textarea aria-label="Relevant matchmaking, customer advisory, or engineering experience (plus LinkedIn/portfolio link)" name="note" rows={3} placeholder={isHi ? "संबंधित अनुभव या प्रोफ़ाइल विवरण लिखें..." : "Relevant matchmaking, customer advisory, or engineering experience (plus LinkedIn/portfolio link)..."} className="w-full p-3.5 rounded-xl border border-maroon/20 bg-white" />
         {errMsg && <div className="p-3 rounded-xl bg-rose-50 text-rose-800 text-xs font-semibold">{errMsg}</div>}
         {okMsg && (
           <div className="p-3 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-semibold flex items-center gap-2">
@@ -118,7 +125,7 @@ export function CareersApplyClient({
           </div>
         )}
         <button disabled={busy} type="submit" className="min-h-[46px] px-7 rounded-full bg-maroon-deep text-ivory text-xs font-bold">
-          {busy ? "Submitting..." : "Submit Application →"}
+          {busy ? (isHi ? "भेजा जा रहा है..." : "Submitting...") : (isHi ? "आवेदन भेजें →" : "Submit Application →")}
         </button>
       </form>
     </div>

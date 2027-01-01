@@ -5,6 +5,8 @@ import Link from "next/link";
 import { MEMBERSHIP_PLANS, BRAND_INFO } from "@justshadi/shared";
 import { Star, ShieldCheck, Check, Minus } from "lucide-react";
 import { SpotlightCard } from "@/components/ReactBitsMotion";
+import { useLanguage } from "@/components/LanguageContext";
+import { EXTRA_UI_DICT } from "@/lib/i18n-extended";
 
 const COMPARISON_ROWS = [
   { feature: "Browse Verified Directory & Filters", free: true, silver: true, gold: true, platinum: true },
@@ -34,6 +36,8 @@ export function MembershipClient({
   initialPlans?: typeof MEMBERSHIP_PLANS | readonly (typeof MEMBERSHIP_PLANS)[number][];
 }) {
   const [annual, setAnnual] = useState(false);
+  const { lang } = useLanguage();
+  const mt = EXTRA_UI_DICT[lang].membership;
   const [livePlans, setLivePlans] = useState([...initialPlans]);
   // Hydrated from SSR props so Frame 0 matches DB state without CLS jitter.
   const [pricingMode, setPricingMode] = useState<"FREE_PROMO" | "PAID_ACTIVE" | null>(initialPricingMode);
@@ -90,53 +94,57 @@ export function MembershipClient({
 
   const planByCode = new Map(livePlans.map((p) => [p.code, p]));
   const fmtLimit = (val: number | null | undefined, suffix: string, fallback: string) =>
-    val === null ? "Unlimited" : typeof val === "number" ? `${val} ${suffix}` : fallback;
-  const dynamicComparisonRows = COMPARISON_ROWS.map((row) => {
+    val === null ? mt.Unlimited : typeof val === "number" ? `${val} ${suffix}` : fallback;
+  const dynamicComparisonRows = COMPARISON_ROWS.map((row, idx) => {
+    const label = mt.compFeatures[idx] ?? row.feature;
     if (row.feature === "Daily Profile View Allowance") {
       return {
         ...row,
-        free: fmtLimit(planByCode.get("FREE")?.dailyViewLimit, "/ day", "50 / day"),
-        silver: fmtLimit(planByCode.get("SILVER")?.dailyViewLimit, "/ day", "Unlimited"),
-        gold: fmtLimit(planByCode.get("GOLD")?.dailyViewLimit, "/ day", "Unlimited"),
-        platinum: fmtLimit(planByCode.get("PLATINUM")?.dailyViewLimit, "/ day", "Unlimited"),
+        feature: label,
+        free: fmtLimit(planByCode.get("FREE")?.dailyViewLimit, lang === "hi" ? "/ दिन" : "/ day", lang === "hi" ? "50 / दिन" : "50 / day"),
+        silver: fmtLimit(planByCode.get("SILVER")?.dailyViewLimit, lang === "hi" ? "/ दिन" : "/ day", mt.Unlimited),
+        gold: fmtLimit(planByCode.get("GOLD")?.dailyViewLimit, lang === "hi" ? "/ दिन" : "/ day", mt.Unlimited),
+        platinum: fmtLimit(planByCode.get("PLATINUM")?.dailyViewLimit, lang === "hi" ? "/ दिन" : "/ day", mt.Unlimited),
       };
     }
     if (row.feature === "Monthly Interest Requests") {
       return {
         ...row,
-        free: fmtLimit(planByCode.get("FREE")?.monthlyInterestLimit, "/ mo", "5 / mo"),
-        silver: fmtLimit(planByCode.get("SILVER")?.monthlyInterestLimit, "/ mo", "Unlimited"),
-        gold: fmtLimit(planByCode.get("GOLD")?.monthlyInterestLimit, "/ mo", "Unlimited"),
-        platinum: fmtLimit(planByCode.get("PLATINUM")?.monthlyInterestLimit, "/ mo", "Unlimited + Priority"),
+        feature: label,
+        free: fmtLimit(planByCode.get("FREE")?.monthlyInterestLimit, lang === "hi" ? "/ माह" : "/ mo", lang === "hi" ? "5 / माह" : "5 / mo"),
+        silver: fmtLimit(planByCode.get("SILVER")?.monthlyInterestLimit, lang === "hi" ? "/ माह" : "/ mo", mt.Unlimited),
+        gold: fmtLimit(planByCode.get("GOLD")?.monthlyInterestLimit, lang === "hi" ? "/ माह" : "/ mo", mt.Unlimited),
+        platinum: fmtLimit(planByCode.get("PLATINUM")?.monthlyInterestLimit, lang === "hi" ? "/ माह" : "/ mo", lang === "hi" ? "असीमित + प्राथमिकता" : "Unlimited + Priority"),
       };
     }
     if (row.feature === "Monthly Profile Spotlight Boost (7-Day)") {
       const boosts = (code: "FREE" | "SILVER" | "GOLD" | "PLATINUM" | "ELITE") => {
         const b = planByCode.get(code)?.monthlyBoosts ?? 0;
-        return b > 0 ? `${b} / mo` : false;
+        return b > 0 ? `${b} ${lang === "hi" ? "/ माह" : "/ mo"}` : false;
       };
       return {
         ...row,
+        feature: label,
         free: boosts("FREE"),
         silver: boosts("SILVER"),
         gold: boosts("GOLD"),
         platinum: boosts("PLATINUM"),
       };
     }
-    return row;
+    return { ...row, feature: label };
   });
 
   return (
     <div className="pt-12 sm:pt-16 pb-28 bg-ivory min-h-[82vh]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-12">
         <div className="text-center max-w-2xl mx-auto space-y-4">
-          <h1 className="font-serif editorial-heading text-4xl sm:text-5xl font-bold text-maroon-deep">Choose the plan that fits your search</h1>
+          <h1 className="font-serif editorial-heading text-4xl sm:text-5xl font-bold text-maroon-deep">{mt.title}</h1>
           <p className="editorial-prose text-[15px] sm:text-base text-ink-muted leading-relaxed mx-auto">
             {pricingMode === "FREE_PROMO"
-              ? "Promotional Free Mode Active: Core outreach, Interests & Safe Chat are currently unlocked free for verified members. Paid checkout activates only when switched on from Launch Mode."
+              ? mt.promoDesc
               : pricingMode === "PAID_ACTIVE"
-              ? "Secure checkout via Razorpay (UPI, Cards & Net Banking) with automatic GST invoices—or activate in person at our Rohini office desk."
-              : "Compare the plans below. Paid plans use secure checkout via Razorpay with automatic GST invoices, or you can activate in person at our Rohini office desk."}
+              ? mt.paidDesc
+              : mt.defaultDesc}
           </p>
 
           <div
@@ -152,7 +160,7 @@ export function MembershipClient({
                 !annual ? "bg-maroon-deep text-ivory shadow-sm" : "text-ink-muted hover:text-maroon"
               }`}
             >
-              Monthly Billing
+              {mt.monthlyBtn}
             </button>
             <button
               type="button"
@@ -162,7 +170,7 @@ export function MembershipClient({
                 annual ? "bg-maroon-deep text-ivory shadow-sm" : "text-ink-muted hover:text-maroon"
               }`}
             >
-              Annual <span className={annual ? "text-gold-soft ml-1" : "text-gold-dark ml-1"}>Save up to 30%</span>
+              {mt.annualBtn} <span className={annual ? "text-gold-soft ml-1" : "text-gold-dark ml-1"}>{mt.annualSave}</span>
             </button>
           </div>
         </div>
@@ -189,17 +197,17 @@ export function MembershipClient({
                     </span>
                     {isGold && (
                       <span className="px-2.5 py-0.5 rounded-full bg-gold text-maroon-deep text-[11px] font-extrabold">
-                        MOST POPULAR
+                        {mt.popularBadge}
                       </span>
                     )}
                   </div>
                   <div className={`font-serif text-4xl font-bold mt-2 tabular-nums ${isGold ? "text-white" : "text-maroon-deep"}`}>
                     ₹{price.toLocaleString("en-IN")}
-                    <span className="text-xs font-sans font-normal opacity-75">/{annual ? "year billed" : "month"}</span>
+                    <span className="text-xs font-sans font-normal opacity-75">{annual ? mt.perYear : mt.perMonth}</span>
                   </div>
                   {price > 0 && (
                     <div className={`text-[11px] mt-1 ${isGold ? "text-gold-soft/85" : "text-ink-muted"}`}>
-                      Inclusive of 18% GST · Tax invoice included
+                      {mt.gstNote}
                     </div>
                   )}
                   <ul className={`mt-5 space-y-2.5 text-[13px] ${isGold ? "text-ivory/95" : "text-ink-muted"}`}>
@@ -224,11 +232,11 @@ export function MembershipClient({
                 >
                   {price === 0 ? (
                     <>
-                      <span data-guest-only>Register Free</span>
-                      <span data-member-only>Included for You</span>
+                      <span data-guest-only>{mt.registerFree}</span>
+                      <span data-member-only>{mt.includedForYou}</span>
                     </>
                   ) : (
-                    `Select ${plan.name}`
+                    `${mt.selectPrefix} ${plan.name}`
                   )}
                 </Link>
               </SpotlightCard>
@@ -240,13 +248,13 @@ export function MembershipClient({
         <section className="bg-cream border border-maroon/12 rounded-3xl p-5 sm:p-8 shadow-card space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
             <div>
-              <h2 className="font-serif text-2xl sm:text-3xl font-bold text-maroon-deep">Detailed Plan Comparison</h2>
+              <h2 className="font-serif text-2xl sm:text-3xl font-bold text-maroon-deep">{mt.compareTitle}</h2>
               <p className="text-[13.5px] text-ink-muted mt-1">
-                Core directory search &amp; 36-Guna Kundli calculations stay free for every family. Upgrades unlock outreach &amp; advisory.
+                {mt.compareDesc}
               </p>
             </div>
             <Link href="/refunds" className="text-xs font-bold text-gold-dark underline">
-              Refund &amp; Cancellation Policy →
+              {mt.refundPolicy}
             </Link>
           </div>
 
@@ -283,7 +291,7 @@ export function MembershipClient({
               <caption className="sr-only">JustShadi Membership tier feature comparison</caption>
               <thead>
                 <tr className="border-b border-maroon/15 text-maroon-deep font-serif text-base">
-                  <th scope="col" className="py-3 pr-4 font-bold">Included Feature</th>
+                  <th scope="col" className="py-3 pr-4 font-bold">{mt.includedFeatureCol}</th>
                   <th scope="col" className="py-3 px-3 text-center font-bold">Free</th>
                   <th scope="col" className="py-3 px-3 text-center font-bold">Silver</th>
                   <th scope="col" className="py-3 px-3 text-center font-bold bg-ivory-deep rounded-t-xl">Gold</th>
@@ -312,7 +320,7 @@ export function MembershipClient({
         {faqs.length > 0 && (
           <section className="bg-cream border border-gold/35 rounded-3xl p-6 sm:p-8 shadow-card space-y-4">
             <h2 className="font-serif text-2xl sm:text-3xl font-bold text-maroon-deep">
-              Membership, Billing &amp; GST FAQ
+              {mt.faqTitle}
             </h2>
             <div className="divide-y divide-maroon/10">
               {faqs.map((item) => (
@@ -332,9 +340,9 @@ export function MembershipClient({
           <div className="flex items-start sm:items-center gap-4">
             <ShieldCheck className="w-9 h-9 text-gold-soft shrink-0" />
             <div>
-              <h2 className="font-serif text-2xl font-bold text-white">Looking for Invite-Only JustShadi Elite?</h2>
+              <h2 className="font-serif text-2xl font-bold text-white">{mt.eliteTitle}</h2>
               <p className="text-xs sm:text-sm text-ivory/80 mt-0.5">
-                Confidential off-directory curation for industrialist, NRI &amp; business families · {BRAND_INFO.phoneDisplay}
+                {mt.eliteDesc} {BRAND_INFO.phoneDisplay}
               </p>
             </div>
           </div>
@@ -342,7 +350,7 @@ export function MembershipClient({
             href="/services/elite-matchmaking"
             className="min-h-[44px] px-6 py-2.5 rounded-full bg-gold text-maroon-deep text-xs font-bold inline-flex items-center shrink-0 hover:bg-gold-soft md:mr-44"
           >
-            Apply for Elite Desk →
+            {mt.eliteBtn}
           </Link>
         </div>
       </div>

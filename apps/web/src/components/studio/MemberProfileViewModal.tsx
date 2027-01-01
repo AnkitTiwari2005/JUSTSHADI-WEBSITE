@@ -10,6 +10,7 @@ import {
   Edit3,
   FileText,
   Heart,
+  ImagePlus,
   Loader2,
   Mail,
   MapPin,
@@ -19,12 +20,14 @@ import {
   Share2,
   ShieldCheck,
   Sparkles,
+  Trash2,
   User,
   Users,
   X,
 } from "lucide-react";
 import { COMMUNITY_CANONICAL_MAP, COMMUNITY_OPTIONS as SHARED_COMMUNITY_OPTIONS, computeAgeFromDob } from "@justshadi/shared";
 import { useToast } from "@/components/ToastProvider";
+import { compressPhotoForUpload } from "@/lib/client-photo";
 import { generateBiodataPdfBytes, getBiodataPdfFileName } from "@/lib/biodata-pdf";
 import { shareFormattedSummary } from "@/lib/share-summary";
 import { printBlackAndWhite } from "@/lib/print-ink";
@@ -61,7 +64,7 @@ function InfoRow({ label, value }: { label: string; value: string | null | undef
   const clean = value?.trim();
   return (
     <div className="flex items-start justify-between gap-4 py-1.5 border-b border-maroon/8 last:border-b-0 text-xs">
-      <span className="text-[#5A444B] shrink-0">{label}</span>
+      <span className="text-[#542C3D] shrink-0">{label}</span>
       <span className="font-semibold text-maroon-deep text-right break-words">
         {clean && clean !== "—" ? clean : "—"}
       </span>
@@ -89,9 +92,9 @@ const EMPTY_FORM = {
   occupationTitle: "",
   employerName: "",
   incomeBracketPersonal: "",
-  diet: "pure_veg",
+  diet: "",
   manglikStatus: "dont_know",
-  maritalStatus: "never_married",
+  maritalStatus: "",
   rashi: "",
   nakshatra: "",
   fatherOccupation: "",
@@ -120,6 +123,7 @@ export function MemberProfileViewModal({
   const [downloading, setDownloading] = useState(false);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [showSourcePane, setShowSourcePane] = useState(true);
   const [mobilePane, setMobilePane] = useState<"profile" | "source">("profile");
@@ -149,9 +153,9 @@ export function MemberProfileViewModal({
       occupationTitle: p.occupationTitle ?? "",
       employerName: p.employerName ?? "",
       incomeBracketPersonal: p.incomeBracketPersonal ?? "",
-      diet: p.diet ?? "pure_veg",
+      diet: p.diet ?? "",
       manglikStatus: p.manglikStatus ?? "dont_know",
-      maritalStatus: p.maritalStatus ?? "never_married",
+      maritalStatus: p.maritalStatus ?? "",
       rashi: p.rashi ?? "",
       nakshatra: p.nakshatra ?? "",
       fatherOccupation: p.fatherOccupation ?? "",
@@ -255,6 +259,80 @@ export function MemberProfileViewModal({
       setTimeout(() => setCopied(false), 2000);
     } catch {
       toast.error("Could not copy summary.");
+    }
+  };
+
+  const uploadPhotos = async (files: FileList | File[]) => {
+    if (!memberId || !canManageSensitive) return;
+    const list = Array.from(files);
+    if (list.length === 0) return;
+    const room = Math.max(0, 8 - photos.length);
+    if (room <= 0) {
+      toast.info("Maximum 8 portraits already attached. Remove one first.");
+      return;
+    }
+    setUploadingPhoto(true);
+    let okCount = 0;
+    let firstErr = "";
+    try {
+      for (let i = 0; i < Math.min(list.length, room); i++) {
+        let uploadFile = list[i]!;
+        try {
+          const prepared = await compressPhotoForUpload(uploadFile, { maxSide: 1400, targetBytes: 2.2 * 1024 * 1024 });
+          uploadFile = prepared.file;
+        } catch {}
+        const fd = new FormData();
+        fd.append("file", uploadFile);
+        fd.append("setPrimary", photos.length === 0 && i === 0 ? "true" : "false");
+        const res = await fetch(`/api/studio/members/${memberId}`, { method: "POST", body: fd });
+        const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+        if (res.ok) okCount++;
+        else if (!firstErr) firstErr = j.error ?? "Photo upload failed.";
+      }
+      if (okCount > 0) {
+        toast.success(okCount === 1 ? "Photo uploaded, watermarked & saved." : `${okCount} photos uploaded & saved.`);
+        await loadDetail(memberId);
+        onMemberChanged();
+      }
+      if (firstErr) toast.error(firstErr);
+    } catch {
+      toast.error("Network error uploading photo.");
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const setPrimaryPhoto = async (mediaId: string) => {
+    if (!memberId) return;
+    const res = await fetch(`/api/studio/members/${memberId}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "set_primary_photo", mediaId }),
+    });
+    if (res.ok) {
+      toast.success("Primary portrait updated.");
+      await loadDetail(memberId);
+      onMemberChanged();
+    } else {
+      const j = (await res.json().catch(() => ({}))) as { error?: string };
+      toast.error(j.error ?? "Could not set primary photo.");
+    }
+  };
+
+  const removePhoto = async (mediaId: string) => {
+    if (!memberId || !canManageSensitive) return;
+    const res = await fetch(`/api/studio/members/${memberId}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "remove_member_photo", mediaId }),
+    });
+    if (res.ok) {
+      toast.success("Portrait removed.");
+      await loadDetail(memberId);
+      onMemberChanged();
+    } else {
+      const j = (await res.json().catch(() => ({}))) as { error?: string };
+      toast.error(j.error ?? "Could not remove photo.");
     }
   };
 
@@ -411,15 +489,15 @@ export function MemberProfileViewModal({
         onClick={(e) => {
           if (e.target === dialogRef.current && !saving) onClose();
         }}
-        className={`js-profile-print m-auto max-h-[92vh] rounded-3xl border border-gold/45 bg-[#FAF6EF] p-0 text-ink shadow-2xl overflow-hidden backdrop:bg-[#1E050C]/70 backdrop:backdrop-blur-sm transition-[width] duration-200 print:w-full print:max-w-none print:max-h-none print:rounded-none print:border-0 print:shadow-none print:bg-white ${
+        className={`js-profile-print m-auto max-h-[92vh] rounded-3xl border border-gold/45 bg-[#FFF9F6] p-0 text-ink shadow-2xl overflow-hidden backdrop:bg-[#1E050C]/70 backdrop:backdrop-blur-sm transition-[width] duration-200 print:w-full print:max-w-none print:max-h-none print:rounded-none print:border-0 print:shadow-none print:bg-white ${
           splitActive ? "w-[min(97vw,86rem)] lg:h-[92vh]" : "w-[min(96vw,58rem)]"
         }`}
       >
         <div className="flex flex-col max-h-[92vh] lg:h-full print:block print:h-auto print:max-h-none print:overflow-visible">
           {/* Top Action Bar */}
-          <div className="shrink-0 z-20 px-5 sm:px-7 py-3 bg-[#2D0812] text-[#FAF6EF] border-b border-[#E2B45C]/30 flex flex-wrap items-center justify-between gap-2 print:hidden">
+          <div className="shrink-0 z-20 px-5 sm:px-7 py-3 bg-[#480622] text-[#FFF9F6] border-b border-[#EE9D0C]/30 flex flex-wrap items-center justify-between gap-2 print:hidden">
             <div className="flex items-center gap-2 text-xs">
-              <span className="font-mono font-bold text-[#F3D283]">{detail?.user.memberCode ?? "Loading..."}</span>
+              <span className="font-mono font-bold text-[#F5C672]">{detail?.user.memberCode ?? "Loading..."}</span>
               {editing ? (
                 <span className="px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-100 border border-amber-300/40 text-[10px] font-bold">
                   EDITING
@@ -438,7 +516,7 @@ export function MemberProfileViewModal({
                     </span>
                   )}
                   {detail?.subscriptions[0]?.planCode && (
-                    <span className="px-2 py-0.5 rounded-full bg-[#E2B45C]/20 text-[#F6E2B3] border border-[#E2B45C]/35 text-[10px] font-bold">
+                    <span className="px-2 py-0.5 rounded-full bg-[#EE9D0C]/20 text-[#F5C672] border border-[#EE9D0C]/35 text-[10px] font-bold">
                       {detail.subscriptions[0].planCode}
                     </span>
                   )}
@@ -454,8 +532,8 @@ export function MemberProfileViewModal({
                   aria-pressed={showSourcePane}
                   className={`inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-full text-[11px] font-semibold border transition-colors ${
                     showSourcePane
-                      ? "bg-[#E2B45C]/20 border-[#E2B45C]/60 text-[#F6E2B3] hover:bg-[#E2B45C]/30"
-                      : "bg-white/10 border-white/15 text-[#FAF6EF] hover:bg-white/20"
+                      ? "bg-[#EE9D0C]/20 border-[#EE9D0C]/60 text-[#F5C672] hover:bg-[#EE9D0C]/30"
+                      : "bg-white/10 border-white/15 text-[#FFF9F6] hover:bg-white/20"
                   }`}
                 >
                   <FileText className="w-3.5 h-3.5" />
@@ -479,7 +557,7 @@ export function MemberProfileViewModal({
                     type="button"
                     disabled={saving}
                     onClick={() => void saveEdits()}
-                    className="inline-flex items-center gap-1.5 min-h-[34px] px-4 rounded-full bg-[#E2B45C] hover:bg-[#D4A446] text-[#2D0812] text-[11px] font-bold disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 min-h-[34px] px-4 rounded-full bg-[#EE9D0C] hover:bg-[#D4A446] text-[#480622] text-[11px] font-bold disabled:opacity-50"
                   >
                     {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                     <span>{saving ? "Saving..." : "Save Changes"}</span>
@@ -543,7 +621,7 @@ export function MemberProfileViewModal({
                       if (detail) populateForm(detail);
                       setEditing(true);
                     }}
-                    className="inline-flex items-center gap-1.5 min-h-[34px] px-3.5 rounded-full bg-[#E2B45C] hover:bg-[#D4A446] text-[#2D0812] text-[11px] font-bold"
+                    className="inline-flex items-center gap-1.5 min-h-[34px] px-3.5 rounded-full bg-[#EE9D0C] hover:bg-[#D4A446] text-[#480622] text-[11px] font-bold"
                   >
                     <Edit3 className="w-3.5 h-3.5" /> Edit Profile
                   </button>
@@ -597,7 +675,7 @@ export function MemberProfileViewModal({
               </div>
             </div>
           ) : !detail || !p ? (
-            <div className="flex-1 min-h-0 overflow-y-auto p-10 text-center text-sm text-[#5A444B]">
+            <div className="flex-1 min-h-0 overflow-y-auto p-10 text-center text-sm text-[#542C3D]">
               Could not load this member&apos;s profile details.
             </div>
           ) : (
@@ -637,10 +715,60 @@ export function MemberProfileViewModal({
                   <h2 id="view-profile-title" className="font-serif text-2xl font-bold text-maroon-deep">
                     Edit Profile · {fullName}
                   </h2>
-                  <p className="text-xs text-[#5A444B]">
+                  <p className="text-xs text-[#542C3D]">
                     All edits save straight to {detail.user.memberCode} and reflect immediately across the directory.
                   </p>
                 </div>
+              </div>
+
+              <div className="bg-cream border border-maroon/15 rounded-2xl p-4 sm:p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-serif text-base font-bold text-maroon-deep">Member Portraits ({photos.length} / 8)</h3>
+                    <p className="text-[11px] text-[#542C3D]">Add gallery portraits, switch primary cover, or remove old photos.</p>
+                  </div>
+                  {canManageSensitive && photos.length < 8 && (
+                    <label className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-full bg-maroon-deep text-ivory text-[11px] font-semibold cursor-pointer hover:bg-maroon transition-colors">
+                      {uploadingPhoto ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ImagePlus className="w-3.5 h-3.5" />}
+                      <span>{uploadingPhoto ? "Uploading..." : "Add Photo(s)"}</span>
+                      <input
+                        type="file"
+                        multiple
+                        accept="image/jpeg,image/png,image/webp"
+                        disabled={uploadingPhoto}
+                        className="sr-only"
+                        onChange={(e) => {
+                          const picked = e.target.files ? Array.from(e.target.files) : [];
+                          e.target.value = "";
+                          if (picked.length > 0) void uploadPhotos(picked);
+                        }}
+                      />
+                    </label>
+                  )}
+                </div>
+                {photos.length > 0 && (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    {photos.map((ph) => (
+                      <div key={ph.id} className="rounded-xl border border-maroon/15 bg-ivory overflow-hidden flex flex-col">
+                        <img src={ph.previewUrl} alt={fullName} className="aspect-[4/3] w-full object-cover object-top" />
+                        <div className="p-2 flex flex-wrap items-center justify-between gap-1 text-[10.5px]">
+                          {ph.isPrimary ? (
+                            <span className="font-bold text-maroon">Primary</span>
+                          ) : (
+                            <button type="button" onClick={() => void setPrimaryPhoto(ph.id)} className="font-semibold text-maroon-deep underline">
+                              Make Primary
+                            </button>
+                          )}
+                          {canManageSensitive && (
+                            <button type="button" onClick={() => void removePhoto(ph.id)} className="text-rose-700 hover:text-rose-900 font-semibold inline-flex items-center gap-0.5">
+                              <Trash2 className="w-3 h-3" /> Del
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="bg-cream border border-maroon/15 rounded-2xl p-4 sm:p-5 space-y-4">
@@ -768,6 +896,7 @@ export function MemberProfileViewModal({
                   <label className="space-y-1">
                     <span className="font-semibold text-maroon-deep">Diet</span>
                     <select value={form.diet} onChange={(e) => setForm({ ...form, diet: e.target.value })} className={inputCls}>
+                      <option value="">Not stated</option>
                       <option value="pure_veg">Pure Veg</option>
                       <option value="no_onion_garlic">No Onion / Garlic</option>
                       <option value="jain">Jain</option>
@@ -778,6 +907,7 @@ export function MemberProfileViewModal({
                   <label className="space-y-1">
                     <span className="font-semibold text-maroon-deep">Marital Status</span>
                     <select value={form.maritalStatus} onChange={(e) => setForm({ ...form, maritalStatus: e.target.value })} className={inputCls}>
+                      <option value="">Not stated</option>
                       <option value="never_married">Never Married</option>
                       <option value="divorced">Divorced</option>
                       <option value="awaiting_divorce">Awaiting Divorce</option>
@@ -877,7 +1007,7 @@ export function MemberProfileViewModal({
           ) : (
             /* ROYAL READ-ONLY BIODATA VIEW */
             <div className="p-5 sm:p-7 space-y-6 print:p-6">
-              <div className="rounded-3xl bg-gradient-to-br from-[#2D0812] via-[#3F0E1B] to-[#26060F] text-[#FAF6EF] p-5 sm:p-7 border border-[#C8963E]/45 shadow-lg">
+              <div className="rounded-3xl bg-gradient-to-br from-[#480622] via-[#770B39] to-[#3C041B] text-[#FFF9F6] p-5 sm:p-7 border border-[#EE9D0C]/45 shadow-lg">
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
                   <div className="md:col-span-4 flex flex-col items-center gap-3">
                     {activePhotoOk && activePhoto ? (
@@ -887,7 +1017,7 @@ export function MemberProfileViewModal({
                         aria-label={`Enlarge photo of ${fullName}`}
                         className={`${
                           splitActive ? "w-40 xl:w-48" : "w-44 sm:w-52"
-                        } aspect-[3/4] rounded-2xl overflow-hidden border-2 border-[#E2B45C]/65 bg-[#3D0D1A] shadow-xl cursor-zoom-in transition-transform hover:scale-[1.015]`}
+                        } aspect-[3/4] rounded-2xl overflow-hidden border-2 border-[#EE9D0C]/65 bg-[#770B39] shadow-xl cursor-zoom-in transition-transform hover:scale-[1.015]`}
                       >
                         <img
                           src={activePhoto.previewUrl}
@@ -902,12 +1032,12 @@ export function MemberProfileViewModal({
                       <div
                         className={`${
                           splitActive ? "w-40 xl:w-48" : "w-44 sm:w-52"
-                        } aspect-[3/4] rounded-2xl border-2 border-[#E2B45C]/55 bg-gradient-to-br from-[#521526] to-[#2B0711] flex flex-col items-center justify-center gap-2 shadow-xl`}
+                        } aspect-[3/4] rounded-2xl border-2 border-[#EE9D0C]/55 bg-gradient-to-br from-[#770B39] to-[#480622] flex flex-col items-center justify-center gap-2 shadow-xl`}
                       >
-                        <span className="font-serif text-5xl font-bold text-[#F3DDA6] tracking-wider">
+                        <span className="font-serif text-5xl font-bold text-[#F5C672] tracking-wider">
                           {initialsOf(p.firstName, p.lastName)}
                         </span>
-                        <span className="text-[11px] uppercase tracking-[0.2em] text-[#F3DDA6]/75">
+                        <span className="text-[11px] uppercase tracking-[0.2em] text-[#F5C672]/75">
                           No Photo Uploaded
                         </span>
                       </div>
@@ -923,7 +1053,7 @@ export function MemberProfileViewModal({
                             aria-label={`View photo ${idx + 1}`}
                             className={`w-11 h-11 rounded-xl overflow-hidden border-2 transition-all ${
                               idx === activePhotoIdx
-                                ? "border-[#F3D283] scale-105"
+                                ? "border-[#F5C672] scale-105"
                                 : "border-white/25 opacity-75 hover:opacity-100"
                             }`}
                           >
@@ -935,7 +1065,7 @@ export function MemberProfileViewModal({
                                 className="w-full h-full object-cover object-top"
                               />
                             ) : (
-                              <span className="w-full h-full flex items-center justify-center bg-[#521526] text-[10px] font-bold text-[#F3DDA6]">
+                              <span className="w-full h-full flex items-center justify-center bg-[#770B39] text-[10px] font-bold text-[#F5C672]">
                                 {idx + 1}
                               </span>
                             )}
@@ -943,22 +1073,40 @@ export function MemberProfileViewModal({
                         ))}
                       </div>
                     )}
+                    {canManageSensitive && photos.length < 8 && (
+                      <label className="print:hidden inline-flex items-center gap-1.5 min-h-[32px] px-3.5 rounded-full bg-white/12 hover:bg-white/20 border border-[#EE9D0C]/45 text-[11px] font-semibold text-[#F5C672] cursor-pointer transition-colors">
+                        {uploadingPhoto ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ImagePlus className="w-3.5 h-3.5" />}
+                        <span>{uploadingPhoto ? "Uploading..." : `Add Photo (${photos.length}/8)`}</span>
+                        <input
+                          type="file"
+                          multiple
+                          accept="image/jpeg,image/png,image/webp"
+                          disabled={uploadingPhoto}
+                          className="sr-only"
+                          onChange={(e) => {
+                            const picked = e.target.files ? Array.from(e.target.files) : [];
+                            e.target.value = "";
+                            if (picked.length > 0) void uploadPhotos(picked);
+                          }}
+                        />
+                      </label>
+                    )}
                   </div>
 
                   <div className="md:col-span-8 space-y-4">
                     <div className="space-y-1.5">
-                      <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#E2B45C]">
+                      <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#EE9D0C]">
                         JustShadi Family Biodata · {detail.user.memberCode}
                       </p>
                       <h2 id="view-profile-title" className="font-serif text-3xl sm:text-4xl font-bold text-white leading-tight">
                         {fullName}
                       </h2>
-                      <p className="text-sm text-[#F3E5AB]/90 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                      <p className="text-sm text-[#F5C672]/90 flex flex-wrap items-center gap-x-2.5 gap-y-1">
                         <span>{p.gender === "bride" ? "Bride" : "Groom"}</span>
                         {age && <span>· {age} yrs</span>}
                         {p.heightCm && <span>· {fmtHeight(p.heightCm)}</span>}
                         <span className="inline-flex items-center gap-1">
-                          · <MapPin className="w-3.5 h-3.5 text-[#E2B45C]" /> {fmtLabel(p.citySlug)}
+                          · <MapPin className="w-3.5 h-3.5 text-[#EE9D0C]" /> {fmtLabel(p.citySlug)}
                         </span>
                       </p>
                     </div>
@@ -970,7 +1118,7 @@ export function MemberProfileViewModal({
                         </span>
                       )}
                       {p.officeBiodataVerified && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#E2B45C]/20 border border-[#E2B45C]/45 text-[#F6E2B3]">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EE9D0C]/20 border border-[#EE9D0C]/45 text-[#F5C672]">
                           <Sparkles className="w-3.5 h-3.5" /> Office Verified
                         </span>
                       )}
@@ -979,32 +1127,32 @@ export function MemberProfileViewModal({
                           Elite Advisory
                         </span>
                       )}
-                      <span className="px-2.5 py-1 rounded-full bg-white/10 border border-white/20 text-[#FAF6EF]">
+                      <span className="px-2.5 py-1 rounded-full bg-white/10 border border-white/20 text-[#FFF9F6]">
                         {p.profileCompletionPct}% Complete
                       </span>
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
                       <div className="rounded-xl bg-white/8 border border-white/12 px-3 py-2">
-                        <div className="text-[10px] uppercase tracking-wider text-[#F3DDA6]/75">Community</div>
+                        <div className="text-[10px] uppercase tracking-wider text-[#F5C672]/75">Community</div>
                         <div className="text-xs font-bold text-white truncate">{fmtLabel(p.communitySlug)}</div>
                       </div>
                       <div className="rounded-xl bg-white/8 border border-white/12 px-3 py-2">
-                        <div className="text-[10px] uppercase tracking-wider text-[#F3DDA6]/75">Own Gotra</div>
+                        <div className="text-[10px] uppercase tracking-wider text-[#F5C672]/75">Own Gotra</div>
                         <div className="text-xs font-bold text-white truncate">{p.ownGotra ?? "Not set"}</div>
                       </div>
                       <div className="rounded-xl bg-white/8 border border-white/12 px-3 py-2 col-span-2 sm:col-span-1">
-                        <div className="text-[10px] uppercase tracking-wider text-[#F3DDA6]/75">Income</div>
+                        <div className="text-[10px] uppercase tracking-wider text-[#F5C672]/75">Income</div>
                         <div className="text-xs font-bold text-white truncate">{p.incomeBracketPersonal ?? "Disclosed on consent"}</div>
                       </div>
                     </div>
 
-                    <div className="pt-2 border-t border-white/12 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-[#FAF6EF]/90">
+                    <div className="pt-2 border-t border-white/12 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-[#FFF9F6]/90">
                       <span className="inline-flex items-center gap-1.5 tabular-nums">
-                        <Phone className="w-3.5 h-3.5 text-[#E2B45C]" /> {detail.user.phoneE164}
+                        <Phone className="w-3.5 h-3.5 text-[#EE9D0C]" /> {detail.user.phoneE164}
                       </span>
                       <span className="inline-flex items-center gap-1.5 break-all">
-                        <Mail className="w-3.5 h-3.5 text-[#E2B45C]" /> {detail.user.email ?? "No email recorded"}
+                        <Mail className="w-3.5 h-3.5 text-[#EE9D0C]" /> {detail.user.email ?? "No email recorded"}
                       </span>
                     </div>
                   </div>
@@ -1014,14 +1162,14 @@ export function MemberProfileViewModal({
               {p.bioShort && (
                 <section className="bg-cream border border-gold/30 rounded-2xl p-5 space-y-1.5">
                   <h3 className="font-serif text-base font-bold text-maroon-deep">About &amp; Family Note</h3>
-                  <p className="text-sm text-[#423035] leading-relaxed whitespace-pre-wrap">{p.bioShort}</p>
+                  <p className="text-sm text-[#542C3D] leading-relaxed whitespace-pre-wrap">{p.bioShort}</p>
                 </section>
               )}
 
               <div className={`grid grid-cols-1 ${splitActive ? "xl:grid-cols-2" : "md:grid-cols-2"} gap-4`}>
                 <section className="bg-cream border border-maroon/15 rounded-2xl p-5 space-y-2">
                   <h3 className="font-serif text-base font-bold text-maroon-deep flex items-center gap-2 pb-1 border-b border-maroon/10">
-                    <User className="w-4 h-4 text-[#9A6E1C]" /> Personal &amp; Lifestyle
+                    <User className="w-4 h-4 text-[#875000]" /> Personal &amp; Lifestyle
                   </h3>
                   <InfoRow label="Date of Birth" value={p.dob} />
                   <InfoRow label="Marital Status" value={fmtLabel(p.maritalStatus)} />
@@ -1035,7 +1183,7 @@ export function MemberProfileViewModal({
 
                 <section className="bg-cream border border-maroon/15 rounded-2xl p-5 space-y-2">
                   <h3 className="font-serif text-base font-bold text-maroon-deep flex items-center gap-2 pb-1 border-b border-maroon/10">
-                    <Compass className="w-4 h-4 text-[#9A6E1C]" /> Heritage, Gotra &amp; Kundli
+                    <Compass className="w-4 h-4 text-[#875000]" /> Heritage, Gotra &amp; Kundli
                   </h3>
                   <InfoRow label="Religion" value={fmtLabel(p.religion)} />
                   <InfoRow label="Community" value={fmtLabel(p.communitySlug)} />
@@ -1049,7 +1197,7 @@ export function MemberProfileViewModal({
 
                 <section className="bg-cream border border-maroon/15 rounded-2xl p-5 space-y-2">
                   <h3 className="font-serif text-base font-bold text-maroon-deep flex items-center gap-2 pb-1 border-b border-maroon/10">
-                    <Briefcase className="w-4 h-4 text-[#9A6E1C]" /> Education &amp; Career
+                    <Briefcase className="w-4 h-4 text-[#875000]" /> Education &amp; Career
                   </h3>
                   <InfoRow label="Education" value={p.educationDetail} />
                   <InfoRow label="College / University" value={p.college} />
@@ -1061,7 +1209,7 @@ export function MemberProfileViewModal({
 
                 <section className="bg-cream border border-maroon/15 rounded-2xl p-5 space-y-2">
                   <h3 className="font-serif text-base font-bold text-maroon-deep flex items-center gap-2 pb-1 border-b border-maroon/10">
-                    <Users className="w-4 h-4 text-[#9A6E1C]" /> Family Background
+                    <Users className="w-4 h-4 text-[#875000]" /> Family Background
                   </h3>
                   <InfoRow label="Father's Occupation" value={p.fatherOccupation} />
                   <InfoRow label="Mother's Occupation" value={p.motherOccupation} />
@@ -1075,9 +1223,9 @@ export function MemberProfileViewModal({
               {detail.preferences && (
                 <section className="bg-cream border border-maroon/15 rounded-2xl p-5 space-y-2">
                   <h3 className="font-serif text-base font-bold text-maroon-deep flex items-center gap-2 pb-1 border-b border-maroon/10">
-                    <Heart className="w-4 h-4 text-[#9A6E1C]" /> Partner Preferences
+                    <Heart className="w-4 h-4 text-[#875000]" /> Partner Preferences
                   </h3>
-                  <div className="grid sm:grid-cols-3 gap-3 text-xs text-[#423035]">
+                  <div className="grid sm:grid-cols-3 gap-3 text-xs text-[#542C3D]">
                     <div>
                       Seeking: <strong className="text-maroon-deep capitalize">{detail.preferences.preferredGender}</strong> ({detail.preferences.ageMin}–{detail.preferences.ageMax} yrs)
                     </div>
@@ -1091,7 +1239,7 @@ export function MemberProfileViewModal({
                 </section>
               )}
 
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5A444B] pt-1 border-t border-maroon/10">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#542C3D] pt-1 border-t border-maroon/10">
                 <span>
                   Created: {formatIstDateTime(detail.user.createdAt)} · Last Login: {formatIstDateTime(detail.user.lastLoginAt)}
                 </span>

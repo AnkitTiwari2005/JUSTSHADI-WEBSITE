@@ -4,6 +4,7 @@ import { notifications, profileMedia, profiles, users } from "@justshadi/db";
 import { COMMUNITY_CANONICAL_MAP } from "@justshadi/shared";
 import { getSessionContext, isBillingOrRmRole, isStaffRole, readJsonBody, writeAuditLogStrict } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
+import { dispatchExpoPushForUser } from "@/lib/push-sender";
 import { likePattern, pageWindow } from "@/lib/studio-server";
 import { invalidateDirectoryCache } from "@/lib/profile-service";
 import { safeRoute } from "@/lib/api-safe";
@@ -186,6 +187,11 @@ async function handlePOST(req: Request) {
       body: "Your profile now displays the verified Blue-Shield badge across Search and Swipe.",
       href: `/app/profile/${body.userId}`,
     });
+    await dispatchExpoPushForUser(db, body.userId, {
+      title: "Blue-Shield ID Verification Approved",
+      body: "Your profile now displays the verified Blue-Shield badge across Search and Swipe.",
+      data: { kind: "VERIFICATION_APPROVED", href: `/app/profile/${body.userId}` },
+    });
     invalidateDirectoryCache();
     await writeAuditLogStrict(ctx.user.id, "BLUE_SHIELD_APPROVED", "profiles", body.userId);
     return NextResponse.json({ ok: true });
@@ -221,16 +227,40 @@ async function handlePOST(req: Request) {
         );
     }
 
+    if (status === "APPROVED" && m.mediaType !== "GOVT_ID") {
+      const title = m.mediaType === "VIDEO_60S" ? "Profile video approved" : "Profile photo approved";
+      const msgBody = "Your profile media has passed moderation and is now live for approved viewers.";
+      await db.insert(notifications).values({
+        userId: m.userId,
+        kind: "MEDIA_APPROVED",
+        title,
+        body: msgBody,
+        href: "/app/profile",
+      });
+      await dispatchExpoPushForUser(db, m.userId, {
+        title,
+        body: msgBody,
+        data: { kind: "MEDIA_APPROVED", href: "/app/profile" },
+      });
+    }
+
     if (status === "REJECTED") {
       const why = typeof body.reason === "string" ? body.reason.trim().slice(0, 200) : "";
+      const rejTitle = m.mediaType === "GOVT_ID" ? "Your ID document could not be accepted" : "A photo you uploaded was not approved";
+      const rejBody = why
+        ? `Reason: ${why}. Please upload a clearer item from your profile.`
+        : "It did not meet our guidelines. Please upload a clear, recent item from your profile.";
       await db.insert(notifications).values({
         userId: m.userId,
         kind: "MEDIA_REJECTED",
-        title: m.mediaType === "GOVT_ID" ? "Your ID document could not be accepted" : "A photo you uploaded was not approved",
-        body: why
-          ? `Reason: ${why}. Please upload a clearer item from your profile.`
-          : "It did not meet our guidelines. Please upload a clear, recent item from your profile.",
+        title: rejTitle,
+        body: rejBody,
         href: "/app",
+      });
+      await dispatchExpoPushForUser(db, m.userId, {
+        title: rejTitle,
+        body: rejBody,
+        data: { kind: "MEDIA_REJECTED", href: "/app" },
       });
     }
     if (m.mediaType === "GOVT_ID" && status === "APPROVED") {
@@ -244,6 +274,11 @@ async function handlePOST(req: Request) {
         title: "Government ID Verified · Blue Shield Active",
         body: "Your verified trust badge is now live.",
         href: "/app",
+      });
+      await dispatchExpoPushForUser(db, m.userId, {
+        title: "Government ID Verified · Blue Shield Active",
+        body: "Your verified trust badge is now live.",
+        data: { kind: "VERIFICATION_APPROVED", href: "/app" },
       });
     }
     invalidateDirectoryCache();

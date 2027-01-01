@@ -2,6 +2,7 @@ import React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { getSiteRuntimeData } from "@/lib/profile-service";
+import { Bi } from "@/components/Bilingual";
 
 export const revalidate = 120;
 
@@ -19,14 +20,21 @@ export default async function SuccessStoriesPage() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-10">
         <div data-fx-dark="true" className="relative overflow-hidden bg-maroon-deep jali text-ivory rounded-3xl p-8 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center shadow-lift">
           <div className="lg:col-span-7 space-y-3">
-            <span className="text-xs font-bold uppercase tracking-widest text-gold-soft">Published Only With Written Consent</span>
-            <h1 className="font-serif text-3xl sm:text-5xl font-bold text-white">Real Families, Shared Celebrations</h1>
+            <span className="text-xs font-bold uppercase tracking-widest text-gold-soft">
+              <Bi en="Published Only With Written Consent" hi="केवल लिखित सहमति से प्रकाशित" />
+            </span>
+            <h1 className="font-serif text-3xl sm:text-5xl font-bold text-white">
+              <Bi en="Real Families, Shared Celebrations" hi="सच्चे परिवार, मंगलमयी विवाह" />
+            </h1>
             <p className="text-sm sm:text-base text-ivory/85 leading-relaxed">
-              {site.stories.length} couple celebration{site.stories.length === 1 ? "" : "s"}, each shared by the families themselves. We never publish a photograph without written consent.
+              <Bi
+                en={`${site.stories.length} couple celebration${site.stories.length === 1 ? "" : "s"}, each shared by the families themselves. We never publish a photograph without written consent.`}
+                hi={`परिवारों द्वारा स्वयं साझा किए गए ${site.stories.length} मंगल विवाह। हम बिना लिखित अनुमति कभी किसी की तस्वीर प्रकाशित नहीं करते।`}
+              />
             </p>
             <div className="pt-2">
               <Link href="/contact" className="min-h-[44px] inline-flex items-center px-6 py-2.5 rounded-full bg-gold text-maroon-deep text-xs font-bold hover:bg-gold-soft">
-                Share Your Wedding Story →
+                <Bi en="Share Your Wedding Story →" hi="अपनी विवाह कहानी साझा करें →" />
               </Link>
             </div>
           </div>

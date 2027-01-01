@@ -80,7 +80,7 @@ export function KundliPrintShell({
   children: React.ReactNode;
 }) {
   return (
-    <table className="w-full block print:table border-collapse">
+    <table className="w-full block print:table border-collapse js-pdf-classic-theme">
       <thead className="hidden print:table-header-group">
         <tr>
           <td className="pb-3.5">

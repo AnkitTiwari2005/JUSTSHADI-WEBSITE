@@ -49,6 +49,8 @@ ALTER TABLE IF EXISTS public.member_notes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS public.biodata_intake_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS public.interest_sends ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS public.rate_limit_counters ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.family_reviews ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.member_privacy_settings ENABLE ROW LEVEL SECURITY;
 
 -- Remove any table/sequence/function privileges handed to Supabase's API roles (only runs where those roles exist).
 DO $$

@@ -114,7 +114,7 @@ export function VedicNorthChartSvg({
       <title>{title}</title>
       <defs>
         <linearGradient id={gradPaper} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#FFFDF9" />
+          <stop offset="0%" stopColor="#FFFDFC" />
           <stop offset="55%" stopColor="#FCF4E4" />
           <stop offset="100%" stopColor="#F6E8CC" />
         </linearGradient>
@@ -173,13 +173,13 @@ export function VedicNorthChartSvg({
       {/* Outer Heritage Double Frame, Corner Lotus Studs & Diamond Lines */}
       <g className="js-vedic-draw" stroke="#B8860B" strokeWidth="1.4" fill="none">
         <rect x="10" y="10" width="340" height="340" rx="4" />
-        <rect x="14" y="14" width="332" height="332" rx="2" stroke="#8B1D24" strokeOpacity="0.5" strokeWidth="0.85" />
+        <rect x="14" y="14" width="332" height="332" rx="2" stroke="#A50F50" strokeOpacity="0.5" strokeWidth="0.85" />
         <line x1="10" y1="10" x2="350" y2="350" />
         <line x1="350" y1="10" x2="10" y2="350" />
-        <polygon points="180,10 350,180 180,350 10,180" stroke="#8B1D24" strokeOpacity="0.82" strokeWidth="1.5" />
+        <polygon points="180,10 350,180 180,350 10,180" stroke="#A50F50" strokeOpacity="0.82" strokeWidth="1.5" />
       </g>
       {[[16,16],[344,16],[344,344],[16,344]].map(([cx, cy], idx) => (
-        <circle key={idx} cx={cx} cy={cy} r="2.6" fill="#C96A10" stroke="#8B1D24" strokeWidth="0.8" />
+        <circle key={idx} cx={cx} cy={cy} r="2.6" fill="#DF811A" stroke="#A50F50" strokeWidth="0.8" />
       ))}
 
       {/* Sign Numbers & Vivid Stacked Planet Tokens */}
@@ -201,7 +201,7 @@ export function VedicNorthChartSvg({
               dominantBaseline="middle"
               fontSize="14"
               fontWeight="800"
-              fill="#8B1D24"
+              fill="#A50F50"
               style={{ fontVariantNumeric: "tabular-nums" }}
             >
               {signNo}
@@ -218,7 +218,7 @@ export function VedicNorthChartSvg({
               >
                 {row.map((item, cIdx) => {
                   const pColor = item.isAsc
-                    ? "#8B1D24"
+                    ? "#A50F50"
                     : item.highlight
                     ? "#B91C1C"
                     : getPlanetColor(item.planetKey).ink;
@@ -313,7 +313,7 @@ export function VedicSouthChartSvg({
       <title>{title}</title>
       <defs>
         <linearGradient id={gradPaper} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#FFFDF9" />
+          <stop offset="0%" stopColor="#FFFDFC" />
           <stop offset="100%" stopColor="#F6E8CC" />
         </linearGradient>
         <linearGradient id={gradAsc} x1="0" y1="0" x2="1" y2="1">
@@ -321,7 +321,7 @@ export function VedicSouthChartSvg({
           <stop offset="100%" stopColor="#FCD34D" stopOpacity="0.3" />
         </linearGradient>
         <linearGradient id={gradSanctum} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#FFFDF9" />
+          <stop offset="0%" stopColor="#FFFDFC" />
           <stop offset="100%" stopColor="#F3E2C1" />
         </linearGradient>
       </defs>
@@ -374,7 +374,7 @@ export function VedicSouthChartSvg({
               <>
                 <path
                   d={`M ${cellX} ${cellY + 20} L ${cellX + 20} ${cellY}`}
-                  stroke="#8B1D24"
+                  stroke="#A50F50"
                   strokeWidth="1.6"
                 />
                 <path
@@ -390,7 +390,7 @@ export function VedicSouthChartSvg({
               textAnchor="end"
               fontSize="12"
               fontWeight="700"
-              fill="#85560F"
+              fill="#875000"
             >
               {rashiLabel}
             </text>
@@ -406,7 +406,7 @@ export function VedicSouthChartSvg({
               >
                 {row.map((item, cIdx) => {
                   const pColor = item.isAsc
-                    ? "#8B1D24"
+                    ? "#A50F50"
                     : item.highlight
                     ? "#B91C1C"
                     : getPlanetColor(item.planetKey).ink;
@@ -424,15 +424,15 @@ export function VedicSouthChartSvg({
       })}
 
       {/* Center Heritage Sanctuary */}
-      <rect className="js-vedic-draw" x="95" y="95" width="170" height="170" fill={`url(#${gradSanctum})`} stroke="#8B1D24" strokeOpacity="0.65" strokeWidth="1.35" />
-      <rect x="101" y="101" width="158" height="158" fill="none" stroke="#C8963E" strokeOpacity="0.55" strokeWidth="0.9" strokeDasharray="3 3" />
+      <rect className="js-vedic-draw" x="95" y="95" width="170" height="170" fill={`url(#${gradSanctum})`} stroke="#A50F50" strokeOpacity="0.65" strokeWidth="1.35" />
+      <rect x="101" y="101" width="158" height="158" fill="none" stroke="#EE9D0C" strokeOpacity="0.55" strokeWidth="0.9" strokeDasharray="3 3" />
       <text
         x="180"
         y="168"
         textAnchor="middle"
         fontSize="13.5"
         fontWeight="700"
-        fill="#2D0812"
+        fill="#480622"
         style={{ fontFamily: "var(--font-serif, serif)" }}
       >
         {centerTitle}
@@ -444,7 +444,7 @@ export function VedicSouthChartSvg({
           textAnchor="middle"
           fontSize="10.5"
           fontWeight="600"
-          fill="#85560F"
+          fill="#875000"
         >
           {centerSubtitle}
         </text>

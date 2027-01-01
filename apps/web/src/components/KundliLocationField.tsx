@@ -50,9 +50,9 @@ const LOCATION_TONES: Record<LocationTone, {
     link: "text-maroon underline decoration-gold/60 underline-offset-2 hover:text-gold-dark",
     icon: "text-maroon/65",
     searchBorder: "border-gold/40 focus:border-maroon",
-    browseBox: "border-[#D8AE63]/65 bg-white/85",
+    browseBox: "border-[#EE9D0C]/65 bg-white/85",
     browseTitle: "text-maroon/75",
-    selectBorder: "border-[#D8AE63]/75 focus:border-maroon focus:ring-maroon/10",
+    selectBorder: "border-[#EE9D0C]/75 focus:border-maroon focus:ring-maroon/10",
     coordBox: "bg-ivory/80 border-gold/20 text-maroon/80",
     coordTag: "text-gold-dark",
     subBox: "border-gold/20 bg-ivory/75",
@@ -98,6 +98,8 @@ export function KundliLocationField({
   label,
   showCoordSummary = false,
   enableBrowseMode = false,
+  showBrowseToggle = false,
+  compactBrowse = false,
   tone = "default",
 }: {
   value: KundliGeoValue;
@@ -107,8 +109,12 @@ export function KundliLocationField({
   lang?: "en" | "hi";
   label?: string;
   showCoordSummary?: boolean;
-  /** Enables the Country → State/Province → District/City dropdown toggle (used in Admin Studio). */
+  /** Enables the Country → State/Province → District/City dropdowns. */
   enableBrowseMode?: boolean;
+  /** Shows a toggle pill beside Lat/Lng/TZ so Country/State/City dropdowns can open compactly anywhere. */
+  showBrowseToggle?: boolean;
+  /** Renders Country/State/City as a sleek horizontal 3-column row. */
+  compactBrowse?: boolean;
   tone?: LocationTone;
 }) {
   const tStyle = LOCATION_TONES[tone];
@@ -123,6 +129,7 @@ export function KundliLocationField({
   const [activeIndex, setActiveIndex] = useState(-1);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [showGhati, setShowGhati] = useState(false);
+  const [browseOpen, setBrowseOpen] = useState(enableBrowseMode);
 
   const [selectedCountry, setSelectedCountry] = useState("India");
   const [selectedState, setSelectedState] = useState("Delhi");
@@ -149,11 +156,11 @@ export function KundliLocationField({
   };
 
   useEffect(() => {
-    if (enableBrowseMode && !dirIdx) {
+    if ((enableBrowseMode || browseOpen) && !dirIdx) {
       ensureLocations();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enableBrowseMode]);
+  }, [enableBrowseMode, browseOpen]);
 
   const matches = useMemo(
     () => (dirIdx ? dirIdx.search(query, 15) : searchKundliCities(query, 12)),
@@ -234,6 +241,19 @@ export function KundliLocationField({
           {label ?? (lang === "hi" ? "जन्म स्थान (शहर / देश)" : "Birth City / Country")}
         </label>
         <div className="flex flex-wrap items-center gap-3">
+          {!enableBrowseMode && showBrowseToggle && (
+            <button
+              type="button"
+              onClick={() => {
+                ensureLocations();
+                setBrowseOpen((v) => !v);
+              }}
+              className={`text-[11px] font-semibold inline-flex items-center gap-1 ${tStyle.link}`}
+            >
+              <span>{lang === "hi" ? "देश / राज्य चुनें" : "Country / State"}</span>
+              <ChevronDown className={`h-3 w-3 transition-transform ${browseOpen ? "rotate-180" : ""}`} />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setShowAdvanced((v) => !v)}
@@ -301,7 +321,18 @@ export function KundliLocationField({
           placeholder={lang === "hi" ? "शहर, ज़िला या देश खोजें (Delhi, London, Dubai)..." : "Search city, district or country (Delhi, London, Dubai...)"}
           className={`w-full min-h-[42px] rounded-xl border bg-white pl-9 pr-8 py-2 text-sm text-maroon focus:outline-none ${tStyle.searchBorder}`}
         />
-        <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-maroon/40" />
+        <button
+          type="button"
+          aria-label={lang === "hi" ? "शहर सूची खोलें" : "Toggle city dropdown"}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            ensureLocations();
+            setOpen((v) => !v);
+          }}
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 h-8 w-8 inline-flex items-center justify-center rounded-lg text-maroon/60 hover:text-maroon hover:bg-maroon/5 transition-colors"
+        >
+          <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} />
+        </button>
 
         {open && matches.length > 0 && (
           <ul
@@ -351,20 +382,20 @@ export function KundliLocationField({
         )}
       </div>
 
-      {/* Always-visible cascading dropdowns alongside Search in Admin Studio */}
-      {enableBrowseMode && (
-        <div className={`rounded-xl border p-3.5 space-y-3 ${tStyle.browseBox}`}>
+      {/* Cascading Country -> State -> District/City dropdowns */}
+      {(enableBrowseMode || browseOpen) && (
+        <div className={`rounded-xl border ${compactBrowse ? "p-2.5 space-y-2" : "p-3.5 space-y-3"} ${tStyle.browseBox}`}>
           <div className={`flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider px-0.5 ${tStyle.browseTitle}`}>
-            <span>{lang === "hi" ? "या देश / राज्य / शहर चुनें" : "Or browse by Country · State · City"}</span>
+            <span>{lang === "hi" ? "या देश / राज्य / शहर चुनें" : "Select Country · State · District/City"}</span>
             {dirIdx ? (
               <span className="font-mono tabular-nums">{dirIdx.countryCount} {lang === "hi" ? "देश" : "countries"}</span>
             ) : loadingPlaces ? (
               <span className="inline-flex items-center gap-1"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading...</span>
             ) : null}
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className={`grid gap-2.5 ${compactBrowse ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-1 sm:grid-cols-2 gap-3"}`}>
             <div className="min-w-0">
-              <label htmlFor={countryId} className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${tStyle.label}`}>
+              <label htmlFor={countryId} className={`block text-[11px] font-bold uppercase tracking-wider mb-1 ${tStyle.label}`}>
                 {lang === "hi" ? "देश" : "Country"}
               </label>
               <div className="relative">
@@ -373,17 +404,17 @@ export function KundliLocationField({
                   value={selectedCountry}
                   onChange={(e) => handleCountryChange(e.target.value)}
                   disabled={loadingPlaces && !dirIdx}
-                  className={`w-full min-h-[46px] appearance-none rounded-xl border bg-white pl-3.5 pr-9 py-2.5 text-[15px] font-medium text-maroon focus:outline-none focus:ring-2 disabled:opacity-60 transition-colors cursor-pointer ${tStyle.selectBorder}`}
+                  className={`w-full ${compactBrowse ? "min-h-[40px] py-1.5 text-xs" : "min-h-[46px] py-2.5 text-[15px]"} appearance-none rounded-xl border bg-white pl-3 pr-8 font-medium text-maroon focus:outline-none focus:ring-2 disabled:opacity-60 transition-colors cursor-pointer ${tStyle.selectBorder}`}
                 >
                   {countries.map((c) => (
                     <option key={c} value={c}>{c}</option>
                   ))}
                 </select>
-                <ChevronDown aria-hidden="true" className={`pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 ${tStyle.icon}`} />
+                <ChevronDown aria-hidden="true" className={`pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 ${tStyle.icon}`} />
               </div>
             </div>
             <div className="min-w-0">
-              <label htmlFor={stateId} className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${tStyle.label}`}>
+              <label htmlFor={stateId} className={`block text-[11px] font-bold uppercase tracking-wider mb-1 ${tStyle.label}`}>
                 {lang === "hi" ? "राज्य / प्रांत" : "State / Region"}
               </label>
               <div className="relative">
@@ -392,18 +423,18 @@ export function KundliLocationField({
                   value={selectedState}
                   onChange={(e) => handleStateChange(e.target.value)}
                   disabled={loadingPlaces && !dirIdx}
-                  className={`w-full min-h-[46px] appearance-none rounded-xl border bg-white pl-3.5 pr-9 py-2.5 text-[15px] font-medium text-maroon focus:outline-none focus:ring-2 disabled:opacity-60 transition-colors cursor-pointer ${tStyle.selectBorder}`}
+                  className={`w-full ${compactBrowse ? "min-h-[40px] py-1.5 text-xs" : "min-h-[46px] py-2.5 text-[15px]"} appearance-none rounded-xl border bg-white pl-3 pr-8 font-medium text-maroon focus:outline-none focus:ring-2 disabled:opacity-60 transition-colors cursor-pointer ${tStyle.selectBorder}`}
                 >
                   {states.length === 0 ? <option value="">Loading...</option> : null}
                   {states.map((s) => (
                     <option key={s} value={s}>{s}</option>
                   ))}
                 </select>
-                <ChevronDown aria-hidden="true" className={`pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 ${tStyle.icon}`} />
+                <ChevronDown aria-hidden="true" className={`pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 ${tStyle.icon}`} />
               </div>
             </div>
-            <div className="min-w-0 sm:col-span-2">
-              <label htmlFor={cityId} className={`block text-[11px] font-bold uppercase tracking-wider mb-1.5 ${tStyle.label}`}>
+            <div className={`min-w-0 ${compactBrowse ? "" : "sm:col-span-2"}`}>
+              <label htmlFor={cityId} className={`block text-[11px] font-bold uppercase tracking-wider mb-1 ${tStyle.label}`}>
                 {lang === "hi" ? "ज़िला / शहर" : "District / City"}
               </label>
               <div className="relative">
@@ -412,14 +443,14 @@ export function KundliLocationField({
                   value={selectedCityId}
                   onChange={(e) => handleCitySelect(e.target.value)}
                   disabled={loadingPlaces && !dirIdx}
-                  className={`w-full min-h-[46px] appearance-none rounded-xl border bg-white pl-3.5 pr-9 py-2.5 text-[15px] font-medium text-maroon focus:outline-none focus:ring-2 disabled:opacity-60 transition-colors cursor-pointer ${tStyle.selectBorder}`}
+                  className={`w-full ${compactBrowse ? "min-h-[40px] py-1.5 text-xs" : "min-h-[46px] py-2.5 text-[15px]"} appearance-none rounded-xl border bg-white pl-3 pr-8 font-medium text-maroon focus:outline-none focus:ring-2 disabled:opacity-60 transition-colors cursor-pointer ${tStyle.selectBorder}`}
                 >
                   <option value="">{loadingPlaces && !dirIdx ? "Loading..." : lang === "hi" ? "शहर चुनें..." : "Select city..."}</option>
                   {citiesInState.map((c) => (
                     <option key={c.id} value={c.id}>{c.name}</option>
                   ))}
                 </select>
-                <ChevronDown aria-hidden="true" className={`pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 ${tStyle.icon}`} />
+                <ChevronDown aria-hidden="true" className={`pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 ${tStyle.icon}`} />
               </div>
             </div>
           </div>

@@ -51,7 +51,7 @@ describe("ATK-9 maker-checker is enforced by the server", () => {
       const mobile = newMobile();
       assert.equal((await importRow(maker.token, row(mobile))).status, 403, "direct import skipped the second check");
       assert.equal((await importRow(maker.token, row(mobile), id)).status, 403, "unchecked queue item was imported");
-      assert.equal((await post("/api/studio/import", { mode: "csv", csvText: `first_name,mobile,dob\nA,${mobile},1996-05-05` }, maker.token)).status, 403, "CSV skipped the second check");
+      assert.equal((await post("/api/studio/import", { mode: "csv", csvText: `first_name,gender,mobile,dob\nA,bride,${mobile},1996-05-05` }, maker.token)).status, 403, "CSV skipped the second check");
 
       assert.equal((await queue(maker.token, { action: "submit_second_check", itemId: id })).status, 200);
       assert.equal((await importRow(maker.token, row(mobile), id)).status, 403, "the first checker approved their own item");

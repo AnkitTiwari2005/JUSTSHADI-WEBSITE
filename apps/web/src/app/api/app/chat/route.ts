@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq, inArray, or } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { chatMessages, chatThreads, interests, notifications, profiles, userBlocks, users } from "@justshadi/db";
 import { checkRateLimit, getSessionContext, readJsonBody } from "@/lib/auth";
 import { forbidStaff, requirePhoneVerified } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
+import { dispatchExpoPushForUser } from "@/lib/push-sender";
 import { safeRoute } from "@/lib/api-safe";
+import { publicName } from "@justshadi/shared";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -95,27 +97,45 @@ async function handleGET(req: Request) {
   const targetThreadId = activeThreadId || peerThreadId || threads[0]?.id;
   const readable = targetThreadId ? threads.some((t) => t.id === targetThreadId) : false;
 
-  // Names and messages do not depend on each other: fetch them together.
-  const [peerRows, latest] = await Promise.all([
+  const threadIds = threads.map((t) => t.id);
+
+  // Names, messages, and unread counts do not depend on each other: fetch them together.
+  const [peerRows, latest, unreadRows] = await Promise.all([
     peerIds.length ? db.select().from(profiles).where(inArray(profiles.userId, peerIds)) : Promise.resolve([]),
     // Newest 300 only (was unbounded: a long-lived thread made every poll heavier and heavier).
     readable && targetThreadId
       ? db.select().from(chatMessages).where(eq(chatMessages.threadId, targetThreadId)).orderBy(desc(chatMessages.createdAt)).limit(300)
       : Promise.resolve([]),
+    threadIds.length
+      ? db
+          .select({ threadId: chatMessages.threadId, n: count() })
+          .from(chatMessages)
+          .where(
+            and(
+              inArray(chatMessages.threadId, threadIds),
+              ne(chatMessages.senderId, ctx.effectiveUserId),
+              isNull(chatMessages.readAt)
+            )
+          )
+          .groupBy(chatMessages.threadId)
+      : Promise.resolve([]),
   ]);
 
   const peerById = new Map(peerRows.map((p) => [p.userId, p]));
+  const unreadByThread = new Map(unreadRows.map((u) => [u.threadId, Number(u.n)]));
   const enriched = threads.map((t) => {
     const peerId = t.userAId === ctx.effectiveUserId ? t.userBId : t.userAId;
     const peer = peerById.get(peerId);
     return {
       id: t.id,
       peerId,
-      peerName: peer ? `${peer.firstName} ${peer.lastName[0] ?? ""}.` : "Verified Member",
+      peerName: publicName(peer?.firstName, peer?.lastName, "Verified Member"),
       peerCity: peer?.citySlug ?? "",
+      unreadCount: unreadByThread.get(t.id) ?? 0,
       lastMessageAt: t.lastMessageAt.toISOString(),
     };
   });
+  const totalUnreadCount = enriched.reduce((sum, item) => sum + item.unreadCount, 0);
 
   // Shown oldest-first.
   const messages = [...latest].reverse().map((m) => ({
@@ -124,10 +144,11 @@ async function handleGET(req: Request) {
     isMine: m.senderId === ctx.effectiveUserId,
     actingDelegate: Boolean(m.actingDelegateId),
     body: m.body,
+    readAt: m.readAt?.toISOString() ?? null,
     createdAt: m.createdAt.toISOString(),
   }));
 
-  return NextResponse.json({ ok: true, threads: enriched, messages, activeThreadId: targetThreadId ?? null });
+  return NextResponse.json({ ok: true, threads: enriched, messages, activeThreadId: targetThreadId ?? null, totalUnreadCount });
 }
 
 async function handlePOST(req: Request) {
@@ -252,9 +273,14 @@ async function handlePOST(req: Request) {
     userId: peerId,
     actorId: ctx.effectiveUserId,
     kind: "CHAT_MESSAGE",
-    title: `New message from ${ctx.profile?.firstName ?? "Verified Match"}`,
+    title: `New message from ${publicName(ctx.profile?.firstName, ctx.profile?.lastName, "Verified Match")}`,
     body: text.slice(0, 120),
     href: `/app/chat?threadId=${thread.id}`,
+  });
+  await dispatchExpoPushForUser(db, peerId, {
+    title: `New message from ${publicName(ctx.profile?.firstName, ctx.profile?.lastName, "Verified Match")}`,
+    body: text.slice(0, 120),
+    data: { kind: "CHAT_MESSAGE", href: `/app/chat?threadId=${thread.id}`, threadId: thread.id },
   });
 
   return NextResponse.json({
@@ -270,5 +296,39 @@ async function handlePOST(req: Request) {
   });
 }
 
+async function handlePATCH(req: Request) {
+  if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
+  const ctx = await getSessionContext(req);
+  if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
+  if (ctx.actingAsDelegate && !ctx.actingAsDelegate.permissions.canChat) {
+    return NextResponse.json(
+      { ok: false, error: "Parent delegate mode does not have Chat enabled for this profile." },
+      { status: 403 }
+    );
+  }
+
+  const body = await readJsonBody<{ threadId?: string }>(req, 4 * 1024);
+  if (!body?.threadId || !UUID_RE.test(body.threadId)) {
+    return NextResponse.json({ ok: false, error: "Valid threadId is required." }, { status: 422 });
+  }
+
+  const db = getDb();
+  const [thread] = await db.select().from(chatThreads).where(eq(chatThreads.id, body.threadId)).limit(1);
+  if (!thread || (thread.userAId !== ctx.effectiveUserId && thread.userBId !== ctx.effectiveUserId)) {
+    return NextResponse.json({ ok: false, error: "Forbidden chat thread." }, { status: 403 });
+  }
+
+  const updated = await db
+    .update(chatMessages)
+    .set({ readAt: new Date() })
+    .where(and(eq(chatMessages.threadId, thread.id), ne(chatMessages.senderId, ctx.effectiveUserId), isNull(chatMessages.readAt)))
+    .returning({ id: chatMessages.id });
+
+  return NextResponse.json({ ok: true, markedRead: updated.length });
+}
+
 export const GET = safeRoute(handleGET);
 export const POST = safeRoute(handlePOST);
+export const PATCH = safeRoute(handlePATCH);

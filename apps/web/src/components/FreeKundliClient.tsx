@@ -189,6 +189,8 @@ export function FreeKundliClient({
   // Whose family details are in the form: they are not printed on anybody else's chart.
   const [familyTypedFor, setFamilyTypedFor] = useState({ key: "", name: "" });
   const [pdfProgress, setPdfProgress] = useState<string | null>(null);
+  // Which of the two download buttons shows the page counter.
+  const [pdfInk, setPdfInk] = useState<"colour" | "bw">("colour");
   const [previewOpen, setPreviewOpen] = useState(false);
   const [dashaView, setDashaView] = useState<"table" | "cards">("table");
   const [dashaFilter, setDashaFilter] = useState<string>("all");
@@ -206,6 +208,7 @@ export function FreeKundliClient({
 
   async function handleDownloadDirectPdf(ink: "colour" | "bw" = "colour") {
     if (!report || pdfProgress) return;
+    setPdfInk(ink);
     setPdfProgress(lang === "hi" ? "तैयारी..." : "Preparing...");
     try {
       await loadBooklet();
@@ -735,6 +738,8 @@ export function FreeKundliClient({
                   lang={lang}
                   showCoordSummary
                   enableBrowseMode={embedded}
+                  showBrowseToggle={!embedded}
+                  compactBrowse={!embedded}
                   onChange={(next) => {
                     userEditedRef.current = true;
                     setGeo(next);
@@ -953,6 +958,11 @@ export function FreeKundliClient({
                     {lang === "hi" ? report.sadeSati.currentStatusHi : report.sadeSati.currentStatusEn}
                   </span>
                 </div>
+                {report.moonDoubt && (
+                  <p role="note" className="max-w-xl text-sm print:text-xs font-semibold text-gold-soft print:text-[#8B1D24] leading-relaxed">
+                    {report.moonDoubt[lang]}
+                  </p>
+                )}
               </div>
 
               <div className="flex flex-col items-start lg:items-end gap-2 shrink-0 no-print">
@@ -1034,13 +1044,30 @@ export function FreeKundliClient({
                   onClick={() => void handleDownloadDirectPdf("colour")}
                   className="inline-flex items-center gap-2 min-h-[42px] rounded-xl bg-white text-maroon-deep px-4 py-2 text-xs font-bold hover:bg-ivory transition-colors disabled:opacity-70 whitespace-nowrap"
                 >
-                  {pdfProgress ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                  {pdfProgress && pdfInk === "colour" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
                   <span>
-                    {pdfProgress
+                    {pdfProgress && pdfInk === "colour"
                       ? `PDF ${pdfProgress}`
                       : lang === "hi"
                         ? "PDF डाउनलोड"
                         : "Download PDF"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(pdfProgress)}
+                  onPointerEnter={preloadDirectPdf}
+                  onFocus={preloadDirectPdf}
+                  onClick={() => void handleDownloadDirectPdf("bw")}
+                  className="inline-flex items-center gap-2 min-h-[42px] rounded-xl border border-gold/30 px-3.5 py-2 text-xs font-semibold text-gold-soft hover:bg-white/10 whitespace-nowrap disabled:opacity-70"
+                >
+                  {pdfProgress && pdfInk === "bw" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                  <span>
+                    {pdfProgress && pdfInk === "bw"
+                        ? `PDF ${pdfProgress}`
+                        : lang === "hi"
+                          ? "B&W PDF डाउनलोड"
+                          : "Download B&W PDF"}
                   </span>
                 </button>
                 <div className="inline-flex gap-2 shrink-0">

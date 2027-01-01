@@ -27,7 +27,7 @@ export const RASHIS = [
 export const NAKSHATRAS: readonly (NakshatraMeta & { gana: 0 | 1 | 2; nadi: 0 | 1 | 2; yoni: number })[] = [
   { index: 0, en: "Ashwini", hi: "अश्विनी", lord: "Ketu", dashaYears: 7, gana: 0, nadi: 0, yoni: 0, syllables: ["chu", "che", "cho", "la"] },
   { index: 1, en: "Bharani", hi: "भरणी", lord: "Venus", dashaYears: 20, gana: 1, nadi: 1, yoni: 1, syllables: ["li", "lu", "le", "lo"] },
-  { index: 2, en: "Krittika", hi: "कृत्तिका", lord: "Sun", dashaYears: 6, gana: 2, nadi: 2, yoni: 2, syllables: ["a", "e", "u", "ea"] },
+  { index: 2, en: "Krittika", hi: "कृत्तिका", lord: "Sun", dashaYears: 6, gana: 2, nadi: 2, yoni: 2, syllables: ["a", "i", "u", "e"] },
   { index: 3, en: "Rohini", hi: "रोहिणी", lord: "Moon", dashaYears: 10, gana: 1, nadi: 2, yoni: 3, syllables: ["o", "va", "vi", "vu"] },
   { index: 4, en: "Mrigashira", hi: "मृगशिरा", lord: "Mars", dashaYears: 7, gana: 0, nadi: 1, yoni: 3, syllables: ["ve", "vo", "ka", "ki"] },
   { index: 5, en: "Ardra", hi: "आर्द्रा", lord: "Rahu", dashaYears: 18, gana: 1, nadi: 0, yoni: 4, syllables: ["ku", "gha", "na", "chha"] },

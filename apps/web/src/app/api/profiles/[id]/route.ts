@@ -7,6 +7,7 @@ import { getDb, hasDatabase } from "@/lib/db";
 import { getMemberQuotaSummary, getSingleProfileById } from "@/lib/profile-service";
 import { reserveProfileView } from "@/lib/profile-views";
 import { safeRoute } from "@/lib/api-safe";
+import { publicName } from "@justshadi/shared";
 
 async function handleGET(req: Request, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
@@ -56,7 +57,7 @@ async function handleGET(req: Request, context: { params: Promise<{ id: string }
     const { allowed } = await reserveProfileView({
       viewerId: ctx.effectiveUserId,
       viewedId: id,
-      viewerFirstName: ctx.profile?.firstName ?? "A verified member",
+      viewerName: publicName(ctx.profile?.firstName, ctx.profile?.lastName, "A verified member"),
       dailyLimit: quotas?.dailyViewLimit ?? null,
     });
     if (!allowed) {

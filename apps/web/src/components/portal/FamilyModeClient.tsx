@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { Users, ShieldCheck, Trash2, UserPlus } from "lucide-react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/ToastProvider";
+import { useLanguage } from "@/components/LanguageContext";
 
 interface DelegateRow {
   id: string;
@@ -25,6 +26,8 @@ interface ManagingRow {
 export default function FamilyModePage() {
   const router = useRouter();
   const { toast } = useToast();
+  const { lang } = useLanguage();
+  const isHi = lang === "hi";
   const [delegates, setDelegates] = useState<DelegateRow[]>([]);
   const [managing, setManaging] = useState<ManagingRow[]>([]);
   const [actingId, setActingId] = useState<string | null>(null);
@@ -147,7 +150,7 @@ export default function FamilyModePage() {
     return (
       <div className="py-16 text-center">
         <Link href="/login" className="px-6 py-3 rounded-full bg-maroon-deep text-ivory text-xs font-bold">
-          Sign In for Family Mode →
+          {isHi ? "फ़ैमिली मोड के लिए लॉग इन करें →" : "Sign In for Family Mode →"}
         </Link>
       </div>
     );
@@ -159,31 +162,35 @@ export default function FamilyModePage() {
 
         <div className="bg-maroon-deep jali text-ivory rounded-3xl p-7 shadow-lift space-y-2">
           <span className="text-xs font-bold uppercase tracking-widest text-gold-soft inline-flex items-center gap-1.5">
-            <Users className="w-4 h-4" /> Family Mode Co-Management
+            <Users className="w-4 h-4" /> {isHi ? "फ़ैमिली मोड सह-प्रबंधन" : "Family Mode Co-Management"}
           </span>
-          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-white">Collaborate With Parents Without Sharing One Password</h1>
+          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-white">
+            {isHi ? "बिना पासवर्ड साझा किए माता-पिता के साथ जुड़ें" : "Collaborate With Parents Without Sharing One Password"}
+          </h1>
           <p className="text-xs sm:text-sm text-ivory/85 max-w-2xl">
-            Parents receive their own OTP login linked cleanly to your profile. Every shortlist or note carries clear family attribution.
+            {isHi
+              ? "माता-पिता व अभिभावक अपने स्वयं के मोबाइल OTP से जुड़कर आपकी प्रोफ़ाइल व शॉर्टलिस्ट संभाल सकते हैं।"
+              : "Parents receive their own OTP login linked cleanly to your profile. Every shortlist or note carries clear family attribution."}
           </p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <form onSubmit={invite} className="bg-cream border border-gold/40 rounded-3xl p-6 space-y-4 text-sm shadow-card">
             <h2 className="font-serif text-2xl font-bold text-maroon-deep flex items-center gap-2">
-              <UserPlus className="w-5 h-5 text-gold-dark" /> Link Parent / Sibling
+              <UserPlus className="w-5 h-5 text-gold-dark" /> {isHi ? "माता-पिता / अभिभावक जोड़ें" : "Link Parent / Sibling"}
             </h2>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold mb-1">Parent Mobile (+91) *</label>
-                <input aria-label="Parent Mobile (+91)" required value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="10-digit number" className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
+                <label className="block text-xs font-semibold mb-1">{isHi ? "अभिभावक मोबाइल (+91) *" : "Parent Mobile (+91) *"}</label>
+                <input aria-label="Parent Mobile (+91)" required value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder={isHi ? "10 अंकों का नंबर" : "10-digit number"} className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white" />
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1">Relationship</label>
+                <label className="block text-xs font-semibold mb-1">{isHi ? "संबंध" : "Relationship"}</label>
                 <select aria-label="Relationship" value={rel} onChange={(e) => setRel(e.target.value)} className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white">
-                  <option>Father</option>
-                  <option>Mother</option>
-                  <option>Brother / Sister</option>
-                  <option>Uncle / Guardian</option>
+                  <option value="Father">{isHi ? "पिता (Father)" : "Father"}</option>
+                  <option value="Mother">{isHi ? "माता (Mother)" : "Mother"}</option>
+                  <option value="Brother / Sister">{isHi ? "भाई / बहन" : "Brother / Sister"}</option>
+                  <option value="Uncle / Guardian">{isHi ? "चाचा / अभिभावक" : "Uncle / Guardian"}</option>
                 </select>
               </div>
             </div>

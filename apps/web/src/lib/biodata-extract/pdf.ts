@@ -1,7 +1,7 @@
 import { isLegacyPdfBrowser, MAX_POST_PDF_PREVIEW_BYTES } from "../browser-pdf-compat.ts";
 import { fetchServerPdfPreview } from "../client-pdf-preview-cache.ts";
 import { ensurePdfjsPolyfills } from "../pdfjs-polyfills.ts";
-import { recognizeCanvasesWithOcr } from "./ocr.ts";
+import { isCanvasMostlyBlank, recognizeCanvasesWithOcr } from "./ocr.ts";
 import type { ExtractedImageCandidate, ExtractionProgress, OcrLanguageMode } from "./types.ts";
 
 export interface PdfTextLikeItem {
@@ -439,31 +439,42 @@ export async function extractFromPdfBytes(
       if (p <= 10) {
         const opList = await page.getOperatorList();
         const seenNames = new Set<string>();
+        const pendingNames: string[] = [];
         for (let i = 0; i < opList.fnArray.length; i++) {
           const fn = opList.fnArray[i];
           if (fn === OPS_PAINT_IMAGE_XOBJECT) {
             const name = String(opList.argsArray[i]?.[0] ?? "");
             if (name && !seenNames.has(name)) {
               seenNames.add(name);
-              const resolved = await new Promise<RawPdfImageObj | null>((resolve) => {
-                const timer = setTimeout(() => resolve(null), 800);
-                try {
-                  page.objs.get(name, (val: unknown) => {
-                    clearTimeout(timer);
-                    resolve((val as RawPdfImageObj) ?? null);
-                  });
-                } catch {
-                  clearTimeout(timer);
-                  resolve(null);
-                }
-              });
-              if (resolved) rawImages.push({ obj: resolved, pageNum: p, idx: rawImages.length + 1 });
+              pendingNames.push(name);
             }
           } else if (fn === OPS_PAINT_INLINE_IMAGE_XOBJECT) {
             const inlineObj = opList.argsArray[i]?.[0] as RawPdfImageObj | undefined;
             if (inlineObj) rawImages.push({ obj: inlineObj, pageNum: p, idx: rawImages.length + 1 });
           } else if (fn === OPS_PAINT_IMAGE_MASK_XOBJECT) {
             // Stencil masks ignored deliberately
+          }
+        }
+        if (pendingNames.length > 0) {
+          const resolvedList = await Promise.all(
+            pendingNames.map(
+              (name) =>
+                new Promise<RawPdfImageObj | null>((resolve) => {
+                  const timer = setTimeout(() => resolve(null), 800);
+                  try {
+                    page.objs.get(name, (val: unknown) => {
+                      clearTimeout(timer);
+                      resolve((val as RawPdfImageObj) ?? null);
+                    });
+                  } catch {
+                    clearTimeout(timer);
+                    resolve(null);
+                  }
+                })
+            )
+          );
+          for (const resolved of resolvedList) {
+            if (resolved) rawImages.push({ obj: resolved, pageNum: p, idx: rawImages.length + 1 });
           }
         }
       }
@@ -548,8 +559,8 @@ export async function extractFromPdfBytes(
             const ih = sole.height ?? sole.bitmap?.height ?? 0;
             const imgRatio = iw / Math.max(1, ih);
             if (Math.abs(imgRatio - pageRatio) / Math.max(pageRatio, 0.1) < 0.25) {
-              const direct = drawPdfImageToCanvas(sole, 2050);
-              if (direct) {
+              const direct = drawPdfImageToCanvas(sole, 2400);
+              if (direct && !isCanvasMostlyBlank(direct)) {
                 canvases.push(direct);
                 usedDirectScan = true;
               }
@@ -557,9 +568,9 @@ export async function extractFromPdfBytes(
           }
 
           if (!usedDirectScan) {
-            // Crisp ~250 DPI target (2100px long side, capped safely at 6.5M px — ~2x faster than 11M px)
-            let ocrScale = Math.min(3.0, Math.max(2.0, 2100 / Math.max(1, Math.max(baseVp.width, baseVp.height))));
-            const maxPx = 6_500_000;
+            // High-clarity ~300 DPI target (up to 2400px long side, 7.5M px ceiling) for razor-sharp small numbers & matras
+            let ocrScale = Math.min(3.2, Math.max(2.1, 2400 / Math.max(1, Math.max(baseVp.width, baseVp.height))));
+            const maxPx = 7_500_000;
             if (baseVp.width * ocrScale * baseVp.height * ocrScale > maxPx) {
               ocrScale = Math.sqrt(maxPx / Math.max(1, baseVp.width * baseVp.height));
             }
@@ -587,13 +598,15 @@ export async function extractFromPdfBytes(
                     }, 4500);
                   }),
                 ]);
-                canvases.push(canvas);
+                if (!isCanvasMostlyBlank(canvas)) {
+                  canvases.push(canvas);
+                }
               } catch {
                 // Automatic seamless fallback to server-side HD rasterizer if client render stalls or fails
                 const serverCanvas = await fetchServerPageCanvas(bytes, p, doc.numPages);
-                if (serverCanvas) {
+                if (serverCanvas && !isCanvasMostlyBlank(serverCanvas)) {
                   canvases.push(serverCanvas);
-                } else {
+                } else if (!isCanvasMostlyBlank(canvas)) {
                   canvases.push(canvas);
                 }
               } finally {

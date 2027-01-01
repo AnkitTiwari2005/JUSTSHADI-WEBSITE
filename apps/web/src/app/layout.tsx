@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { Cormorant_Garamond, DM_Sans, Noto_Serif_Devanagari } from "next/font/google";
 import { Navbar } from "@/components/Navbar";
 import { RouteSlot } from "@/components/RouteSlot";
 import { NavigationProgress } from "@/components/NavigationProgress";
@@ -15,36 +14,14 @@ import { AnalyticsLoader } from "@/components/AnalyticsLoader";
 import { JsonLd } from "@/components/JsonLd";
 import { getSiteRuntimeData } from "@/lib/profile-service";
 import { BRAND_INFO } from "@justshadi/shared";
+import "./fonts.css";
 import "./globals.css";
-
-const cormorantGaramond = Cormorant_Garamond({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  style: ["normal", "italic"],
-  variable: "--font-serif-display",
-  display: "swap",
-});
-
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-dm-sans",
-  display: "swap",
-});
-
-const devanagari = Noto_Serif_Devanagari({
-  subsets: ["devanagari", "latin"],
-  weight: ["400", "600", "700"],
-  variable: "--font-devanagari",
-  display: "swap",
-  preload: false,
-});
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#2D0812",
+  themeColor: "#480622",
 };
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -162,9 +139,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   };
 
   return (
-    <html lang="en-IN" className={`${cormorantGaramond.variable} ${dmSans.variable} ${devanagari.variable}`} suppressHydrationWarning>
+    <html lang="en-IN" suppressHydrationWarning>
       <body className="font-sans bg-ivory text-ink antialiased min-h-screen flex flex-col leading-[1.5]">
         <script dangerouslySetInnerHTML={{ __html: VIEWER_HINT_SCRIPT }} />
+        {/* The two faces visible first on every page; the rest load when text needs them. */}
+        <link rel="preload" href="/fonts/lato-latin-400-normal.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/playfair-display-latin-700-normal.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <JsonLd data={globalJsonLd} />
         <MotionRoot>
           <LanguageProvider>

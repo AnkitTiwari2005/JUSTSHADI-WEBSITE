@@ -9,6 +9,8 @@ import { ProfileCard } from "@/components/ProfileCard";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/ToastProvider";
 import type { ProfileCardData } from "@/lib/profile-cards";
+import { useLanguage } from "@/components/LanguageContext";
+import { EXTRA_UI_DICT } from "@/lib/i18n-extended";
 
 interface MeResponse {
   ok: boolean;
@@ -70,6 +72,9 @@ const STRICT_RULES = [
 
 export default function MemberDashboardPage() {
   const { toast: pushToast } = useToast();
+  const { lang } = useLanguage();
+  const pt = EXTRA_UI_DICT[lang].portal;
+  const isHi = lang === "hi";
   const [loading, setLoading] = useState(true);
   const [matchesLoading, setMatchesLoading] = useState(true);
   const [unauth, setUnauth] = useState(false);
@@ -277,16 +282,16 @@ export default function MemberDashboardPage() {
     return (
       <div className="py-16 bg-ivory min-h-[82vh]">
         <div className="max-w-lg mx-auto px-4 bg-cream border border-gold/45 rounded-3xl p-8 text-center space-y-4 shadow-card">
-          <h1 className="font-serif text-3xl font-bold text-maroon-deep">Sign In to Open Your Member Dashboard</h1>
+          <h1 className="font-serif text-3xl font-bold text-maroon-deep">{pt.dashUnauthTitle}</h1>
           <p className="text-sm text-ink-muted">
-            Access personalized 6-Matrix match scores, saved Kundlis, Interests Hub, Safe Chat, Family Mode, and privacy toggles.
+            {pt.dashUnauthBody}
           </p>
           <div className="flex justify-center gap-3 pt-2">
             <Link href="/login" className="min-h-[44px] px-6 rounded-full bg-maroon-deep text-ivory font-bold text-xs inline-flex items-center">
-              Sign In →
+              {pt.dashSignIn}
             </Link>
             <Link href="/register" className="min-h-[44px] px-5 rounded-full border border-maroon/25 text-maroon-deep font-bold text-xs inline-flex items-center">
-              Register Free (45s)
+              {pt.dashRegister}
             </Link>
           </div>
         </div>
@@ -309,30 +314,37 @@ export default function MemberDashboardPage() {
           <div className="lg:col-span-7 space-y-3">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="px-3 py-1 rounded-full bg-gold/25 border border-gold text-gold-soft font-bold">
-                {me.quotas?.pricingMode === "FREE_PROMO" ? "PROMOTIONAL FREE LAUNCH MODE" : `${me.quotas?.planName} PLAN`}
+                {me.quotas?.pricingMode === "FREE_PROMO"
+                  ? isHi
+                    ? "निःशुल्क लॉन्च ऑफर सक्रिय"
+                    : "PROMOTIONAL FREE LAUNCH MODE"
+                  : `${me.quotas?.planName} ${isHi ? "प्लान" : "PLAN"}`}
               </span>
               {me.profile?.blueShieldVerified ? (
                 <span className="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-200 font-semibold inline-flex items-center gap-1">
-                  <ShieldCheck className="w-3.5 h-3.5" /> Blue-Shield Verified
+                  <ShieldCheck className="w-3.5 h-3.5" /> {pt.blueShieldVerified}
                 </span>
               ) : isFamily ? null : (
                 <Link href="/app/settings" className="px-3 py-1 rounded-full bg-white/10 text-ivory underline font-semibold">
-                  Upload ID for Blue Shield →
+                  {pt.uploadIdBtn}
                 </Link>
               )}
             </div>
             <h1 className="font-serif text-3xl sm:text-4xl font-bold text-white">
-              Namaste, {me.profile?.firstName ?? "Member"}
+              {pt.namaste} {me.profile?.firstName ?? (isHi ? "सदस्य" : "Member")}
             </h1>
             <p className="text-xs sm:text-sm text-ivory/80">
-              {me.profile?.communitySlug} · {me.profile?.citySlug} · Own Gotra: {me.profile?.ownGotra || "Pending"}
-              {me.profile?.rashi ? ` · Rashi: ${me.profile.rashi} (${me.profile.nakshatra})` : ""}
+              {me.profile?.communitySlug} · {me.profile?.citySlug} · {isHi ? "स्वयं गोत्र:" : "Own Gotra:"}{" "}
+              {me.profile?.ownGotra || (isHi ? "लंबित" : "Pending")}
+              {me.profile?.rashi ? ` · ${isHi ? "राशि:" : "Rashi:"} ${me.profile.rashi} (${me.profile.nakshatra})` : ""}
             </p>
 
             {/* Progressive Completion Meter */}
             <div className="max-w-md space-y-1.5 pt-1">
               <div className="flex justify-between text-xs font-semibold">
-                <span>Profile Completeness (Stage {stage}/5)</span>
+                <span>
+                  {pt.completeness} ({isHi ? "चरण" : "Stage"} {stage}/5)
+                </span>
                 <span className="text-gold-soft">{pct}%</span>
               </div>
               <div className="h-2 rounded-full bg-white/15 overflow-hidden">
@@ -344,7 +356,7 @@ export default function MemberDashboardPage() {
                   onClick={() => setStageModalOpen(true)}
                   className="text-xs font-bold text-gold-soft underline inline-flex items-center gap-1 pt-1"
                 >
-                  <Sparkles className="w-3.5 h-3.5" /> Complete Next Stage ({stage + 1}/5) for Higher Match Accuracy →
+                  <Sparkles className="w-3.5 h-3.5" /> {pt.completeNextStage} ({stage + 1}/5)
                 </button>
               )}
             </div>
@@ -352,13 +364,13 @@ export default function MemberDashboardPage() {
 
           <div className="lg:col-span-5 grid grid-cols-2 gap-3 text-xs">
             <div className="p-4 rounded-2xl bg-white/10 border border-white/15">
-              <div className="text-ivory/75">Profile Views Today</div>
+              <div className="text-ivory/75">{isHi ? "आज देखे गए प्रोफ़ाइल" : "Profile Views Today"}</div>
               <div className="font-serif text-2xl font-bold text-white mt-1 tabular-nums">
                 {me.quotas?.viewsUsedToday ?? 0} / {me.quotas?.dailyViewLimit ?? "∞"}
               </div>
             </div>
             <div className="p-4 rounded-2xl bg-white/10 border border-white/15">
-              <div className="text-ivory/75">Interests This Month</div>
+              <div className="text-ivory/75">{isHi ? "इस माह भेजी गई रुचियाँ" : "Interests This Month"}</div>
               <div className="font-serif text-2xl font-bold text-white mt-1 tabular-nums">
                 {me.quotas?.interestsUsedThisMonth ?? 0} / {me.quotas?.monthlyInterestLimit ?? "∞"}
               </div>
@@ -369,8 +381,10 @@ export default function MemberDashboardPage() {
                   <Flame className="w-4 h-4 text-gold-soft" />
                   <span>
                     {me.quotas?.boostedUntil
-                      ? `Boost active until ${me.quotas.boostedUntil.slice(0, 10)}`
-                      : "Push profile to top for 7 days"}
+                      ? `${isHi ? "बूस्ट सक्रिय:" : "Boost active until"} ${me.quotas.boostedUntil.slice(0, 10)}`
+                      : isHi
+                        ? "7 दिनों के लिए प्रोफ़ाइल शीर्ष पर लाएँ"
+                        : "Push profile to top for 7 days"}
                   </span>
                 </div>
                 <button
@@ -378,7 +392,7 @@ export default function MemberDashboardPage() {
                   onClick={activateBoost}
                   className="px-3.5 py-1.5 rounded-full bg-gold text-maroon-deep font-bold"
                 >
-                  Boost Now
+                  {isHi ? "बूस्ट सक्रिय करें" : "Boost Now"}
                 </button>
               </div>
             )}
@@ -436,11 +450,11 @@ export default function MemberDashboardPage() {
         {/* Section Tabs */}
         <div role="tablist" className="flex flex-wrap gap-2 mb-6">
           {[
-            { k: "matches", l: `Top Matches (${matches.length})`, i: Star },
-            { k: "views", l: `Who Viewed You (${me.whoViewedCount ?? 0})`, i: Eye },
-            { k: "kundlis", l: `Saved Kundlis (${me.savedKundlis?.length ?? 0})`, i: Compass },
-            { k: "preferences", l: "Must-Have / Flexible Preferences", i: SlidersHorizontal },
-            { k: "notifications", l: `Alerts (${me.notifications?.filter((n) => !n.readAt).length ?? 0})`, i: Bell },
+            { k: "matches", l: `${isHi ? "प्रमुख मिलान" : "Top Matches"} (${matches.length})`, i: Star },
+            { k: "views", l: `${isHi ? "प्रोफ़ाइल दर्शक" : "Who Viewed You"} (${me.whoViewedCount ?? 0})`, i: Eye },
+            { k: "kundlis", l: `${isHi ? "सहेजी गई कुंडलियाँ" : "Saved Kundlis"} (${me.savedKundlis?.length ?? 0})`, i: Compass },
+            { k: "preferences", l: isHi ? "अनिवार्य व लचीली प्राथमिकताएँ" : "Must-Have / Flexible Preferences", i: SlidersHorizontal },
+            { k: "notifications", l: `${isHi ? "सूचनाएँ" : "Alerts"} (${me.notifications?.filter((n) => !n.readAt).length ?? 0})`, i: Bell },
           ].map(({ k, l, i: Icon }) => (
             <button
               key={k}

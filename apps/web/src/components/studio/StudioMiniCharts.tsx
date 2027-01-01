@@ -67,18 +67,18 @@ export function StudioMiniCharts({ series }: { series: SeriesPoint[] }) {
     <div className="bg-cream border border-maroon/15 rounded-2xl p-5 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#7A5612]">30-Day Rohini Activity Pulse</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#875000]">30-Day Rohini Activity Pulse</p>
           <h3 className="font-serif text-lg sm:text-xl font-bold text-maroon-deep">
             Registrations, Leads & Pandit Consultations
           </h3>
         </div>
         <div className="flex flex-wrap gap-3 text-xs tabular-nums">
           <span className="inline-flex items-center gap-1.5 font-semibold text-maroon-deep">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#2D0812]" aria-hidden="true" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#480622]" aria-hidden="true" />
             Profiles ({totals.members})
           </span>
-          <span className="inline-flex items-center gap-1.5 font-semibold text-[#7A5612]">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#C8963E]" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1.5 font-semibold text-[#875000]">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#EE9D0C]" aria-hidden="true" />
             Leads ({totals.leads})
           </span>
           <span className="inline-flex items-center gap-1.5 font-semibold text-[#1E6A52]">
@@ -98,8 +98,8 @@ export function StudioMiniCharts({ series }: { series: SeriesPoint[] }) {
           <title>30-Day Studio Activity Metrics</title>
           <defs>
             <linearGradient id={gradMembersId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#2D0812" stopOpacity="0.18" />
-              <stop offset="100%" stopColor="#2D0812" stopOpacity="0.01" />
+              <stop offset="0%" stopColor="#480622" stopOpacity="0.18" />
+              <stop offset="100%" stopColor="#480622" stopOpacity="0.01" />
             </linearGradient>
           </defs>
 
@@ -108,8 +108,8 @@ export function StudioMiniCharts({ series }: { series: SeriesPoint[] }) {
             const val = Math.round(maxVal * ratio);
             return (
               <g key={ratio}>
-                <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="#2D0812" strokeOpacity="0.1" strokeDasharray="3 4" />
-                <text x={padL - 8} y={y + 4} textAnchor="end" fontSize="10" fill="#5A444B" className="tabular-nums">
+                <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="#480622" strokeOpacity="0.1" strokeDasharray="3 4" />
+                <text x={padL - 8} y={y + 4} textAnchor="end" fontSize="10" fill="#542C3D" className="tabular-nums">
                   {val}
                 </text>
               </g>
@@ -117,8 +117,8 @@ export function StudioMiniCharts({ series }: { series: SeriesPoint[] }) {
           })}
 
           <path d={membersArea} fill={`url(#${gradMembersId})`} />
-          <path d={buildPath("members")} fill="none" stroke="#2D0812" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" />
-          <path d={buildPath("leads")} fill="none" stroke="#C8963E" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" strokeDasharray="4 3" />
+          <path d={buildPath("members")} fill="none" stroke="#480622" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" />
+          <path d={buildPath("leads")} fill="none" stroke="#EE9D0C" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" strokeDasharray="4 3" />
           <path d={buildPath("bookings")} fill="none" stroke="#1E6A52" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
 
           <line
@@ -126,13 +126,13 @@ export function StudioMiniCharts({ series }: { series: SeriesPoint[] }) {
             y1={padT}
             x2={toX(activeIdx)}
             y2={padT + innerH}
-            stroke="#9A6E1C"
+            stroke="#875000"
             strokeOpacity="0.45"
             strokeWidth="1.2"
           />
-          <circle cx={toX(activeIdx)} cy={toY(active.members)} r="4" fill="#2D0812" stroke="#FAF6EF" strokeWidth="1.5" />
-          <circle cx={toX(activeIdx)} cy={toY(active.leads)} r="3.5" fill="#C8963E" stroke="#FAF6EF" strokeWidth="1.5" />
-          <circle cx={toX(activeIdx)} cy={toY(active.bookings)} r="3.5" fill="#1E6A52" stroke="#FAF6EF" strokeWidth="1.5" />
+          <circle cx={toX(activeIdx)} cy={toY(active.members)} r="4" fill="#480622" stroke="#FFF9F6" strokeWidth="1.5" />
+          <circle cx={toX(activeIdx)} cy={toY(active.leads)} r="3.5" fill="#EE9D0C" stroke="#FFF9F6" strokeWidth="1.5" />
+          <circle cx={toX(activeIdx)} cy={toY(active.bookings)} r="3.5" fill="#1E6A52" stroke="#FFF9F6" strokeWidth="1.5" />
 
           {safeSeries.map((pt, i) => {
             const bandW = innerW / Math.max(1, safeSeries.length);
@@ -140,7 +140,7 @@ export function StudioMiniCharts({ series }: { series: SeriesPoint[] }) {
             return (
               <g key={pt.d}>
                 {showDate && (
-                  <text x={toX(i)} y={H - 6} textAnchor="middle" fontSize="10" fill="#5A444B" className="tabular-nums">
+                  <text x={toX(i)} y={H - 6} textAnchor="middle" fontSize="10" fill="#542C3D" className="tabular-nums">
                     {pt.d.slice(5)}
                   </text>
                 )}
@@ -161,12 +161,12 @@ export function StudioMiniCharts({ series }: { series: SeriesPoint[] }) {
 
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs px-3 py-2 rounded-xl bg-ivory border border-maroon/12 tabular-nums">
           <span className="font-bold text-maroon-deep">IST Date: {active.d}</span>
-          <div className="flex flex-wrap gap-4 text-[#4E3B41]">
+          <div className="flex flex-wrap gap-4 text-[#542C3D]">
             <span>
               New Profiles: <strong className="text-maroon-deep">{active.members}</strong>
             </span>
             <span>
-              Enquiries: <strong className="text-[#7A5612]">{active.leads}</strong>
+              Enquiries: <strong className="text-[#875000]">{active.leads}</strong>
             </span>
             <span>
               Pandit Bookings: <strong className="text-[#1E6A52]">{active.bookings}</strong>

@@ -171,10 +171,10 @@ export function AdminPortalClient({
       : "Admin OTP delivery is disabled in production until Email or SMS provider keys are configured. Sign in with Staff ID & Password.";
 
   return (
-    <div className="min-h-screen bg-[#FAF6EF] flex flex-col justify-center px-4 py-10 sm:py-14">
+    <div className="min-h-screen bg-[#FFF9F6] flex flex-col justify-center px-4 py-10 sm:py-14">
       <div className="max-w-5xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
         {/* Executive Brand Panel */}
-        <section className="lg:col-span-5 bg-[#2D0812] text-[#FAF6EF] rounded-3xl p-7 sm:p-9 flex flex-col justify-between gap-8 shadow-lift relative overflow-hidden border border-[#C89B3C]/35">
+        <section className="lg:col-span-5 bg-[#480622] text-[#FFF9F6] rounded-3xl p-7 sm:p-9 flex flex-col justify-between gap-8 shadow-lift relative overflow-hidden border border-[#C89B3C]/35">
           <div className="pointer-events-none absolute -bottom-16 -right-16 w-52 h-52 opacity-10">
             <VedicMandalaMedallion className="w-full h-full" />
           </div>
@@ -183,37 +183,37 @@ export function AdminPortalClient({
             <div className="inline-flex items-center gap-3">
               <MandapCrestLogo size={54} className="shadow-lg" />
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#E2B45C]">
+                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#EE9D0C]">
                   Sector 15 Rohini · Est. 2005
                 </p>
                 <div className="font-serif text-2xl font-bold tracking-tight text-white">JustShadi Studio</div>
               </div>
             </div>
 
-            <div className="h-px w-full bg-gradient-to-r from-[#E2B45C]/60 via-[#E2B45C]/20 to-transparent" />
+            <div className="h-px w-full bg-gradient-to-r from-[#EE9D0C]/60 via-[#EE9D0C]/20 to-transparent" />
 
             <h1 className="font-serif text-3xl sm:text-4xl font-bold text-white leading-[1.15]">
               Executive Admin &amp; Matchmaker Desk
             </h1>
-            <p className="text-sm text-[#FAF6EF]/85 leading-relaxed">
+            <p className="text-sm text-[#FFF9F6]/85 leading-relaxed">
               Dedicated staff access for Super Admin, Relationship Managers, and KYC Moderators. Completely isolated from public member accounts and matchmaking portals.
             </p>
           </div>
 
-          <div className="space-y-2.5 text-xs text-[#F3E5AB] relative z-10 pt-4 border-t border-[#F3E5AB]/15">
+          <div className="space-y-2.5 text-xs text-[#F5C672] relative z-10 pt-4 border-t border-[#F5C672]/15">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-[#E2B45C] shrink-0" />
+              <ShieldCheck className="w-4 h-4 text-[#EE9D0C] shrink-0" />
               <span>Supports Staff ID (<code className="font-mono text-white">JS-STAFF-01</code>), Email, or Mobile</span>
             </div>
             <div className="flex items-center gap-2">
-              <Lock className="w-4 h-4 text-[#E2B45C] shrink-0" />
+              <Lock className="w-4 h-4 text-[#EE9D0C] shrink-0" />
               <span>Zero indexing · Full RBAC audit logging enabled</span>
             </div>
           </div>
         </section>
 
         {/* Form Card */}
-        <section className="lg:col-span-7 bg-[#FFFDF9] border border-maroon/20 rounded-3xl p-6 sm:p-9 shadow-card flex flex-col justify-between gap-6 relative overflow-hidden">
+        <section className="lg:col-span-7 bg-[#FFFDFC] border border-maroon/20 rounded-3xl p-6 sm:p-9 shadow-card flex flex-col justify-between gap-6 relative overflow-hidden">
           {portalMode === "member_conflict" ? (
             <div className="my-auto space-y-5">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 border border-amber-300 text-xs font-bold text-amber-950">
@@ -222,7 +222,7 @@ export function AdminPortalClient({
               <h2 className="font-serif text-3xl font-bold text-maroon-deep">
                 Signed in as {memberDisplayName || "Member"}
               </h2>
-              <p className="text-sm text-[#5A444B] leading-relaxed">
+              <p className="text-sm text-[#542C3D] leading-relaxed">
                 Public member sessions cannot enter Studio Desk. Sign out of the active member session first to authenticate with authorized Staff credentials.
               </p>
               <div className="flex flex-wrap gap-3 pt-2">
@@ -247,7 +247,7 @@ export function AdminPortalClient({
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#7A5612]">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#875000]">
                     Authorized Personnel Only
                   </p>
                   <h2 className="font-serif text-2xl sm:text-3xl font-bold text-maroon-deep mt-0.5">
@@ -259,7 +259,7 @@ export function AdminPortalClient({
                 <div
                   role="group"
                   aria-label="Admin authentication method"
-                  className="inline-flex bg-[#FAF6EF] p-1 rounded-full border border-maroon/15 text-xs font-bold"
+                  className="inline-flex bg-[#FFF9F6] p-1 rounded-full border border-maroon/15 text-xs font-bold"
                 >
                   {([
                     ["password", "ID & Password", KeyRound],
@@ -277,7 +277,7 @@ export function AdminPortalClient({
                           setStatusMsg("");
                         }}
                         className={`relative min-h-[38px] px-3.5 sm:px-4 rounded-full inline-flex items-center gap-1.5 transition-colors ${
-                          active ? "text-ivory" : "text-[#5A444B] hover:text-maroon-deep"
+                          active ? "text-ivory" : "text-[#542C3D] hover:text-maroon-deep"
                         }`}
                       >
                         {active && (
@@ -339,7 +339,7 @@ export function AdminPortalClient({
                         aria-pressed={showPw}
                         aria-label={showPw ? "Hide password" : "Show password"}
                         onClick={() => setShowPw((v) => !v)}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-[#5A444B] hover:text-maroon-deep"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-[#542C3D] hover:text-maroon-deep"
                       >
                         {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
@@ -356,7 +356,7 @@ export function AdminPortalClient({
                 </form>
               ) : !otpSent ? (
                 <form onSubmit={handleOtpSend} className="space-y-4">
-                  <div className="p-3.5 rounded-2xl bg-[#FAF6EF] border border-gold/40 text-xs text-[#5A444B] leading-relaxed">
+                  <div className="p-3.5 rounded-2xl bg-[#FFF9F6] border border-gold/40 text-xs text-[#542C3D] leading-relaxed">
                     {deliveryNote}
                   </div>
                   <label className="block space-y-1.5 text-xs">
@@ -401,7 +401,7 @@ export function AdminPortalClient({
                   >
                     {busy ? "Verifying Code..." : "Verify & Enter Studio Desk →"}
                   </button>
-                  <div className="flex items-center justify-between text-xs text-[#5A444B]">
+                  <div className="flex items-center justify-between text-xs text-[#542C3D]">
                     <button
                       type="button"
                       onClick={() => {
@@ -428,7 +428,7 @@ export function AdminPortalClient({
             </div>
           )}
 
-          <div className="pt-4 border-t border-maroon/10 flex flex-wrap items-center justify-between gap-3 text-xs text-[#5A444B]">
+          <div className="pt-4 border-t border-maroon/10 flex flex-wrap items-center justify-between gap-3 text-xs text-[#542C3D]">
             <Link href="/" className="font-semibold text-maroon-deep hover:underline">
               &larr; Return to JustShadi Home
             </Link>

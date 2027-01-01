@@ -184,6 +184,8 @@ export function KundliMatchingClient({
   const [ayanamsa, setAyanamsa] = useState<AyanamsaSystem>(defaultAyanamsa ?? "lahiri");
   const [rahuMode, setRahuMode] = useState<RahuNodeMode>("true");
   const [pdfProgress, setPdfProgress] = useState<string | null>(null);
+  // Which of the two download buttons shows the page counter.
+  const [pdfInk, setPdfInk] = useState<"colour" | "bw">("colour");
   const rootRef = useRef<HTMLDivElement>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [dateBounds, setDateBounds] = useState<{ min: string; max: string }>({
@@ -429,6 +431,7 @@ export function KundliMatchingClient({
 
   async function handleDownloadDirectPdf(ink: "colour" | "bw" = "colour") {
     if (!report || pdfProgress) return;
+    setPdfInk(ink);
     setPdfProgress(lang === "hi" ? "तैयारी..." : "Preparing...");
     try {
       await loadBooklet();
@@ -877,8 +880,8 @@ export function KundliMatchingClient({
       {report && (
         <div className="space-y-8 print:space-y-4">
           {/* Hero Summary Banner (Light-Ink A4 Safe on Print) */}
-          <div className="rounded-3xl print:rounded-xl bg-maroon-deep bg-gradient-to-br from-maroon-deep via-maroon-mid to-maroon print:bg-none print:bg-[#FAF6EF] p-6 sm:p-8 print:p-4 text-cream print:text-[#2D0812] shadow-lg border border-gold/30 print:border-2 print:border-[#C8963E] print-avoid">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 print:gap-4">
+          <div className="rounded-3xl print:rounded-xl bg-maroon-deep bg-gradient-to-br from-maroon-deep via-maroon-mid to-maroon print:bg-none print:bg-[#FAF6EF] p-5 sm:p-6 print:p-4 text-cream print:text-[#2D0812] shadow-lg border border-gold/35 print:border-2 print:border-[#C8963E] print-avoid">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-5 print:gap-4">
               <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6 print:gap-4">
                 <CompatibilityFitArc
                   value={report.baseMatch.totalScore}
@@ -899,6 +902,13 @@ export function KundliMatchingClient({
                   <p className="max-w-xl text-sm print:text-xs text-ivory/85 print:text-[#5C3A21] leading-relaxed">
                     {lang === "hi" ? report.baseMatch.verdict.summaryHi : report.baseMatch.verdict.summaryEn}
                   </p>
+                  {[report.groom, report.bride].map((person) =>
+                    person.moonDoubt ? (
+                      <p key={person.name} role="note" className="max-w-xl text-sm print:text-xs font-semibold text-gold-soft print:text-[#8B1D24] leading-relaxed">
+                        {person.name}: {person.moonDoubt[lang]}
+                      </p>
+                    ) : null
+                  )}
                   <div className="flex flex-wrap gap-2 pt-1">
                     <span className="inline-flex items-center gap-1 rounded-full bg-white/10 print:bg-white print:border print:border-[#C8963E]/60 px-3 py-1 text-xs font-medium text-gold-soft print:text-[#2D0812]">
                       {report.porutham.criticalOk ? <ShieldCheck className="h-3.5 w-3.5" /> : <ShieldAlert className="h-3.5 w-3.5" />}
@@ -939,13 +949,30 @@ export function KundliMatchingClient({
                   onClick={() => void handleDownloadDirectPdf("colour")}
                   className="inline-flex items-center justify-center gap-2 min-h-[42px] rounded-xl bg-gold-soft px-4 py-2 text-xs font-bold text-maroon-deep hover:bg-gold transition-colors disabled:opacity-70"
                 >
-                  {pdfProgress ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                  {pdfProgress && pdfInk === "colour" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
                   <span>
-                    {pdfProgress
+                    {pdfProgress && pdfInk === "colour"
                       ? `PDF ${pdfProgress}`
                       : lang === "hi"
                         ? "PDF डाउनलोड"
                         : "Download PDF"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(pdfProgress)}
+                  onPointerEnter={preloadDirectPdf}
+                  onFocus={preloadDirectPdf}
+                  onClick={() => void handleDownloadDirectPdf("bw")}
+                  className="inline-flex items-center justify-center gap-2 min-h-[42px] rounded-xl border border-gold/40 bg-white/10 px-4 py-2 text-xs font-semibold text-cream hover:bg-white/20 transition-colors disabled:opacity-70"
+                >
+                  {pdfProgress && pdfInk === "bw" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                  <span>
+                    {pdfProgress && pdfInk === "bw"
+                        ? `PDF ${pdfProgress}`
+                        : lang === "hi"
+                          ? "B&W PDF डाउनलोड"
+                          : "Download B&W PDF"}
                   </span>
                 </button>
                 <button
@@ -1023,13 +1050,13 @@ export function KundliMatchingClient({
           {tab === "guna" && (
             <div className="space-y-6">
               <div tabIndex={0} role="region" aria-label="Ashtakoot Guna Milan" className="overflow-x-auto rounded-3xl border border-gold/25 bg-cream">
-                <table className="w-full min-w-[600px] border-separate border-spacing-0 text-left text-xs">
+                <table className="w-full sm:min-w-[640px] border-separate border-spacing-0 text-left text-sm">
                   <thead>
-                    <tr className="bg-ivory text-[11px] uppercase tracking-wider text-maroon/70">
-                      <th className="px-4 py-3.5 font-semibold border-b border-gold/20">{lang === "hi" ? "कूट" : "Koota"}</th>
-                      <th className="px-4 py-3.5 font-semibold border-b border-gold/20">{lang === "hi" ? "विवरण" : "Traditional Focus"}</th>
-                      <th className="px-4 py-3.5 font-semibold border-b border-gold/20">{lang === "hi" ? "प्राप्तांक" : "Score"}</th>
-                      <th className="px-4 py-3.5 font-semibold border-b border-gold/20">{lang === "hi" ? "बल" : "Strength"}</th>
+                    <tr className="bg-ivory text-[13px] uppercase tracking-wider text-maroon/85">
+                      <th className="px-3 sm:px-4 py-3.5 font-bold border-b border-gold/20">{lang === "hi" ? "कूट" : "Koota"}</th>
+                      <th className="hidden sm:table-cell px-3 sm:px-4 py-3.5 font-bold border-b border-gold/20">{lang === "hi" ? "विवरण" : "Traditional Focus"}</th>
+                      <th className="px-3 sm:px-4 py-3.5 font-bold border-b border-gold/20">{lang === "hi" ? "प्राप्तांक" : "Score"}</th>
+                      <th className="px-3 sm:px-4 py-3.5 font-bold border-b border-gold/20">{lang === "hi" ? "बल" : "Strength"}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gold/15">
@@ -1037,15 +1064,16 @@ export function KundliMatchingClient({
                       const pct = Math.round((k.score / k.max) * 100);
                       return (
                         <tr key={k.key} className="hover:bg-ivory/50">
-                          <th scope="row" className="px-4 py-3 font-bold text-maroon text-sm">
+                          <th scope="row" className="px-3 sm:px-4 py-3.5 text-base font-bold text-maroon">
                             {lang === "hi" ? k.labelHi : k.labelEn}
+                            <span className="mt-0.5 block text-[13px] font-medium leading-snug text-maroon/85 sm:hidden">{lang === "hi" ? k.noteHi ?? k.note : k.note}</span>
                           </th>
-                          <td className="px-4 py-3 text-maroon/80 max-w-md">{lang === "hi" ? k.noteHi ?? k.note : k.note}</td>
-                          <td className="px-4 py-3 font-serif text-base font-bold text-maroon tabular-nums whitespace-nowrap">
-                            {k.score} <span className="text-xs font-normal text-maroon/70">/ {k.max}</span>
+                          <td className="hidden sm:table-cell px-4 py-3.5 text-[15px] leading-snug text-maroon max-w-md">{lang === "hi" ? k.noteHi ?? k.note : k.note}</td>
+                          <td className="px-3 sm:px-4 py-3.5 text-xl font-bold text-maroon lining-nums tabular-nums whitespace-nowrap">
+                            {k.score} <span className="text-[15px] font-semibold text-maroon/75">/ {k.max}</span>
                           </td>
-                          <td className="px-4 py-3 w-40">
-                            <div className="h-2 rounded-full bg-ivory overflow-hidden border border-gold/20">
+                          <td className="px-3 sm:px-4 py-3.5 w-20 sm:w-40">
+                            <div className="h-2.5 rounded-full bg-ivory overflow-hidden border border-gold/30">
                               <div
                                 className={`h-full rounded-full ${pct >= 65 ? "bg-emerald-700" : pct >= 35 ? "bg-gold-dark" : "bg-rose-600"}`}
                                 style={{ width: `${pct}%` }}
@@ -1058,9 +1086,10 @@ export function KundliMatchingClient({
                   </tbody>
                   <tfoot>
                     <tr className="bg-ivory/90 font-bold text-maroon">
-                      <td colSpan={2} className="px-4 py-3.5 text-sm">{lang === "hi" ? "कुल अष्टकूट योग" : "Aggregate Ashtakoot Score"}</td>
-                      <td className="px-4 py-3.5 font-serif text-lg tabular-nums">{report.baseMatch.totalScore} / 36</td>
-                      <td className="px-4 py-3.5 text-xs uppercase tracking-wider">
+                      <td className="px-3 sm:px-4 py-4 text-base">{lang === "hi" ? "कुल अष्टकूट योग" : "Aggregate Ashtakoot Score"}</td>
+                      <td className="hidden sm:table-cell" />
+                      <td className="px-3 sm:px-4 py-4 text-2xl lining-nums tabular-nums whitespace-nowrap">{report.baseMatch.totalScore} / 36</td>
+                      <td className="px-3 sm:px-4 py-4 text-sm uppercase tracking-wider">
                         {Math.round((report.baseMatch.totalScore / 36) * 100)}% {lang === "hi" ? "अनुकूल" : "Fit"}
                       </td>
                     </tr>
@@ -1074,7 +1103,7 @@ export function KundliMatchingClient({
                   <h3 className="font-serif text-lg font-bold text-emerald-950">
                     {lang === "hi" ? "मजबूत पक्ष" : "Strong Foundations"}
                   </h3>
-                  <ul className="space-y-2.5 text-xs text-emerald-950/85">
+                  <ul className="space-y-2.5 text-sm leading-relaxed text-emerald-950">
                     {(lang === "hi" ? report.strengthsNarrativeHi : report.strengthsNarrativeEn).map((item, idx) => (
                       <li key={idx} className="flex items-start gap-2">
                         <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700 mt-0.5" />
@@ -1092,7 +1121,7 @@ export function KundliMatchingClient({
                     {lang === "hi" ? "परिवार संग विचारणीय बिंदु" : "Topics for Thoughtful Discussion"}
                   </h3>
                   {(lang === "hi" ? report.watchoutsNarrativeHi : report.watchoutsNarrativeEn).length > 0 ? (
-                    <ul className="space-y-2.5 text-xs text-amber-950/85">
+                    <ul className="space-y-2.5 text-sm leading-relaxed text-amber-950">
                       {(lang === "hi" ? report.watchoutsNarrativeHi : report.watchoutsNarrativeEn).map((item, idx) => (
                         <li key={idx} className="flex items-start gap-2">
                           <ShieldAlert className="h-4 w-4 shrink-0 text-amber-700 mt-0.5" />
@@ -1104,7 +1133,7 @@ export function KundliMatchingClient({
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-xs text-emerald-900 font-medium">
+                    <p className="text-sm text-emerald-900 font-medium">
                       {lang === "hi" ? "किसी भी कूट में गंभीर न्यूनता नहीं पाई गई।" : "Balanced scoring across all 8 Kootas — no critical friction areas flagged."}
                     </p>
                   )}
@@ -1127,14 +1156,14 @@ export function KundliMatchingClient({
                     ? `${report.porutham.score} / 10 पोरुथम अनुकूल · ${report.porutham.verdictHi}`
                     : `${report.porutham.score} / 10 Poruthams Match · ${report.porutham.verdictEn}`}
                 </h3>
-                <p className="mt-1 text-xs text-maroon/75">
+                <p className="mt-1 text-sm text-maroon/85">
                   {lang === "hi"
                     ? "तमिलनाडु, केरल, कर्नाटक एवं आंध्र परंपरा में रज्जु एवं वेधै पोरुथम को अत्यंत प्रमुख माना जाता है।"
                     : "Used across Tamil Nadu, Kerala, Karnataka & Telugu families. Rajju and Vedhai are marked Essential."}
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
                 {report.porutham.items.map((item) => (
                   <div
                     key={item.key}
@@ -1147,7 +1176,7 @@ export function KundliMatchingClient({
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className={`text-xs font-bold ${item.ok ? "text-emerald-800" : item.critical ? "text-rose-800" : "text-amber-800"}`}>
+                      <span className={`text-[13px] font-bold ${item.ok ? "text-emerald-800" : item.critical ? "text-rose-800" : "text-amber-800"}`}>
                         {item.ok
                           ? lang === "hi" ? "✓ अनुकूल" : "✓ Match"
                           : item.critical
@@ -1155,15 +1184,15 @@ export function KundliMatchingClient({
                             : lang === "hi" ? "• सामान्य" : "• Neutral"}
                       </span>
                       {item.critical && (
-                        <span className="rounded bg-maroon/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-maroon">
+                        <span className="rounded bg-maroon/10 px-1.5 py-0.5 text-[11px] font-bold uppercase text-maroon">
                           {lang === "hi" ? "मुख्य" : "Key"}
                         </span>
                       )}
                     </div>
-                    <h4 className="font-serif text-sm font-bold text-maroon">
+                    <h4 className="font-serif text-lg font-bold leading-tight text-maroon">
                       {lang === "hi" ? item.nameHi : item.nameEn}
                     </h4>
-                    <p className="text-[11px] text-maroon/75 leading-relaxed">
+                    <p className="text-[13px] text-maroon/90 leading-relaxed">
                       {lang === "hi" ? item.summaryHi : item.summaryEn}
                     </p>
                   </div>

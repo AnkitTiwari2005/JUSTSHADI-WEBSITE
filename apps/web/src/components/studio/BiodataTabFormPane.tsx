@@ -246,7 +246,7 @@ export function BiodataTabFormPane({
         {/* Readiness & Guidance Header */}
         <div className="px-4 py-3 bg-ivory/85 border-b border-maroon/10 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex flex-wrap items-center gap-3 text-[#4E3B41]">
+            <div className="flex flex-wrap items-center gap-3 text-[#542C3D]">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded border border-gold/70 bg-[#FDF8EC]" aria-hidden="true" />
                 AUTO = filled from biodata
@@ -477,6 +477,15 @@ export function BiodataTabFormPane({
                   onChange={(e) => handleCoreChange("communitySlug", e.target.value)}
                   className={inputBoxClass("communitySlug")}
                 />
+                {!tab.coreForm.communitySlug && tab.coreForm.communitySuggestion && (
+                  <button
+                    type="button"
+                    onClick={() => handleCoreChange("communitySlug", tab.coreForm.communitySuggestion!)}
+                    className="text-[11px] font-semibold text-maroon underline underline-offset-2"
+                  >
+                    Not written. Use “{tab.coreForm.communitySuggestion}” (guessed from surname or gotra)
+                  </button>
+                )}
               </label>
 
               <label className="space-y-1 block">
@@ -595,6 +604,7 @@ export function BiodataTabFormPane({
                   onChange={(e) => handleCoreChange("diet", e.target.value)}
                   className={inputBoxClass("diet")}
                 >
+                  <option value="">Not stated</option>
                   <option value="pure_veg">Pure Veg</option>
                   <option value="jain">Jain</option>
                   <option value="no_onion_garlic">No Onion / Garlic</option>

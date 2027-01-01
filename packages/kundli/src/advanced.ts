@@ -4,12 +4,14 @@ import {
   evaluateParashariManglik,
   type KundliMatchResult,
   type KundliPersonInput,
+  type MoonDoubt,
 } from "./match.ts";
 import { RASHIS, NAKSHATRAS, PLANET_FRIENDS, resolveVashyaCategory } from "./tables.ts";
 import {
   computeAllVargas,
   computeGocharSky,
   computePanchang,
+  nowIstDateTime,
   computePlanetaryState,
   type AyanamsaSystem,
   type BhavChalitInfo,
@@ -19,7 +21,9 @@ import {
   type PlanetPosition,
   type RahuNodeMode,
   type VargaChartSnapshot,
+  muhuratDay,
 } from "./ephemeris.ts";
+import { saturnStretchOn, saturnStretches } from "./saturn-ingress.ts";
 import {
   computeSudarshanChakra,
   computeWesternAspects,
@@ -267,6 +271,8 @@ export interface FullPersonKundliReport {
   dob: string;
   time: string;
   timeUnknown: boolean;
+  /** Set when the Moon changed Nakshatra or Rashi on a birth date whose time is not known. */
+  moonDoubt: MoonDoubt | null;
   place: string;
   lat: number;
   lng: number;
@@ -432,7 +438,7 @@ const ISHTA_BY_LORD: Record<PlanetKey, [string, string]> = {
   Mercury: ["Lord Vishnu / Ganesha", "श्री विष्णु / गणेश जी"],
   Jupiter: ["Lord Vishnu / Dakshinamurthy", "श्री हरि विष्णु / बृहस्पति"],
   Venus: ["Maa Lakshmi / Durga", "माँ लक्ष्मी / दुर्गा जी"],
-  Saturn: ["Lord Shiva / Shani Dev", "भगवान शिव / हनुमान जी"],
+  Saturn: ["Lord Shiva / Lord Hanuman", "भगवान शिव / हनुमान जी"],
   Rahu: ["Maa Saraswati / Durga", "माँ दुर्गा / सरस्वती"],
   Ketu: ["Lord Ganesha", "श्री गणेश जी"],
 };
@@ -474,17 +480,18 @@ function buildVimshottariDashas(dob: string, moonSiderealLon: number): FullPerso
   const nakSpan = 360 / 27;
   const nakIdx = Math.floor(moonSiderealLon / nakSpan) % 27;
   const posInNak = moonSiderealLon - nakIdx * nakSpan;
-  const remainingFrac = Math.max(0.01, Math.min(0.999, 1 - posInNak / nakSpan));
+  const remainingFrac = Math.max(1e-9, Math.min(1, 1 - posInNak / nakSpan));
 
   const nakLord = NAKSHATRAS[nakIdx]!.lord;
   const startOrdIdx = VIMSHOTTARI_ORDER.indexOf(nakLord as (typeof VIMSHOTTARI_ORDER)[number]);
   const fullYears = VIMSHOTTARI_YEARS[nakLord]!;
   const remYears = fullYears * remainingFrac;
 
-  const bYears = Math.floor(remYears);
-  const remMFloat = (remYears - bYears) * 12;
-  const bMonths = Math.floor(remMFloat);
-  const bDays = Math.round((remMFloat - bMonths) * 30);
+  // Rounded once, on the 360-day count the balance is quoted in, so it can never read "11 months 30 days".
+  const balanceTotalDays = Math.round(remYears * 360);
+  const bYears = Math.floor(balanceTotalDays / 360);
+  const bMonths = Math.floor((balanceTotalDays % 360) / 30);
+  const bDays = balanceTotalDays % 30;
 
   const periods: MahadashaPeriod[] = [];
   let cursorMs = birthMs - (fullYears - remYears) * 365.2425 * 86400000;
@@ -568,7 +575,7 @@ function buildYoginiDashas(dob: string, moonSiderealLon: number): FullPersonKund
   const nakSpan = 360 / 27;
   const nakIdx = Math.floor(moonSiderealLon / nakSpan) % 27;
   const posInNak = moonSiderealLon - nakIdx * nakSpan;
-  const remainingFrac = Math.max(0.01, Math.min(0.999, 1 - posInNak / nakSpan));
+  const remainingFrac = Math.max(1e-9, Math.min(1, 1 - posInNak / nakSpan));
 
   const startYoginiIdx = (nakIdx + 3) % 8;
   const first = YOGINI_SEQ[startYoginiIdx]!;
@@ -615,6 +622,32 @@ function buildYoginiDashas(dob: string, moonSiderealLon: number): FullPersonKund
   return { balanceYogini: first.yogini, periods: periods.slice(0, 15) };
 }
 
+/**
+ * Scorpio (Mars, Ketu) and Aquarius (Saturn, Rahu) have two lords (K.N. Rao). If one of them sits in the sign, the
+ * count runs to the other; if both do, the dasha is 12 years. Otherwise the stronger lord is taken: the one with more
+ * planets beside it, then the exalted one, then the one further along in its sign.
+ */
+export function jaiminiLord(signIdx: number, planets: PlanetPosition[]): PlanetKey {
+  const pair: [PlanetKey, PlanetKey] | null = signIdx === 7 ? ["Mars", "Ketu"] : signIdx === 10 ? ["Saturn", "Rahu"] : null;
+  if (!pair) return RASHI_LORDS[signIdx]!;
+  const [first, second] = pair.map((key) => planets.find((p) => p.key === key));
+  if (!first || !second) return RASHI_LORDS[signIdx]!;
+  if (first.signIndex === signIdx) return second.signIndex === signIdx ? first.key : second.key;
+  if (second.signIndex === signIdx) return first.key;
+  const exaltedIn: Partial<Record<PlanetKey, number>> = { Mars: 9, Saturn: 6, Rahu: 1, Ketu: 7 };
+  const strength = (p: PlanetPosition) => [
+    planets.filter((q) => q.key !== p.key && q.signIndex === p.signIndex).length,
+    exaltedIn[p.key] === p.signIndex ? 1 : 0,
+    p.degreeInSign,
+  ];
+  const a = strength(first);
+  const b = strength(second);
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return a[i]! > b[i]! ? first.key : second.key;
+  }
+  return first.key;
+}
+
 function buildCharaDashas(
   dob: string,
   lagnaSign: number,
@@ -634,7 +667,7 @@ function buildCharaDashas(
 
   for (let i = 0; i < 12; i++) {
     const signIdx = (lagnaSign + i * step + 24) % 12;
-    const lord = RASHI_LORDS[signIdx]!;
+    const lord = jaiminiLord(signIdx, planets);
     const lordSign = planetSignMap[lord] ?? signIdx;
     const isDirect = [0, 1, 2, 6, 7, 8].includes(signIdx);
     let dist = isDirect ? (lordSign - signIdx + 12) % 12 : (signIdx - lordSign + 12) % 12;
@@ -845,35 +878,20 @@ function computeSadeSatiAndDhaiya(
   ayanamsa: AyanamsaSystem
 ): SadeSatiAnalysis {
   const birthYear = Number(dob.slice(0, 4));
-  const nowMs = Date.now();
+  const today = nowIstDateTime().date;
   const cycles: SadeSatiCycle[] = [];
   const dhaiya: SadeSatiAnalysis["dhaiya"] = [];
 
-  const transitions: { sign: number; date: string; ms: number }[] = [];
-  // Scan far enough (~185y capped at 2195) to yield 6+ lifetime Sade Sati cycles cleanly.
-  const endYear = Math.min(2195, birthYear + 185);
-  let prevSign = -1;
-  for (let yr = birthYear; yr <= endYear; yr++) {
-    const stepM = yr <= birthYear + 95 ? 2 : 3;
-    for (let m = 1; m <= 12; m += stepM) {
-      const scanDate = `${yr}-${String(m).padStart(2, "0")}-15`;
-      const pState = computePlanetaryState({ dob: scanDate, time: "12:00", ayanamsa });
-      const satSign = pState.planets[6]!.signIndex;
-      if (satSign !== prevSign) {
-        transitions.push({ sign: satSign, date: scanDate, ms: Date.parse(`${scanDate}T12:00:00Z`) });
-        prevSign = satSign;
-      }
-    }
-  }
-
-  const segs = transitions.map((tr, i) => ({
-    sign: tr.sign,
-    startDate: tr.date,
-    endDate: transitions[i + 1]?.date ?? `${endYear}-12-31`,
-    startMs: tr.ms,
-    endMs: transitions[i + 1]?.ms ?? Date.parse(`${endYear}-12-31T12:00:00Z`),
-    houseFromMoon: ((tr.sign - moonSign + 12) % 12) + 1,
-  }));
+  // Scan far enough (~185y) to yield 6+ lifetime Sade Sati cycles. Saturn's sign changes are exact to the day.
+  const endYear = Math.min(2399, birthYear + 185);
+  const segs = saturnStretches(ayanamsa)
+    .filter((s) => s.endDate > dob && s.startDate <= `${endYear}-12-31`)
+    .map((s) => ({
+      ...s,
+      startMs: Date.parse(`${s.startDate}T12:00:00Z`),
+      endMs: Date.parse(`${s.endDate}T12:00:00Z`),
+      houseFromMoon: ((s.sign - moonSign + 12) % 12) + 1,
+    }));
 
   let curCycle: SadeSatiCycle | null = null;
   let cycleEndMs = 0;
@@ -883,7 +901,7 @@ function computeSadeSatiAndDhaiya(
 
   for (const sg of segs) {
     const h = sg.houseFromMoon;
-    const isNow = nowMs >= sg.startMs && nowMs < sg.endMs;
+    const isNow = today >= sg.startDate && today < sg.endDate;
     if (h === 12 || h === 1 || h === 2) {
       if (!curCycle || sg.startMs - cycleEndMs > SAME_CYCLE_GAP_MS) {
         curCycle = {
@@ -933,12 +951,10 @@ function computeSadeSatiAndDhaiya(
     }
   }
 
-  const nowSky = computePlanetaryState({
-    dob: new Date().toISOString().slice(0, 10),
-    time: "12:00",
-    ayanamsa,
-  });
-  const satNowHouse = ((nowSky.planets[6]!.signIndex - moonSign + 12) % 12) + 1;
+  // A cycle still running when the scan stops is only half worked out, so it is not listed.
+  if (cycles.length && cycles.at(-1)!.endDate >= `${endYear}-12-31`) cycles.pop();
+
+  const satNowHouse = ((saturnStretchOn(today, ayanamsa).sign - moonSign + 12) % 12) + 1;
   let currentStatusEn = "No Sade Sati or Dhaiya active";
   let currentStatusHi = "वर्तमान में साढ़ेसाती या ढैय्या नहीं है";
   let inSadeSati = false;
@@ -970,8 +986,13 @@ function computeSadeSatiAndDhaiya(
     phaseNameEn,
     phaseNameHi,
     cycles: cycles.slice(0, 7),
-    dhaiya: dhaiya.slice(0, 12),
+    dhaiya,
   };
+}
+
+/** The Dhaiya running today and the ones still to come, for showing to a reader. */
+export function currentAndComingDhaiya(analysis: SadeSatiAnalysis, count = 4, today = nowIstDateTime().date) {
+  return analysis.dhaiya.filter((d) => d.isCurrent || d.startDate > today).slice(0, count);
 }
 
 // ==========================================
@@ -1114,7 +1135,7 @@ export function compute10Porutham(
 
   const vedhaiPairs: [number, number][] = [
     [0, 17], [1, 16], [2, 15], [3, 14], [5, 21], [6, 20], [7, 19], [8, 18], [9, 26],
-    [10, 25], [11, 24], [12, 23], [4, 22], [13, 22],
+    [10, 25], [11, 24], [12, 23], [4, 13], [4, 22], [13, 22],
   ];
   const hasVedhai = vedhaiPairs.some(
     ([a, b]) => (brideNak === a && groomNak === b) || (brideNak === b && groomNak === a)
@@ -1386,62 +1407,76 @@ function guruBalForHouse(h: number): "good" | "puja" | "bad" {
   return "puja";
 }
 
+const VIVAH_BARS = [
+  { key: "kharmas", en: "Kharmas", hi: "खरमास" },
+  { key: "chaturmas", en: "Chaturmas", hi: "चातुर्मास" },
+  { key: "adhikMaas", en: "Adhik Maas", hi: "अधिक मास" },
+  { key: "guruAsta", en: "Guru Asta", hi: "गुरु अस्त" },
+  { key: "shukraAsta", en: "Shukra Asta", hi: "शुक्र अस्त" },
+] as const;
+
+/**
+ * Fortnight by fortnight, with every day checked: a bar that starts or ends inside a fortnight is shown with its dates.
+ * A fortnight is "stop" only when no day in it is free.
+ */
 export function computeVivahMuhuratWindows(
   groomMoonSign: number | null,
   brideMoonSign: number | null,
-  monthsAhead = 24
+  monthsAhead = 24,
+  from: string = nowIstDateTime().date
 ): VivahWindowRow[] {
-  const startMs = Date.now();
+  const startMs = Date.parse(`${from}T00:00:00Z`);
+  const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  const dm = (date: string) => `${date.slice(8)}-${date.slice(5, 7)}`;
   const rows: VivahWindowRow[] = [];
   const totalWindows = Math.round((monthsAhead * 30.4) / 15);
 
   for (let i = 0; i < totalWindows; i++) {
     const winStartMs = startMs + i * 15 * 86400000;
-    const winEndMs = winStartMs + 14 * 86400000;
-    const midMs = winStartMs + 7 * 86400000;
-    const midDob = new Date(midMs).toISOString().slice(0, 10);
-
-    const pState = computePlanetaryState({ dob: midDob, time: "12:00", ayanamsa: "lahiri" });
-    const sun = pState.planets[0]!;
-    const jup = pState.planets[4]!;
-    const ven = pState.planets[5]!;
-
-    const kharmas = sun.signIndex === 8 || sun.signIndex === 11;
-    const chaturmas = sun.siderealLon >= 82 && sun.siderealLon <= 202;
-    const guruAsta = jup.combust;
-    const shukraAsta = ven.combust;
+    const dates = Array.from({ length: 15 }, (_, d) => iso(winStartMs + d * 86400000));
+    const days = dates.map((date) => muhuratDay(date, "lahiri"));
+    const mid = days[7]!;
 
     const restrictionsEn: string[] = [];
     const restrictionsHi: string[] = [];
-    if (kharmas) { restrictionsEn.push("Kharmas"); restrictionsHi.push("खरमास"); }
-    if (chaturmas) { restrictionsEn.push("Chaturmas"); restrictionsHi.push("चातुर्मास"); }
-    if (guruAsta) { restrictionsEn.push("Guru Asta"); restrictionsHi.push("गुरु अस्त"); }
-    if (shukraAsta) { restrictionsEn.push("Shukra Asta"); restrictionsHi.push("शुक्र अस्त"); }
+    for (const bar of VIVAH_BARS) {
+      const hit = dates.filter((_, d) => days[d]![bar.key]);
+      if (!hit.length) continue;
+      const fromStart = hit[0] === dates[0];
+      const toEnd = hit[hit.length - 1] === dates[14];
+      const span =
+        hit.length === 15
+          ? null
+          : fromStart
+            ? { en: `till ${dm(hit[hit.length - 1]!)}`, hi: `${dm(hit[hit.length - 1]!)} तक` }
+            : toEnd
+              ? { en: `from ${dm(hit[0]!)}`, hi: `${dm(hit[0]!)} से` }
+              : { en: `${dm(hit[0]!)} to ${dm(hit[hit.length - 1]!)}`, hi: `${dm(hit[0]!)} से ${dm(hit[hit.length - 1]!)}` };
+      restrictionsEn.push(span ? `${bar.en} (${span.en})` : bar.en);
+      restrictionsHi.push(span ? `${bar.hi} (${span.hi})` : bar.hi);
+    }
+    const freeDays = days.filter((day) => VIVAH_BARS.every((bar) => !day[bar.key])).length;
 
     const suryaBal =
-      groomMoonSign != null
-        ? suryaBalForHouse(((sun.signIndex - groomMoonSign + 12) % 12) + 1)
-        : undefined;
+      groomMoonSign != null ? suryaBalForHouse(((mid.sunSignIndex - groomMoonSign + 12) % 12) + 1) : undefined;
     const guruBal =
-      brideMoonSign != null
-        ? guruBalForHouse(((jup.signIndex - brideMoonSign + 12) % 12) + 1)
-        : undefined;
+      brideMoonSign != null ? guruBalForHouse(((mid.jupSignIndex - brideMoonSign + 12) % 12) + 1) : undefined;
 
     const bals = [suryaBal, guruBal].filter(Boolean);
     let verdict: VivahWindowRow["verdict"] = "madhyam";
-    if (restrictionsEn.length > 0) verdict = "stop";
+    if (freeDays === 0) verdict = "stop";
     else if (bals.includes("bad")) verdict = "weak";
-    else if (bals.every((b) => b === "good")) verdict = "shubh";
+    else if (freeDays === 15 && bals.every((b) => b === "good")) verdict = "shubh";
 
     rows.push({
-      startDate: new Date(winStartMs).toISOString().slice(0, 10),
-      endDate: new Date(winEndMs).toISOString().slice(0, 10),
-      sunSignIndex: sun.signIndex,
-      sunSignEn: sun.signNameEn,
-      sunSignHi: sun.signNameHi,
-      jupSignIndex: jup.signIndex,
-      jupSignEn: jup.signNameEn,
-      jupSignHi: jup.signNameHi,
+      startDate: dates[0]!,
+      endDate: dates[14]!,
+      sunSignIndex: mid.sunSignIndex,
+      sunSignEn: rashiShortEn(mid.sunSignIndex),
+      sunSignHi: RASHIS[mid.sunSignIndex]!.hi,
+      jupSignIndex: mid.jupSignIndex,
+      jupSignEn: rashiShortEn(mid.jupSignIndex),
+      jupSignHi: RASHIS[mid.jupSignIndex]!.hi,
       suryaBal,
       guruBal,
       restrictionsEn,
@@ -1452,6 +1487,16 @@ export function computeVivahMuhuratWindows(
   }
 
   return rows;
+}
+
+/**
+ * Janma Paya from the Nakshatra: Revati, Ashwini and Bharani are gold; Krittika to Mrigashira iron; Ardra to Anuradha
+ * silver; Jyeshtha to Uttara Bhadrapada copper.
+ */
+export function nakshatraPayaKey(nakshatraIndex: number): "swarna" | "rajat" | "tamra" | "lauha" {
+  if (nakshatraIndex === 26 || nakshatraIndex <= 1) return "swarna";
+  if (nakshatraIndex <= 4) return "lauha";
+  return nakshatraIndex <= 16 ? "rajat" : "tamra";
 }
 
 // ==========================================
@@ -1485,7 +1530,7 @@ export function computeCompletePersonReport(
 
   if (input.mode !== "birth") {
     const nakSpan = 360 / 27;
-    const pada = Math.max(1, Math.min(4, input.charan ?? baseSummary.charan));
+    const pada = baseSummary.charan;
     const effectiveMoonLon = baseSummary.nakshatra.index * nakSpan + (pada - 0.5) * (nakSpan / 4);
     const mSign = baseSummary.rashi.index;
     const mInfo = NAKSHATRAS[baseSummary.nakshatra.index]!;
@@ -1502,6 +1547,20 @@ export function computeCompletePersonReport(
       pada,
       nakshatraLord: mInfo.lord,
     };
+  }
+
+  // No birth time means no Ascendant. A noon Lagna would be invented, so every house is counted from the Moon instead
+  // (Chandra Lagna), in the charts, the Dashas, Ashtakavarga and the readings alike.
+  if (input.mode === "birth" && timeUnknown) {
+    const moon = ephem.planets[1]!;
+    ephem.lagnaSignIndex = moon.signIndex;
+    ephem.lagnaSiderealLon = moon.siderealLon;
+    ephem.lagnaDms = moon.dms;
+    ephem.planets = ephem.planets.map((p) => {
+      const house = ((p.signIndex - moon.signIndex + 12) % 12) + 1;
+      return { ...p, house, chalitHouse: house };
+    });
+    ephem.chalit = { ...ephem.chalit, shiftedPlanets: [] };
   }
 
   const moonP = ephem.planets[1]!;
@@ -1534,13 +1593,14 @@ export function computeCompletePersonReport(
           : [3, 7, 10].includes(moonHouse)
             ? ["Copper (Tamra)", "ताम्र (तांबा)"]
             : ["Iron (Loha)", "लोहा"]
-      : [0, 1, 26].includes(moonNakIndex)
-        ? ["Gold (Swarna)", "स्वर्ण (सोना)"]
-        : [2, 3, 4, 6, 7, 12].includes(moonNakIndex)
-          ? ["Silver (Rajat)", "रजत (चांदी)"]
-          : [5, 8, 9, 13, 14, 15].includes(moonNakIndex)
-            ? ["Copper (Tamra)", "ताम्र (तांबा)"]
-            : ["Iron (Loha)", "लोहा"];
+      : (
+          {
+            swarna: ["Gold (Swarna)", "स्वर्ण (सोना)"],
+            rajat: ["Silver (Rajat)", "रजत (चांदी)"],
+            tamra: ["Copper (Tamra)", "ताम्र (तांबा)"],
+            lauha: ["Iron (Loha)", "लोहा"],
+          } as const satisfies Record<string, readonly [string, string]>
+        )[nakshatraPayaKey(moonNakIndex)] as [string, string];
 
   const vashyaInfo = resolveVashyaCategory(moonSignIndex, {
     degInSign: moonP.degreeInSign,
@@ -1587,6 +1647,9 @@ export function computeCompletePersonReport(
   const vimshottari = buildVimshottariDashas(dob, moonP.siderealLon);
   const yogini = buildYoginiDashas(dob, moonP.siderealLon);
   const charaDasha = buildCharaDashas(dob, ephem.lagnaSignIndex, ephem.planets);
+  if (timeUnknown) {
+    charaDasha.directionEn = charaDasha.directionEn.replace("from Lagna", "from Moon sign");
+  }
   const ashtakavarga = computeAshtakavarga(ephem.lagnaSignIndex, ephem.planets);
   const grahaMaitri = computeGrahaMaitri(ephem.planets);
   const sadeSati = computeSadeSatiAndDhaiya(dob, moonSignIndex, ayanamsa);
@@ -1639,7 +1702,7 @@ export function computeCompletePersonReport(
     { key: "Mars", name: "Ruchaka Yoga", nameHi: "रुचक महापुरुष योग", p: marsP },
     { key: "Mercury", name: "Bhadra Yoga", nameHi: "भद्र महापुरुष योग", p: mercP },
     { key: "Saturn", name: "Shasha Yoga", nameHi: "शश महापुरुष योग", p: satP },
-  ].filter((x) => [1, 4, 7, 10].includes(x.p.house) && ["Exalted", "Own sign"].includes(x.p.dignityEn));
+  ].filter((x) => !timeUnknown && [1, 4, 7, 10].includes(x.p.house) && ["Exalted", "Own sign"].includes(x.p.dignityEn));
 
   const arcSpan = (a: number, b: number) => (b - a + 360) % 360;
   const rToK = arcSpan(rahuP.siderealLon, ketuP.siderealLon);
@@ -1710,11 +1773,11 @@ export function computeCompletePersonReport(
   const d9LagnaIdx = vargas.find((v) => v.code === "D9")!.lagnaSignIndex;
   const predictions: PredictionCard[] = [
     {
-      titleEn: "Personality & Lagna Foundation",
-      titleHi: "व्यक्तित्व एवं लग्न आधार",
+      titleEn: timeUnknown ? "Personality & Moon Sign Foundation" : "Personality & Lagna Foundation",
+      titleHi: timeUnknown ? "व्यक्तित्व एवं चंद्र राशि आधार" : "व्यक्तित्व एवं लग्न आधार",
       tone: "favorable",
-      textEn: `${rashiShortEn(ephem.lagnaSignIndex)} Ascendant guided by ${lagnaLord} blends dignified family values with steady pragmatism. Moon in ${nakObj.en} (${ganaLabel(nakObj.gana)} Gana) brings innate warmth in close relationships.`,
-      textHi: `${lagnaRashi.hi} लग्न और ${nakObj.hi} नक्षत्र के प्रभाव से व्यवहारिक समझ, पारिवारिक मर्यादा व संतुलित निर्णय क्षमता प्राप्त होती है।`,
+      textEn: `${rashiShortEn(ephem.lagnaSignIndex)} ${timeUnknown ? "Moon sign" : "Ascendant"} guided by ${lagnaLord} blends dignified family values with steady pragmatism. Moon in ${nakObj.en} (${ganaLabel(nakObj.gana)} Gana) brings innate warmth in close relationships.`,
+      textHi: `${lagnaRashi.hi} ${timeUnknown ? "राशि" : "लग्न"} और ${nakObj.hi} नक्षत्र के प्रभाव से व्यवहारिक समझ, पारिवारिक मर्यादा व संतुलित निर्णय क्षमता प्राप्त होती है।`,
     },
     {
       titleEn: "Career & Financial Growth",
@@ -1727,7 +1790,7 @@ export function computeCompletePersonReport(
       titleEn: "Marriage & Partner Harmony",
       titleHi: "वैवाहिक सुख एवं जीवनसाथी",
       tone: manglik.isManglik ? "mindful" : "favorable",
-      textEn: `Venus in ${venP.signNameEn} (${venP.dignityEn}) and D9 Navamsa Lagna ${rashiShortEn(d9LagnaIdx)} support mutual respect in marriage. ${manglik.isManglik ? "Review Manglik parity & Parashari cancellations comfortably." : "Clear Kuja profile helps smooth partner matching."}`,
+      textEn: `Venus in ${venP.signNameEn} (${venP.dignityEn}) and ${timeUnknown ? "Chandra Navamsa" : "D9 Navamsa Lagna"} ${rashiShortEn(d9LagnaIdx)} support mutual respect in marriage. ${manglik.isManglik ? "Review Manglik parity & Parashari cancellations comfortably." : "Clear Kuja profile helps smooth partner matching."}`,
       textHi: `शुक्र (${venP.signNameHi}) और नवांश कुंडली वैवाहिक जीवन में आपसी सम्मान, विश्वास और पारिवारिक सामंजस्य का संकेत देती है।`,
     },
   ];
@@ -1764,6 +1827,7 @@ export function computeCompletePersonReport(
     dob,
     time,
     timeUnknown,
+    moonDoubt: baseSummary.moonDoubt,
     place: input.place || "New Delhi, India",
     lat,
     lng,

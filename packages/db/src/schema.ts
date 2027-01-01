@@ -371,6 +371,45 @@ export const shortlists = pgTable(
   (t) => [uniqueIndex("uq_shortlist_pair").on(t.userId, t.targetId), index("idx_shortlist_target").on(t.targetId)]
 );
 
+/** Shared multi-family votes, reaction chips (e.g. Mom Liked) & private shortlist notes scoped to a primary profile. */
+export const familyReviews = pgTable(
+  "family_reviews",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    primaryUserId: uuid("primary_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    reviewerUserId: uuid("reviewer_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    targetUserId: uuid("target_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** YES | HOLD | PASS */
+    vote: varchar("vote", { length: 16 }).default("HOLD").notNull(),
+    tags: jsonb("tags").$type<string[]>().default([]).notNull(),
+    note: varchar("note", { length: 300 }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("uq_family_review_pair").on(t.primaryUserId, t.reviewerUserId, t.targetUserId),
+    index("idx_family_review_target").on(t.primaryUserId, t.targetUserId),
+  ]
+);
+
+/** Owner-controlled contact visibility & notification channel toggles separated safely from core profiles row. */
+export const memberPrivacySettings = pgTable("member_privacy_settings", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  /** ACCEPTED_ONLY | FAMILY_APPROVAL | CHAT_ONLY */
+  contactVisibility: varchar("contact_visibility", { length: 24 }).default("ACCEPTED_ONLY").notNull(),
+  notifyViews: boolean("notify_views").default(true).notNull(),
+  notifyInterestsMessages: boolean("notify_interests_messages").default(true).notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
 export const profileViews = pgTable(
   "profile_views",
   {
@@ -486,6 +525,20 @@ export const savedKundlis = pgTable(
   (t) => [index("idx_saved_kundli_user").on(t.userId)]
 );
 
+export interface ShowcaseMediaConfig {
+  type: "image" | "video";
+  videoBlobKey?: string;
+  posterBlobKey?: string;
+  mimeType?: string;
+  byteSize?: number;
+  originalByteSize?: number;
+  durationSec?: number;
+  width?: number;
+  height?: number;
+  mutedByDefault?: boolean;
+  updatedAt?: string;
+}
+
 export interface DeskConfig {
   announcementLink?: string;
   supportPhone?: string;
@@ -500,6 +553,7 @@ export interface DeskConfig {
   consultMinutes?: number;
   kundliGateEnabled?: boolean;
   intakeSecondCheck?: boolean;
+  showcaseMedia?: ShowcaseMediaConfig;
 }
 
 export const platformSettings = pgTable("platform_settings", {

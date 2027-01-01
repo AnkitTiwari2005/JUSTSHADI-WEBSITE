@@ -6,6 +6,7 @@ import { forbidDelegate, forbidStaff, isUuid } from "@/lib/guards";
 import { invalidateDirectoryCache } from "@/lib/profile-service";
 import { getDb, hasDatabase } from "@/lib/db";
 import { safeRoute } from "@/lib/api-safe";
+import { publicName } from "@justshadi/shared";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -90,6 +91,8 @@ async function handleGET(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Sign in to see your blocked list." }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
   const denied = forbidDelegate(ctx, "Only the primary member can see the blocked list.");
   if (denied) return denied;
 
@@ -112,7 +115,7 @@ async function handleGET(req: Request) {
     blocked: rows.map((r) => ({
       id: r.id,
       blockedAt: r.blockedAt,
-      name: r.firstName ? `${r.firstName}${r.lastName ? ` ${r.lastName.charAt(0)}.` : ""}` : "Member",
+      name: publicName(r.firstName, r.lastName),
       citySlug: r.citySlug ?? "",
     })),
   });
@@ -123,6 +126,8 @@ async function handleDELETE(req: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
   const ctx = await getSessionContext(req);
   if (!ctx) return NextResponse.json({ ok: false, error: "Sign in to manage your blocked list." }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
   const denied = forbidDelegate(ctx, "Only the primary member can unblock a profile.");
   if (denied) return denied;
 

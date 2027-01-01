@@ -100,12 +100,14 @@ test("public state-changing routes are rate limited (or verify a signature)", ()
 });
 
 test("secret-authenticated routes verify in constant time and fail closed", () => {
-  for (const path of ["/api/webhooks/razorpay", "/api/cron/maintenance"]) {
+  for (const path of ["/api/webhooks/razorpay", "/api/webhooks/app-store", "/api/webhooks/play-billing", "/api/cron/maintenance"]) {
     const src = routes.get(path)!;
     assert.match(src, /timingSafe(Hex)?Equal/, `${path} must compare secrets in constant time`);
   }
   assert.match(routes.get("/api/cron/maintenance")!, /CRON_SECRET/);
   assert.match(routes.get("/api/webhooks/razorpay")!, /RAZORPAY_WEBHOOK_SECRET/);
+  assert.match(routes.get("/api/webhooks/app-store")!, /APP_STORE_WEBHOOK_SECRET/);
+  assert.match(routes.get("/api/webhooks/play-billing")!, /PLAY_BILLING_WEBHOOK_SECRET/);
 });
 
 test("any route that acts on the effective (primary) user has explicit family-delegate handling", () => {

@@ -6,17 +6,33 @@ const PAGE_W = 595.28;
 const PAGE_H = 841.89;
 const M = 36;
 
-const C_IVORY = rgb(250 / 255, 246 / 255, 239 / 255);
-const C_MAROON = rgb(61 / 255, 8 / 255, 20 / 255);
-const C_GOLD = rgb(200 / 255, 150 / 255, 62 / 255);
-const C_BORDER = rgb(229 / 255, 216 / 255, 192 / 255);
-const C_MUTED = rgb(91 / 255, 72 / 255, 79 / 255);
-const C_INK = rgb(28 / 255, 16 / 255, 20 / 255);
-const C_WHITE = rgb(1, 1, 1);
-const C_BADGE_BG = rgb(236 / 255, 253 / 255, 245 / 255);
-const C_BADGE_INK = rgb(6 / 255, 95 / 255, 70 / 255);
-const C_BADGE_BD = rgb(167 / 255, 243 / 255, 208 / 255);
-const C_TOTAL_BG = rgb(246 / 255, 238 / 255, 223 / 255);
+const COLOUR = {
+  IVORY: rgb(250 / 255, 246 / 255, 239 / 255),
+  MAROON: rgb(61 / 255, 8 / 255, 20 / 255),
+  GOLD: rgb(200 / 255, 150 / 255, 62 / 255),
+  BORDER: rgb(229 / 255, 216 / 255, 192 / 255),
+  MUTED: rgb(91 / 255, 72 / 255, 79 / 255),
+  INK: rgb(28 / 255, 16 / 255, 20 / 255),
+  WHITE: rgb(1, 1, 1),
+  BADGE_BG: rgb(236 / 255, 253 / 255, 245 / 255),
+  BADGE_INK: rgb(6 / 255, 95 / 255, 70 / 255),
+  BADGE_BD: rgb(167 / 255, 243 / 255, 208 / 255),
+  TOTAL_BG: rgb(246 / 255, 238 / 255, 223 / 255),
+};
+/** Pure black on white for mono printers. */
+const BLACK_AND_WHITE: typeof COLOUR = {
+  IVORY: rgb(1, 1, 1),
+  MAROON: rgb(0, 0, 0),
+  GOLD: rgb(0, 0, 0),
+  BORDER: rgb(0, 0, 0),
+  MUTED: rgb(0, 0, 0),
+  INK: rgb(0, 0, 0),
+  WHITE: rgb(1, 1, 1),
+  BADGE_BG: rgb(1, 1, 1),
+  BADGE_INK: rgb(0, 0, 0),
+  BADGE_BD: rgb(0, 0, 0),
+  TOTAL_BG: rgb(1, 1, 1),
+};
 
 function safeWinAnsi(raw: string | null | undefined): string {
   if (!raw) return "";
@@ -78,7 +94,10 @@ export async function generateInvoicePdfBytes(params: {
   gstAmountInr: number;
   totalInr: number;
   paymentReference?: string | null;
+  ink?: "colour" | "bw";
 }): Promise<Uint8Array> {
+  const bw = params.ink === "bw";
+  const C = bw ? BLACK_AND_WHITE : COLOUR;
   const companyName = safeWinAnsi(process.env.COMPANY_LEGAL_NAME || "Bhagyodya Matrimonial & Astrology Centre");
   const companyAddr = safeWinAnsi(process.env.COMPANY_ADDRESS || "Office A7/14, Sector 15, Rohini, Delhi 110089");
   const rawGstin = (process.env.COMPANY_GSTIN || "").replace(/\s+/g, "").toUpperCase();
@@ -103,34 +122,34 @@ export async function generateInvoicePdfBytes(params: {
   const cardY = PAGE_H - M - cardH;
 
   // Card background & double gold frame
-  page.drawRectangle({ x: M, y: cardY, width: cardW, height: cardH, color: C_IVORY, borderColor: C_GOLD, borderWidth: 2 });
-  page.drawRectangle({ x: M + 4, y: cardY + 4, width: cardW - 8, height: cardH - 8, borderColor: C_GOLD, borderWidth: 0.6, opacity: 0.6 });
+  page.drawRectangle({ x: M, y: cardY, width: cardW, height: cardH, color: C.IVORY, borderColor: C.GOLD, borderWidth: 2 });
+  page.drawRectangle({ x: M + 4, y: cardY + 4, width: cardW - 8, height: cardH - 8, borderColor: C.GOLD, borderWidth: 0.6, opacity: 0.6 });
 
   let y = PAGE_H - M - 38;
-  page.drawText(safeWinAnsi(`JustShadi · ${docTitle}`), { x: M + 24, y, size: 20, font: fontSerifBold, color: C_MAROON });
+  page.drawText(safeWinAnsi(`JustShadi · ${docTitle}`), { x: M + 24, y, size: 20, font: fontSerifBold, color: C.MAROON });
   const invNumText = safeWinAnsi(params.invoiceNumber);
   const invNumW = fontBold.widthOfTextAtSize(invNumText, 12);
-  page.drawText(invNumText, { x: M + cardW - 24 - invNumW, y: y + 3, size: 12, font: fontBold, color: C_MAROON });
+  page.drawText(invNumText, { x: M + cardW - 24 - invNumW, y: y + 3, size: 12, font: fontBold, color: C.MAROON });
 
   y -= 18;
-  page.drawText(companyName, { x: M + 24, y, size: 10, font: fontBold, color: C_MUTED });
+  page.drawText(companyName, { x: M + 24, y, size: 10, font: fontBold, color: C.MUTED });
   const issuedLine = `Issued: ${istDateString(params.issuedAt)}`;
-  page.drawText(issuedLine, { x: M + cardW - 24 - fontRegular.widthOfTextAtSize(issuedLine, 9.5), y, size: 9.5, font: fontRegular, color: C_MUTED });
+  page.drawText(issuedLine, { x: M + cardW - 24 - fontRegular.widthOfTextAtSize(issuedLine, 9.5), y, size: 9.5, font: fontRegular, color: C.MUTED });
 
   y -= 14;
-  page.drawText(addressLines[0] ?? "", { x: M + 24, y, size: 9.5, font: fontRegular, color: C_MUTED });
-  page.drawText(sacLine, { x: M + cardW - 24 - fontRegular.widthOfTextAtSize(sacLine, 9), y, size: 9, font: fontRegular, color: C_MUTED });
+  page.drawText(addressLines[0] ?? "", { x: M + 24, y, size: 9.5, font: fontRegular, color: C.MUTED });
+  page.drawText(sacLine, { x: M + cardW - 24 - fontRegular.widthOfTextAtSize(sacLine, 9), y, size: 9, font: fontRegular, color: C.MUTED });
 
   for (const line of addressLines.slice(1)) {
     y -= 12;
-    page.drawText(line, { x: M + 24, y, size: 9.5, font: fontRegular, color: C_MUTED });
+    page.drawText(line, { x: M + 24, y, size: 9.5, font: fontRegular, color: C.MUTED });
   }
 
   y -= 14;
   const gstLine = taxInvoice
     ? `GSTIN: ${safeWinAnsi(rawGstin)}`
     : "GST registration pending - this is a payment receipt, not a tax invoice.";
-  page.drawText(gstLine, { x: M + 24, y, size: 8.6, font: fontRegular, color: C_MUTED });
+  page.drawText(gstLine, { x: M + 24, y, size: 8.6, font: fontRegular, color: C.MUTED });
 
   // Paid badge
   const badgeText = "PAID · SETTLED";
@@ -140,37 +159,37 @@ export async function generateInvoicePdfBytes(params: {
     y: y - 5,
     width: badgeW,
     height: 16,
-    color: C_BADGE_BG,
-    borderColor: C_BADGE_BD,
+    color: C.BADGE_BG,
+    borderColor: C.BADGE_BD,
     borderWidth: 0.8,
   });
-  page.drawText(safeWinAnsi(badgeText), { x: M + cardW - 24 - badgeW + 8, y: y - 0.5, size: 7.5, font: fontBold, color: C_BADGE_INK });
+  page.drawText(safeWinAnsi(badgeText), { x: M + cardW - 24 - badgeW + 8, y: y - 0.5, size: 7.5, font: fontBold, color: C.BADGE_INK });
 
   y -= 20;
-  page.drawLine({ start: { x: M + 24, y }, end: { x: M + cardW - 24, y }, thickness: 1, color: C_BORDER });
+  page.drawLine({ start: { x: M + 24, y }, end: { x: M + cardW - 24, y }, thickness: 1, color: C.BORDER });
 
   // Billed To / Payment Ref
   y -= 22;
-  page.drawText("Billed To:", { x: M + 24, y, size: 10, font: fontBold, color: C_INK });
+  page.drawText("Billed To:", { x: M + 24, y, size: 10, font: fontBold, color: C.INK });
   const prHeading = "Payment Reference:";
-  page.drawText(prHeading, { x: M + cardW - 24 - fontBold.widthOfTextAtSize(prHeading, 10), y, size: 10, font: fontBold, color: C_INK });
+  page.drawText(prHeading, { x: M + cardW - 24 - fontBold.widthOfTextAtSize(prHeading, 10), y, size: 10, font: fontBold, color: C.INK });
 
   y -= 15;
   const inner = cardW - 48;
   const billedTo = fit(safeWinAnsi(params.memberName), fontRegular, 10, inner * 0.56);
-  page.drawText(billedTo.text, { x: M + 24, y, size: billedTo.size, font: fontRegular, color: C_INK });
+  page.drawText(billedTo.text, { x: M + 24, y, size: billedTo.size, font: fontRegular, color: C.INK });
   const ref = fit(safeWinAnsi(params.paymentReference || "Verified Settlement"), fontRegular, 9.5, inner * 0.42);
-  page.drawText(ref.text, { x: M + cardW - 24 - fontRegular.widthOfTextAtSize(ref.text, ref.size), y, size: ref.size, font: fontRegular, color: C_INK });
+  page.drawText(ref.text, { x: M + cardW - 24 - fontRegular.widthOfTextAtSize(ref.text, ref.size), y, size: ref.size, font: fontRegular, color: C.INK });
 
   y -= 14;
   const custLine = `Ref: ${safeWinAnsi(params.memberCode)} · ${
     params.customerGstin ? `Customer GSTIN: ${safeWinAnsi(params.customerGstin)}` : "Individual / Family Consumer"
   }`;
-  page.drawText(custLine, { x: M + 24, y, size: 9.5, font: fontRegular, color: C_MUTED });
+  page.drawText(custLine, { x: M + 24, y, size: 9.5, font: fontRegular, color: C.MUTED });
 
   if (taxInvoice) {
     y -= 13;
-    page.drawText(safeWinAnsi(`Place of Supply: ${gstStateLabel(placeOfSupply)}`), { x: M + 24, y, size: 9.5, font: fontRegular, color: C_MUTED });
+    page.drawText(safeWinAnsi(`Place of Supply: ${gstStateLabel(placeOfSupply)}`), { x: M + 24, y, size: 9.5, font: fontRegular, color: C.MUTED });
   }
 
   // Table
@@ -181,11 +200,12 @@ export async function generateInvoicePdfBytes(params: {
   const rowH = 28;
 
   // Header row
-  page.drawRectangle({ x: tblX, y: y - rowH, width: tblW, height: rowH, color: C_MAROON });
-  page.drawText("Description", { x: tblX + 10, y: y - 18, size: 9.5, font: fontBold, color: C_IVORY });
-  page.drawText("Cycle", { x: colCycleX + 6, y: y - 18, size: 9.5, font: fontBold, color: C_IVORY });
+  page.drawRectangle({ x: tblX, y: y - rowH, width: tblW, height: rowH, color: bw ? C.WHITE : C.MAROON, borderColor: bw ? C.INK : undefined, borderWidth: bw ? 1.5 : 0 });
+  const headInk = bw ? C.INK : C.IVORY;
+  page.drawText("Description", { x: tblX + 10, y: y - 18, size: 9.5, font: fontBold, color: headInk });
+  page.drawText("Cycle", { x: colCycleX + 6, y: y - 18, size: 9.5, font: fontBold, color: headInk });
   const amtHdr = "Amount (INR)";
-  page.drawText(amtHdr, { x: tblX + tblW - 10 - fontBold.widthOfTextAtSize(amtHdr, 9.5), y: y - 18, size: 9.5, font: fontBold, color: C_IVORY });
+  page.drawText(amtHdr, { x: tblX + tblW - 10 - fontBold.widthOfTextAtSize(amtHdr, 9.5), y: y - 18, size: 9.5, font: fontBold, color: headInk });
   y -= rowH;
 
   const drawRow = (label: string, cycle: string, amount: number, isTotal = false) => {
@@ -194,17 +214,17 @@ export async function generateInvoicePdfBytes(params: {
       y: y - rowH,
       width: tblW,
       height: rowH,
-      color: isTotal ? C_TOTAL_BG : C_WHITE,
-      borderColor: C_BORDER,
+      color: isTotal ? C.TOTAL_BG : C.WHITE,
+      borderColor: C.BORDER,
       borderWidth: 0.75,
     });
     const f = isTotal ? fontBold : fontRegular;
     // A consultation line carries its booking number at the end, so shrink to fit before ever cutting.
     const shown = fit(safeWinAnsi(label), f, 9.5, colCycleX - tblX - 14);
-    page.drawText(shown.text, { x: tblX + 10, y: y - 18, size: shown.size, font: f, color: C_INK });
-    if (cycle) page.drawText(safeWinAnsi(cycle), { x: colCycleX + 6, y: y - 18, size: 9, font: fontRegular, color: C_MUTED });
+    page.drawText(shown.text, { x: tblX + 10, y: y - 18, size: shown.size, font: f, color: C.INK });
+    if (cycle) page.drawText(safeWinAnsi(cycle), { x: colCycleX + 6, y: y - 18, size: 9, font: fontRegular, color: C.MUTED });
     const val = fmtInr(amount);
-    page.drawText(val, { x: tblX + tblW - 10 - f.widthOfTextAtSize(val, 9.5), y: y - 18, size: 9.5, font: f, color: C_INK });
+    page.drawText(val, { x: tblX + tblW - 10 - f.widthOfTextAtSize(val, 9.5), y: y - 18, size: 9.5, font: f, color: C.INK });
     y -= rowH;
   };
 
@@ -221,7 +241,7 @@ export async function generateInvoicePdfBytes(params: {
 
   y -= 26;
   const foot = `Computer-generated ${taxInvoice ? "tax invoice" : "receipt"} · ${companyName} · support@justshadi.in · 011-41424098`;
-  page.drawText(safeWinAnsi(foot), { x: M + 24, y, size: 7.9, font: fontRegular, color: C_MUTED });
+  page.drawText(safeWinAnsi(foot), { x: M + 24, y, size: 7.9, font: fontRegular, color: C.MUTED });
 
   return pdf.save();
 }

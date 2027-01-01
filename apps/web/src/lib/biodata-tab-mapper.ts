@@ -19,14 +19,14 @@ export const INITIAL_CORE_FORM: CoreIntakeFormState = {
   gender: "bride",
   dob: "",
   mobile: "",
-  communitySlug: "agarwal",
+  communitySlug: "",
   ownGotra: "",
-  citySlug: "new-delhi",
+  citySlug: "",
   heightCm: "",
   weightKg: "",
   educationDetail: "",
   occupationTitle: "",
-  diet: "pure_veg",
+  diet: "",
 };
 
 /**
@@ -44,26 +44,29 @@ export function mapParsedBiodataToForms(
     gender: parsed.gender,
     dob: parsed.dob || "",
     mobile,
-    communitySlug: parsed.communitySlug || "agarwal",
+    // Only a community written in the biodata is filled in. A guess from the surname or gotra is a suggestion.
+    communitySlug: parsed.subCaste ? parsed.communitySlug : "",
+    communitySuggestion: parsed.subCaste ? "" : parsed.communitySlug,
     ownGotra: parsed.ownGotra || "",
-    citySlug: parsed.citySlug || "new-delhi",
+    citySlug: parsed.citySlug,
     heightCm: parsed.heightCm || "",
     weightKg: parsed.weightKg || "",
     educationDetail: parsed.education || "",
     occupationTitle: parsed.occupation || "",
-    diet: parsed.diet || "pure_veg",
+    diet: parsed.diet || "",
   };
 
   const extendedForm: ExtendedIntakeFormState = {
     ...INITIAL_EXTENDED_FORM,
     subCaste: parsed.subCaste || "",
-    religion: parsed.religion || "hindu",
-    maritalStatus: parsed.maritalStatus || "never_married",
+    // Blank when the biodata does not say: the desk fills it, the reader never does.
+    religion: parsed.confidence.religionStated ? parsed.religion : "",
+    maritalStatus: parsed.confidence.maritalStated ? parsed.maritalStatus : "",
     maternalGotra: parsed.maternalGotra || "",
     grandmotherGotra: parsed.grandmotherGotra || "",
     complexion: parsed.complexion || "",
     bloodGroup: parsed.bloodGroup || "",
-    motherTongue: parsed.motherTongue || "hindi",
+    motherTongue: parsed.confidence.motherTongueStated ? parsed.motherTongue : "",
     stateSlug: parsed.stateSlug || "",
     nativeCity: parsed.nativeCity || "",
     countryCode: parsed.countryCode || "IN",
@@ -109,12 +112,16 @@ export function mapParsedBiodataToForms(
   if (parsed.maternalGotra) autoFilledKeys.push("maternalGotra");
   if (parsed.grandmotherGotra) autoFilledKeys.push("grandmotherGotra");
   // Only a community written in the biodata is a fact. One guessed from a surname or gotra (or the default) is not.
-  if (parsed.subCaste) autoFilledKeys.push("communitySlug");
+  if (parsed.subCaste && parsed.communitySlug) autoFilledKeys.push("communitySlug");
   else checkKeys.push("communitySlug");
   if (parsed.subCaste) autoFilledKeys.push("subCaste");
-  if (parsed.religion) autoFilledKeys.push("religion");
-  if (parsed.maritalStatus && parsed.maritalStatus !== "never_married") autoFilledKeys.push("maritalStatus");
-  if (parsed.citySlug) autoFilledKeys.push("citySlug");
+  if (parsed.confidence.religionStated) autoFilledKeys.push("religion");
+  else checkKeys.push("religion");
+  if (!parsed.confidence.motherTongueStated) checkKeys.push("motherTongue");
+  if (parsed.confidence.maritalStated) autoFilledKeys.push("maritalStatus");
+  else checkKeys.push("maritalStatus");
+  if (parsed.citySlug && !parsed.confidence.cityInferred) autoFilledKeys.push("citySlug");
+  else checkKeys.push("citySlug");
   if (parsed.stateSlug) autoFilledKeys.push("stateSlug");
   if (parsed.nativeCity) autoFilledKeys.push("nativeCity");
   if (parsed.heightCm) autoFilledKeys.push("heightCm");
@@ -126,6 +133,7 @@ export function mapParsedBiodataToForms(
   if (parsed.professionSector) autoFilledKeys.push("professionSector");
   if (parsed.employerName) autoFilledKeys.push("employerName");
   if (parsed.diet) autoFilledKeys.push("diet");
+  else checkKeys.push("diet");
   if (parsed.fatherOccupation) autoFilledKeys.push("fatherOccupation");
   if (parsed.motherOccupation) autoFilledKeys.push("motherOccupation");
   if (parsed.siblingsSummary) autoFilledKeys.push("siblingsSummary");

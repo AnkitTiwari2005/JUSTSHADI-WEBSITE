@@ -91,8 +91,8 @@ export function StudioWorkspace({ onSignedOut }: { onSignedOut?: () => void }) {
 
   if (loading || !overview) {
     return (
-      <div className="min-h-screen bg-[#FAF6EF] flex flex-col lg:flex-row">
-        <div className="hidden lg:block w-[272px] bg-[#2D0812] shrink-0 p-6 space-y-4">
+      <div className="min-h-screen bg-[#FFF9F6] flex flex-col lg:flex-row">
+        <div className="hidden lg:block w-[272px] bg-[#480622] shrink-0 p-6 space-y-4">
           <div className="h-10 w-44 rounded-xl bg-white/10 animate-pulse" />
           <div className="space-y-2 pt-4">
             {Array.from({ length: 7 }).map((_, i) => (

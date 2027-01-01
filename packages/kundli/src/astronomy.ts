@@ -177,17 +177,114 @@ export function resolveMoonChartPosition(moonSiderealDeg: number) {
   };
 }
 
-export function inferNakshatraFromName(name: string) {
-  const clean = name.trim().toLowerCase();
-  for (const nak of NAKSHATRAS) {
-    for (const syl of nak.syllables) {
-      if (clean.startsWith(syl)) {
-        // Map Nakshatra midpoint to primary Rashi
-        const midDeg = nak.index * (360 / 27) + 6.66;
-        return resolveMoonChartPosition(midDeg);
-      }
-    }
+/** The 108 name letters (Avakahada), four Charans for each Nakshatra in order. */
+const NAAMAKSHAR: readonly string[] = [
+  "चू चे चो ला", "ली लू ले लो", "अ ई उ ए", "ओ वा वी वू", "वे वो का की", "कू घ ङ छ", "के को हा ही", "हू हे हो डा", "डी डू डे डो",
+  "मा मी मू मे", "मो टा टी टू", "टे टो पा पी", "पू ष ण ठ", "पे पो रा री", "रू रे रो ता", "ती तू ते तो", "ना नी नू ने", "नो या यी यू",
+  "ये यो भा भी", "भू धा फा ढा", "भे भो जा जी", "खी खू खे खो", "गा गी गू गे", "गो सा सी सू", "से सो दा दी", "दू थ झ ञ", "दे दो चा ची",
+];
+
+/** The Varga (one of eight letter groups) of the name letter belonging to a Nakshatra Charan. */
+export function naamVarga(nakshatraIndex: number, pada: number): { en: string; hi: string } {
+  const letter = NAAMAKSHAR[((nakshatraIndex % 27) + 27) % 27]!.split(" ")[Math.max(1, Math.min(4, pada)) - 1]![0]!;
+  const groups: [string, string, string][] = [
+    ["अआइईउऊएऐओऔ", "Garuda (Eagle)", "गरुड़"],
+    ["कखगघङ", "Marjar (Cat)", "मार्जार"],
+    ["चछजझञ", "Simha (Lion)", "सिंह"],
+    ["टठडढण", "Shwan (Dog)", "श्वान"],
+    ["तथदधन", "Sarpa (Serpent)", "सर्प"],
+    ["पफबभम", "Mushak (Mouse)", "मूषक"],
+    ["यरलव", "Mriga (Deer)", "मृग"],
+    ["शषसह", "Mesha (Ram)", "मेष"],
+  ];
+  const [, en, hi] = groups.find(([letters]) => letters.includes(letter))!;
+  return { en, hi };
+}
+
+type NameSound = { consonant: string; vowel: "a" | "i" | "u" | "e" | "o" };
+
+const DEVA_VOWEL_LETTERS: Record<string, NameSound["vowel"]> = {
+  "अ": "a", "आ": "a", "इ": "i", "ई": "i", "उ": "u", "ऊ": "u", "ए": "e", "ऐ": "e", "ऍ": "e", "ओ": "o", "औ": "o", "ऑ": "o",
+};
+const DEVA_VOWEL_SIGNS: Record<string, NameSound["vowel"]> = {
+  "ा": "a", "ि": "i", "ी": "i", "ु": "u", "ू": "u", "ृ": "i", "े": "e", "ै": "e", "ॅ": "e", "ो": "o", "ौ": "o", "ॉ": "o",
+};
+/** Sounds the table has no row of their own for. */
+const DEVA_SAME_AS: Record<string, string> = { "ब": "व", "श": "स", "ळ": "ल" };
+
+function devanagariSound(name: string): NameSound | null {
+  const chars = [...name.normalize("NFD").replace(/\u093C/g, "")]; // nukta forms read as their base letter
+  const first = chars[0];
+  if (!first) return null;
+  if (first === "ऋ") return { consonant: "र", vowel: "i" };
+  const independent = DEVA_VOWEL_LETTERS[first];
+  if (independent) return { consonant: "", vowel: independent };
+  if (first < "क" || first > "ह") return null;
+  let k = 1;
+  while (chars[k] === "्" && chars[k + 1]) k += 2; // conjunct (प्रि, श्रे): the vowel follows the cluster
+  return { consonant: DEVA_SAME_AS[first] ?? first, vowel: DEVA_VOWEL_SIGNS[chars[k] ?? ""] ?? "a" };
+}
+
+/** Roman spellings of Indian names; longer spellings are tried first. */
+const ROMAN_CONSONANTS: readonly [string, string][] = [
+  ["chh", "छ"], ["ksh", "क"], ["ch", "च"], ["kh", "ख"], ["gh", "घ"], ["jh", "झ"], ["th", "थ"], ["dh", "ध"], ["ph", "फ"],
+  ["bh", "भ"], ["sh", "स"], ["b", "व"], ["c", "क"], ["d", "द"], ["f", "फ"], ["g", "ग"], ["h", "ह"], ["j", "ज"], ["k", "क"],
+  ["l", "ल"], ["m", "म"], ["n", "न"], ["p", "प"], ["q", "क"], ["r", "र"], ["s", "स"], ["t", "त"], ["v", "व"], ["w", "व"],
+  ["x", "क"], ["y", "य"], ["z", "ज"],
+];
+
+function romanVowel(rest: string): NameSound["vowel"] {
+  if (/^(ai|ei)/.test(rest)) return "e";
+  if (/^(au|ou|aw)/.test(rest)) return "o";
+  if (/^(ee|ie|i|y)/.test(rest)) return "i";
+  if (/^(oo|u)/.test(rest)) return "u";
+  if (/^(ae|e)/.test(rest)) return "e";
+  if (rest.startsWith("o")) return "o";
+  return "a";
+}
+
+function romanSound(name: string): NameSound | null {
+  if (!/^[a-z]/.test(name)) return null;
+  if (/^[aeiou]/.test(name)) return { consonant: "", vowel: romanVowel(name) };
+  if (/^jai/.test(name) && !/^jaim/.test(name)) return { consonant: "ज", vowel: "a" }; // जय
+  const hit = ROMAN_CONSONANTS.find(([spelling]) => name.startsWith(spelling));
+  if (!hit) return null;
+  const rest = name.slice(hit[0].length);
+  const at = rest.search(/[aeiou]|y(?![aeiou])/);
+  return { consonant: hit[1], vowel: at < 0 ? "a" : romanVowel(rest.slice(at)) };
+}
+
+let naamIndex: Map<string, { nak: number; pada: number }> | undefined;
+
+function naamakshar(sound: NameSound): { nak: number; pada: number } | undefined {
+  if (!naamIndex) {
+    const map = new Map<string, { nak: number; pada: number }>();
+    NAAMAKSHAR.forEach((row, nak) =>
+      row.split(" ").forEach((syllable, i) => {
+        const s = devanagariSound(syllable)!;
+        const spot = { nak, pada: i + 1 };
+        map.set(`${s.consonant}|${s.vowel}`, spot);
+        if (!map.has(s.consonant) && s.consonant) map.set(s.consonant, spot);
+      })
+    );
+    // खा, जू, जे and जो belong to Abhijit, which the 27-star scheme reads at the start of Shravana.
+    for (const key of ["ख|a", "ज|u", "ज|e", "ज|o"]) map.set(key, { nak: 21, pada: 1 });
+    naamIndex = map;
   }
-  const fallback = NAKSHATRAS[clean.charCodeAt(0) % 27] ?? NAKSHATRAS[0]!;
-  return resolveMoonChartPosition(fallback.index * (360 / 27) + 6.66);
+  return naamIndex.get(`${sound.consonant}|${sound.vowel}`) ?? naamIndex.get(sound.consonant);
+}
+
+/** Nakshatra, Charan and Rashi from the first sound of a name, typed in English or Hindi. */
+export function inferNakshatraFromName(name: string) {
+  const clean = name
+    .trim()
+    .toLowerCase()
+    .replace(/^(?:(?:dr|mr|mrs|ms|smt)[.\s]+|(?:डॉ\.?|श्रीमती)\s+)/u, "")
+    .replace(/^[^\p{L}]+/u, "");
+  const sound = devanagariSound(clean) ?? romanSound(clean.normalize("NFD").replace(/\p{M}/gu, ""));
+  const spot = sound && naamakshar(sound);
+  if (!spot) {
+    throw new Error("Type the name in English or Hindi letters, or choose Birth Details or Nakshatra instead.");
+  }
+  return resolveMoonChartPosition(spot.nak * (360 / 27) + (spot.pada - 0.5) * (360 / 108));
 }

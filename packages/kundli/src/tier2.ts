@@ -519,7 +519,9 @@ export function computeVarshphalReport(params: {
   });
 
   const cal = jdToLocalCalendar(returnJd, tz);
-  const munthaSignIndex = (natalState.lagnaSignIndex + completedYears) % 12;
+  // Without a birth time the natal Ascendant is unknown, so the Moon sign stands in for it here as everywhere else.
+  const natalAscendant = timeUnknown ? natalState.planets[1]!.signIndex : natalState.lagnaSignIndex;
+  const munthaSignIndex = (natalAscendant + completedYears) % 12;
   const munthaHouse = ((munthaSignIndex - varshaState.lagnaSignIndex + 12) % 12) + 1;
   const munthaLord = RASHI_LORDS[munthaSignIndex]!;
   const munthaLordMeta = PLANET_META.find((m) => m.key === munthaLord)!;
@@ -548,7 +550,7 @@ export function computeVarshphalReport(params: {
 
   // Determine Varsheshvara (Year Lord) cleanly among classic candidates
   const varshaLagnaLord = RASHI_LORDS[varshaState.lagnaSignIndex]!;
-  const natalLagnaLord = RASHI_LORDS[natalState.lagnaSignIndex]!;
+  const natalLagnaLord = RASHI_LORDS[natalAscendant]!;
   const candidates: PlanetKey[] = Array.from(new Set([munthaLord, varshaLagnaLord, natalLagnaLord, "Jupiter", "Sun"]));
   const rankDignity: Record<PlanetPosition["dignityEn"], number> = {
     Exalted: 6,

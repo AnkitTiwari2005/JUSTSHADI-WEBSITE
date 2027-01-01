@@ -5,9 +5,11 @@ import { checkRateLimit, getSessionContext, readJsonBody, writeAuditLog } from "
 import { requirePhoneVerified, discoverableOnly, forbidStaff } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 import { createInterestAtomic } from "@/lib/interest-send";
+import { dispatchExpoPushForUser } from "@/lib/push-sender";
 import { getDirectoryProfiles, getMemberQuotaSummary } from "@/lib/profile-service";
 import { toMemberCard } from "@/lib/profile-cards";
 import { safeRoute } from "@/lib/api-safe";
+import { publicName } from "@justshadi/shared";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -175,10 +177,15 @@ async function handlePOST(req: Request) {
     userId: body.targetId,
     actorId: ctx.effectiveUserId,
     kind: "INTEREST_RECEIVED",
-    title: `${ctx.profile?.firstName ?? "A verified member"} ${outcome.resent ? "re-sent an interest request" : "sent an interest request"}`,
+    title: `${publicName(ctx.profile?.firstName, ctx.profile?.lastName, "A verified member")} ${outcome.resent ? "re-sent an interest request" : "sent an interest request"}`,
     body: body.message?.trim().slice(0, 140) || "Review profile and respond inside Interests Hub.",
     // The interest id in the link lets "undo" remove exactly this notification and nobody else's.
     href: created?.id ? `/app/interests?i=${created.id}` : "/app/interests",
+  });
+  await dispatchExpoPushForUser(db, body.targetId, {
+    title: `${publicName(ctx.profile?.firstName, ctx.profile?.lastName, "A verified member")} ${outcome.resent ? "re-sent an interest request" : "sent an interest request"}`,
+    body: body.message?.trim().slice(0, 140) || "Review profile and respond inside Interests Hub.",
+    data: { kind: "INTEREST_RECEIVED", href: created?.id ? `/app/interests?i=${created.id}` : "/app/interests" },
   });
 
   await writeAuditLog(ctx.user.id, outcome.resent ? "INTEREST_RESENT" : "INTEREST_SENT", "interests", created?.id ?? null);
@@ -252,9 +259,14 @@ async function handlePATCH(req: Request) {
       userId: row.senderId,
       actorId: ctx.effectiveUserId,
       kind: "INTEREST_ACCEPTED",
-      title: `${ctx.profile?.firstName ?? "Your match"} accepted your interest!`,
+      title: `${publicName(ctx.profile?.firstName, ctx.profile?.lastName, "Your match")} accepted your interest!`,
       body: "Contact card & 1-to-1 Safe Chat are now unlocked.",
       href: "/app/chat",
+    });
+    await dispatchExpoPushForUser(db, row.senderId, {
+      title: `${publicName(ctx.profile?.firstName, ctx.profile?.lastName, "Your match")} accepted your interest!`,
+      body: "Contact card & 1-to-1 Safe Chat are now unlocked.",
+      data: { kind: "INTEREST_ACCEPTED", href: "/app/chat" },
     });
   }
 

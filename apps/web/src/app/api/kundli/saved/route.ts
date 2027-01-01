@@ -131,6 +131,35 @@ async function handleDELETE(req: Request) {
   return NextResponse.json({ ok: true });
 }
 
+async function handlePATCH(req: Request) {
+  if (!hasDatabase()) return NextResponse.json({ ok: false, error: "Database unavailable." }, { status: 503 });
+  const ctx = await getSessionContext(req);
+  if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
+
+  const denied = forbidDelegate(ctx, "Only the primary member can rename saved horoscopes.");
+  if (denied) return denied;
+
+  const body = await readJsonBody<{ id?: string; label?: string }>(req, 2 * 1024);
+  if (!body?.id || !UUID_RE.test(body.id)) {
+    return NextResponse.json({ ok: false, error: "Invalid horoscope id." }, { status: 400 });
+  }
+  const cleanLabel = typeof body.label === "string" ? body.label.trim().slice(0, 80) : "";
+  if (!cleanLabel) {
+    return NextResponse.json({ ok: false, error: "Enter a non-empty label up to 80 characters." }, { status: 422 });
+  }
+
+  const [updated] = await getDb()
+    .update(savedKundlis)
+    .set({ label: cleanLabel })
+    .where(and(eq(savedKundlis.id, body.id), eq(savedKundlis.userId, ctx.effectiveUserId)))
+    .returning();
+  if (!updated) return NextResponse.json({ ok: false, error: "Saved horoscope not found." }, { status: 404 });
+  return NextResponse.json({ ok: true, item: updated });
+}
+
 export const GET = safeRoute(handleGET);
 export const POST = safeRoute(handlePOST);
+export const PATCH = safeRoute(handlePATCH);
 export const DELETE = safeRoute(handleDELETE);

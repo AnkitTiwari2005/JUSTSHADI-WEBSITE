@@ -5,6 +5,7 @@ import { checkRateLimit, getSessionContext, readJsonBody } from "@/lib/auth";
 import { forbidDelegate, forbidStaff, requirePhoneVerified, discoverableOnly } from "@/lib/guards";
 import { getDb, hasDatabase } from "@/lib/db";
 import { safeRoute } from "@/lib/api-safe";
+import { publicName } from "@justshadi/shared";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -34,7 +35,7 @@ async function handleGET(req: Request) {
     ok: true,
     incoming: incoming.map((r) => ({
       ...r,
-      displayName: `${r.firstName} ${r.lastName[0] ?? ""}.`,
+      displayName: publicName(r.firstName, r.lastName),
     })),
   });
 }
@@ -100,7 +101,7 @@ async function handlePOST(req: Request) {
     userId: body.ownerId,
     actorId: ctx.effectiveUserId,
     kind: "PHOTO_REQUEST",
-    title: `${ctx.profile?.firstName ?? "A member"} requested private photo access`,
+    title: `${publicName(ctx.profile?.firstName, ctx.profile?.lastName, "A member")} requested private photo access`,
     body: "Approve or decline photo visibility inside Privacy & Settings.",
     href: "/app/settings",
   });
@@ -148,7 +149,7 @@ async function handlePATCH(req: Request) {
       userId: updated[0].requesterId,
       actorId: ctx.effectiveUserId,
       kind: "PHOTO_REQUEST_APPROVED",
-      title: `${ctx.profile?.firstName ?? "A member"} approved your private photo request`,
+      title: `${publicName(ctx.profile?.firstName, ctx.profile?.lastName, "A member")} approved your private photo request`,
       body: "You can now view their photos from their profile.",
       href: `/app/profile/${ctx.effectiveUserId}`,
     });

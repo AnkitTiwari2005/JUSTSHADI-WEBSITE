@@ -8,6 +8,7 @@ import { getDb, hasDatabase } from "@/lib/db";
 import { getDirectoryProfiles, getMemberQuotaSummary } from "@/lib/profile-service";
 import { toMemberCard } from "@/lib/profile-cards";
 import { safeRoute } from "@/lib/api-safe";
+import { publicName } from "@justshadi/shared";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -127,7 +128,7 @@ async function handlePOST(req: Request) {
           userId: body.targetId,
           actorId: ctx.effectiveUserId,
           kind: "INTEREST_RECEIVED",
-          title: `${ctx.profile?.firstName ?? "A verified match"} sent you an interest`,
+          title: `${publicName(ctx.profile?.firstName, ctx.profile?.lastName, "A verified match")} sent you an interest`,
           body: safeNote?.slice(0, 140) || "Open Interests Hub to view profile and respond.",
           href: outcome.row?.id ? `/app/interests?i=${outcome.row.id}` : "/app/interests",
         });

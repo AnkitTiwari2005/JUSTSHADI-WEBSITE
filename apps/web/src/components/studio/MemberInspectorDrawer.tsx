@@ -36,6 +36,7 @@ const INSPECTOR_CITIES: readonly [string, string][] = [
   ["mumbai", "Mumbai"],
   ["bengaluru", "Bengaluru"],
 ];
+import { compressPhotoForUpload } from "@/lib/client-photo";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/ToastProvider";
 import {
@@ -70,6 +71,8 @@ export function MemberInspectorDrawer({
   const [noteText, setNoteText] = useState("");
   const [noteCategory, setNoteCategory] = useState("GENERAL");
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [uploadAsPrimary, setUploadAsPrimary] = useState(false);
+  const [uploadVisibility, setUploadVisibility] = useState<"ALL_SIGNED_IN" | "ACCEPTED_ONLY" | "ON_REQUEST">("ALL_SIGNED_IN");
   const [confirmStatus, setConfirmStatus] = useState<"ACTIVE" | "PAUSED" | "SUSPENDED" | null>(null);
   const [confirmDeleteMediaId, setConfirmDeleteMediaId] = useState<string | null>(null);
   const [confirmDeleteProfile, setConfirmDeleteProfile] = useState(false);
@@ -96,9 +99,9 @@ export function MemberInspectorDrawer({
     occupationTitle: "",
     employerName: "",
     incomeBracketPersonal: "",
-    diet: "pure_veg",
+    diet: "",
     manglikStatus: "dont_know",
-    maritalStatus: "never_married",
+    maritalStatus: "",
     rashi: "",
     nakshatra: "",
     fatherOccupation: "",
@@ -145,9 +148,9 @@ export function MemberInspectorDrawer({
           occupationTitle: p.occupationTitle ?? "",
           employerName: p.employerName ?? "",
           incomeBracketPersonal: p.incomeBracketPersonal ?? "",
-          diet: p.diet ?? "pure_veg",
+          diet: p.diet ?? "",
           manglikStatus: p.manglikStatus ?? "dont_know",
-          maritalStatus: p.maritalStatus ?? "never_married",
+          maritalStatus: p.maritalStatus ?? "",
           rashi: p.rashi ?? "",
           nakshatra: p.nakshatra ?? "",
           fatherOccupation: p.fatherOccupation ?? "",
@@ -324,22 +327,50 @@ export function MemberInspectorDrawer({
     }
   };
 
-  const uploadPortrait = async (file: File) => {
+  const uploadPortraits = async (files: FileList | File[]) => {
     if (!memberId) return;
+    const list = Array.from(files);
+    if (list.length === 0) return;
+    const currentPhotoCount = (detail?.media ?? []).filter((m) => m.mediaType === "PHOTO").length;
+    const remainingSlots = Math.max(0, 8 - currentPhotoCount);
+    if (remainingSlots <= 0) {
+      toast.info("Maximum 8 portraits reached for this member. Remove an older photo first.");
+      return;
+    }
+    const batch = list.slice(0, remainingSlots);
     setUploadingPhoto(true);
+    let okCount = 0;
+    let firstError = "";
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      fd.append("setPrimary", "true");
-      const res = await fetch(`/api/studio/members/${memberId}`, { method: "POST", body: fd });
-      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
-      if (!res.ok) {
-        toast.error(j.error ?? "Photo upload failed.");
-        return;
+      for (let i = 0; i < batch.length; i++) {
+        const rawFile = batch[i]!;
+        let uploadFile = rawFile;
+        try {
+          const prepared = await compressPhotoForUpload(rawFile, { maxSide: 1400, targetBytes: 2.2 * 1024 * 1024 });
+          uploadFile = prepared.file;
+        } catch {
+          // If client compression cannot decode a file type, let the server validate and report cleanly.
+        }
+        const fd = new FormData();
+        fd.append("file", uploadFile);
+        const makePrimary = currentPhotoCount === 0 ? i === 0 : uploadAsPrimary && i === 0;
+        fd.append("setPrimary", makePrimary ? "true" : "false");
+        fd.append("visibility", uploadVisibility);
+        const res = await fetch(`/api/studio/members/${memberId}`, { method: "POST", body: fd });
+        const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+        if (res.ok) okCount++;
+        else if (!firstError) firstError = j.error ?? "Photo upload failed.";
       }
-      toast.success("Portrait watermarked, EXIF-stripped & saved.");
-      await loadMember(memberId);
-      onMemberChanged();
+      if (okCount > 0) {
+        toast.success(
+          okCount === 1
+            ? "Portrait watermarked, EXIF-stripped & saved."
+            : `${okCount} portraits watermarked, EXIF-stripped & saved.`
+        );
+        await loadMember(memberId);
+        onMemberChanged();
+      }
+      if (firstError) toast.error(firstError);
     } catch {
       toast.error("Network error uploading photo.");
     } finally {
@@ -407,12 +438,12 @@ export function MemberInspectorDrawer({
         onClick={(e) => {
           if (e.target === dialogRef.current) onClose();
         }}
-        className="ml-auto mr-0 my-0 p-0 h-full max-h-none w-full max-w-3xl bg-[#FAF6EF] text-ink border-l border-gold/40 shadow-2xl backdrop:bg-maroon-deep/60"
+        className="ml-auto mr-0 my-0 p-0 h-full max-h-none w-full max-w-3xl bg-[#FFF9F6] text-ink border-l border-gold/40 shadow-2xl backdrop:bg-maroon-deep/60"
       >
         {memberId && (
           <div className="flex flex-col h-full">
             {/* Drawer Header with Portrait Avatar & Quick Chips */}
-            <div className="bg-gradient-to-br from-[#2D0812] via-[#3F0D1B] to-[#561425] text-[#FAF6EF] px-5 py-4 flex items-center justify-between gap-4 shrink-0 border-b border-gold/30">
+            <div className="bg-gradient-to-br from-[#480622] via-[#770B39] to-[#A50F50] text-[#FFF9F6] px-5 py-4 flex items-center justify-between gap-4 shrink-0 border-b border-gold/30">
               <div className="flex items-center gap-3.5 min-w-0">
                 {(() => {
                   const primaryPhoto =
@@ -427,7 +458,7 @@ export function MemberInspectorDrawer({
                         type="button"
                         onClick={() => setLightboxUrl(primaryPhoto.previewUrl)}
                         aria-label="Enlarge member portrait"
-                        className="w-14 h-14 rounded-2xl overflow-hidden border-2 border-[#F3D283]/70 bg-white/10 shrink-0 shadow-md hover:scale-105 transition-transform"
+                        className="w-14 h-14 rounded-2xl overflow-hidden border-2 border-[#F5C672]/70 bg-white/10 shrink-0 shadow-md hover:scale-105 transition-transform"
                       >
                         <img
                           src={primaryPhoto.previewUrl}
@@ -438,7 +469,7 @@ export function MemberInspectorDrawer({
                     );
                   }
                   return (
-                    <div className="w-14 h-14 rounded-2xl border border-[#F3D283]/45 bg-white/10 flex items-center justify-center font-serif text-lg font-bold text-[#F3D283] shrink-0">
+                    <div className="w-14 h-14 rounded-2xl border border-[#F5C672]/45 bg-white/10 flex items-center justify-center font-serif text-lg font-bold text-[#F5C672] shrink-0">
                       {initials}
                     </div>
                   );
@@ -446,7 +477,7 @@ export function MemberInspectorDrawer({
 
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
-                    <span className="font-mono font-bold tracking-wider text-[#F3D283]">
+                    <span className="font-mono font-bold tracking-wider text-[#F5C672]">
                       {detail?.user.memberCode ?? "Loading..."}
                     </span>
                     {detail?.user.accountStatus && (
@@ -485,7 +516,7 @@ export function MemberInspectorDrawer({
                         ? "Loading Dossier..."
                         : "Member Profile"}
                   </h2>
-                  <p className="text-[11.5px] text-[#FAF6EF]/80 tabular-nums truncate mt-0.5">
+                  <p className="text-[11.5px] text-[#FFF9F6]/80 tabular-nums truncate mt-0.5">
                     {detail
                       ? [
                           detail.profile?.dob ? `${computeAgeFromDob(detail.profile.dob) ?? ""} yrs`.trim() : null,
@@ -529,8 +560,8 @@ export function MemberInspectorDrawer({
                     onClick={() => setDrawerTab(id)}
                     className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
                       active
-                        ? "bg-[#2D0812] text-[#F3D283] shadow-sm"
-                        : "text-[#5A444B] hover:bg-white/70 hover:text-maroon-deep"
+                        ? "bg-[#480622] text-[#F5C672] shadow-sm"
+                        : "text-[#542C3D] hover:bg-white/70 hover:text-maroon-deep"
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5" />
@@ -551,8 +582,8 @@ export function MemberInspectorDrawer({
               ) : detail && drawerTab === "profile" ? (
                 <form id="inspector-profile-form" onSubmit={handleSaveProfile} className="space-y-4">
                   {/* Card 1: Identity & Physical */}
-                  <fieldset className="rounded-2xl border border-[#D8AE63] bg-[#FFF7E8] p-4 space-y-3 shadow-xs">
-                    <legend className="px-2.5 py-0.5 rounded-full bg-[#F5DDB0] border border-[#D8AE63]/70 text-[10.5px] font-bold uppercase tracking-widest text-[#5C1A1B] inline-flex items-center gap-1.5">
+                  <fieldset className="rounded-2xl border border-[#EE9D0C] bg-[#FCE9E3] p-4 space-y-3 shadow-xs">
+                    <legend className="px-2.5 py-0.5 rounded-full bg-[#FCE9E3] border border-[#EE9D0C]/70 text-[10.5px] font-bold uppercase tracking-widest text-[#5C1A1B] inline-flex items-center gap-1.5">
                       <User className="w-3 h-3" /> Identity &amp; Physical
                     </legend>
                     <div className="grid sm:grid-cols-2 gap-3 text-xs">
@@ -561,7 +592,7 @@ export function MemberInspectorDrawer({
                         <input
                           value={form.firstName}
                           onChange={(e) => setForm({ ...form, firstName: e.target.value })}
-                          className="w-full px-3 py-2 rounded-xl border border-[#D8AE63]/75 bg-white text-base sm:text-sm font-medium focus:outline-none focus:border-maroon"
+                          className="w-full px-3 py-2 rounded-xl border border-[#EE9D0C]/75 bg-white text-base sm:text-sm font-medium focus:outline-none focus:border-maroon"
                           required
                         />
                       </label>
@@ -570,7 +601,7 @@ export function MemberInspectorDrawer({
                         <input
                           value={form.lastName}
                           onChange={(e) => setForm({ ...form, lastName: e.target.value })}
-                          className="w-full px-3 py-2 rounded-xl border border-[#D8AE63]/75 bg-white text-base sm:text-sm font-medium focus:outline-none focus:border-maroon"
+                          className="w-full px-3 py-2 rounded-xl border border-[#EE9D0C]/75 bg-white text-base sm:text-sm font-medium focus:outline-none focus:border-maroon"
                         />
                       </label>
                       <label className="space-y-1">
@@ -578,7 +609,7 @@ export function MemberInspectorDrawer({
                         <select
                           value={form.gender}
                           onChange={(e) => setForm({ ...form, gender: e.target.value })}
-                          className="w-full px-3 py-2 rounded-xl border border-[#D8AE63]/75 bg-white text-base sm:text-sm focus:outline-none focus:border-maroon"
+                          className="w-full px-3 py-2 rounded-xl border border-[#EE9D0C]/75 bg-white text-base sm:text-sm focus:outline-none focus:border-maroon"
                         >
                           <option value="bride">Bride (18+)</option>
                           <option value="groom">Groom (21+)</option>
@@ -590,7 +621,7 @@ export function MemberInspectorDrawer({
                           type="date"
                           value={form.dob}
                           onChange={(e) => setForm({ ...form, dob: e.target.value })}
-                          className="w-full px-3 py-2 rounded-xl border border-[#D8AE63]/75 bg-white text-base sm:text-sm tabular-nums focus:outline-none focus:border-maroon"
+                          className="w-full px-3 py-2 rounded-xl border border-[#EE9D0C]/75 bg-white text-base sm:text-sm tabular-nums focus:outline-none focus:border-maroon"
                         />
                       </label>
                       <label className="space-y-1">
@@ -599,7 +630,7 @@ export function MemberInspectorDrawer({
                           list="studio-inspector-communities"
                           value={form.communitySlug}
                           onChange={(e) => setForm({ ...form, communitySlug: e.target.value })}
-                          className="w-full px-3 py-2 rounded-xl border border-[#D8AE63]/75 bg-white text-base sm:text-sm capitalize focus:outline-none focus:border-maroon"
+                          className="w-full px-3 py-2 rounded-xl border border-[#EE9D0C]/75 bg-white text-base sm:text-sm capitalize focus:outline-none focus:border-maroon"
                         />
                         <datalist id="studio-inspector-communities">
                           {Array.from(
@@ -614,7 +645,7 @@ export function MemberInspectorDrawer({
                         <input
                           value={form.subCaste}
                           onChange={(e) => setForm({ ...form, subCaste: e.target.value })}
-                          className="w-full px-3 py-2 rounded-xl border border-[#D8AE63]/75 bg-white text-base sm:text-sm focus:outline-none focus:border-maroon"
+                          className="w-full px-3 py-2 rounded-xl border border-[#EE9D0C]/75 bg-white text-base sm:text-sm focus:outline-none focus:border-maroon"
                         />
                       </label>
                       <label className="space-y-1">
@@ -623,7 +654,7 @@ export function MemberInspectorDrawer({
                           list="studio-inspector-cities"
                           value={form.citySlug}
                           onChange={(e) => setForm({ ...form, citySlug: e.target.value })}
-                          className="w-full px-3 py-2 rounded-xl border border-[#D8AE63]/75 bg-white text-base sm:text-sm capitalize focus:outline-none focus:border-maroon"
+                          className="w-full px-3 py-2 rounded-xl border border-[#EE9D0C]/75 bg-white text-base sm:text-sm capitalize focus:outline-none focus:border-maroon"
                         />
                         <datalist id="studio-inspector-cities">
                           {INSPECTOR_CITIES.map(([slug, label]) => (
@@ -638,8 +669,9 @@ export function MemberInspectorDrawer({
                         <select
                           value={form.maritalStatus}
                           onChange={(e) => setForm({ ...form, maritalStatus: e.target.value })}
-                          className="w-full px-3 py-2 rounded-xl border border-[#D8AE63]/75 bg-white text-base sm:text-sm focus:outline-none focus:border-maroon"
+                          className="w-full px-3 py-2 rounded-xl border border-[#EE9D0C]/75 bg-white text-base sm:text-sm focus:outline-none focus:border-maroon"
                         >
+                          <option value="">Not stated</option>
                           <option value="never_married">Never Married</option>
                           <option value="divorced">Divorced</option>
                           <option value="awaiting_divorce">Awaiting Divorce</option>
@@ -657,7 +689,7 @@ export function MemberInspectorDrawer({
                           max={225}
                           value={form.heightCm}
                           onChange={(e) => setForm({ ...form, heightCm: e.target.value })}
-                          className="w-full px-3 py-2 rounded-xl border border-[#D8AE63]/75 bg-white text-base sm:text-sm tabular-nums focus:outline-none focus:border-maroon"
+                          className="w-full px-3 py-2 rounded-xl border border-[#EE9D0C]/75 bg-white text-base sm:text-sm tabular-nums focus:outline-none focus:border-maroon"
                         />
                       </label>
                       <label className="space-y-1">
@@ -668,7 +700,7 @@ export function MemberInspectorDrawer({
                           max={160}
                           value={form.weightKg}
                           onChange={(e) => setForm({ ...form, weightKg: e.target.value })}
-                          className="w-full px-3 py-2 rounded-xl border border-[#D8AE63]/75 bg-white text-base sm:text-sm tabular-nums focus:outline-none focus:border-maroon"
+                          className="w-full px-3 py-2 rounded-xl border border-[#EE9D0C]/75 bg-white text-base sm:text-sm tabular-nums focus:outline-none focus:border-maroon"
                         />
                       </label>
                       <label className="space-y-1">
@@ -676,8 +708,9 @@ export function MemberInspectorDrawer({
                         <select
                           value={form.diet}
                           onChange={(e) => setForm({ ...form, diet: e.target.value })}
-                          className="w-full px-3 py-2 rounded-xl border border-[#D8AE63]/75 bg-white text-base sm:text-sm focus:outline-none focus:border-maroon"
+                          className="w-full px-3 py-2 rounded-xl border border-[#EE9D0C]/75 bg-white text-base sm:text-sm focus:outline-none focus:border-maroon"
                         >
+                          <option value="">Not stated</option>
                           <option value="pure_veg">Pure Veg</option>
                           <option value="no_onion_garlic">No Onion / No Garlic</option>
                           <option value="jain">Jain</option>
@@ -740,12 +773,12 @@ export function MemberInspectorDrawer({
 
                   {/* Card 3: Heritage, Gotra & Kundli */}
                   <fieldset className="rounded-2xl border border-[#DDA5AD] bg-[#FDEEEF] p-4 space-y-3 shadow-xs">
-                    <legend className="px-2.5 py-0.5 rounded-full bg-[#F7D6DA] border border-[#DDA5AD]/75 text-[10.5px] font-bold uppercase tracking-widest text-[#6B1226] inline-flex items-center gap-1.5">
+                    <legend className="px-2.5 py-0.5 rounded-full bg-[#F7D6DA] border border-[#DDA5AD]/75 text-[10.5px] font-bold uppercase tracking-widest text-[#A50F50] inline-flex items-center gap-1.5">
                       <Compass className="w-3 h-3" /> Gotra &amp; Kundli
                     </legend>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                       <label className="space-y-1">
-                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#6B1226]/85">Own Gotra</span>
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#A50F50]/85">Own Gotra</span>
                         <input
                           list="studio-inspector-gotras"
                           value={form.ownGotra}
@@ -759,7 +792,7 @@ export function MemberInspectorDrawer({
                         </datalist>
                       </label>
                       <label className="space-y-1">
-                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#6B1226]/85">Maternal (Nani)</span>
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#A50F50]/85">Maternal (Nani)</span>
                         <input
                           value={form.maternalGotra}
                           onChange={(e) => setForm({ ...form, maternalGotra: e.target.value })}
@@ -767,7 +800,7 @@ export function MemberInspectorDrawer({
                         />
                       </label>
                       <label className="space-y-1">
-                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#6B1226]/85">Grandmother (Dadi)</span>
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#A50F50]/85">Grandmother (Dadi)</span>
                         <input
                           value={form.grandmotherGotra}
                           onChange={(e) => setForm({ ...form, grandmotherGotra: e.target.value })}
@@ -777,7 +810,7 @@ export function MemberInspectorDrawer({
                     </div>
                     <div className="grid sm:grid-cols-2 gap-3 text-xs">
                       <label className="space-y-1">
-                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#6B1226]/85">Birth Time</span>
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#A50F50]/85">Birth Time</span>
                         <input
                           value={form.birthTime}
                           onChange={(e) => setForm({ ...form, birthTime: e.target.value })}
@@ -786,7 +819,7 @@ export function MemberInspectorDrawer({
                         />
                       </label>
                       <label className="space-y-1">
-                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#6B1226]/85">Birth Place</span>
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#A50F50]/85">Birth Place</span>
                         <input
                           value={form.birthPlace}
                           onChange={(e) => setForm({ ...form, birthPlace: e.target.value })}
@@ -797,7 +830,7 @@ export function MemberInspectorDrawer({
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                       <label className="space-y-1">
-                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#6B1226]/85">Rashi</span>
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#A50F50]/85">Rashi</span>
                         <input
                           value={form.rashi}
                           onChange={(e) => setForm({ ...form, rashi: e.target.value })}
@@ -805,7 +838,7 @@ export function MemberInspectorDrawer({
                         />
                       </label>
                       <label className="space-y-1">
-                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#6B1226]/85">Nakshatra</span>
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#A50F50]/85">Nakshatra</span>
                         <input
                           value={form.nakshatra}
                           onChange={(e) => setForm({ ...form, nakshatra: e.target.value })}
@@ -813,7 +846,7 @@ export function MemberInspectorDrawer({
                         />
                       </label>
                       <label className="space-y-1">
-                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#6B1226]/85">Manglik Status</span>
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-[#A50F50]/85">Manglik Status</span>
                         <select
                           value={form.manglikStatus}
                           onChange={(e) => setForm({ ...form, manglikStatus: e.target.value })}
@@ -890,7 +923,7 @@ export function MemberInspectorDrawer({
                         />
                         Office Biodata Verified
                       </label>
-                      <label className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl border cursor-pointer font-semibold transition-colors ${form.isElite ? "bg-maroon-deep border-maroon-deep text-[#F3D283]" : "bg-white border-maroon/15 text-maroon-deep"}`}>
+                      <label className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl border cursor-pointer font-semibold transition-colors ${form.isElite ? "bg-maroon-deep border-maroon-deep text-[#F5C672]" : "bg-white border-maroon/15 text-maroon-deep"}`}>
                         <input
                           type="checkbox"
                           checked={form.isElite}
@@ -904,27 +937,62 @@ export function MemberInspectorDrawer({
                 </form>
               ) : detail && drawerTab === "gallery" ? (
                 <div className="space-y-4">
-                  {canManageSensitive && (
-                    <div className="bg-cream border border-dashed border-maroon/30 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <div className="text-sm font-bold text-maroon-deep">Upload Watermarked Portrait</div>
-                        <div className="text-xs text-[#5A444B]">Auto EXIF-stripped &amp; watermarked up to 3.5 MB (JPG/PNG/WebP)</div>
+                  {canManageSensitive ? (
+                    <div className="bg-cream border border-dashed border-maroon/30 rounded-2xl p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <div className="text-sm font-bold text-maroon-deep">
+                            Add Watermarked Portraits ({detail.media.filter((m) => m.mediaType === "PHOTO").length} / 8)
+                          </div>
+                          <div className="text-xs text-[#542C3D]">
+                            Auto-compressed, EXIF-stripped &amp; watermarked (multi-select JPG/PNG/WebP)
+                          </div>
+                        </div>
+                        <label className="inline-flex items-center gap-2 min-h-[40px] px-4 rounded-full bg-maroon-deep text-ivory text-xs font-semibold cursor-pointer hover:bg-maroon transition-colors">
+                          <ImagePlus className="w-4 h-4" />
+                          <span>{uploadingPhoto ? "Uploading..." : "Add Photo(s)"}</span>
+                          <input
+                            type="file"
+                            multiple
+                            accept="image/jpeg,image/png,image/webp"
+                            disabled={uploadingPhoto}
+                            className="sr-only"
+                            onChange={(e) => {
+                              const picked = e.target.files ? Array.from(e.target.files) : [];
+                              e.target.value = "";
+                              if (picked.length > 0) void uploadPortraits(picked);
+                            }}
+                          />
+                        </label>
                       </div>
-                      <label className="inline-flex items-center gap-2 min-h-[40px] px-4 rounded-full bg-maroon-deep text-ivory text-xs font-semibold cursor-pointer">
-                        <ImagePlus className="w-4 h-4" />
-                        <span>{uploadingPhoto ? "Uploading..." : "Select Portrait"}</span>
-                        <input
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp"
-                          disabled={uploadingPhoto}
-                          className="sr-only"
-                          onChange={(e) => {
-                            const f = e.target.files?.[0];
-                            e.target.value = "";
-                            if (f) void uploadPortrait(f);
-                          }}
-                        />
-                      </label>
+                      <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-maroon/10 text-xs text-[#542C3D]">
+                        <label className="inline-flex items-center gap-1.5 cursor-pointer font-medium">
+                          <input
+                            type="checkbox"
+                            checked={uploadAsPrimary}
+                            onChange={(e) => setUploadAsPrimary(e.target.checked)}
+                            className="h-3.5 w-3.5 rounded accent-maroon"
+                          />
+                          <span>Set first uploaded photo as Primary</span>
+                        </label>
+                        <label className="inline-flex items-center gap-1.5 font-medium">
+                          <span>Privacy:</span>
+                          <select
+                            aria-label="New upload visibility"
+                            value={uploadVisibility}
+                            onChange={(e) => setUploadVisibility(e.target.value as "ALL_SIGNED_IN" | "ACCEPTED_ONLY" | "ON_REQUEST")}
+                            className="px-2 py-1 rounded-lg border border-maroon/20 bg-white text-[11px] font-semibold text-maroon-deep"
+                          >
+                            <option value="ALL_SIGNED_IN">All Signed In</option>
+                            <option value="ACCEPTED_ONLY">Accepted Only</option>
+                            <option value="ON_REQUEST">On Request</option>
+                          </select>
+                        </label>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="bg-ivory border border-maroon/15 rounded-2xl p-3.5 text-xs text-[#542C3D]">
+                      Uploading or removing member portraits requires <strong>Relationship Manager</strong> or <strong>Super Admin</strong> access.
                     </div>
                   )}
 
@@ -959,7 +1027,7 @@ export function MemberInspectorDrawer({
                         <div className="p-3 space-y-2 text-xs">
                           <div className="flex flex-wrap items-center justify-between gap-1.5">
                             <span className="font-bold text-maroon-deep inline-flex items-center gap-1">
-                              {m.mediaType === "BIODATA_DOC" && <FileText className="w-3.5 h-3.5 text-[#9A6E1C]" />}
+                              {m.mediaType === "BIODATA_DOC" && <FileText className="w-3.5 h-3.5 text-[#875000]" />}
                               {m.mediaType} {m.isPrimary ? "· Primary" : ""}
                             </span>
                             <span
@@ -1020,7 +1088,7 @@ export function MemberInspectorDrawer({
                       );
                     })}
                     {detail.media.length === 0 && (
-                      <div className="sm:col-span-2 bg-cream border border-maroon/12 rounded-2xl p-6 text-center text-xs text-[#5A444B]">
+                      <div className="sm:col-span-2 bg-cream border border-maroon/12 rounded-2xl p-6 text-center text-xs text-[#542C3D]">
                         No portraits or documents uploaded for this account yet.
                       </div>
                     )}
@@ -1030,7 +1098,7 @@ export function MemberInspectorDrawer({
                 <div className="space-y-4">
                   <div className="bg-cream border border-maroon/15 rounded-2xl p-4 space-y-3 text-xs">
                     <h3 className="font-serif text-base font-bold text-maroon-deep">Account Lifecycle & Access</h3>
-                    <div className="grid sm:grid-cols-2 gap-2 text-[#4E3B41]">
+                    <div className="grid sm:grid-cols-2 gap-2 text-[#542C3D]">
                       <div>Created: {formatIstDateTime(detail.user.createdAt)}</div>
                       <div>Last Login: {formatIstDateTime(detail.user.lastLoginAt)}</div>
                       <div>Phone Verified: {detail.user.phoneVerifiedAt ? "Yes" : "Pending OTP"}</div>
@@ -1099,7 +1167,7 @@ export function MemberInspectorDrawer({
 
                     {staffRole === "SUPER_ADMIN" && (
                       <div className="pt-3 mt-1 border-t border-red-200/80 flex flex-wrap items-center justify-between gap-2.5">
-                        <div className="text-[11px] text-[#5A444B]">
+                        <div className="text-[11px] text-[#542C3D]">
                           <strong className="text-red-900">Danger Zone:</strong> Permanently delete this profile, photos, chats &amp; linked intake copy.
                         </div>
                         <button
@@ -1116,9 +1184,9 @@ export function MemberInspectorDrawer({
                   {canManageSensitive && (
                     <div className="bg-cream border border-maroon/15 rounded-2xl p-4 space-y-3 text-xs">
                       <h3 className="font-serif text-base font-bold text-maroon-deep flex items-center gap-1.5">
-                        <KeyRound className="w-4 h-4 text-[#9A6E1C]" /> 48-Hour Family Activation Link
+                        <KeyRound className="w-4 h-4 text-[#875000]" /> 48-Hour Family Activation Link
                       </h3>
-                      <p className="text-[#5A444B]">
+                      <p className="text-[#542C3D]">
                         Generate a fresh single-use{" "}
                         <code className="font-mono text-[11px] bg-ivory px-1 py-0.5 rounded border border-maroon/15">/activate/...</code>{" "}
                         link for Rohini office families so they can set their own password.
@@ -1158,7 +1226,7 @@ export function MemberInspectorDrawer({
                     <h3 className="font-serif text-base font-bold text-maroon-deep">
                       Astrological & Match Preferences Summary
                     </h3>
-                    <div className="grid sm:grid-cols-2 gap-2 text-[#4E3B41]">
+                    <div className="grid sm:grid-cols-2 gap-2 text-[#542C3D]">
                       <div>DOB: <strong className="text-maroon-deep">{detail.profile?.dob ?? "—"}</strong></div>
                       <div>Rashi / Nakshatra: <strong>{detail.profile?.rashi ?? "—"} / {detail.profile?.nakshatra ?? "—"}</strong></div>
                       <div>Own / Maternal Gotra: <strong>{detail.profile?.ownGotra ?? "—"} / {detail.profile?.maternalGotra ?? "—"}</strong></div>
@@ -1170,7 +1238,7 @@ export function MemberInspectorDrawer({
                       <div className="pt-2 border-t border-maroon/10 space-y-1">
                         <div className="font-bold text-maroon-deep">Saved Charts ({detail.savedKundlis.length})</div>
                         {detail.savedKundlis.map((sk) => (
-                          <div key={sk.id} className="text-[#5A444B]">
+                          <div key={sk.id} className="text-[#542C3D]">
                             • {sk.label} ({sk.computedSummary?.rashi ?? "Chart"} · {sk.computedSummary?.nakshatra ?? ""})
                           </div>
                         ))}
@@ -1180,7 +1248,7 @@ export function MemberInspectorDrawer({
 
                   <form onSubmit={addNote} className="bg-cream border border-maroon/15 rounded-2xl p-4 space-y-3 text-xs">
                     <h3 className="font-serif text-base font-bold text-maroon-deep flex items-center gap-1.5">
-                      <ShieldCheck className="w-4 h-4 text-[#9A6E1C]" /> Internal Staff Dossier Notes
+                      <ShieldCheck className="w-4 h-4 text-[#875000]" /> Internal Staff Dossier Notes
                     </h3>
                     <div className="flex gap-2">
                       <select
@@ -1214,8 +1282,8 @@ export function MemberInspectorDrawer({
                     {detail.notes.map((n) => (
                       <div key={n.id} className="p-3 rounded-xl bg-cream border border-maroon/12 text-xs space-y-1">
                         <div className="flex justify-between gap-2 text-[11px]">
-                          <span className="font-bold text-[#7A5612]">{n.category}</span>
-                          <span className="text-[#5A444B]">{n.authorLabel} · {formatIstDateTime(n.createdAt)}</span>
+                          <span className="font-bold text-[#875000]">{n.category}</span>
+                          <span className="text-[#542C3D]">{n.authorLabel} · {formatIstDateTime(n.createdAt)}</span>
                         </div>
                         <p className="text-ink whitespace-pre-wrap">{n.note}</p>
                       </div>
@@ -1227,8 +1295,8 @@ export function MemberInspectorDrawer({
 
             {/* Sticky Footer Save Bar on Profile tab */}
             {detail && drawerTab === "profile" && (
-              <div className="shrink-0 border-t border-gold/35 bg-[#FAF6EF] px-5 py-3 flex flex-wrap items-center justify-between gap-2 shadow-[0_-4px_16px_rgba(45,8,18,0.06)]">
-                <span className="text-[11px] text-[#5A444B]">
+              <div className="shrink-0 border-t border-gold/35 bg-[#FFF9F6] px-5 py-3 flex flex-wrap items-center justify-between gap-2 shadow-[0_-4px_16px_rgba(45,8,18,0.06)]">
+                <span className="text-[11px] text-[#542C3D]">
                   Updates profile &amp; refreshes directory immediately
                 </span>
                 <div className="flex items-center gap-2">
@@ -1243,7 +1311,7 @@ export function MemberInspectorDrawer({
                     type="submit"
                     form="inspector-profile-form"
                     disabled={saving}
-                    className="min-h-[40px] px-5 rounded-full bg-maroon-deep text-[#F3D283] text-xs font-bold inline-flex items-center gap-1.5 hover:bg-maroon disabled:opacity-60 shadow-sm"
+                    className="min-h-[40px] px-5 rounded-full bg-maroon-deep text-[#F5C672] text-xs font-bold inline-flex items-center gap-1.5 hover:bg-maroon disabled:opacity-60 shadow-sm"
                   >
                     <Save className="w-3.5 h-3.5" />
                     <span>{saving ? "Saving..." : "Save Biodata"}</span>

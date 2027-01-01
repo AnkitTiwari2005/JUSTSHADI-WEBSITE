@@ -236,7 +236,7 @@ export function StudioModerationSafetyTab({
                   className={`min-h-[34px] px-3 rounded-full font-semibold border transition-colors ${
                     mediaTypeFilter === tp
                       ? "bg-gold/30 text-maroon-deep border-gold"
-                      : "bg-ivory text-[#5A444B] border-maroon/15 hover:bg-parchment/70"
+                      : "bg-ivory text-[#542C3D] border-maroon/15 hover:bg-parchment/70"
                   }`}
                 >
                   {label}
@@ -290,7 +290,7 @@ export function StudioModerationSafetyTab({
                         {m.approvalStatus}
                       </span>
                     </div>
-                    <div className="text-[#5A444B] mt-0.5">
+                    <div className="text-[#542C3D] mt-0.5">
                       {m.mediaType} · {formatIstDateTime(m.createdAt)}
                     </div>
                   </div>
@@ -325,12 +325,12 @@ export function StudioModerationSafetyTab({
               </div>
             ))}
             {pendingMediaCount > visibleMedia.filter((m) => m.approvalStatus === "PENDING").length && (
-              <p className="sm:col-span-2 lg:col-span-3 text-xs text-[#5A444B]">
+              <p className="sm:col-span-2 lg:col-span-3 text-xs text-[#542C3D]">
                 Showing the oldest uploads first. Newer ones appear as you review these.
               </p>
             )}
             {visibleMedia.length === 0 && (
-              <div className="sm:col-span-2 lg:col-span-3 bg-cream border border-maroon/12 rounded-2xl p-8 text-center text-xs text-[#5A444B]">
+              <div className="sm:col-span-2 lg:col-span-3 bg-cream border border-maroon/12 rounded-2xl p-8 text-center text-xs text-[#542C3D]">
                 Moderation media queue is currently clear.
               </div>
             )}
@@ -380,7 +380,7 @@ export function StudioModerationSafetyTab({
           </div>
           <div role="region" tabIndex={0} aria-labelledby="mod-profiles-title" className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
-              <thead className="sticky top-0 bg-[#F4ECE0] border-b border-maroon/15 text-[#4E3B41]">
+              <thead className="sticky top-0 bg-[#FCE9E3] border-b border-maroon/15 text-[#542C3D]">
                 <tr>
                   <th className="py-3 px-4 font-bold uppercase">Member</th>
                   <th className="py-3 px-3 font-bold uppercase">Community / Gotra</th>
@@ -400,14 +400,14 @@ export function StudioModerationSafetyTab({
                       >
                         {p.firstName} {p.lastName}
                       </button>
-                      <span className="text-[11px] text-[#5A444B] tabular-nums">{p.memberCode}</span>
+                      <span className="text-[11px] text-[#542C3D] tabular-nums">{p.memberCode}</span>
                     </td>
                     <td className="py-3 px-3 capitalize">
                       {p.communitySlug} · {p.ownGotra ?? "—"}
                     </td>
                     <td className="py-3 px-3">
                       <div className="capitalize">{p.citySlug.replace(/-/g, " ")}</div>
-                      <div className="text-[11px] text-[#5A444B]">{p.occupationTitle ?? p.educationDetail ?? "—"}</div>
+                      <div className="text-[11px] text-[#542C3D]">{p.occupationTitle ?? p.educationDetail ?? "—"}</div>
                     </td>
                     <td className="py-3 px-3">
                       <div className="flex flex-wrap gap-1">
@@ -416,7 +416,7 @@ export function StudioModerationSafetyTab({
                             <ShieldCheck className="w-3 h-3" /> Verified
                           </span>
                         ) : (
-                          <span className="px-2.5 py-0.5 rounded-full bg-parchment text-[#5A444B] font-semibold">Pending</span>
+                          <span className="px-2.5 py-0.5 rounded-full bg-parchment text-[#542C3D] font-semibold">Pending</span>
                         )}
                         {p.govtIdStatus && (
                           <span
@@ -478,9 +478,9 @@ export function StudioModerationSafetyTab({
                         {r.status}
                       </span>
                       <span className="font-bold text-maroon-deep">{r.reason}</span>
-                      <span className="text-[#5A444B]">{formatIstDateTime(r.createdAt)}</span>
+                      <span className="text-[#542C3D]">{formatIstDateTime(r.createdAt)}</span>
                     </div>
-                    <div className="text-[#4E3B41]">
+                    <div className="text-[#542C3D]">
                       Reporter: <strong>{r.reporterLabel}</strong> &rarr; Reported:{" "}
                       <button
                         type="button"
@@ -532,14 +532,14 @@ export function StudioModerationSafetyTab({
                 </div>
               ))}
               {(safetyData?.reports.length ?? 0) === 0 && (
-                <p className="text-[#5A444B]">No member safety reports on file.</p>
+                <p className="text-[#542C3D]">No member safety reports on file.</p>
               )}
             </div>
           </section>
 
           <section className="bg-cream border border-maroon/15 rounded-2xl p-5 space-y-3">
             <h3 className="font-serif text-lg font-bold text-maroon-deep">DPDP Data Erasure Queue</h3>
-            <p className="text-xs text-[#5A444B]">
+            <p className="text-xs text-[#542C3D]">
               Hard purge deletes personal data, photos, horoscopes, and credentials while legally preserving GST invoice rows.
             </p>
             <div className="space-y-2 text-xs">
@@ -547,7 +547,7 @@ export function StudioModerationSafetyTab({
                 <div key={req.id} className="p-3 rounded-xl bg-red-50 border border-red-200 flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <strong className="font-mono text-maroon-deep">{req.memberCode}</strong>
-                    <span className="text-[#5A444B] ml-2">Requested: {formatIstDateTime(req.updatedAt)}</span>
+                    <span className="text-[#542C3D] ml-2">Requested: {formatIstDateTime(req.updatedAt)}</span>
                   </div>
                   {isSuperAdmin ? (
                     <button
@@ -563,7 +563,7 @@ export function StudioModerationSafetyTab({
                 </div>
               ))}
               {(safetyData?.deletionRequests.length ?? 0) === 0 && (
-                <p className="text-xs text-[#5A444B]">No accounts currently awaiting DPDP erasure.</p>
+                <p className="text-xs text-[#542C3D]">No accounts currently awaiting DPDP erasure.</p>
               )}
             </div>
           </section>
@@ -606,7 +606,7 @@ export function StudioModerationSafetyTab({
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h3 className="font-serif text-lg font-bold text-maroon-deep">Reject Media Item</h3>
-                <p className="text-[#5A444B]">{rejectTarget.label}</p>
+                <p className="text-[#542C3D]">{rejectTarget.label}</p>
               </div>
               <button
                 type="button"

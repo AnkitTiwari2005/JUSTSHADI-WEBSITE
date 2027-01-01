@@ -1,3 +1,5 @@
+import { deflate, packNibbles, toPaletteImage } from "./pdf-page-image";
+
 const A4_W_PT = 595.28;
 const A4_H_PT = 841.89;
 const MM_TO_PT = 72 / 25.4;
@@ -26,6 +28,18 @@ function resolveCssUrl(rawUrl: string, baseHref: string | null): string {
   }
 }
 
+/** Whether a font file with this unicode-range is needed. Files that hold the basic Latin letters always are. */
+function coversText(unicodeRange: string, codePoints: number[]): boolean {
+  if (!unicodeRange) return true;
+  const ranges = unicodeRange.split(",").map((part) => {
+    const [from, to] = part.trim().replace(/^u\+/i, "").split("-");
+    const lo = parseInt(from!.replace(/\?/g, "0"), 16);
+    return [lo, parseInt((to ?? from!).replace(/\?/g, "F"), 16)] as const;
+  });
+  const has = (cp: number) => ranges.some(([lo, hi]) => cp >= lo && cp <= hi);
+  return has(0x41) || codePoints.some(has);
+}
+
 /**
  * Builds a guaranteed-safe @font-face stylesheet containing ONLY successfully fetched data: URLs.
  * If a .woff2 asset fails (firewall/offline/CDN blip), that rule is omitted so SVG <foreignObject>
@@ -33,10 +47,14 @@ function resolveCssUrl(rawUrl: string, baseHref: string | null): string {
  */
 async function buildSafeFontCss(root: HTMLElement): Promise<string> {
   const hasDevanagari = /\p{Script=Devanagari}/u.test(root.textContent || "");
-  const wanted = hasDevanagari
-    ? ["cormorant garamond", "dm sans", "noto serif devanagari"]
-    : ["cormorant garamond", "dm sans"];
+  const isClassicBooklet = root.classList.contains("js-patrika") || root.classList.contains("js-pdf-classic-theme");
+  const baseFamilies = isClassicBooklet
+    ? ["cormorant garamond", "dm sans"]
+    : ["playfair display", "lato", "cormorant garamond", "dm sans"];
+  const wanted = hasDevanagari ? [...baseFamilies, "noto serif devanagari"] : baseFamilies;
   const rules: { cssText: string; href: string | null; key: string }[] = [];
+  // Characters beyond basic punctuation, so that a subset file nobody needs is not embedded on every page.
+  const beyondAscii = Array.from(new Set(Array.from(root.textContent || "", (c) => c.codePointAt(0)!))).filter((cp) => cp > 0xa0);
   for (const sheet of Array.from(document.styleSheets)) {
     let cssRules: CSSRuleList;
     try {
@@ -51,6 +69,7 @@ async function buildSafeFontCss(root: HTMLElement): Promise<string> {
       if (!wanted.some((w) => fam.includes(w))) continue;
       const src = ffRule.style.getPropertyValue("src") || "";
       if (!src.includes("url(") || !src.includes("woff2")) continue;
+      if (!coversText(ffRule.style.getPropertyValue("unicode-range"), beyondAscii)) continue;
       rules.push({ cssText: ffRule.cssText, href: sheet.href, key: ffRule.cssText });
     }
   }
@@ -249,6 +268,48 @@ async function canvasToJpegBytes(canvas: HTMLCanvasElement, quality: number): Pr
   return bytes;
 }
 
+function shrinkCanvas(source: HTMLCanvasElement, ratio: number): HTMLCanvasElement {
+  const out = document.createElement("canvas");
+  out.width = Math.round(source.width * ratio);
+  out.height = Math.round(source.height * ratio);
+  const ctx = out.getContext("2d");
+  if (!ctx) return source;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(source, 0, 0, out.width, out.height);
+  return out;
+}
+
+/** Largest colour error at which a palette image is still indistinguishable; above it (photo, wide gradient) JPEG is used. */
+const MAX_PALETTE_ERROR = 30;
+
+/** Adds the page as a lossless palette image. Returns null when the artwork needs more colours than that holds. */
+async function embedPaletteImage(
+  lib: typeof import("pdf-lib"),
+  pdf: import("pdf-lib").PDFDocument,
+  canvas: HTMLCanvasElement,
+  maxColors: number,
+): Promise<import("pdf-lib").PDFRef | null> {
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
+  const { width, height } = canvas;
+  const img = toPaletteImage(ctx.getImageData(0, 0, width, height).data, maxColors);
+  if (img.error > MAX_PALETTE_ERROR) return null;
+  const bits = img.colors <= 16 ? 4 : 8;
+  const data = await deflate(bits === 4 ? packNibbles(img.indices, width, height) : img.indices);
+  const hex = Array.from(img.palette, (v) => v.toString(16).padStart(2, "0")).join("");
+  return pdf.context.register(
+    pdf.context.stream(data, {
+      Type: "XObject",
+      Subtype: "Image",
+      Width: width,
+      Height: height,
+      BitsPerComponent: bits,
+      ColorSpace: ["Indexed", "DeviceRGB", img.colors - 1, lib.PDFHexString.of(hex)],
+      Filter: "FlateDecode",
+    }),
+  );
+}
+
 export function triggerPdfDownload(bytes: Uint8Array, filename: string): void {
   const copy = new Uint8Array(bytes.byteLength);
   copy.set(bytes);
@@ -319,10 +380,13 @@ export async function downloadPatrikaPdf(params: {
   const chromium = isChromiumBrowser();
 
   try {
-    const [{ PDFDocument }, { createContext, destroyContext, domToCanvas, waitUntilLoad }] = await Promise.all([
+    const [lib, { createContext, destroyContext, domToCanvas, waitUntilLoad }] = await Promise.all([
       import("pdf-lib"),
       import("modern-screenshot"),
     ]);
+    const { PDFDocument } = lib;
+    // Older browsers without CompressionStream keep the JPEG export.
+    const usePalette = typeof CompressionStream === "function";
 
     host.setAttribute("data-pdf-capture", "1");
     if (ink === "bw") host.setAttribute("data-pdf-ink", "bw");
@@ -352,10 +416,10 @@ export async function downloadPatrikaPdf(params: {
     const pdf = await PDFDocument.create();
     const bgColor = ink === "bw" ? "#ffffff" : "#fffaec";
 
-    // Smart tiered export: crisp 1.40x (~135 DPI A4 print) keeps small Devanagari sharp while trimming ~26% PDF size & export time.
+    // 1.75x (about 170 DPI on A4) keeps small Devanagari and chart labels crisp; palette images keep that small.
     let activePage: HTMLElement = pages[0]!;
     const context = await createContext(pages[0]!, {
-      scale: 1.40,
+      scale: usePalette ? 1.75 : 1.4,
       backgroundColor: bgColor,
       font: safeFontCss ? { cssText: safeFontCss } : false,
       fetch: { requestInit: { cache: "force-cache" } },
@@ -384,21 +448,23 @@ export async function downloadPatrikaPdf(params: {
         const isCover = pageEl.getAttribute("data-page") === "1" || pageEl.classList.contains("js-page-cover");
         const canvas = await domToCanvas(context);
         if (ink === "bw") zeroChromaGrayscale(canvas);
-        const pageQuality = ink === "bw" ? (isCover ? 0.76 : 0.68) : isCover ? 0.80 : 0.70;
-        const jpgBytes = await canvasToJpegBytes(canvas, pageQuality);
+        const paletteRef = usePalette ? await embedPaletteImage(lib, pdf, canvas, ink === "bw" ? 16 : isCover ? 256 : 128) : null;
+        // A page that has to be a JPEG (a photograph, a wide gradient) is reduced to 1.4x first, so that it is never a
+        // bigger file than the all-JPEG export was.
+        const jpg = paletteRef ? null : await pdf.embedJpg(await canvasToJpegBytes(usePalette ? shrinkCanvas(canvas, 1.4 / 1.75) : canvas, isCover ? 0.82 : 0.72));
+        const scale = Math.min(maxW / canvas.width, maxH / canvas.height);
+        const drawW = canvas.width * scale;
+        const drawH = canvas.height * scale;
         canvas.width = 0;
         canvas.height = 0;
-        const jpg = await pdf.embedJpg(jpgBytes);
-        const scale = Math.min(maxW / jpg.width, maxH / jpg.height);
-        const drawW = jpg.width * scale;
-        const drawH = jpg.height * scale;
         const page = pdf.addPage([A4_W_PT, A4_H_PT]);
-        page.drawImage(jpg, {
-          x: (A4_W_PT - drawW) / 2,
-          y: A4_H_PT - marginPt - drawH,
-          width: drawW,
-          height: drawH,
-        });
+        const at = { x: (A4_W_PT - drawW) / 2, y: A4_H_PT - marginPt - drawH };
+        if (jpg) {
+          page.drawImage(jpg, { ...at, width: drawW, height: drawH });
+        } else {
+          const name = page.node.newXObject("PageImage", paletteRef!);
+          page.pushOperators(lib.pushGraphicsState(), lib.concatTransformationMatrix(drawW, 0, 0, drawH, at.x, at.y), lib.drawObject(name), lib.popGraphicsState());
+        }
         if (i === 0) saveFontCache(context.fontCssTexts);
         if (i + 1 < pages.length) await yieldToPaint();
       }

@@ -170,7 +170,7 @@ export function StudioLeadsTab({
         {subTab === "leads" && (
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-[#5A444B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-3.5 h-3.5 text-[#542C3D] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
                 value={q}
@@ -258,7 +258,7 @@ export function StudioLeadsTab({
                               <Star className={`w-3.5 h-3.5 ${l.priority ? "fill-amber-500 text-amber-600" : "text-[#8A757B]"}`} />
                             </button>
                           </div>
-                          <div className="text-[11px] text-[#5A444B] tabular-nums truncate">
+                          <div className="text-[11px] text-[#542C3D] tabular-nums truncate">
                             {l.mobile?.trim() || l.email || "—"} · {l.city ?? "India"}
                           </div>
                           <div className="flex flex-wrap gap-1">
@@ -271,7 +271,7 @@ export function StudioLeadsTab({
                               </span>
                             )}
                           </div>
-                          {l.staffNotes && <p className="text-[11px] text-[#4E3B41] line-clamp-2">{l.staffNotes}</p>}
+                          {l.staffNotes && <p className="text-[11px] text-[#542C3D] line-clamp-2">{l.staffNotes}</p>}
                         </div>
                       ))}
                     </div>
@@ -307,7 +307,7 @@ export function StudioLeadsTab({
               )}
               <div role="region" tabIndex={0} aria-label="Leads CRM Table" className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
-                  <thead className="sticky top-0 bg-[#F4ECE0] border-b border-maroon/15 text-[#4E3B41]">
+                  <thead className="sticky top-0 bg-[#FCE9E3] border-b border-maroon/15 text-[#542C3D]">
                     <tr>
                       <th className="py-2.5 px-3 w-8" />
                       <th className="py-2.5 px-3 font-bold uppercase">Enquiry</th>
@@ -333,14 +333,14 @@ export function StudioLeadsTab({
                         </td>
                         <td className="py-2.5 px-3">
                           <div className="font-bold text-maroon-deep">{l.name}</div>
-                          <div className="text-[11px] text-[#5A444B] tabular-nums">{l.mobile} · {l.city ?? "—"}</div>
+                          <div className="text-[11px] text-[#542C3D] tabular-nums">{l.mobile} · {l.city ?? "—"}</div>
                         </td>
                         <td className="py-2.5 px-3">
                           <div className="font-semibold">{l.source}</div>
-                          <div className="text-[11px] text-[#5A444B] truncate max-w-[200px]">{l.topic ?? l.message ?? "—"}</div>
+                          <div className="text-[11px] text-[#542C3D] truncate max-w-[200px]">{l.topic ?? l.message ?? "—"}</div>
                         </td>
                         <td className="py-2.5 px-3 font-bold text-maroon-deep">{l.status}</td>
-                        <td className="py-2.5 px-3 text-[11px] text-[#5A444B]">
+                        <td className="py-2.5 px-3 text-[11px] text-[#542C3D]">
                           {l.assignedRmLabel ?? "Unassigned"} {l.followUpAt ? `· ${formatIstDateTime(l.followUpAt)}` : ""}
                         </td>
                         <td className="py-2.5 px-4 text-right">
@@ -365,13 +365,13 @@ export function StudioLeadsTab({
             <section className="bg-cream border-2 border-maroon/25 rounded-2xl p-5 space-y-4 text-xs">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#7A5612]">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#875000]">
                     Selected Lead · {activeLead.source} · {formatIstDateTime(activeLead.createdAt)}
                   </span>
                   <h3 className="font-serif text-xl font-bold text-maroon-deep">
                     {activeLead.name} ({activeLead.mobile})
                   </h3>
-                  {activeLead.message && <p className="text-[#4E3B41] mt-1">{activeLead.message}</p>}
+                  {activeLead.message && <p className="text-[#542C3D] mt-1">{activeLead.message}</p>}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button
@@ -381,9 +381,9 @@ export function StudioLeadsTab({
                       onConvertLeadToIntake({
                         leadId: activeLead.id,
                         firstName: parts[0] ?? "",
-                        lastName: parts.slice(1).join(" ") || "Family",
+                        lastName: parts.slice(1).join(" "),
                         mobile: activeLead.mobile,
-                        citySlug: activeLead.city ?? "new-delhi",
+                        citySlug: activeLead.city ?? "",
                       });
                     }}
                     className="inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-full bg-emerald-800 text-white font-semibold"
@@ -471,9 +471,9 @@ export function StudioLeadsTab({
             <div key={a.id} className="bg-cream border border-maroon/15 rounded-2xl p-4 flex flex-wrap justify-between gap-4 text-xs">
               <div className="space-y-1 max-w-2xl">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-bold text-[#7A5612]">{a.jobTitle}</span>
+                  <span className="font-bold text-[#875000]">{a.jobTitle}</span>
                   <span className="px-2 py-0.5 rounded-full bg-parchment font-bold text-maroon-deep">{a.status}</span>
-                  <span className="text-[#5A444B]">{formatIstDateTime(a.createdAt)}</span>
+                  <span className="text-[#542C3D]">{formatIstDateTime(a.createdAt)}</span>
                 </div>
                 <div className="font-serif text-base font-bold text-maroon-deep">
                   {a.applicantName} · {a.mobile} · {a.email}
@@ -503,7 +503,7 @@ export function StudioLeadsTab({
             </div>
           ))}
           {(data?.applications.length ?? 0) === 0 && (
-            <div className="bg-cream border border-maroon/12 rounded-2xl p-8 text-center text-xs text-[#5A444B]">
+            <div className="bg-cream border border-maroon/12 rounded-2xl p-8 text-center text-xs text-[#542C3D]">
               No job applications submitted yet.
             </div>
           )}

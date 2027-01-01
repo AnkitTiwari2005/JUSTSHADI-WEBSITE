@@ -89,25 +89,25 @@ export function StudioAuditTab() {
     <div className="space-y-5">
       <div>
         <h1 className="font-serif text-2xl font-bold text-maroon-deep">Audit Trail</h1>
-        <p className="text-xs text-[#5A444B] mt-1">
+        <p className="text-xs text-[#542C3D] mt-1">
           Every staff action that changes data is recorded here and cannot be edited or deleted from the portal.
         </p>
       </div>
 
       <form onSubmit={onSearch} className="bg-cream border border-maroon/15 rounded-2xl p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_minmax(130px,auto)_minmax(130px,auto)_auto] items-end">
-        <label className="text-[11px] font-semibold text-[#4E3B41]">
+        <label className="text-[11px] font-semibold text-[#542C3D]">
           Action contains
           <input value={action} onChange={(e) => setAction(e.target.value)} placeholder="e.g. SUSPEND" className={input} maxLength={80} />
         </label>
-        <label className="text-[11px] font-semibold text-[#4E3B41]">
+        <label className="text-[11px] font-semibold text-[#542C3D]">
           Staff member (code or e-mail)
           <input value={actor} onChange={(e) => setActor(e.target.value)} placeholder="JS-STF-…" className={input} maxLength={80} />
         </label>
-        <label className="text-[11px] font-semibold text-[#4E3B41]">
+        <label className="text-[11px] font-semibold text-[#542C3D]">
           From
           <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={input} />
         </label>
-        <label className="text-[11px] font-semibold text-[#4E3B41]">
+        <label className="text-[11px] font-semibold text-[#542C3D]">
           To
           <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={input} />
         </label>
@@ -162,7 +162,7 @@ export function StudioAuditTab() {
         <div className="bg-cream border border-maroon/15 rounded-2xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-maroon/5 text-[#4E3B41]">
+              <thead className="bg-maroon/5 text-[#542C3D]">
                 <tr>
                   <th className="px-3 py-2 font-semibold">When (IST)</th>
                   <th className="px-3 py-2 font-semibold">Who</th>
@@ -202,7 +202,7 @@ export function StudioAuditTab() {
                 ))}
                 {(data?.rows ?? []).length === 0 && (
                   <tr>
-                    <td colSpan={5} className="px-3 py-8 text-center text-[#5A444B]">
+                    <td colSpan={5} className="px-3 py-8 text-center text-[#542C3D]">
                       No audit entries match these filters.
                     </td>
                   </tr>
@@ -210,7 +210,7 @@ export function StudioAuditTab() {
               </tbody>
             </table>
           </div>
-          <div className="flex items-center justify-between px-3 py-2 border-t border-maroon/10 text-[11px] text-[#4E3B41]">
+          <div className="flex items-center justify-between px-3 py-2 border-t border-maroon/10 text-[11px] text-[#542C3D]">
             <span>
               {total.toLocaleString("en-IN")} entries · page {page} of {pages}
             </span>

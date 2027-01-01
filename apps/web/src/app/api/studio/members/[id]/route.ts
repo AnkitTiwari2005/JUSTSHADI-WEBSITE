@@ -276,8 +276,10 @@ async function handlePATCH(req: Request, context: { params: Promise<{ id: string
   if (employerName !== undefined) updates.employerName = employerName || null;
   if (incomeBracketPersonal !== undefined) updates.incomeBracketPersonal = incomeBracketPersonal || null;
   if (diet !== undefined) updates.diet = diet || null;
+  else if (body.diet === "") updates.diet = null; // "Not stated" chosen by the desk
   if (manglikStatus !== undefined) updates.manglikStatus = manglikStatus || "dont_know";
-  if (maritalStatus !== undefined) updates.maritalStatus = maritalStatus || "never_married";
+  if (maritalStatus !== undefined) updates.maritalStatus = maritalStatus;
+  else if (body.maritalStatus === "") updates.maritalStatus = "";
   if (rashi !== undefined) updates.rashi = rashi || null;
   if (nakshatra !== undefined) updates.nakshatra = nakshatra || null;
   if (fatherOccupation !== undefined) updates.fatherOccupation = fatherOccupation || null;

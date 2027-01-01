@@ -91,7 +91,7 @@ export function SourceBiodataSidePane({
             className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
               viewMode === "document"
                 ? "bg-cream text-maroon-deep shadow-xs border border-maroon/15"
-                : "text-[#5A444B] hover:text-maroon-deep"
+                : "text-[#542C3D] hover:text-maroon-deep"
             }`}
           >
             Document
@@ -105,7 +105,7 @@ export function SourceBiodataSidePane({
           className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
             viewMode === "text"
               ? "bg-cream text-maroon-deep shadow-xs border border-maroon/15"
-              : "text-[#5A444B] hover:text-maroon-deep"
+              : "text-[#542C3D] hover:text-maroon-deep"
           }`}
         >
           Text read
@@ -160,7 +160,7 @@ export function SourceBiodataSidePane({
         />
       ) : (
         <>
-          <div className="px-3 py-2 bg-[#FFF9F0] border-b border-maroon/12 flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div className="px-3 py-2 bg-[#FCE9E3] border-b border-maroon/12 flex flex-wrap items-center justify-between gap-2 shrink-0">
             {segmentedHeader}
 
             {viewMode === "document" && activeDoc && isImageDoc && (
@@ -279,12 +279,12 @@ export function SourceBiodataSidePane({
                 {textBlocks.map((block) => (
                   <div
                     key={block.id}
-                    className="rounded-xl border border-maroon/15 bg-[#FFFDF9] overflow-hidden shadow-xs"
+                    className="rounded-xl border border-maroon/15 bg-[#FFFDFC] overflow-hidden shadow-xs"
                   >
                     <div className="px-3.5 py-2 bg-[#FBF4E7] border-b border-maroon/10 flex flex-wrap items-center justify-between gap-2">
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-maroon-deep truncate">{block.title}</div>
-                        <div className="text-[10.5px] text-[#5A444B]">{block.meta}</div>
+                        <div className="text-[10.5px] text-[#542C3D]">{block.meta}</div>
                       </div>
                       <button
                         type="button"
@@ -306,10 +306,10 @@ export function SourceBiodataSidePane({
               </div>
             ) : (
               <div className="min-h-full flex items-center justify-center p-4">
-                <div className="max-w-xs rounded-2xl border border-gold/35 bg-[#FFFDF9] p-5 text-center space-y-2 shadow-xs">
-                  <FileText className="w-6 h-6 text-[#9A6E1C] mx-auto" />
+                <div className="max-w-xs rounded-2xl border border-gold/35 bg-[#FFFDFC] p-5 text-center space-y-2 shadow-xs">
+                  <FileText className="w-6 h-6 text-[#875000] mx-auto" />
                   <p className="text-xs font-bold text-maroon-deep">No extracted text stored</p>
-                  <p className="text-[11px] text-[#5A444B] leading-relaxed">
+                  <p className="text-[11px] text-[#542C3D] leading-relaxed">
                     Only the original uploaded file was attached to this profile. Switch back to Document view to inspect it.
                   </p>
                 </div>
@@ -319,7 +319,7 @@ export function SourceBiodataSidePane({
         </>
       )}
 
-      <div className="px-3.5 py-1.5 bg-[#FFF9F0] border-t border-maroon/10 text-[10.5px] text-[#5A444B] flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <div className="px-3.5 py-1.5 bg-[#FCE9E3] border-t border-maroon/10 text-[10.5px] text-[#542C3D] flex flex-wrap items-center justify-between gap-2 shrink-0">
         <span className="truncate font-medium">{footerMeta}</span>
         <span className="font-semibold shrink-0">Staff-only · saved permanently</span>
       </div>

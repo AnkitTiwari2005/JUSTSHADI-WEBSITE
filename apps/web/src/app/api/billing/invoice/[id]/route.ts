@@ -60,14 +60,16 @@ async function handleGET(req: Request, context: { params: Promise<{ id: string }
   };
 
   const directPdf = invoicePdfCanShow(invoiceParams.memberName, invoiceParams.memberCode, invoiceParams.description, invoiceParams.paymentReference);
-  const wantsPdf = new URL(req.url).searchParams.get("format") === "pdf";
+  const query = new URL(req.url).searchParams;
+  const wantsPdf = query.get("format") === "pdf";
+  const ink = query.get("ink") === "bw" ? "bw" : "colour";
   // A name in Hindi would be missing from the file, so send the person to the page, which they can save as PDF.
   if (wantsPdf && !directPdf) {
     return new NextResponse(null, { status: 303, headers: { Location: new URL(req.url).pathname, "Cache-Control": "private, no-store" } });
   }
   if (wantsPdf) {
-    const bytes = await generateInvoicePdfBytes(invoiceParams);
-    const safeFile = `JustShadi-Invoice-${inv.invoiceNumber.replace(/[^a-zA-Z0-9_-]+/g, "-")}.pdf`;
+    const bytes = await generateInvoicePdfBytes({ ...invoiceParams, ink });
+    const safeFile = `JustShadi-Invoice-${inv.invoiceNumber.replace(/[^a-zA-Z0-9_-]+/g, "-")}${ink === "bw" ? "-BW" : ""}.pdf`;
     return new NextResponse(Buffer.from(bytes), {
       status: 200,
       headers: {

@@ -21,6 +21,8 @@ import {
 
 export interface KundliPersonInput {
   name: string;
+  /** Printed in place of `name` when the full first name must not be revealed; the syllable maths still uses `name`. */
+  displayName?: string;
   mode: "birth" | "nakshatra" | "name";
   dob?: string; // YYYY-MM-DD
   time?: string; // HH:MM
@@ -193,11 +195,47 @@ export interface KundliMatchResult {
   brideSummary: ReturnType<typeof computePersonChart>;
 }
 
+export interface MoonDoubt {
+  en: string;
+  hi: string;
+}
+
+/**
+ * Without a birth time the Moon is read at noon. On days when it changes Nakshatra or Rashi, say so: the other reading
+ * would change the Gunas and the Dasha, and printing one of them as certain would mislead.
+ */
+function moonDoubtForDay(person: KundliPersonInput, year: number, month: number, day: number, tz: number): MoonDoubt | null {
+  const at = (hour: number) => {
+    const state = computePlanetaryStateAtJd({
+      jd: toJulianDay(year, month, day, hour - tz),
+      ayanamsa: person.ayanamsa,
+      rahuMode: person.rahuMode,
+    });
+    return resolveMoonChartPosition(state.planets.find((p) => p.key === "Moon")!.siderealLon);
+  };
+  const early = at(0);
+  const late = at(23 + 59 / 60);
+  if (early.nakshatra.index !== late.nakshatra.index) {
+    return {
+      en: `The Moon moved from ${early.nakshatra.en} to ${late.nakshatra.en} on this date, so without the birth time the Nakshatra, Gunas and Dasha may differ.`,
+      hi: `इस तारीख को चंद्रमा ${early.nakshatra.hi} से ${late.nakshatra.hi} नक्षत्र में गया, इसलिए जन्म समय के बिना नक्षत्र, गुण व दशा बदल सकते हैं।`,
+    };
+  }
+  if (early.rashi.index !== late.rashi.index) {
+    return {
+      en: `The Moon moved from ${early.rashi.en} to ${late.rashi.en} on this date, so without the birth time the Rashi and Gunas may differ.`,
+      hi: `इस तारीख को चंद्रमा ${early.rashi.hi} से ${late.rashi.hi} राशि में गया, इसलिए जन्म समय के बिना राशि व गुण बदल सकते हैं।`,
+    };
+  }
+  return null;
+}
+
 export function computePersonChart(person: KundliPersonInput) {
+  const shownName = person.displayName || person.name;
   if (person.mode === "name") {
     const inferred = inferNakshatraFromName(person.name || "A");
     return {
-      name: person.name,
+      name: shownName,
       rashi: inferred.rashi,
       nakshatra: inferred.nakshatra,
       charan: inferred.charan,
@@ -207,9 +245,10 @@ export function computePersonChart(person: KundliPersonInput) {
       isManglik: false,
       manglikCancelled: false,
       sunDeg: 0,
-      moonDeg: Number((inferred.nakshatra.index * 13.333 + 6.6).toFixed(2)),
+      moonDeg: Number((inferred.nakshatra.index * (360 / 27) + (inferred.charan - 0.5) * (360 / 108)).toFixed(2)),
       ayanamsa: 24.0,
       tithiIndex: 1,
+      moonDoubt: null,
     };
   }
 
@@ -226,7 +265,7 @@ export function computePersonChart(person: KundliPersonInput) {
       ? charanMidLon
       : safeRashiIdx * 30 + 15;
     return {
-      name: person.name,
+      name: shownName,
       rashi,
       nakshatra: nak,
       charan: safeCharan,
@@ -239,34 +278,35 @@ export function computePersonChart(person: KundliPersonInput) {
       moonDeg: Number(moonLon.toFixed(2)),
       ayanamsa: 24.0,
       tithiIndex: 1,
+      moonDoubt: null,
     };
   }
 
   if (!person.dob) {
-    throw new Error(`Date of birth is required for ${person.name} in Birth Details mode.`);
+    throw new Error(`Date of birth is required for ${shownName} in Birth Details mode.`);
   }
   const dobMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(person.dob.trim());
   if (!dobMatch) {
-    throw new Error(`Invalid date format for ${person.name}. Use YYYY-MM-DD.`);
+    throw new Error(`Invalid date format for ${shownName}. Use YYYY-MM-DD.`);
   }
   const year = Number(dobMatch[1]);
   const month = Number(dobMatch[2]);
   const day = Number(dobMatch[3]);
   if (year < 1850 || year > 2200) {
-    throw new Error(`Birth year for ${person.name} must be between 1850 and 2200.`);
+    throw new Error(`Birth year for ${shownName} must be between 1850 and 2200.`);
   }
   if (!isValidCalendarDate(year, month, day)) {
-    throw new Error(`Calendar date "${person.dob}" for ${person.name} does not exist.`);
+    throw new Error(`Calendar date "${person.dob}" for ${shownName} does not exist.`);
   }
 
   if (!person.timeUnknown && !person.time) {
-    throw new Error(`Please provide birth time for ${person.name} or check "Don't know exact time".`);
+    throw new Error(`Please provide birth time for ${shownName} or check "Don't know exact time".`);
   }
   let localHour = 12;
   if (!person.timeUnknown && person.time) {
     const tMatch = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(person.time.trim());
     if (!tMatch) {
-      throw new Error(`Invalid birth time "${person.time}" for ${person.name}. Use 24-hour HH:MM.`);
+      throw new Error(`Invalid birth time "${person.time}" for ${shownName}. Use 24-hour HH:MM.`);
     }
     localHour = Number(tMatch[1]) + Number(tMatch[2]) / 60;
   }
@@ -274,13 +314,13 @@ export function computePersonChart(person: KundliPersonInput) {
     typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
   // Out-of-range values are rejected rather than silently producing a meaningless chart.
   if (person.tzOffsetHours !== undefined && !inRange(person.tzOffsetHours, -14, 14)) {
-    throw new Error(`Invalid timezone offset for ${person.name}.`);
+    throw new Error(`Invalid timezone offset for ${shownName}.`);
   }
   if (person.lat !== undefined && !inRange(person.lat, -90, 90)) {
-    throw new Error(`Invalid birth-place latitude for ${person.name}.`);
+    throw new Error(`Invalid birth-place latitude for ${shownName}.`);
   }
   if (person.lng !== undefined && !inRange(person.lng, -180, 180)) {
-    throw new Error(`Invalid birth-place longitude for ${person.name}.`);
+    throw new Error(`Invalid birth-place longitude for ${shownName}.`);
   }
   const tz = typeof person.tzOffsetHours === "number" ? person.tzOffsetHours : 5.5;
   const lat = typeof person.lat === "number" ? person.lat : 28.6139;
@@ -321,7 +361,7 @@ export function computePersonChart(person: KundliPersonInput) {
   const tithiIndex = Math.floor(normDeg(moonDeg - sunDeg) / 12) + 1;
 
   return {
-    name: person.name,
+    name: shownName,
     rashi: moonPos.rashi,
     nakshatra: moonPos.nakshatra,
     charan: moonPos.charan,
@@ -334,6 +374,7 @@ export function computePersonChart(person: KundliPersonInput) {
     moonDeg: Number(moonDeg.toFixed(2)),
     ayanamsa: Number(state.ayanamsaDeg.toFixed(4)),
     tithiIndex,
+    moonDoubt: person.timeUnknown ? moonDoubtForDay(person, year, month, day, tz) : null,
   };
 }
 
@@ -521,8 +562,22 @@ export function calculateAshtakootMatch(
   const manglikAssessed = gChart.manglikKnown && bChart.manglikKnown;
   const manglikCompatible = groomActiveManglik === brideActiveManglik;
 
+  const openDoshas = [
+    ...(sameNadi && !nadiCancelled ? [{ en: "Nadi", hi: "नाड़ी" }] : []),
+    ...(badBhakoot && !bhakootCancelled ? [{ en: "Bhakoot", hi: "भकूट" }] : []),
+  ];
+
   let verdict: KundliMatchResult["verdict"];
-  if (totalScore >= 28) {
+  if (totalScore >= 18 && openDoshas.length > 0) {
+    const en = openDoshas.map((d) => d.en).join(" and ");
+    const hi = openDoshas.map((d) => d.hi).join(" व ");
+    verdict = {
+      titleEn: `${en} Dosha needs review`,
+      titleHi: `${hi} दोष — परामर्श आवश्यक`,
+      summaryEn: `The score is above 18 Gunas, but ${en} Dosha is present without a cancellation. Please consult Pandit ji before deciding.`,
+      summaryHi: `गुण 18 से अधिक हैं, परंतु ${hi} दोष का परिहार नहीं मिल रहा। निर्णय से पहले पंडित जी से परामर्श लें।`,
+    };
+  } else if (totalScore >= 28) {
     verdict = {
       titleEn: "Excellent match",
       titleHi: "उत्तम मिलान",

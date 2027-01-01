@@ -115,8 +115,8 @@ export default async function MatrimonyDirectoryPage({ params }: { params: Param
       a: `Yes. Parents can link via Family Mode with their own login and run unlimited unlocked 36-Guna Ashtakoot, 10-Porutham, and Manglik checks on any ${dir.label} match.`,
     },
     {
-      q: `Are surnames, photos, and mobile numbers kept private?`,
-      a: `All portrait uploads are stripped of EXIF GPS data, watermarked, and masked alongside surnames, employers, and phone numbers until mutual interest consent.`,
+      q: `Are names, photos, and mobile numbers kept private?`,
+      a: `Others see only your first initial and surname. Portrait uploads are stripped of EXIF GPS data and watermarked; employers and phone numbers stay masked until mutual interest consent.`,
     },
   ];
 

@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Smartphone } from "lucide-react";
 import { safeRedirectPath } from "@justshadi/shared/utils";
 import { useToast } from "@/components/ToastProvider";
+import { useLanguage } from "@/components/LanguageContext";
+import { EXTRA_UI_DICT } from "@/lib/i18n-extended";
 
 export function LoginClient({
   nextPath = "/app",
@@ -14,6 +16,8 @@ export function LoginClient({
 }) {
   const router = useRouter();
   const { toast } = useToast();
+  const { lang } = useLanguage();
+  const lt = EXTRA_UI_DICT[lang].login;
   const [mode, setMode] = useState<"otp" | "password">("otp");
   const [mobile, setMobile] = useState("");
   const [otpSent, setOtpSent] = useState(false);
@@ -142,13 +146,13 @@ export function LoginClient({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch">
           <div className="bg-maroon-deep jali text-ivory rounded-3xl p-8 flex flex-col justify-between space-y-6 shadow-lift">
             <div className="space-y-3">
-              <h1 className="font-serif text-3xl sm:text-4xl font-bold text-white">Sign in safely to JustShadi</h1>
+              <h1 className="font-serif text-3xl sm:text-4xl font-bold text-white">{lt.title}</h1>
               <p className="text-sm text-ivory/85 leading-relaxed">
-                Your photos, family details and chats remain strictly gated. Sign in with registered Mobile OTP or Email/Mobile &amp; Password — never public Member IDs.
+                {lt.subtitle}
               </p>
             </div>
             <div className="text-xs text-gold-soft flex items-center gap-2">
-              <Smartphone className="w-4 h-4 shrink-0" /> One member account syncs cleanly across Web &amp; Mobile Apps.
+              <Smartphone className="w-4 h-4 shrink-0" /> {lt.syncNote}
             </div>
           </div>
 
@@ -164,7 +168,7 @@ export function LoginClient({
                 }}
                 className={`min-h-[38px] px-4 py-1.5 rounded-full transition-colors ${mode === "otp" ? "bg-maroon-deep text-ivory" : "text-ink-muted"}`}
               >
-                Mobile OTP Login
+                {lt.otpTab}
               </button>
               <button
                 type="button"
@@ -176,7 +180,7 @@ export function LoginClient({
                 }}
                 className={`min-h-[38px] px-4 py-1.5 rounded-full transition-colors ${mode === "password" ? "bg-maroon-deep text-ivory" : "text-ink-muted"}`}
               >
-                Email &amp; Password
+                {lt.passwordTab}
               </button>
             </div>
 
@@ -184,7 +188,7 @@ export function LoginClient({
               !otpSent ? (
                 <form onSubmit={handleOtpSend} className="space-y-4">
                   <div>
-                    <label htmlFor="lg-mob" className="block text-xs font-semibold mb-1">Registered 10-digit Mobile (+91)</label>
+                    <label htmlFor="lg-mob" className="block text-xs font-semibold mb-1">{lt.mobileLabel}</label>
                     <input
                       id="lg-mob"
                       type="tel"
@@ -198,13 +202,13 @@ export function LoginClient({
                     />
                   </div>
                   <button disabled={busy} type="submit" className="min-h-[48px] w-full py-3 rounded-xl bg-maroon-deep text-ivory font-bold text-sm hover:bg-maroon transition-colors">
-                    {busy ? "Sending OTP..." : "Send Secure OTP →"}
+                    {busy ? lt.sendingOtp : lt.sendOtp}
                   </button>
                 </form>
               ) : (
                 <form onSubmit={handleOtpVerify} className="space-y-4">
                   <div>
-                    <label htmlFor="lg-otp" className="block text-xs font-semibold mb-1">Enter 6-digit OTP for +91 {mobile}</label>
+                    <label htmlFor="lg-otp" className="block text-xs font-semibold mb-1">{lt.enterOtpPrefix} {mobile}</label>
                     <input
                       id="lg-otp"
                       inputMode="numeric"
@@ -217,17 +221,17 @@ export function LoginClient({
                     />
                   </div>
                   <button disabled={busy} type="submit" className="min-h-[48px] w-full py-3 rounded-xl bg-maroon-deep text-ivory font-bold text-sm hover:bg-maroon transition-colors">
-                    {busy ? "Verifying..." : "Verify & Sign In →"}
+                    {busy ? lt.verifying : lt.verifyOtp}
                   </button>
                   <button type="button" onClick={() => setOtpSent(false)} className="text-xs underline text-ink-muted">
-                    Change mobile number
+                    {lt.changeMobile}
                   </button>
                 </form>
               )
             ) : (
               <form onSubmit={handlePasswordLogin} className="space-y-3.5">
                 <div>
-                  <label htmlFor="lg-id" className="block text-xs font-semibold mb-1">Mobile Number or Email</label>
+                  <label htmlFor="lg-id" className="block text-xs font-semibold mb-1">{lt.identifierLabel}</label>
                   <input
                     id="lg-id"
                     autoComplete="username"
@@ -239,7 +243,7 @@ export function LoginClient({
                   />
                 </div>
                 <div>
-                  <label htmlFor="lg-pw" className="block text-xs font-semibold mb-1">Password</label>
+                  <label htmlFor="lg-pw" className="block text-xs font-semibold mb-1">{lt.passwordLabel}</label>
                   <div className="relative">
                     <input
                       id="lg-pw"
@@ -262,7 +266,7 @@ export function LoginClient({
                   </div>
                 </div>
                 <button disabled={busy} type="submit" className="min-h-[48px] w-full py-3 rounded-xl bg-maroon-deep text-ivory font-bold text-sm hover:bg-maroon transition-colors">
-                  {busy ? "Signing in..." : "Sign In →"}
+                  {busy ? lt.signingIn : lt.signInBtn}
                 </button>
               </form>
             )}
@@ -275,9 +279,9 @@ export function LoginClient({
                 href={nextPath !== "/app" ? `/register?next=${encodeURIComponent(nextPath)}` : "/register"}
                 className="underline text-maroon-deep font-semibold"
               >
-                New? Register Free in 45s
+                {lt.registerPrompt}
               </Link>
-              <Link href="/forgot-password" className="underline">Reset Password</Link>
+              <Link href="/forgot-password" className="underline">{lt.forgotPw}</Link>
             </div>
           </div>
         </div>

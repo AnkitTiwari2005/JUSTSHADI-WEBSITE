@@ -17,6 +17,7 @@ import {
 } from "@justshadi/db";
 import { normalizeIndianMobile as normalizeMobileShared } from "@justshadi/shared";
 import { getDb, hasDatabase } from "./db";
+import { publicName } from "@justshadi/shared";
 
 export const SESSION_COOKIE_NAME = "js_session";
 export const ACTING_AS_COOKIE_NAME = "js_acting_as";
@@ -567,7 +568,7 @@ async function loadSessionContext(req?: Request): Promise<SessionContext | null>
         actingAsDelegate = {
           relationship: del.relationship,
           permissions: del.permissions,
-          primaryName: primaryProf ? `${primaryProf.firstName} ${primaryProf.lastName[0] ?? ""}.` : "Family Member",
+          primaryName: publicName(primaryProf?.firstName, primaryProf?.lastName, "Family Member"),
         };
       }
     }

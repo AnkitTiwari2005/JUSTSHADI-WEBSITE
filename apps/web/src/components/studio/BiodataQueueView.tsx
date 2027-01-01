@@ -320,7 +320,7 @@ export function BiodataQueueView({
         </div>
 
         <div className="bg-cream border border-maroon/15 rounded-2xl p-4 space-y-1">
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#5A444B] uppercase tracking-wider">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#542C3D] uppercase tracking-wider">
             <UserCheck className="w-3.5 h-3.5 text-maroon-deep" /> With Me
           </div>
           <div className="font-serif text-3xl font-bold text-maroon-deep tabular-nums">{k?.withMe ?? 0}</div>
@@ -328,7 +328,7 @@ export function BiodataQueueView({
         </div>
 
         <div className="bg-cream border border-maroon/15 rounded-2xl p-4 space-y-1">
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#5A444B] uppercase tracking-wider">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#542C3D] uppercase tracking-wider">
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" /> I Approved Today
           </div>
           <div className="font-serif text-3xl font-bold text-maroon-deep tabular-nums">{k?.myApprovedToday ?? 0}</div>
@@ -336,8 +336,8 @@ export function BiodataQueueView({
         </div>
 
         <div className="bg-cream border border-maroon/15 rounded-2xl p-4 space-y-1">
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#5A444B] uppercase tracking-wider">
-            <FilePlus2 className="w-3.5 h-3.5 text-[#7A5612]" /> Queue Approved
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#542C3D] uppercase tracking-wider">
+            <FilePlus2 className="w-3.5 h-3.5 text-[#875000]" /> Queue Approved
           </div>
           <div className="font-serif text-3xl font-bold text-maroon-deep tabular-nums">{k?.approvedTotal ?? 0}</div>
           <div className="text-[11px] text-[#59464B] tabular-nums">
@@ -425,7 +425,7 @@ export function BiodataQueueView({
           </div>
 
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-[#5A444B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-[#542C3D] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
               aria-label="Search biodata queue"
@@ -473,7 +473,7 @@ export function BiodataQueueView({
             <button
               type="button"
               onClick={() => setSelectedIds([])}
-              className="font-semibold text-[#5A444B] hover:text-maroon-deep underline"
+              className="font-semibold text-[#542C3D] hover:text-maroon-deep underline"
             >
               Clear
             </button>
@@ -490,7 +490,7 @@ export function BiodataQueueView({
         ) : (
           <div role="region" tabIndex={0} aria-label="Biodata queue table" className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-[#F4ECE0] border-b border-maroon/15 text-[#4E3B41]">
+              <thead className="bg-[#FCE9E3] border-b border-maroon/15 text-[#542C3D]">
                 <tr>
                   <th className="py-2.5 px-3 w-8">
                     <input
@@ -525,7 +525,7 @@ export function BiodataQueueView({
                           }
                         />
                       </td>
-                      <td className="py-2.5 px-2 font-mono text-[#5A444B]">{r.queueNumber}</td>
+                      <td className="py-2.5 px-2 font-mono text-[#542C3D]">{r.queueNumber}</td>
                       <td className="py-2.5 px-3">
                         <button
                           type="button"
@@ -571,7 +571,7 @@ export function BiodataQueueView({
                                 : r.status}
                         </span>
                       </td>
-                      <td className="py-2.5 px-3 text-[#5A444B]">
+                      <td className="py-2.5 px-3 text-[#542C3D]">
                         {r.claimedByLabel ?? r.reviewedByLabel ?? r.firstCheckedByLabel ?? "—"}
                         {r.approvedUserId && onOpenMember && (
                           <button
@@ -583,7 +583,7 @@ export function BiodataQueueView({
                           </button>
                         )}
                       </td>
-                      <td className="py-2.5 px-3 text-right text-[#5A444B] whitespace-nowrap">
+                      <td className="py-2.5 px-3 text-right text-[#542C3D] whitespace-nowrap">
                         <div className="inline-flex items-center justify-end gap-2">
                           <span>{relativeAgo(r.updatedAt)}</span>
                           {isSuperAdmin && (
@@ -593,7 +593,7 @@ export function BiodataQueueView({
                               aria-label={`Delete queue row #${r.queueNumber} ${r.candidateName || "Untitled"}`}
                               title="Delete queue row"
                               onClick={() => setDeleteTargetIds([r.id])}
-                              className="p-1.5 rounded-lg text-[#5A444B] hover:text-red-800 hover:bg-red-50 transition-colors disabled:opacity-40"
+                              className="p-1.5 rounded-lg text-[#542C3D] hover:text-red-800 hover:bg-red-50 transition-colors disabled:opacity-40"
                             >
                               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
@@ -630,14 +630,14 @@ export function BiodataQueueView({
               onChange={() => void toggleSecondCheck()}
               className="accent-maroon"
             />
-            <ShieldCheck className="w-3.5 h-3.5 text-[#9A6E1C]" aria-hidden="true" />
+            <ShieldCheck className="w-3.5 h-3.5 text-[#875000]" aria-hidden="true" />
             <span>Second check before approval</span>
           </label>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
-            <thead className="border-b border-maroon/12 text-[#5A444B] text-[11px] uppercase">
+            <thead className="border-b border-maroon/12 text-[#542C3D] text-[11px] uppercase">
               <tr>
                 <th className="py-2 px-3 font-bold">Executive</th>
                 <th className="py-2 px-3 font-bold">Approved Today</th>
@@ -649,7 +649,7 @@ export function BiodataQueueView({
               {(data?.teamProgress ?? []).map((t) => (
                 <tr key={t.userId}>
                   <td className="py-2.5 px-3 font-semibold text-maroon-deep">
-                    {t.label} <span className="text-[10px] font-normal text-[#5A444B]">({t.role})</span>
+                    {t.label} <span className="text-[10px] font-normal text-[#542C3D]">({t.role})</span>
                   </td>
                   <td className="py-2.5 px-3">{t.approvedToday}</td>
                   <td className="py-2.5 px-3">{t.last7Days}</td>

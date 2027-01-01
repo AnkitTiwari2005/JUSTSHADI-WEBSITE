@@ -97,7 +97,7 @@ async function handlePOST(req: Request) {
 
     if (isStaffRole(u.role)) {
       return NextResponse.json(
-        { ok: false, error: "Staff accounts must sign in at /admin." },
+        { ok: false, error: "Staff accounts must sign in at /admin.", code: "STAFF_PORTAL_REQUIRED" },
         { status: 403 }
       );
     }

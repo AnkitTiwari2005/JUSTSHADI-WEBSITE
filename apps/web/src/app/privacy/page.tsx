@@ -54,7 +54,7 @@ export default function PrivacyPage() {
           </h2>
           <ul className="mt-2 list-disc pl-5 space-y-1.5 text-muted">
             <li>
-              <strong>Identity &amp; Contact Data:</strong> Legal name (surname masked until consent), phone number (OTP
+              <strong>Identity &amp; Contact Data:</strong> Legal name (others see only your first initial and surname), phone number (OTP
               verified), email address, city/state, and optional Government Photo ID for Blue-Shield badge verification
               (verified documents stay off public profile pages and are reviewed solely by authorised staff).
             </li>
@@ -81,8 +81,8 @@ export default function PrivacyPage() {
             3. Logged-Out Visibility vs. Member-Gated Safeguards
           </h2>
           <p className="mt-2 text-muted">
-            Public visitors inspecting directories see only non-identifying highlights (first name, age, general height/city,
-            broad profession category, and high-level community metadata). Full surnames, employer organisation names,
+            Public visitors inspecting directories see only non-identifying highlights (first initial and surname, age, general height/city,
+            broad profession category, and high-level community metadata). Full first names, employer organisation names,
             Gotra details, contact channels, direct messaging, and clear portraits of protected profiles remain strictly
             gated behind signed-in membership, mutual interest acceptance, or explicit photo-access approval. Direct phone
             calls or WhatsApp introductions with families happen only after authorised consent/plan verification.

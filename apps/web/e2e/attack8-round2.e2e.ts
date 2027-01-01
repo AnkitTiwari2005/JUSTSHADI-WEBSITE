@@ -344,6 +344,6 @@ describe("ATK-8 policy pages, indexing and the Kundli tool (C-8, B-4, B-5)", () 
     assert.equal(long.status, 422);
     const old = await post("/api/kundli", { groom: { ...birth, dob: "1800-01-01", name: "A" }, bride: { ...birth, name: "B" } });
     assert.equal(old.status, 422);
-    assert.match(old.json.error, /between 1900 and 2100/);
+    assert.match(old.json.error, /between 1850 and 2200/);
   });
 });

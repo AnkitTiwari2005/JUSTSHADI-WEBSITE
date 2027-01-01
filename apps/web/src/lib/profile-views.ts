@@ -12,7 +12,7 @@ import { getDb } from "./db";
 export async function reserveProfileView(args: {
   viewerId: string;
   viewedId: string;
-  viewerFirstName: string;
+  viewerName: string;
   dailyLimit: number | null;
 }): Promise<{ allowed: boolean }> {
   const db = getDb();
@@ -39,7 +39,7 @@ export async function reserveProfileView(args: {
       userId: args.viewedId,
       actorId: args.viewerId,
       kind: "PROFILE_VIEW",
-      title: `${args.viewerFirstName} viewed your profile`,
+      title: `${args.viewerName} viewed your profile`,
       body: "Open Who Viewed You or Matches to inspect compatibility.",
       href: `/app/profile/${args.viewerId}`,
     });

@@ -144,71 +144,82 @@ test("Real candidate files (when present locally on disk) extract accurately end
   const shubhamPath = "C:/Users/ankit/Downloads/Shubham Garg New Delhi.pdf";
   const scanPath = "C:/Users/ankit/Downloads/WhatsApp Image 2026-11-03 at 13.44.01.pdf";
 
-  if (!fs.existsSync(manishaPath)) {
+  const present = [manishaPath, arpitPath, ankushPath, shubhamPath, scanPath].filter((p) => fs.existsSync(p));
+  if (present.length === 0) {
     t.skip("Local candidate download corpus not present in CI");
     return;
   }
 
   // 1. Manisha Bansal Ballabhgarh.pdf
-  const mPdf = await extractPdfTextInNode(manishaPath);
-  const m = parseBiodataText(mPdf.text, { filenameHint: "Manisha Bansal Ballabhgarh.pdf" });
-  assert.equal(m.firstName, "Manisha");
-  assert.equal(m.lastName, "Bansal");
-  assert.equal(m.gender, "bride");
-  assert.equal(m.dob, "1997-08-18");
-  assert.equal(m.maritalStatus, "divorced");
-  assert.equal(m.heightCm, "163");
-  assert.equal(m.citySlug, "faridabad");
-  assert.match(m.nativeCity, /Bharatpur/i);
-  assert.ok(m.additionalMobiles.length >= 2, `Expected >=2 phones, got ${m.additionalMobiles.length}`);
-  assert.doesNotMatch(m.occupation, /housewife/i);
+  if (fs.existsSync(manishaPath)) {
+    const mPdf = await extractPdfTextInNode(manishaPath);
+    const m = parseBiodataText(mPdf.text, { filenameHint: "Manisha Bansal Ballabhgarh.pdf" });
+    assert.equal(m.firstName, "Manisha");
+    assert.equal(m.lastName, "Bansal");
+    assert.equal(m.gender, "bride");
+    assert.equal(m.dob, "1997-08-18");
+    assert.equal(m.maritalStatus, "divorced");
+    assert.equal(m.heightCm, "163");
+    assert.equal(m.citySlug, "faridabad");
+    assert.match(m.nativeCity, /Bharatpur/i);
+    assert.ok(m.additionalMobiles.length >= 2, `Expected >=2 phones, got ${m.additionalMobiles.length}`);
+    assert.doesNotMatch(m.occupation, /housewife/i);
+  }
 
   // 2. Arpit Jain Tri Nagar.pdf
-  const aPdf = await extractPdfTextInNode(arpitPath);
-  const a = parseBiodataText(aPdf.text, { filenameHint: "Arpit Jain Tri Nagar.pdf" });
-  assert.equal(a.firstName, "Arpit");
-  assert.equal(a.lastName, "Jain");
-  assert.equal(a.gender, "groom");
-  assert.equal(a.dob, "1993-02-28");
-  assert.equal(a.heightCm, "173");
-  assert.equal(a.birthTime, "10:22");
-  assert.equal(a.citySlug, "north-delhi");
-  assert.equal(a.stateSlug, "delhi");
-  assert.equal(a.mobile, "9811128028");
-  assert.match(a.occupation, /advocate/i);
-  assert.equal(a.professionSector, "lawyers");
+  if (fs.existsSync(arpitPath)) {
+    const aPdf = await extractPdfTextInNode(arpitPath);
+    const a = parseBiodataText(aPdf.text, { filenameHint: "Arpit Jain Tri Nagar.pdf" });
+    assert.equal(a.firstName, "Arpit");
+    assert.equal(a.lastName, "Jain");
+    assert.equal(a.gender, "groom");
+    assert.equal(a.dob, "1993-02-28");
+    assert.equal(a.heightCm, "173");
+    assert.equal(a.birthTime, "10:22");
+    assert.equal(a.citySlug, "north-delhi");
+    assert.equal(a.stateSlug, "delhi");
+    assert.equal(a.mobile, "9811128028");
+    assert.match(a.occupation, /advocate/i);
+    assert.equal(a.professionSector, "lawyers");
+  }
 
   // 3. Ankush Gupta Chandigarh.docx
-  const akDoc = await extractFromDocx(new Uint8Array(fs.readFileSync(ankushPath)));
-  const ak = parseBiodataText(akDoc.text, { filenameHint: "Ankush Gupta Chandigarh.docx" });
-  assert.equal(ak.firstName, "Ankush");
-  assert.equal(ak.lastName, "Gupta");
-  assert.equal(ak.gender, "groom");
-  assert.equal(ak.dob, "1998-06-14");
-  assert.equal(ak.ownGotra, "Kashyap");
-  assert.equal(ak.communitySlug, "baniya");
-  assert.equal(ak.heightCm, "168");
-  assert.equal(ak.weightKg, "80");
-  assert.equal(ak.mobile, "9530661063");
+  if (fs.existsSync(ankushPath)) {
+    const akDoc = await extractFromDocx(new Uint8Array(fs.readFileSync(ankushPath)));
+    const ak = parseBiodataText(akDoc.text, { filenameHint: "Ankush Gupta Chandigarh.docx" });
+    assert.equal(ak.firstName, "Ankush");
+    assert.equal(ak.lastName, "Gupta");
+    assert.equal(ak.gender, "groom");
+    assert.equal(ak.dob, "1998-06-14");
+    assert.equal(ak.ownGotra, "Kashyap");
+    assert.equal(ak.communitySlug, "baniya");
+    assert.equal(ak.heightCm, "168");
+    assert.equal(ak.weightKg, "80");
+    assert.equal(ak.mobile, "9530661063");
+  }
 
   // 4. Shubham Garg New Delhi.pdf
-  const shPdf = await extractPdfTextInNode(shubhamPath);
-  const sh = parseBiodataText(shPdf.text, { filenameHint: "Shubham Garg New Delhi.pdf" });
-  assert.equal(sh.firstName, "Shubham");
-  assert.equal(sh.lastName, "Garg");
-  assert.equal(sh.gender, "groom");
-  assert.equal(sh.dob, "1994-10-20");
-  assert.equal(sh.ownGotra, "Garg");
-  assert.equal(sh.employerName, "BALAJI TRADING");
-  assert.equal(sh.educationTier, "masters");
-  assert.match(sh.fatherOccupation, /Businessperson/i);
-  assert.match(sh.motherOccupation, /Homemaker/i);
-  assert.equal(sh.rashi, "Mesh");
-  assert.equal(sh.mobile, "9896347797");
+  if (fs.existsSync(shubhamPath)) {
+    const shPdf = await extractPdfTextInNode(shubhamPath);
+    const sh = parseBiodataText(shPdf.text, { filenameHint: "Shubham Garg New Delhi.pdf" });
+    assert.equal(sh.firstName, "Shubham");
+    assert.equal(sh.lastName, "Garg");
+    assert.equal(sh.gender, "groom");
+    assert.equal(sh.dob, "1994-10-20");
+    assert.equal(sh.ownGotra, "Garg");
+    assert.equal(sh.employerName, "BALAJI TRADING");
+    assert.equal(sh.educationTier, "masters");
+    assert.match(sh.fatherOccupation, /Businessperson/i);
+    assert.match(sh.motherOccupation, /Homemaker/i);
+    assert.equal(sh.rashi, "Mesh");
+    assert.equal(sh.mobile, "9896347797");
+  }
 
   // 5. WhatsApp scanned PDF has <50 alphanumeric chars -> triggers browser OCR fallback cleanly
-  const scPdf = await extractPdfTextInNode(scanPath);
-  assert.equal(shouldRunPdfOcr(scPdf.text, true), true, "Scanned PDF should trigger OCR fallback");
+  if (fs.existsSync(scanPath)) {
+    const scPdf = await extractPdfTextInNode(scanPath);
+    assert.equal(shouldRunPdfOcr(scPdf.text, true), true, "Scanned PDF should trigger OCR fallback");
+  }
 });
 
 test("shouldRunPdfOcr catches CamScanner/Canva watermark text layers while skipping real digital biodatas", () => {

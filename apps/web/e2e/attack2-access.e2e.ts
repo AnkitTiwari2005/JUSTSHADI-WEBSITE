@@ -333,14 +333,15 @@ describe("ATK-2b v9 shared-cache privacy", () => {
     const acc = (await pageIds(viewer.token)).find((p) => p.userId === owner.id);
     assert.ok(JSON.stringify(acc).includes("ZETA-SECRET-CORP"), "accepted partner should see the employer");
   });
-  it("CACHE-6: directory payload carries no surname beyond an initial, no exact DOB, no blood group, no member code for non-matches", async () => {
+  it("CACHE-6: directory payload shows only first initial + surname; no first name, exact DOB, blood group or member code", async () => {
     const owner = await makeMember("bride"); const viewer = await makeMember("groom");
-    await db.update(profiles).set({ lastName: "Zzyzxsurname", bloodGroup: "AB-" }).where(eq(profiles.userId, owner.id));
+    await db.update(profiles).set({ firstName: "Qqfirstname", lastName: "Zzyzxsurname", bloodGroup: "AB-" }).where(eq(profiles.userId, owner.id));
     const card = await find(viewer.token, owner.id);
     const s = JSON.stringify(card);
-    assert.ok(!s.includes("Zzyzxsurname") && !s.includes("1994-06-06") && !s.includes("AB-") && !s.includes("JS-A"), `leak in card: ${s.slice(0, 300)}`);
+    assert.equal(card.displayName, "Q. Zzyzxsurname");
+    assert.ok(!s.includes("Qqfirstname") && !s.includes("1994-06-06") && !s.includes("AB-") && !s.includes("JS-A"), `leak in card: ${s.slice(0, 300)}`);
     const guest = JSON.stringify(await pageIds(undefined));
-    assert.ok(!guest.includes("Zzyzxsurname") && !guest.includes("1994-06-06"), "guest payload leaks surname/DOB");
+    assert.ok(!guest.includes("Qqfirstname") && !guest.includes("1994-06-06"), "guest payload leaks first name/DOB");
   });
   it("CACHE-8 (DoS): a member looping profile edits must not degrade directory latency/throughput for everyone else", async () => {
     const attacker = await makeMember("bride"); const viewers = await Promise.all([makeMember("groom"), makeMember("groom"), makeMember("groom")]);

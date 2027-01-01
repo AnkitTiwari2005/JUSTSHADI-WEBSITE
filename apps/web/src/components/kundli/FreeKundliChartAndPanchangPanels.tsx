@@ -547,6 +547,7 @@ export function GrahaDrishtiAndKpPanel({ report, lang }: { report: FullPersonKun
           <p className="text-xs text-maroon/75 mt-0.5">
             {section === "drishti"
               ? hi ? "स्तंभ के ग्रह द्वारा पंक्ति के ग्रह पर दृष्टि बल (0–60 विरूप; 60 = पूर्ण दृष्टि)" : "Column planet aspecting Row planet (0–60 Virupas; 60 = Full aspect)"
+              : report.timeUnknown ? (hi ? "सटीक जन्म समय आवश्यक" : "Needs the exact birth time")
               : hi ? `के.पी. अयनांश: ${kp.ayanamsaDms} · प्लेसिडस भाव कस्प व उप-उप स्वामी` : `KP Ayanamsa: ${kp.ayanamsaDms} · Placidus cusps & Sub-Sub Lords`}
           </p>
         </div>
@@ -610,6 +611,12 @@ export function GrahaDrishtiAndKpPanel({ report, lang }: { report: FullPersonKun
               : "Classical full aspects (60 Virupas): all planets 7th; Mars also 4th & 8th; Jupiter & Rahu/Ketu 5th & 9th; Saturn 3rd & 10th."}
           </p>
         </div>
+      ) : report.timeUnknown ? (
+        <p role="note" className="rounded-2xl border border-gold/25 bg-ivory px-4 py-3 text-sm text-maroon">
+          {hi
+            ? "के.पी. भाव कस्प व उप स्वामी के लिए सटीक जन्म समय आवश्यक है। समय न होने के कारण गलत आँकड़े नहीं दिखाए गए।"
+            : "KP house cusps and sub-lords need the exact birth time. It was not given, so no figures are shown rather than wrong ones."}
+        </p>
       ) : (
         <div className="space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">

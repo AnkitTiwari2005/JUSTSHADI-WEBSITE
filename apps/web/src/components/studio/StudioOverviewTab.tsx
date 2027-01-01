@@ -121,10 +121,10 @@ export function StudioOverviewTab({ data, onNavigateTab }: StudioOverviewTabProp
       <section aria-label="Attention required queue" className="bg-cream border border-maroon/15 rounded-2xl p-4">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-maroon-deep">
-            <ShieldAlert className="w-4 h-4 text-[#9A6E1C]" />
+            <ShieldAlert className="w-4 h-4 text-[#875000]" />
             Attention Desk Queue
           </div>
-          <span className="text-xs text-[#5A444B]">
+          <span className="text-xs text-[#542C3D]">
             Signed in as <strong className="text-maroon-deep">{data.staffUser.role}</strong>
           </span>
         </div>
@@ -153,9 +153,9 @@ export function StudioOverviewTab({ data, onNavigateTab }: StudioOverviewTabProp
             onClick={card.onClick}
             className="text-left bg-cream border border-maroon/15 hover:border-maroon/40 rounded-2xl p-4 transition-colors space-y-1.5"
           >
-            <div className="text-[11px] font-bold uppercase tracking-[0.09em] text-[#5A444B]">{card.label}</div>
+            <div className="text-[11px] font-bold uppercase tracking-[0.09em] text-[#542C3D]">{card.label}</div>
             <div className="font-serif text-2xl sm:text-[26px] font-bold text-maroon-deep tabular-nums">{card.value}</div>
-            <div className="text-xs font-medium text-[#7A5612] tabular-nums">{card.sub}</div>
+            <div className="text-xs font-medium text-[#875000] tabular-nums">{card.sub}</div>
           </button>
         ))}
       </section>
@@ -168,32 +168,32 @@ export function StudioOverviewTab({ data, onNavigateTab }: StudioOverviewTabProp
 
         <div className="lg:col-span-2 bg-cream border border-maroon/15 rounded-2xl p-5 flex flex-col justify-between gap-4">
           <div className="space-y-3">
-            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#7A5612]">Platform Posture</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#875000]">Platform Posture</p>
             <h3 className="font-serif text-lg sm:text-xl font-bold text-maroon-deep">Rohini Controls at a Glance</h3>
 
             <dl className="divide-y divide-maroon/10 text-xs">
               <div className="py-2.5 flex justify-between gap-2">
-                <dt className="text-[#5A444B]">Monetization Mode</dt>
+                <dt className="text-[#542C3D]">Monetization Mode</dt>
                 <dd className="font-bold text-maroon-deep">{data.settings?.pricingMode ?? "FREE_PROMO"}</dd>
               </div>
               <div className="py-2.5 flex justify-between gap-2">
-                <dt className="text-[#5A444B]">Default Photo Visibility</dt>
+                <dt className="text-[#542C3D]">Default Photo Visibility</dt>
                 <dd className="font-bold text-maroon-deep">
                   {data.settings?.defaultPhotoVisibility ?? "ALL_SIGNED_IN"}
                 </dd>
               </div>
               <div className="py-2.5 flex justify-between gap-2">
-                <dt className="text-[#5A444B]">Priority Pandit Token</dt>
+                <dt className="text-[#542C3D]">Priority Pandit Token</dt>
                 <dd className="font-bold text-maroon-deep tabular-nums">
                   {formatInr(data.settings?.deskConfig?.priorityTokenInr ?? 251)}
                 </dd>
               </div>
               <div className="py-2.5 flex justify-between gap-2">
-                <dt className="text-[#5A444B]">Careers Applicant Inbox</dt>
+                <dt className="text-[#542C3D]">Careers Applicant Inbox</dt>
                 <dd className="font-bold text-maroon-deep tabular-nums">{k.jobApplications}</dd>
               </div>
               <div className="py-2.5 flex justify-between gap-2">
-                <dt className="text-[#5A444B]">GA4 Analytics Status</dt>
+                <dt className="text-[#542C3D]">GA4 Analytics Status</dt>
                 <dd className="font-bold text-maroon-deep">
                   {data.settings?.deskConfig?.ga4MeasurementId || "Not Configured"}
                 </dd>
@@ -229,11 +229,11 @@ export function StudioOverviewTab({ data, onNavigateTab }: StudioOverviewTabProp
             <h3 id="studio-audit-heading" className="font-serif text-lg sm:text-xl font-bold text-maroon-deep">
               Immutable Studio Audit Trail (Last 40 Events)
             </h3>
-            <p className="text-xs text-[#5A444B]">Every sensitive staff action records actor identity and timestamp.</p>
+            <p className="text-xs text-[#542C3D]">Every sensitive staff action records actor identity and timestamp.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
-              <Filter className="w-3.5 h-3.5 text-[#5A444B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Filter className="w-3.5 h-3.5 text-[#542C3D] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
                 value={auditFilter}
@@ -260,7 +260,7 @@ export function StudioOverviewTab({ data, onNavigateTab }: StudioOverviewTabProp
           className="overflow-x-auto max-h-[340px] rounded-xl border border-maroon/12 bg-ivory"
         >
           <table className="w-full text-left border-collapse text-xs">
-            <thead className="sticky top-0 z-10 bg-[#F4ECE0] border-b border-maroon/15 text-[#4E3B41]">
+            <thead className="sticky top-0 z-10 bg-[#FCE9E3] border-b border-maroon/15 text-[#542C3D]">
               <tr>
                 <th className="py-2.5 px-3 font-bold uppercase tracking-wider">Time (IST)</th>
                 <th className="py-2.5 px-3 font-bold uppercase tracking-wider">Actor</th>
@@ -272,22 +272,22 @@ export function StudioOverviewTab({ data, onNavigateTab }: StudioOverviewTabProp
             <tbody className="divide-y divide-maroon/10 tabular-nums">
               {filteredLogs.map((l) => (
                 <tr key={l.id} className="hover:bg-parchment/40">
-                  <td className="py-2.5 px-3 whitespace-nowrap text-[#5A444B]">{formatIstDateTime(l.createdAt)}</td>
+                  <td className="py-2.5 px-3 whitespace-nowrap text-[#542C3D]">{formatIstDateTime(l.createdAt)}</td>
                   <td className="py-2.5 px-3 font-semibold text-maroon-deep max-w-[200px] truncate">{l.actorLabel}</td>
                   <td className="py-2.5 px-3">
                     <span className="inline-block px-2 py-0.5 rounded-md bg-cream border border-maroon/15 font-mono text-[11px] font-semibold text-maroon-deep">
                       {l.action}
                     </span>
                   </td>
-                  <td className="py-2.5 px-3 text-[#4E3B41]">{l.targetTable}</td>
-                  <td className="py-2.5 px-3 font-mono text-[11px] text-[#5A444B] max-w-[160px] truncate">
+                  <td className="py-2.5 px-3 text-[#542C3D]">{l.targetTable}</td>
+                  <td className="py-2.5 px-3 font-mono text-[11px] text-[#542C3D] max-w-[160px] truncate">
                     {l.targetId ?? "—"}
                   </td>
                 </tr>
               ))}
               {filteredLogs.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="py-6 text-center text-[#5A444B]">
+                  <td colSpan={5} className="py-6 text-center text-[#542C3D]">
                     No audit records match &ldquo;{auditFilter}&rdquo;.
                   </td>
                 </tr>

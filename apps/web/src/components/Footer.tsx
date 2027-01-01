@@ -6,8 +6,10 @@ import { usePathname } from "next/navigation";
 import { PhoneCall, Check, SlidersHorizontal, X, Lock, ArrowUp } from "lucide-react";
 import { BRAND_INFO } from "@justshadi/shared";
 import { BrandLogoMark } from "@/components/Navbar";
+import { useLanguage } from "@/components/LanguageContext";
 import { useToast } from "@/components/ToastProvider";
 import { VedicMandalaMedallion } from "@/components/BespokeSvgElements";
+import { NAV_FOOTER_DICT } from "@/lib/i18n-extended";
 
 export function Footer({
   deskConfig,
@@ -29,6 +31,8 @@ export function Footer({
   // consent text and submit button.
   const hideFloatingButtonOnMobile = inMemberPortal || ["/register", "/login", "/forgot-password", "/activate"].some((p) => pathname?.startsWith(p));
   const isStudioRoute = Boolean(pathname?.startsWith("/studio") || pathname?.startsWith("/admin"));
+  const { lang } = useLanguage();
+  const f = NAV_FOOTER_DICT[lang].footer;
   const { toast } = useToast();
   const [nlEmail, setNlEmail] = useState("");
   const [nlState, setNlState] = useState<"idle" | "sending" | "done" | "error">("idle");
@@ -95,18 +99,18 @@ export function Footer({
       });
       const json = await res.json();
       if (!res.ok) {
-        const msg = json.error ?? "Please enter a valid email address.";
+        const msg = json.error ?? f.joinInvalidEmail;
         setNlState("error");
         setNlMsg(msg);
         toast.error(msg);
         return;
       }
       setNlState("done");
-      setNlMsg("Subscribed to monthly family insights.");
-      toast.success("Subscribed to monthly family insights.");
+      setNlMsg(f.joinSuccess);
+      toast.success(f.joinSuccess);
       setNlEmail("");
     } catch {
-      const msg = "Could not subscribe right now. Please try again.";
+      const msg = f.joinError;
       setNlState("error");
       setNlMsg(msg);
       toast.error(msg);
@@ -136,19 +140,19 @@ export function Footer({
       });
       const json = await res.json();
       if (!res.ok) {
-        const msg = json.error ?? "Please check your name, mobile and privacy consent.";
+        const msg = json.error ?? f.cbErr;
         setCbStatus("err");
         setCbMsg(msg);
         toast.error(msg);
         return;
       }
-      const okMsg = "Request received. Our Rohini advisor desk will call within 2 working hours.";
+      const okMsg = f.cbSuccess;
       setCbStatus("ok");
       setCbMsg(okMsg);
       toast.success(okMsg);
       formEl.reset();
     } catch {
-      const msg = "Connection error. Please try again or call 011-41424098.";
+      const msg = f.cbNetErr;
       setCbStatus("err");
       setCbMsg(msg);
       toast.error(msg);
@@ -165,7 +169,7 @@ export function Footer({
     } catch {}
     setShowCookieBanner(false);
     cookieDialogRef.current?.close();
-    toast.info(val === "all" ? "Analytics & essential cookies enabled." : "Saved: essential security cookies only.");
+    toast.info(val === "all" ? f.cookieToastAll : f.cookieToastNecessary);
   }
 
   if (isStudioRoute) return null;
@@ -187,23 +191,22 @@ export function Footer({
                   <span className="font-serif italic font-bold text-gold-soft">Shadi</span>
                 </div>
                 <span className="text-[11px] font-sans uppercase tracking-[0.2em] text-gold-soft/85">
-                  Est. {BRAND_INFO.foundedYear} · New Delhi
+                  {f.estCity}
                 </span>
               </div>
             </Link>
 
             <p className="text-sm text-ivory/80 leading-relaxed max-w-sm">
-              Operated by {BRAND_INFO.legalEntity}. Blue-Shield ID verified profiles, bilingual 36-Guna Kundli matching,
-              Gotra-aware search, and private family controls built with dignity.
+              {f.taglinePrefix} {BRAND_INFO.legalEntity}. {f.taglineBody}
             </p>
 
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 border border-gold/30 text-[11px] text-gold-soft">
-              <Lock className="w-3.5 h-3.5" /> DPDP Act 2023 Compliant Architecture
+              <Lock className="w-3.5 h-3.5" /> {f.dpdpBadge}
             </div>
 
             <form onSubmit={handleNewsletter} className="max-w-sm space-y-2 pt-1">
               <label htmlFor="footer-nl-email" className="block text-xs uppercase tracking-wider text-gold-soft font-semibold">
-                Family matchmaking &amp; wedding digest
+                {f.digestLabel}
               </label>
               <div className="flex gap-2">
                 <input
@@ -213,7 +216,7 @@ export function Footer({
                   required
                   value={nlEmail}
                   onChange={(e) => setNlEmail(e.target.value)}
-                  placeholder="Enter your email address"
+                  placeholder={f.digestPlaceholder}
                   className="flex-1 min-w-0 min-h-[44px] rounded-xl bg-white/10 border border-gold/35 px-3.5 py-2 text-base sm:text-sm text-white placeholder:text-ivory/65 focus:outline-none focus:border-gold"
                 />
                 <button
@@ -221,7 +224,7 @@ export function Footer({
                   disabled={nlState === "sending"}
                   className="min-h-[44px] px-5 py-2 rounded-xl bg-gold text-maroon-deep font-bold text-sm hover:bg-gold-soft transition-colors disabled:opacity-60 shrink-0"
                 >
-                  {nlState === "sending" ? "Joining..." : "Join"}
+                  {nlState === "sending" ? f.joiningBtn : f.joinBtn}
                 </button>
               </div>
               {nlMsg && (
@@ -230,9 +233,9 @@ export function Footer({
                 </p>
               )}
               <span className="text-[11px] text-ivory/60 block">
-                By joining, you accept our{" "}
+                {f.joinAcceptPrefix}{" "}
                 <Link href="/privacy" className="underline text-gold-soft/85 hover:text-gold-soft">
-                  Privacy Policy (DPDP 2023)
+                  {f.privacyPolicy}
                 </Link>
                 .
               </span>
@@ -240,75 +243,62 @@ export function Footer({
           </div>
 
           <div className="lg:col-span-2 space-y-3 text-sm">
-            <h2 className="font-semibold text-gold-soft uppercase tracking-wider text-xs">Explore &amp; Tools</h2>
+            <h2 className="font-semibold text-gold-soft uppercase tracking-wider text-xs">{f.colExplore}</h2>
             <ul className="space-y-2 text-ivory/80">
-              <li><Link href="/search" className="hover:text-gold-soft">Search Profiles</Link></li>
-              <li><Link href="/app/swipe" className="hover:text-gold-soft">Swipe Discovery</Link></li>
-              <li><Link href="/matrimony" className="hover:text-gold-soft">86 Directory Portals</Link></li>
-              <li><Link href="/tools" className="hover:text-gold-soft">All Kundli &amp; Tools</Link></li>
-              <li><Link href="/kundli-matching" className="hover:text-gold-soft">36-Guna Kundli Match</Link></li>
-              <li><Link href="/free-kundli" className="hover:text-gold-soft">Free Janam Kundli</Link></li>
-              <li><Link href="/manglik-dosha" className="hover:text-gold-soft">Manglik Dosha Check</Link></li>
-              <li><Link href="/biodata-maker" className="hover:text-gold-soft">Biodata Maker (PDF)</Link></li>
-              <li><Link href="/compatibility-quiz" className="hover:text-gold-soft">Match DNA Quiz</Link></li>
-              <li><Link href="/wedding-budget" className="hover:text-gold-soft">Wedding Budget Planner</Link></li>
+              {f.exploreLinks.map(([lbl, href]) => (
+                <li key={href}><Link href={href} className="hover:text-gold-soft">{lbl}</Link></li>
+              ))}
             </ul>
           </div>
 
           <div className="lg:col-span-3 space-y-3 text-sm">
-            <h2 className="font-semibold text-gold-soft uppercase tracking-wider text-xs">Concierge &amp; Trust</h2>
+            <h2 className="font-semibold text-gold-soft uppercase tracking-wider text-xs">{f.colConcierge}</h2>
             <ul className="space-y-2 text-ivory/80">
-              <li><Link href="/services/personalised-matchmaking" className="hover:text-gold-soft">Personalised Matchmaking</Link></li>
-              <li><Link href="/elite" className="hover:text-gold-soft">JustShadi Elite</Link></li>
-              <li><Link href="/services/nri-matchmaking" className="hover:text-gold-soft">NRI Matchmaking</Link></li>
-              <li><Link href="/pandit-ji" className="hover:text-gold-soft">Pt. Santosh Kumar Shastri</Link></li>
-              <li><Link href="/membership" className="hover:text-gold-soft">Membership Plans</Link></li>
-              <li><Link href="/success-stories" className="hover:text-gold-soft">Couple Stories</Link></li>
-              <li><Link href="/blog" className="hover:text-gold-soft">Guidance &amp; Blog</Link></li>
-              <li><Link href="/careers" className="hover:text-gold-soft">Careers</Link></li>
-              <li><Link href="/contact" className="hover:text-gold-soft">Rohini Desk &amp; Support</Link></li>
+              {f.conciergeLinks.map(([lbl, href]) => (
+                <li key={href}><Link href={href} className="hover:text-gold-soft">{lbl}</Link></li>
+              ))}
             </ul>
           </div>
 
           <div className="lg:col-span-3 space-y-3 text-sm">
-            <h2 className="font-semibold text-gold-soft uppercase tracking-wider text-xs">Rohini Desk &amp; Legal</h2>
+            <h2 className="font-semibold text-gold-soft uppercase tracking-wider text-xs">{f.colLegal}</h2>
             <p className="text-ivory/80 leading-relaxed">{BRAND_INFO.officeAddress.replace(/ 110089$/, "\u00A0110089")}</p>
             <p className="text-ivory/90 font-medium">
               <a href={phoneHref} className="hover:text-gold-soft">{phoneDisplay}</a> ·{" "}
-              <a href={whatsappHref} className="hover:text-gold-soft">WhatsApp {whatsappDisplay}</a>
+              <a href={whatsappHref} className="hover:text-gold-soft">{f.whatsappPrefix} {whatsappDisplay}</a>
             </p>
             <p className="text-xs text-ivory/65">{hoursIst}</p>
             <p className="text-xs text-ivory/80">
               <a href={`mailto:${BRAND_INFO.supportEmail}`} className="hover:text-gold-soft">{BRAND_INFO.supportEmail}</a>
             </p>
             <div className="pt-2 flex flex-wrap gap-x-3 gap-y-2 text-xs text-ivory/75">
-              <Link href="/legal" className="hover:text-gold-soft underline">Legal Centre</Link>
-              <Link href="/privacy" className="hover:text-gold-soft underline">Privacy (DPDP)</Link>
-              <Link href="/terms" className="hover:text-gold-soft underline">Terms (18+/21+)</Link>
-              <Link href="/refunds" className="hover:text-gold-soft underline">Refund Policy</Link>
+              <Link href="/legal" className="hover:text-gold-soft underline">{f.legalCentre}</Link>
+              <Link href="/privacy" className="hover:text-gold-soft underline">{f.privacyShort}</Link>
+              <Link href="/terms" className="hover:text-gold-soft underline">{f.termsShort}</Link>
+              <Link href="/refunds" className="hover:text-gold-soft underline">{f.refundPolicy}</Link>
               <button
                 type="button"
                 onClick={() => cookieDialogRef.current?.showModal()}
                 className="hover:text-gold-soft underline"
               >
-                Cookie Settings
+                {f.cookieSettings}
               </button>
-              <Link href="/legal#grievance" className="hover:text-gold-soft underline">Grievance Officer</Link>
+              <Link href="/legal#grievance" className="hover:text-gold-soft underline">{f.grievanceOfficer}</Link>
             </div>
           </div>
         </div>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-12 pt-6 border-t border-gold/20 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-ivory/65">
-          <span>© 2005–2027 {BRAND_INFO.brandName} · {BRAND_INFO.legalEntity}. All rights reserved.</span>
-          <span>Marriage-only platform · Legal age 18 (Bride) / 21 (Groom) · Zero Dowry Policy</span>
+          <span>© 2005–2027 {BRAND_INFO.brandName} · {BRAND_INFO.legalEntity}. {f.copyrightSuffix}</span>
+          <span>{f.bottomNotice}</span>
         </div>
       </footer>
 
       {/* Scroll Back to Top Floating Tactile Button (appears only after scrolling down; zero initial fold impact) */}
       <button
         type="button"
-        aria-label="Scroll back to top"
-        title="Back to top"
+        aria-label={f.backToTopTitle}
+        title={f.backToTopTitle}
         onClick={scrollToTop}
         className={`no-print fixed right-4 z-30 w-11 h-11 rounded-full bg-cream text-maroon-deep border border-gold/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_4px_0_rgba(140,94,20,0.28),0_12px_22px_-6px_rgba(45,8,18,0.22)] hover:bg-ivory hover:border-maroon/40 active:translate-y-[1px] inline-flex items-center justify-center transition-[opacity,transform] duration-200 bottom-[68px] ${
           hideFloatingButtonOnMobile || showCookieBanner ? "max-md:bottom-[120px]" : "max-md:bottom-[122px]"
@@ -322,7 +312,7 @@ export function Footer({
       {/* Floating Compact Matchmaker Dock — permanently anchored bottom-4 right-4 on desktop so cookie notice never shifts it */}
       <button
         type="button"
-        aria-label="Talk to a matchmaker"
+        aria-label={f.matchmakerDock}
         onClick={() => callbackDialogRef.current?.showModal()}
         className={`spring-lift active:scale-95 no-print fixed right-4 bottom-4 max-md:bottom-[68px] z-30 min-h-[44px] inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-maroon-deep text-ivory text-xs font-semibold border border-gold/60 ring-1 ring-inset ring-white/10 shadow-lift hover:bg-maroon hover:border-gold ${
           hideFloatingButtonOnMobile || showCookieBanner ? "max-md:hidden" : ""
@@ -330,7 +320,7 @@ export function Footer({
       >
         <PhoneCall className="w-3.5 h-3.5 text-gold-soft shrink-0" />
         <span className="h-3.5 w-px bg-gold/35 shrink-0" aria-hidden="true" />
-        <span className="tracking-wide">Matchmaker</span>
+        <span className="tracking-wide">{f.matchmakerDock}</span>
         <span className="relative flex h-1.5 w-1.5 shrink-0" aria-hidden="true">
           <span className="motion-safe:animate-ping absolute inline-flex h-full w-full rounded-full bg-gold-soft opacity-65" />
           <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-gold" />
@@ -346,9 +336,9 @@ export function Footer({
         >
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-1.5 md:gap-2.5">
             <p className="text-[11px] sm:text-xs leading-snug text-ivory/90 md:whitespace-nowrap">
-              <span className="md:hidden">Essential cookies keep sessions secure; optional analytics tune matches. </span>
-              <span className="hidden md:inline">Cookies keep sessions secure · </span>
-              <Link href="/cookies" className="underline text-gold-soft">Cookie Policy</Link>
+              <span className="md:hidden">{f.cookieMobileText}</span>
+              <span className="hidden md:inline">{f.cookieDesktopText}</span>
+              <Link href="/cookies" className="underline text-gold-soft">{f.cookiePolicy}</Link>
             </p>
             <div className="flex items-center gap-1.5 flex-nowrap shrink-0">
               <button
@@ -356,21 +346,21 @@ export function Footer({
                 onClick={() => saveCookies("all")}
                 className="min-h-[30px] px-2.5 py-0.5 rounded-full bg-gold text-maroon-deep text-[11px] font-bold hover:bg-gold-soft whitespace-nowrap"
               >
-                Accept all
+                {f.acceptAll}
               </button>
               <button
                 type="button"
                 onClick={() => saveCookies("necessary")}
                 className="min-h-[30px] px-2.5 py-0.5 rounded-full border border-ivory/35 text-ivory text-[11px] font-semibold hover:border-gold whitespace-nowrap"
               >
-                Essential only
+                {f.essentialOnly}
               </button>
               <button
                 type="button"
                 onClick={() => cookieDialogRef.current?.showModal()}
                 className="min-h-[30px] px-1.5 text-gold-soft text-[11px] underline whitespace-nowrap"
               >
-                Preferences
+                {f.preferences}
               </button>
               <button
                 type="button"
@@ -394,7 +384,7 @@ export function Footer({
       >
         <div className="flex items-center justify-between mb-4">
           <h2 id="cookie-dialog-title" className="font-serif text-2xl font-bold text-maroon-deep flex items-center gap-2">
-            <SlidersHorizontal className="w-5 h-5 text-gold-dark" /> Cookie Preferences
+            <SlidersHorizontal className="w-5 h-5 text-gold-dark" /> {f.cookieDialogTitle}
           </h2>
           <button
             type="button"
@@ -408,17 +398,17 @@ export function Footer({
         <div className="space-y-3 text-sm">
           <div className="p-3.5 rounded-2xl bg-cream border border-maroon/10 flex items-center justify-between gap-3">
             <div>
-              <div className="font-semibold">Essential Session Cookies</div>
-              <div className="text-xs text-ink-muted">Required for login, CSRF &amp; security.</div>
+              <div className="font-semibold">{f.essentialTitle}</div>
+              <div className="text-xs text-ink-muted">{f.essentialDesc}</div>
             </div>
             <span className="text-xs font-bold text-emerald-700 flex items-center gap-1 shrink-0">
-              <Check className="w-3.5 h-3.5" /> Always On
+              <Check className="w-3.5 h-3.5" /> {f.alwaysOn}
             </span>
           </div>
           <label className="p-3.5 rounded-2xl bg-cream border border-maroon/10 flex items-center justify-between gap-3 cursor-pointer">
             <div>
-              <div className="font-semibold">Analytics &amp; Match Tuning</div>
-              <div className="text-xs text-ink-muted">Helps measure site speed and search accuracy.</div>
+              <div className="font-semibold">{f.analyticsTitle}</div>
+              <div className="text-xs text-ink-muted">{f.analyticsDesc}</div>
             </div>
             <input
               type="checkbox"
@@ -434,14 +424,14 @@ export function Footer({
             onClick={() => cookieDialogRef.current?.close()}
             className="min-h-[44px] px-4 py-2 rounded-xl border border-maroon/20 text-sm font-semibold text-ink"
           >
-            Cancel
+            {f.cancel}
           </button>
           <button
             type="button"
             onClick={() => saveCookies("custom")}
             className="min-h-[44px] px-5 py-2 rounded-xl bg-maroon-deep text-ivory text-sm font-semibold"
           >
-            Save Preferences
+            {f.savePreferences}
           </button>
         </div>
       </dialog>
@@ -455,7 +445,7 @@ export function Footer({
       >
         <div className="flex items-center justify-between mb-1.5">
           <h2 id="cb-dialog-title" className="font-serif text-2xl font-bold text-maroon-deep">
-            Request Advisor Callback
+            {f.cbTitle}
           </h2>
           <button
             type="button"
@@ -466,11 +456,11 @@ export function Footer({
             <X className="w-5 h-5" />
           </button>
         </div>
-        <p className="text-xs text-ink-muted mb-4">Speak confidentially with our senior Rohini matchmaking desk.</p>
+        <p className="text-xs text-ink-muted mb-4">{f.cbSubtitle}</p>
         <form onSubmit={handleCallback} className="space-y-3.5 text-sm">
           <div>
             <label htmlFor="cb-name" className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">
-              Full name *
+              {f.cbName}
             </label>
             <input
               id="cb-name"
@@ -478,13 +468,13 @@ export function Footer({
               type="text"
               autoComplete="name"
               required
-              placeholder="Your full name"
+              placeholder={f.cbNamePh}
               className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white"
             />
           </div>
           <div>
             <label htmlFor="cb-mobile" className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">
-              Mobile number *
+              {f.cbMobile}
             </label>
             <input
               id="cb-mobile"
@@ -493,56 +483,53 @@ export function Footer({
               inputMode="numeric"
               autoComplete="tel"
               required
-              placeholder="10-digit mobile number"
+              placeholder={f.cbMobilePh}
               className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-maroon/20 bg-white"
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label htmlFor="cb-for" className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">
-                Enquiry for
+                {f.cbFor}
               </label>
               <select id="cb-for" name="profileFor" className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-maroon/20 bg-white">
-                <option value="son">For Son</option>
-                <option value="daughter">For Daughter</option>
-                <option value="myself">Myself</option>
-                <option value="sibling">Brother / Sister</option>
+                {f.cbForOptions.map(([v, l]) => (
+                  <option key={v} value={v}>{l}</option>
+                ))}
               </select>
             </div>
             <div>
               <label htmlFor="cb-city" className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">
-                City
+                {f.cbCity}
               </label>
               <input
                 id="cb-city"
                 name="city"
                 type="text"
                 autoComplete="address-level2"
-                placeholder="e.g. Delhi"
+                placeholder={f.cbCityPh}
                 className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-maroon/20 bg-white"
               />
             </div>
           </div>
           <div>
             <label htmlFor="cb-svc" className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">
-              Preferred service
+              {f.cbSvc}
             </label>
             <select id="cb-svc" name="serviceSlug" className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-maroon/20 bg-white">
-              <option value="personalised-matchmaking">Personalised Matchmaking (From ₹24,999)</option>
-              <option value="elite-matchmaking">JustShadi Elite (Invite-only)</option>
-              <option value="nri-matchmaking">NRI Matchmaking (From ₹34,999)</option>
-              <option value="kundli-matching">Pandit Ji Kundli Consultation</option>
-              <option value="general">General Account Help</option>
+              {f.cbSvcOptions.map(([v, l]) => (
+                <option key={v} value={v}>{l}</option>
+              ))}
             </select>
           </div>
           <label className="flex items-start gap-2.5 text-xs text-ink-muted cursor-pointer">
             <input type="checkbox" name="acceptedPrivacy" required className="mt-0.5 w-4 h-4 accent-maroon shrink-0" />
             <span>
-              I agree to the{" "}
+              {f.cbAgreePrefix}{" "}
               <Link href="/privacy" onClick={() => callbackDialogRef.current?.close()} className="underline text-maroon">
-                Privacy Policy
+                {f.cbAgreePolicy}
               </Link>{" "}
-              and consent to a callback.
+              {f.cbAgreeSuffix}
             </span>
           </label>
           {cbMsg && (
@@ -561,7 +548,7 @@ export function Footer({
             disabled={cbStatus === "sending"}
             className="w-full min-h-[48px] py-3 rounded-xl bg-maroon-deep text-ivory font-semibold hover:bg-maroon transition-colors disabled:opacity-60"
           >
-            {cbStatus === "sending" ? "Submitting..." : "Request Free Call Back →"}
+            {cbStatus === "sending" ? f.cbSubmitting : f.cbSubmit}
           </button>
         </form>
       </dialog>

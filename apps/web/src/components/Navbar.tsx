@@ -7,13 +7,14 @@ import { motion } from "motion/react";
 import { useLanguage } from "@/components/LanguageContext";
 import { useShortlist } from "@/components/ShortlistContext";
 import { SITE_DICTIONARY } from "@/lib/i18n";
+import { NAV_FOOTER_DICT } from "@/lib/i18n-extended";
 import { BRAND_INFO } from "@justshadi/shared";
 import { fetchClientSession } from "@/lib/client-session";
 import {
   Menu,
+  Search,
   X,
   ShieldCheck,
-  Search,
   Heart,
   Compass,
   User,
@@ -21,60 +22,7 @@ import {
   PhoneCall,
   LogOut,
 } from "lucide-react";
-
-const DIRECTORY_QUICK_GROUPS = [
-  {
-    title: "Communities & Faiths",
-    links: [
-      ["Agarwal", "/matrimony/community/agarwal"],
-      ["Jain", "/matrimony/religion/jain"],
-      ["Brahmin", "/matrimony/community/brahmin"],
-      ["Punjabi / Khatri", "/matrimony/community/punjabi"],
-      ["Baniya", "/matrimony/community/baniya"],
-    ],
-  },
-  {
-    title: "NCR, States & Professions",
-    links: [
-      ["Delhi NCR", "/matrimony/state/delhi-ncr"],
-      ["Mumbai & Maharashtra", "/matrimony/state/maharashtra"],
-      ["Doctors (MBBS/MD)", "/matrimony/profession/doctors"],
-      ["IT & Software", "/matrimony/profession/it-software"],
-      ["Chartered Accountants", "/matrimony/profession/ca-finance"],
-    ],
-  },
-  {
-    title: "NRI & Special",
-    links: [
-      ["USA & Canada NRI", "/matrimony/nri/usa"],
-      ["Manglik Matches", "/matrimony/special/manglik"],
-      ["Pure Vegetarian", "/matrimony/special/vegetarian"],
-      ["JustShadi Elite", "/elite"],
-      ["Browse All 86 Portals →", "/matrimony"],
-    ],
-  },
-] as const;
-
-const TOOLS_QUICK_GROUPS = [
-  {
-    title: "Vedic Horoscope & Kundli",
-    links: [
-      ["Free Janam Kundli", "D1/D9/D10 · 337 Bindus", "/free-kundli"],
-      ["Kundli Matching", "Bride & groom compatibility check", "/kundli-matching"],
-      ["Manglik Dosha & Parihara", "Lagna, Moon & Venus check", "/manglik-dosha"],
-      ["Pt. Santosh Kumar Shastri", "Manual Vedic desk consult", "/pandit-ji"],
-    ],
-  },
-  {
-    title: "Family & Wedding Planning",
-    links: [
-      ["Marriage Biodata Maker", "22-field PDF & auto-draft", "/biodata-maker"],
-      ["Wedding Budget Planner", "10 categories & family split", "/wedding-budget"],
-      ["Match DNA Quiz (6 Qs)", "Calibrate 6-Matrix fit", "/compatibility-quiz"],
-      ["View All 7 Tools Suite →", "Complete free family studio", "/tools"],
-    ],
-  },
-] as const;
+import { NavChakraGlyph, NavCrownGlyph, NavSearchGlyph, SwipeDeckGlyph } from "@/components/BespokeSvgElements";
 
 const TOOL_ROUTES = [
   "/tools",
@@ -118,6 +66,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
       .join("·")
       .trim() || "Blue-Shield verified profiles";
   const nav = SITE_DICTIONARY[lang].nav;
+  const nf = NAV_FOOTER_DICT[lang];
   const { items: shortlistedItems, openDrawer: openShortlistDrawer } = useShortlist();
   const [megaOpen, setMegaOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -279,10 +228,10 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-gold" />
                 )}
               </span>
-              {deskOnlineNow ? "Matchmakers online — Rohini Desk" : `Rohini Desk · ${BRAND_INFO.hoursIst}`}
+              {deskOnlineNow ? nf.topBar.deskOnline : `${nf.topBar.deskHoursPrefix} ${BRAND_INFO.hoursIst}`}
             </span>
             <Link href="/elite" className="text-gold-soft font-semibold hover:underline py-0.5">
-              JustShadi Elite →
+              {nf.topBar.eliteLink}
             </Link>
           </div>
         </div>
@@ -290,15 +239,21 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
 
       {/* Main Sticky Header */}
       <header className="sticky top-0 z-40 sticky-header-scroll bg-ivory/95 backdrop-blur-xl border-b border-maroon/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 sm:h-[60px] flex items-center justify-between gap-2 sm:gap-4 relative">
-          <Link href="/" className="group flex items-center gap-2 sm:gap-2.5 shrink-0">
-            <BrandLogoMark />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-15 sm:h-[64px] flex items-center justify-between gap-2 sm:gap-4 relative">
+          <Link href="/" className="group flex items-center gap-2.5 sm:gap-3 shrink-0">
+            <BrandLogoMark size={44} />
             <div className="leading-none">
-              <div className="text-xl tracking-tight text-maroon-deep">
-                <span className="font-sans font-extrabold">Just</span>
-                <span className="font-serif italic font-bold text-gold-dark text-[1.4rem]">Shadi</span>
+              <div className="font-serif text-[1.45rem] sm:text-[1.62rem] xl:text-[1.72rem] font-bold tracking-[-0.02em] text-maroon-deep flex items-baseline">
+                <span>Just</span>
+                <span className="text-maroon relative">
+                  Shadi
+                  <span
+                    aria-hidden="true"
+                    className="block h-[2px] w-full rounded-full bg-gradient-to-r from-gold via-saffron to-transparent -mt-0.5"
+                  />
+                </span>
               </div>
-              <div className="font-dev text-[11px] tracking-[0.16em] uppercase text-ink-muted mt-0.5 hidden xl:block">
+              <div className="font-dev text-[10.5px] font-semibold tracking-[0.16em] uppercase text-gold-dark mt-0.5 hidden sm:block">
                 शुभ विवाह · Est. 2005
               </div>
             </div>
@@ -307,8 +262,9 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
           <nav aria-label="Primary" className="hidden lg:flex items-center gap-3.5 xl:gap-4 2xl:gap-5 text-[12.5px] xl:text-[13px] font-semibold text-ink whitespace-nowrap min-w-0">
             <Link
               href="/search"
-              className={`relative py-2 shrink-0 transition-colors hover:text-maroon ${pathname === "/search" ? "text-maroon" : ""}`}
+              className={`relative py-2 inline-flex items-center gap-1.5 shrink-0 transition-colors hover:text-maroon ${pathname === "/search" ? "text-maroon" : ""}`}
             >
+              <NavSearchGlyph className="w-4 h-4 text-gold-dark shrink-0" />
               <span>{nav.search}</span>
               {pathname === "/search" && (
                 <motion.span
@@ -324,7 +280,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
                 pathname === "/app/swipe" ? "text-maroon" : ""
               }`}
             >
-              <Heart className="w-3.5 h-3.5 text-gold-dark" />
+              <SwipeDeckGlyph className="w-4 h-4 text-gold-dark shrink-0" />
               <span>{nav.swipe}</span>
               {pathname === "/app/swipe" && (
                 <motion.span
@@ -366,7 +322,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
                   id="matrimony-mega-menu"
                   className="absolute left-0 top-full mt-2 w-[620px] rounded-3xl bg-cream border border-gold/40 shadow-lift p-6 grid grid-cols-3 gap-5 z-50"
                 >
-                  {DIRECTORY_QUICK_GROUPS.map((grp) => (
+                  {nf.directoryGroups.map((grp) => (
                     <div key={grp.title} className="space-y-2.5">
                       <div className="text-[11px] font-bold uppercase tracking-widest text-gold-dark">{grp.title}</div>
                       <ul className="space-y-1.5 text-xs">
@@ -415,10 +371,11 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
                   setMegaOpen(false);
                   setToolsOpen((o) => !o);
                 }}
-                className={`relative py-2 inline-flex items-center gap-1 shrink-0 whitespace-nowrap hover:text-maroon transition-colors ${
+                className={`relative py-2 inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap hover:text-maroon transition-colors ${
                   toolsActive ? "text-maroon" : ""
                 }`}
               >
+                <NavChakraGlyph className="w-4 h-4 text-gold-dark shrink-0" />
                 <span>{nav.tools}</span>
                 <ChevronDown className={`w-3.5 h-3.5 text-gold-dark transition-transform ${toolsOpen ? "rotate-180" : ""}`} />
                 {toolsActive && (
@@ -435,7 +392,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
                   className="absolute left-1/2 -translate-x-1/2 top-full mt-2 w-[540px] rounded-3xl bg-cream border border-gold/40 shadow-lift p-5 z-50 space-y-4"
                 >
                   <div className="grid grid-cols-2 gap-5">
-                    {TOOLS_QUICK_GROUPS.map((grp) => (
+                    {nf.toolsGroups.map((grp) => (
                       <div key={grp.title} className="space-y-2">
                         <div className="text-[11px] font-bold uppercase tracking-widest text-gold-dark">{grp.title}</div>
                         <ul className="space-y-1">
@@ -481,6 +438,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
                       className="w-5 h-5 xl:w-6 xl:h-6 rounded-full object-cover object-[50%_18%] border border-gold shrink-0"
                     />
                   )}
+                  {href === "/membership" && <NavCrownGlyph className="w-4 h-4 text-gold-dark shrink-0" />}
                   <span>{label}</span>
                   {active && (
                     <motion.span
@@ -604,7 +562,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
             <div className="flex items-center gap-2.5">
               <BrandLogoMark size={30} />
               <h2 id="mobile-drawer-title" className="font-serif font-bold text-xl text-maroon-deep">
-                JustShadi Menu
+                {nf.mobileDrawer.title}
               </h2>
             </div>
             <button
@@ -640,22 +598,9 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
 
           <nav aria-label="Mobile menu links" className="flex-1 overflow-y-auto px-4 py-3 flex flex-col gap-1 text-sm font-medium">
             {([
-              ["Search Profiles", "/search"],
-              ["Swipe Discovery Deck", "/app/swipe"],
-              ["86 Community & City Portals", "/matrimony"],
-              ["All Kundli & Marriage Tools", "/tools"],
-              ["Kundli Matching", "/kundli-matching"],
-              ["Free Janam Kundli", "/free-kundli"],
-              ["Manglik Dosha Check", "/manglik-dosha"],
-              ["Marriage Biodata Maker", "/biodata-maker"],
-              ["Wedding Budget Planner", "/wedding-budget"],
-              ["Match DNA Quiz (6 Qs)", "/compatibility-quiz"],
-              ["Pt. Santosh Kumar Shastri", "/pandit-ji"],
-              ["Concierge Services", "/services"],
-              ["JustShadi Elite", "/elite"],
-              ["Membership Plans", "/membership"],
+              ...nf.mobileDrawer.links,
               ...(isStaffSession
-                ? ([["Studio Desk", "/studio"]] as const)
+                ? ([[nf.mobileDrawer.studioLinkLabel, "/studio"]] as const)
                 : []),
             ] as readonly (readonly [string, string])[]).map(([label, href]) => (
               <Link
@@ -688,7 +633,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
               href="tel:01141424098"
               className="w-full min-h-[40px] py-2 px-3 rounded-xl bg-ivory-deep text-maroon-deep text-xs font-bold flex items-center justify-center gap-2"
             >
-              <PhoneCall className="w-3.5 h-3.5 text-gold-dark" /> Rohini Desk · 011-41424098
+              <PhoneCall className="w-3.5 h-3.5 text-gold-dark" /> {nf.mobileDrawer.rohiniDeskBtn}
             </a>
             {sessionUser ? (
               isStaffSession ? (
@@ -698,14 +643,14 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
                     onClick={closeDrawer}
                     className="min-h-[44px] py-2 rounded-xl bg-maroon-deep text-gold-soft text-center text-xs font-bold border border-gold/40 flex items-center justify-center"
                   >
-                    Open Studio Desk →
+                    {nf.mobileDrawer.openStudio}
                   </Link>
                   <button
                     type="button"
                     onClick={() => void handleNavbarLogout()}
                     className="min-h-[44px] py-2 rounded-xl border border-maroon/25 text-center text-xs font-bold text-maroon-deep flex items-center justify-center gap-1"
                   >
-                    <LogOut className="w-3.5 h-3.5" /> Sign Out
+                    <LogOut className="w-3.5 h-3.5" /> {nav.signOut}
                   </button>
                 </div>
               ) : (
@@ -714,7 +659,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
                   onClick={closeDrawer}
                   className="w-full min-h-[44px] py-2 rounded-xl bg-maroon-deep text-ivory text-center text-xs font-bold border border-gold/40 flex items-center justify-center"
                 >
-                  Open Member Portal ({sessionUser.firstName}) →
+                  {nf.mobileDrawer.openPortal} ({sessionUser.firstName}) →
                 </Link>
               )
             ) : (
@@ -724,14 +669,14 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
                   onClick={closeDrawer}
                   className="min-h-[44px] py-2 rounded-xl border border-maroon/25 text-center text-xs font-bold text-maroon-deep flex items-center justify-center"
                 >
-                  Member Login
+                  {nav.login}
                 </Link>
                 <Link
                   href="/register"
                   onClick={closeDrawer}
                   className="min-h-[44px] py-2 rounded-xl bg-maroon-deep text-ivory text-center text-xs font-bold border border-gold/40 flex items-center justify-center"
                 >
-                  Register Free
+                  {nav.registerFree}
                 </Link>
               </div>
             )}

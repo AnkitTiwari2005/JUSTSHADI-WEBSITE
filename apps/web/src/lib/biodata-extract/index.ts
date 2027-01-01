@@ -1,6 +1,7 @@
 import { compressPhotoForUpload } from "@/lib/client-photo";
 import { extractFromDocx, extractFromLegacyDoc, extractFromOdt } from "./office.ts";
 import { recognizeCanvasesWithOcr } from "./ocr.ts";
+export { prewarmBiodataOcrWorker } from "./ocr.ts";
 import { extractFromPdfBytes, inspectCanvasQuality } from "./pdf.ts";
 import { detectMagicFormat, extractTextFromHtml, extractTextFromRtf } from "./text-formats.ts";
 export { detectMagicFormat };
@@ -143,6 +144,86 @@ async function compressRawBytesToCandidate(
   }
 }
 
+type ExtractDocument = typeof extractFromDocx;
+
+interface EmbeddedPicture {
+  bytes: Uint8Array;
+  mime: string;
+  /** Set when the picture also qualified as a photo candidate. */
+  candidateId?: string;
+}
+
+/** A picture at its own resolution (capped for memory), on white. */
+async function pictureCanvas(picture: EmbeddedPicture): Promise<HTMLCanvasElement | null> {
+  const url = URL.createObjectURL(new Blob([Uint8Array.from(picture.bytes)], { type: picture.mime }));
+  try {
+    const el = await new Promise<HTMLImageElement | null>((resolve) => {
+      const node = new Image();
+      node.onload = () => resolve(node);
+      node.onerror = () => resolve(null);
+      node.src = url;
+    });
+    // Smaller than this it is a logo, a border or a passport photo, not a page.
+    if (!el || Math.max(el.naturalWidth, el.naturalHeight) < 600) return null;
+    const scale = Math.min(1, 2800 / Math.max(el.naturalWidth, el.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(el.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(el.naturalHeight * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(el, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/**
+ * A Word or OpenDocument file that is only a picture of the biodata (a phone photo pasted into a page) has no text of
+ * its own, so the pictures are read instead. Pictures that turn out to be pages are not offered as profile photos.
+ */
+async function readDocument(
+  bytes: Uint8Array,
+  extract: ExtractDocument,
+  format: string,
+  options: { ocrLanguage?: OcrLanguageMode; onProgress?: (p: ExtractionProgress) => void }
+): Promise<BiodataExtractionResult> {
+  const pictures: EmbeddedPicture[] = [];
+  const doc = await extract(bytes, async (raw, filename, mime, label) => {
+    const candidate = await compressRawBytesToCandidate(raw, filename, mime, label);
+    pictures.push({ bytes: raw, mime, candidateId: candidate?.id });
+    return candidate;
+  });
+  const plain: BiodataExtractionResult = { text: doc.text, images: doc.images, format, usedOcr: false };
+  const letters = (text: string) => text.match(/[A-Za-z0-9\u0900-\u097F]/g)?.length ?? 0;
+  if (letters(doc.text) >= 60 || typeof document === "undefined") return plain;
+
+  const pages = new Set<string>();
+  const texts: string[] = [];
+  for (const picture of [...pictures].sort((a, b) => b.bytes.length - a.bytes.length).slice(0, 3)) {
+    const canvas = await pictureCanvas(picture);
+    if (!canvas) continue;
+    const text = await recognizeCanvasesWithOcr([canvas], { language: options.ocrLanguage, onProgress: options.onProgress });
+    // A portrait gives a few stray marks; a biodata page gives sentences.
+    if (letters(text) < 60) continue;
+    if (picture.candidateId) pages.add(picture.candidateId);
+    texts.push(text);
+  }
+  if (!texts.length) return plain;
+
+  return {
+    text: [doc.text, ...texts].filter(Boolean).join("\n"),
+    images: doc.images.map((image) =>
+      pages.has(image.id) ? { ...image, autoSelected: false, sourceLabel: "Biodata page (not a portrait)" } : image
+    ),
+    format: `${format} picture (OCR)`,
+    usedOcr: true,
+    confidenceNote: "Read from a picture inside the document — verify highlighted fields.",
+  };
+}
+
 /**
  * Extracts structured text and compressed portrait candidates in-browser from `.pdf`, `.docx`,
  * `.odt`, `.doc`, `.rtf`, `.html`, `.txt`, `.csv`, or image biodata scans without exceeding Vercel limits.
@@ -209,25 +290,15 @@ export async function extractBiodataFromFile(
     options.onProgress?.({ phase: "parsing_office", message: "Reading .docx paragraphs, tables & photos...", percent: 40 });
     const bytes = new Uint8Array(await file.arrayBuffer());
     try {
-      const docxRes = await extractFromDocx(bytes, compressRawBytesToCandidate);
+      const result = await readDocument(bytes, extractFromDocx, "Word (.docx)", options);
       options.onProgress?.({ phase: "done", message: ".docx extraction complete", percent: 100 });
-      return {
-        text: docxRes.text,
-        images: docxRes.images,
-        format: "Word (.docx)",
-        usedOcr: false,
-      };
+      return result;
     } catch (docxErr) {
       // Misnamed .odt archive inside a generic ZIP container
       if (magic === "zip" && ext !== "docx") {
-        const odtRes = await extractFromOdt(bytes, compressRawBytesToCandidate);
+        const result = await readDocument(bytes, extractFromOdt, "OpenDocument (.odt)", options);
         options.onProgress?.({ phase: "done", message: ".odt extraction complete", percent: 100 });
-        return {
-          text: odtRes.text,
-          images: odtRes.images,
-          format: "OpenDocument (.odt)",
-          usedOcr: false,
-        };
+        return result;
       }
       throw docxErr;
     }
@@ -236,14 +307,9 @@ export async function extractBiodataFromFile(
   if (ext === "odt" || mime.includes("opendocument.text")) {
     options.onProgress?.({ phase: "parsing_office", message: "Reading .odt document...", percent: 40 });
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const odtRes = await extractFromOdt(bytes, compressRawBytesToCandidate);
+    const result = await readDocument(bytes, extractFromOdt, "OpenDocument (.odt)", options);
     options.onProgress?.({ phase: "done", message: ".odt extraction complete", percent: 100 });
-    return {
-      text: odtRes.text,
-      images: odtRes.images,
-      format: "OpenDocument (.odt)",
-      usedOcr: false,
-    };
+    return result;
   }
 
   if (ext === "html" || ext === "htm" || mime === "text/html") {
@@ -283,7 +349,7 @@ export async function extractBiodataFromFile(
         });
         origWidth = origImg.naturalWidth;
         origHeight = origImg.naturalHeight;
-        const maxSide = 2200;
+        const maxSide = 2450;
         const scale = Math.min(1, maxSide / Math.max(1, Math.max(origWidth, origHeight)));
         const cw = Math.max(1, Math.round(origWidth * scale));
         const ch = Math.max(1, Math.round(origHeight * scale));

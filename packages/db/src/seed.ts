@@ -219,10 +219,10 @@ export async function runSeed() {
       excerpt:
         "Public scraping of unwatermarked photos and company names is the #1 privacy failure on legacy matrimony portals. Here is how our architecture fixes it.",
       bodyMarkdown:
-        "A matrimonial profile contains sensitive personal information: family background, employment history, city, and photographs.\n\nUnder JustShadi's Privacy-by-Architecture model, logged-out search previews never display exact surnames, employer names, or public Member IDs. Uploaded portraits strip GPS/EXIF metadata, apply per-viewer watermarks, and obey per-member visibility toggles.",
+        "A matrimonial profile contains sensitive personal information: family background, employment history, city, and photographs.\n\nUnder JustShadi's Privacy-by-Architecture model, logged-out search previews never display full first names, employer names, or public Member IDs. Uploaded portraits strip GPS/EXIF metadata, apply per-viewer watermarks, and obey per-member visibility toggles.",
       seoTitle: "Matrimonial Photo Privacy & DPDP Act 2023 | JustShadi Safety",
       seoDescription:
-        "How JustShadi protects family privacy with EXIF-stripped watermarked portraits, masked surnames, and DPDP Act 2023 controls.",
+        "How JustShadi protects family privacy with EXIF-stripped watermarked portraits, shortened first names, and DPDP Act 2023 controls.",
       isPublished: true,
       publishedAt: new Date("2026-11-28T10:00:00Z"),
     },

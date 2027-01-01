@@ -1,4 +1,5 @@
-export type OcrLanguageMode = "eng" | "eng+hin";
+/** "auto" looks at the page first and adds Hindi only when it finds Hindi. */
+export type OcrLanguageMode = "auto" | "eng" | "eng+hin";
 
 export interface ExtractedImageCandidate {
   id: string;

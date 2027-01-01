@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
+import { inflateSync } from "node:zlib";
 
 export const MAX_SERVER_PDF_BYTES = 12 * 1024 * 1024;
 export const MAX_SERVER_PDF_PAGE = 50;
@@ -9,6 +10,42 @@ export const MIN_PREVIEW_WIDTH = 400;
 export const MAX_PREVIEW_WIDTH = 2000;
 export const DEFAULT_PREVIEW_WIDTH = 1100;
 const JPEG_QUALITY = 86;
+/** A 600 dpi A4 scan is 35 million pixels. A larger picture inside a PDF is left out of the preview. */
+const MAX_IMAGE_PIXELS = 40_000_000;
+/** All compressed data in one file, once expanded. Far above any real biodata, far below what would sink the server. */
+const MAX_INFLATED_BYTES = 160 * 1024 * 1024;
+
+/**
+ * PDF.js expands compressed streams with no limit, so a file of a few hundred KB can ask for gigabytes. Every zlib
+ * stream in the file (including one wrapped inside another) is expanded here first, against a fixed allowance.
+ */
+export function inflatesWithinLimit(bytes: Uint8Array, limit = MAX_INFLATED_BYTES): boolean {
+  const buf = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let left = limit;
+  const admit = (data: Buffer, depth: number): boolean => {
+    let out: Buffer;
+    try {
+      out = inflateSync(data, { maxOutputLength: left + 1, finishFlush: 2 /* Z_SYNC_FLUSH: keep truncated data */ });
+    } catch (err) {
+      // Not zlib data at all is fine; running past the allowance is not.
+      return (err as NodeJS.ErrnoException).code !== "ERR_BUFFER_TOO_LARGE";
+    }
+    left -= out.length;
+    if (left < 0) return false;
+    return depth < 3 && out.length > 2 && out[0] === 0x78 ? admit(out, depth + 1) : true;
+  };
+  for (let at = buf.indexOf("stream"); at >= 0; at = buf.indexOf("stream", at + 6)) {
+    if (buf.toString("latin1", Math.max(0, at - 3), at) === "end") continue;
+    let start = at + 6;
+    if (buf[start] === 0x0d) start++;
+    if (buf[start] === 0x0a) start++;
+    // 0x78 is how a zlib stream begins.
+    if (buf[start] !== 0x78) continue;
+    const end = buf.indexOf("endstream", start);
+    if (!admit(buf.subarray(start, end < 0 ? buf.length : end), 0)) return false;
+  }
+  return true;
+}
 
 export interface RenderedPdfPage {
   jpeg: Buffer;
@@ -184,6 +221,10 @@ export async function renderPdfPageToJpeg(
     throw new PdfPreviewError("Uploaded file is not a valid PDF document.", 400);
   }
 
+  if (!inflatesWithinLimit(bytes)) {
+    throw new PdfPreviewError("PDF expands to far more data than a biodata needs.", 413);
+  }
+
   const targetWidth = Math.max(
     MIN_PREVIEW_WIDTH,
     Math.min(MAX_PREVIEW_WIDTH, Math.round(Number(options.width) || DEFAULT_PREVIEW_WIDTH))
@@ -198,6 +239,8 @@ export async function renderPdfPageToJpeg(
     verbosity: 0,
     disableFontFace: true,
     useSystemFonts: false,
+    maxImageSize: MAX_IMAGE_PIXELS,
+    canvasMaxAreaInBytes: MAX_IMAGE_PIXELS * 4,
     ...(assets.standardFontDataUrl ? { standardFontDataUrl: assets.standardFontDataUrl } : {}),
     ...(assets.cMapUrl ? { cMapUrl: assets.cMapUrl, cMapPacked: true } : {}),
     ...(assets.wasmUrl ? { wasmUrl: assets.wasmUrl } : {}),

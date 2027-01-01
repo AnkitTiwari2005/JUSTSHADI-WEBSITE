@@ -134,10 +134,12 @@ export interface ExtendedProfileInput {
 export function buildProfileExtensionFields(row: ExtendedProfileInput) {
   const birthTime = sanitizeBirthTime(row.birthTime) ?? null;
   const birthPlace = capStr(row.birthPlace, 120) ?? null;
-  const birthCoords = resolveBirthCoordinates(birthPlace ?? undefined, row.citySlug);
+  // Only a stated birth place gives birth coordinates: the city someone lives in now says nothing about where they were born.
+  const birthCoords = birthPlace ? resolveBirthCoordinates(birthPlace) : { birthLat: null, birthLng: null, birthTz: null };
   const birthTimeUnknown = typeof row.birthTimeUnknown === "boolean" ? row.birthTimeUnknown : !birthTime;
 
-  const maritalStatus = sanitizeEnum(row.maritalStatus, MARITAL_VALUES) ?? "never_married";
+  // Blank means "not stated". These columns are NOT NULL, so blank is stored as "" instead of a made-up value.
+  const maritalStatus = sanitizeEnum(row.maritalStatus, MARITAL_VALUES) ?? "";
   const manglikStatus = sanitizeEnum(row.manglikStatus, MANGLIK_VALUES) ?? "dont_know";
   const diet = sanitizeEnum(row.diet, DIET_VALUES) ?? null;
   const educationTier = sanitizeEnum(row.educationTier, EDUCATION_TIERS) ?? null;
@@ -152,14 +154,14 @@ export function buildProfileExtensionFields(row: ExtendedProfileInput) {
   const countryCode = countryRaw && /^[A-Z]{2}$/.test(countryRaw) ? countryRaw : "IN";
 
   const ext = {
-    religion: slugOrNull(row.religion, 32) ?? "hindu",
+    religion: slugOrNull(row.religion, 32) ?? "",
     subCaste: capStr(row.subCaste, 60) ?? null,
     maritalStatus,
     maternalGotra: capStr(row.maternalGotra, 60) ?? null,
     grandmotherGotra: capStr(row.grandmotherGotra, 60) ?? null,
     complexion: capStr(row.complexion, 24) ?? null,
     bloodGroup: capStr(row.bloodGroup, 8) ?? null,
-    motherTongue: slugOrNull(row.motherTongue, 32) ?? "hindi",
+    motherTongue: slugOrNull(row.motherTongue, 32) ?? null,
     stateSlug: slugOrNull(row.stateSlug, 60) ?? null,
     metroCluster: slugOrNull(row.metroCluster, 40) ?? null,
     countryCode,

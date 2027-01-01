@@ -229,7 +229,8 @@ export function StageCompletionModal({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold mb-1">Marital Status *</label>
-                  <select aria-label="Marital Status" name="maritalStatus" defaultValue={initialData?.maritalStatus ?? "never_married"} className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white">
+                  <select aria-label="Marital Status" name="maritalStatus" required defaultValue={initialData?.maritalStatus ?? ""} className="w-full min-h-[42px] px-3 rounded-xl border border-maroon/20 bg-white">
+                    <option value="">Select…</option>
                     <option value="never_married">Never Married</option>
                     <option value="divorced">Divorced</option>
                     <option value="awaiting_divorce">Awaiting Divorce</option>
@@ -417,7 +418,8 @@ export function StageCompletionModal({
                 <input aria-label="Family Income" name="incomeBracketFamily" defaultValue={initialData?.incomeBracketFamily ?? "30-50 LPA"} placeholder="Family Income" className="min-h-[42px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs" />
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <select aria-label="Diet" name="diet" defaultValue={initialData?.diet ?? "pure_veg"} className="min-h-[42px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs">
+                <select aria-label="Diet" name="diet" required defaultValue={initialData?.diet ?? ""} className="min-h-[42px] px-2.5 rounded-xl border border-maroon/20 bg-white text-xs">
+                  <option value="">Select…</option>
                   <option value="pure_veg">Pure Veg</option>
                   <option value="jain">Jain</option>
                   <option value="no_onion_garlic">No Onion/Garlic</option>

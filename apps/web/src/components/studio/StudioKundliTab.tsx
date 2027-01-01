@@ -330,7 +330,7 @@ export function StudioKundliTab({
         {(subTab === "bookings" || subTab === "horoscopes") && (
           <div className="flex flex-wrap gap-2">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-[#5A444B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-3.5 h-3.5 text-[#542C3D] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
                 value={q}
@@ -363,7 +363,7 @@ export function StudioKundliTab({
           <div className="bg-cream border border-gold/40 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center gap-3 print:hidden">
             <div className="text-xs space-y-0.5 shrink-0">
               <div className="font-serif font-bold text-sm text-maroon-deep">Office Quick-Load Member</div>
-              <div className="text-[#5A444B]">Pick a registered profile to auto-fill DOB, time &amp; city — or type walk-in details below.</div>
+              <div className="text-[#542C3D]">Pick a registered profile to auto-fill DOB, time &amp; city — or type walk-in details below.</div>
             </div>
             <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 flex-1 min-w-0">
               <input
@@ -429,7 +429,7 @@ export function StudioKundliTab({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs">
                 <span className="font-serif font-bold text-sm text-maroon-deep">Load Registered Couple Directly</span>
-                <span className="text-[#5A444B] ml-2">Auto-fill Groom &amp; Bride birth coordinates from the member directory.</span>
+                <span className="text-[#542C3D] ml-2">Auto-fill Groom &amp; Bride birth coordinates from the member directory.</span>
               </div>
               <input
                 type="search"
@@ -492,7 +492,7 @@ export function StudioKundliTab({
           <div className="bg-cream border border-gold/40 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center gap-3 print:hidden">
             <div className="text-xs space-y-0.5 shrink-0">
               <div className="font-serif font-bold text-sm text-maroon-deep">Quick-Load Member for Kuja Review</div>
-              <div className="text-[#5A444B]">Select a profile to inspect Lagna, Chandra &amp; Shukra Manglik cancellations.</div>
+              <div className="text-[#542C3D]">Select a profile to inspect Lagna, Chandra &amp; Shukra Manglik cancellations.</div>
             </div>
             <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 flex-1 min-w-0">
               <input
@@ -554,7 +554,7 @@ export function StudioKundliTab({
                       >
                         {b.status}
                       </span>
-                      <span className="px-2 py-0.5 rounded-full bg-parchment font-semibold text-[#7A5612]">
+                      <span className="px-2 py-0.5 rounded-full bg-parchment font-semibold text-[#875000]">
                         {b.priorityStatus === "PAID"
                           ? "Priority Token Paid"
                           : b.priorityStatus === "PENDING"
@@ -564,9 +564,9 @@ export function StudioKundliTab({
                     </div>
                     <div className="font-serif text-base font-bold text-maroon-deep">
                       {b.name} · <span className="font-sans text-xs tabular-nums">{b.mobile}</span>
-                      {b.city ? <span className="font-sans text-xs font-normal text-[#5A444B]"> · {b.city}</span> : null}
+                      {b.city ? <span className="font-sans text-xs font-normal text-[#542C3D]"> · {b.city}</span> : null}
                     </div>
-                    <div className="text-[#5A444B]">
+                    <div className="text-[#542C3D]">
                       Mode:{" "}
                       <strong>
                         {b.channel === "whatsapp_video" ? "WhatsApp Video" : b.channel === "voice" ? "15-Min Phone Call" : b.channel || "Consultation"}
@@ -574,7 +574,7 @@ export function StudioKundliTab({
                       · Focus: <strong>{b.topic}</strong>
                     </div>
                     {b.kundliSummary && (
-                      <div className="text-[#4E3B41] bg-ivory border border-maroon/10 rounded-lg px-3 py-1.5">
+                      <div className="text-[#542C3D] bg-ivory border border-maroon/10 rounded-lg px-3 py-1.5">
                         Kundli Attached: {b.kundliSummary}
                       </div>
                     )}
@@ -640,7 +640,7 @@ export function StudioKundliTab({
               </div>
             ))}
             {(data?.bookings.length ?? 0) === 0 && (
-              <div className="bg-cream border border-maroon/12 rounded-2xl p-8 text-center text-xs text-[#5A444B]">
+              <div className="bg-cream border border-maroon/12 rounded-2xl p-8 text-center text-xs text-[#542C3D]">
                 No Pandit Ji consultations matched the current filter.
               </div>
             )}
@@ -659,11 +659,11 @@ export function StudioKundliTab({
                 <h2 id="studio-horoscopes-title" className="font-serif text-lg font-bold text-maroon-deep">
                   Member Birth Charts &amp; Manglik Index
                 </h2>
-                <span className="text-[11px] text-[#5A444B]">Click any action button to open straight in the Pandit Workbench.</span>
+                <span className="text-[11px] text-[#542C3D]">Click any action button to open straight in the Pandit Workbench.</span>
               </div>
               <div role="region" tabIndex={0} aria-labelledby="studio-horoscopes-title" className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
-                  <thead className="sticky top-0 bg-[#F4ECE0] border-b border-maroon/15 text-[#4E3B41]">
+                  <thead className="sticky top-0 bg-[#FCE9E3] border-b border-maroon/15 text-[#542C3D]">
                     <tr>
                       <th className="py-2.5 px-4 font-bold uppercase">Member</th>
                       <th className="py-2.5 px-3 font-bold uppercase">DOB &amp; Birth Time</th>
@@ -684,7 +684,7 @@ export function StudioKundliTab({
                           >
                             {h.firstName} {h.lastName}
                           </button>
-                          <span className="text-[11px] text-[#5A444B]">
+                          <span className="text-[11px] text-[#542C3D]">
                             {h.memberCode} · {h.gender === "groom" ? "Groom" : "Bride"}
                           </span>
                         </td>
@@ -756,10 +756,10 @@ export function StudioKundliTab({
                   <div key={c.id} className="p-3.5 rounded-xl bg-ivory border border-maroon/12 space-y-2">
                     <div className="space-y-0.5">
                       <div className="font-bold text-maroon-deep">{c.label}</div>
-                      <div className="text-[#5A444B]">
+                      <div className="text-[#542C3D]">
                         {c.personPayload.dob ?? "—"} · {c.personPayload.place ?? "—"}
                       </div>
-                      <div className="text-[#7A5612] font-semibold">
+                      <div className="text-[#875000] font-semibold">
                         {c.computedSummary?.rashi ?? "Chart"} · {c.computedSummary?.nakshatra ?? ""}
                       </div>
                     </div>
@@ -799,7 +799,7 @@ export function StudioKundliTab({
                   </div>
                 ))}
                 {(data?.savedCharts.length ?? 0) === 0 && (
-                  <p className="text-[#5A444B] sm:col-span-2 lg:col-span-3">
+                  <p className="text-[#542C3D] sm:col-span-2 lg:col-span-3">
                     No saved charts yet. Open &ldquo;Create Kundli&rdquo; and click &ldquo;Save to Office Desk&rdquo; to keep a walk-in or family chart here.
                   </p>
                 )}
@@ -814,7 +814,7 @@ export function StudioKundliTab({
         <div className="grid lg:grid-cols-2 gap-6">
           <form onSubmit={saveKundliConfig} className="bg-cream border border-maroon/15 rounded-2xl p-5 space-y-3 text-xs">
             <h3 className="font-serif text-lg font-bold text-maroon-deep flex items-center gap-1.5">
-              <Compass className="w-4 h-4 text-[#9A6E1C]" /> Kundli Engine &amp; Consultation Settings
+              <Compass className="w-4 h-4 text-[#875000]" /> Kundli Engine &amp; Consultation Settings
             </h3>
             {!isSuperAdmin && (
               <p className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950">

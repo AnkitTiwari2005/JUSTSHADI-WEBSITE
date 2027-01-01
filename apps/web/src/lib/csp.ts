@@ -21,6 +21,7 @@ export function contentSecurityPolicy(opts: { isProd: boolean; vercelToolbar: bo
     "worker-src 'self' blob:",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
+    "media-src 'self' blob:",
     "font-src 'self' data:",
     `connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://www.google-analytics.com https://region1.google-analytics.com https://analytics.google.com https://www.googletagmanager.com${live}${pusher}`,
     `frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com${live}`,

@@ -40,9 +40,10 @@ import {
   type PublicProfileCardDTO,
 } from "./demo-profiles";
 import { guestEducationLabel } from "./profile-cards";
+import { publicName, publicNameParts } from "@justshadi/shared";
 
 function formatHeightFeetInches(cm: number | null | undefined): string {
-  if (!cm) return "5'5\"";
+  if (!cm) return "Height not stated";
   const totalInches = Math.round(cm / 2.54);
   const feet = Math.floor(totalInches / 12);
   const inches = totalInches % 12;
@@ -63,7 +64,7 @@ function labelDiet(diet: string | null | undefined): string {
   if (diet === "no_onion_garlic") return "No Onion/Garlic";
   if (diet === "eggetarian") return "Eggetarian";
   if (diet === "non_veg") return "Non-Veg";
-  return "Pure Veg";
+  return "Diet not stated";
 }
 
 function labelManglik(status: string | null | undefined): string {
@@ -140,7 +141,7 @@ export function dbProfileToMatchMember(
     bodyType: row.bodyType ?? undefined,
     bloodGroup: row.bloodGroup ?? undefined,
     physicalStatus: row.physicalStatus,
-    motherTongue: row.motherTongue ?? "hindi",
+    motherTongue: row.motherTongue ?? "",
     spokenLanguages: row.spokenLanguages,
     citySlug: row.citySlug,
     stateSlug: row.stateSlug ?? undefined,
@@ -152,7 +153,7 @@ export function dbProfileToMatchMember(
     professionSector: row.professionSector ?? "other",
     incomeRank: parseIncomeRank(row.incomeBracketPersonal),
     workingAfterMarriage: row.workingAfterMarriage ?? "flexible",
-    diet: row.diet ?? "pure_veg",
+    diet: row.diet ?? "",
     smoking: row.smoking ?? "never",
     drinking: row.drinking ?? "never",
     dailyRoutine: row.dailyRoutine ?? undefined,
@@ -398,9 +399,8 @@ function hydrateCandidateRowToDTO({
     : undefined;
   const match = evaluateMatch(seekerMember, effectivePrefs, raw, candEnginePrefs, swipeSignals);
 
-  // Strict privacy protection: public cards NEVER reveal full last name, employer, mobile, or memberCode
-  const surnameInitial = profile.lastName ? `${profile.lastName[0]!.toUpperCase()}.` : "";
-  const safeOccupation = profile.occupationTitle || "Verified Professional";
+  // Strict privacy protection: public cards NEVER reveal the full first name, employer, mobile, or memberCode
+  const safeOccupation = profile.occupationTitle || "Occupation not stated";
   const effectiveEmployer = (isAccepted ? acceptedMetaByUser.get(user.id)?.employerName : undefined) ?? profile.employerName;
   const showEmployer = Boolean(viewerId) && (isAccepted || !profile.hideEmployerPublicly);
   const professionLabel =
@@ -423,23 +423,24 @@ function hydrateCandidateRowToDTO({
 
   return {
     userId: user.id,
-    displayName: `${profile.firstName} ${surnameInitial}`.trim(),
+    displayName: publicName(profile.firstName, profile.lastName),
     photoUrl: photoAccessGranted ? photoUrl : "/images/hero-mandap.webp",
     gender: profile.gender,
     age: raw.age,
     heightLabel: formatHeightFeetInches(profile.heightCm),
-    weightLabel: viewerId ? `${profile.weightKg ?? (profile.gender === "groom" ? 72 : 55)} kg · ${titleCaseSlug(profile.bodyType) || "Balanced"}` : "",
-    cityLabel: titleCaseSlug(profile.citySlug) || "New Delhi",
-    communityLabel: titleCaseSlug(profile.communitySlug),
+    // Only what the profile actually says; nothing is filled in for a blank.
+    weightLabel: viewerId ? [profile.weightKg ? `${profile.weightKg} kg` : "", titleCaseSlug(profile.bodyType)].filter(Boolean).join(" · ") : "",
+    cityLabel: titleCaseSlug(profile.citySlug) || "City not stated",
+    communityLabel: titleCaseSlug(profile.communitySlug) || "Community not stated",
     ownGotra: viewerId ? (profile.ownGotra ?? "Not Specified") : "Signed-in members",
     maternalGotra: viewerId ? (profile.maternalGotra ?? "Not Specified") : "Signed-in members",
     educationLabel: viewerId
-      ? profile.educationDetail || titleCaseSlug(profile.educationTier) || "Graduate"
+      ? profile.educationDetail || titleCaseSlug(profile.educationTier) || "Education not stated"
       : guestEducationLabel(profile.educationTier),
     professionLabel,
     dietLabel: labelDiet(profile.diet),
     manglikLabel: labelManglik(profile.manglikStatus),
-    familyLabel: `${titleCaseSlug(profile.familyType) || "Joint"} Family · ${titleCaseSlug(profile.citySlug)}`,
+    familyLabel: [profile.familyType ? `${titleCaseSlug(profile.familyType)} Family` : "Family type not stated", titleCaseSlug(profile.citySlug)].filter(Boolean).join(" · "),
     blueShieldVerified: profile.blueShieldVerified,
     officeBiodataVerified: profile.officeBiodataVerified,
     isElite: profile.isElite,
@@ -832,15 +833,15 @@ async function fetchDirectoryCatalogPackedFromDb() {
       (pr.blueShieldVerified ? 4 : 0) |
       (pr.officeBiodataVerified ? 8 : 0) |
       (pr.isElite ? 16 : 0);
-    const lastInitial = pr.lastName ? pr.lastName.trim().slice(0, 1).toUpperCase() : "";
+    const name = publicNameParts(pr.firstName, pr.lastName);
     const computedAge = computeAgeFromDob(pr.dob) ?? 26;
     return [
       user.id, // 0
       "", // 1: memberCode omitted from shared cache
       user.lastLoginAt ? new Date(user.lastLoginAt).toISOString() : null, // 2
       pr.gender === "groom" ? 1 : 0, // 3
-      pr.firstName, // 4
-      lastInitial, // 5: initial only, never full surname in shared cache
+      name.initial, // 4: initial only, never the full first name in shared cache
+      name.surname, // 5
       computedAge, // 6: integer age only, never exact DOB in shared cache
       pr.religion, // 7
       pr.communitySlug, // 8
@@ -1038,7 +1039,7 @@ function unpackCatalog(packed: Awaited<ReturnType<typeof fetchDirectoryCatalogPa
 
 const getDiscoverableCatalogCached = unstable_cache(
   fetchDirectoryCatalogPackedFromDb,
-  ["directory-catalog-v4"],
+  ["directory-catalog-v5"],
   { revalidate: 30, tags: ["directory-profiles"] }
 );
 
@@ -1633,6 +1634,20 @@ const fetchSiteRuntimeDataCached = unstable_cache(
         priorityTokenInr?: number;
         consultMinutes?: number;
         kundliGateEnabled?: boolean;
+        intakeSecondCheck?: boolean;
+        showcaseMedia?: {
+          type: "image" | "video";
+          videoBlobKey?: string;
+          posterBlobKey?: string;
+          mimeType?: string;
+          byteSize?: number;
+          originalByteSize?: number;
+          durationSec?: number;
+          width?: number;
+          height?: number;
+          mutedByDefault?: boolean;
+          updatedAt?: string;
+        };
       },
       verifiedMemberCount: 0, // unknown without a database: never publish an invented member count
       plans: MEMBERSHIP_PLANS.map((p) => ({

@@ -8,6 +8,7 @@ import { ALL_GOTRAS } from "@justshadi/shared";
 import { useToast } from "@/components/ToastProvider";
 import { KundliLocationField, type KundliGeoValue } from "@/components/KundliLocationField";
 import { clearPortalCache } from "@/lib/portal-cache";
+import { useLanguage } from "@/components/LanguageContext";
 
 export interface MyProfileData {
   [key: string]: unknown;
@@ -252,6 +253,8 @@ export function MyProfileClient({
 }) {
   const router = useRouter();
   const { toast } = useToast();
+  const { lang } = useLanguage();
+  const isHi = lang === "hi";
   const [open, setOpen] = useState<string | null>(null);
   const str = (k: string) => (typeof profile[k] === "string" ? (profile[k] as string) : "");
   const num = (k: string, fallback: number) => (typeof profile[k] === "number" ? (profile[k] as number) : fallback);
@@ -327,10 +330,12 @@ export function MyProfileClient({
             </div>
             <div className="min-w-0 flex-1 space-y-3 self-center">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold-soft">{profile.gender === "bride" ? "Bride" : "Groom"} profile · {memberCode}</p>
+                <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold-soft">
+                  {profile.gender === "bride" ? (isHi ? "वधू प्रोफ़ाइल" : "Bride profile") : isHi ? "वर प्रोफ़ाइल" : "Groom profile"} · {memberCode}
+                </p>
                 <h1 className="font-serif text-3xl sm:text-4xl font-bold text-white break-words">{name}</h1>
                 <p className="text-base text-ivory/90">
-                  {[`${age(profile.dob)} years`, profile.heightCm ? feetInches(Number(profile.heightCm)).replace(/ \(.*/, "") : "", pretty(str("communitySlug")), pretty(str("citySlug"))]
+                  {[`${age(profile.dob)} ${isHi ? "वर्ष" : "years"}`, profile.heightCm ? feetInches(Number(profile.heightCm)).replace(/ \(.*/, "") : "", pretty(str("communitySlug")), pretty(str("citySlug"))]
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
@@ -338,14 +343,22 @@ export function MyProfileClient({
               </div>
               <p className="inline-flex items-center gap-2 text-sm font-semibold text-gold-soft">
                 {profile.blueShieldVerified ? <BadgeCheck className="w-5 h-5" /> : <Lock className="w-4 h-4" />}
-                {profile.blueShieldVerified ? "Blue-Shield identity verified" : "Identity not verified yet"}
+                {profile.blueShieldVerified
+                  ? isHi
+                    ? "ब्लू-शील्ड पहचान सत्यापित"
+                    : "Blue-Shield identity verified"
+                  : isHi
+                    ? "पहचान अभी सत्यापित नहीं हुई"
+                    : "Identity not verified yet"}
                 {!profile.blueShieldVerified && !familyView && (
-                  <Link href="/app/settings" className="underline text-ivory">Verify now</Link>
+                  <Link href="/app/settings" className="underline text-ivory">
+                    {isHi ? "अभी सत्यापित करें" : "Verify now"}
+                  </Link>
                 )}
               </p>
               <div>
                 <div className="flex items-center justify-between text-sm font-bold mb-1">
-                  <span>Profile completed</span>
+                  <span>{isHi ? "प्रोफ़ाइल पूर्णता" : "Profile completed"}</span>
                   <span>{pct}%</span>
                 </div>
                 <div className="h-3 rounded-full bg-white/15 overflow-hidden" role="progressbar" aria-label="Profile completed" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
@@ -582,43 +595,43 @@ export function MyProfileClient({
         <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
           <section aria-labelledby="photos-h" className="rounded-3xl border border-gold/45 bg-cream shadow-card p-5 sm:p-6 space-y-4">
             <h2 id="photos-h" className="flex items-center gap-2.5 font-serif text-xl sm:text-2xl font-bold text-maroon-deep">
-              <Camera className="w-5 h-5 text-gold-dark" /> My Photos
+              <Camera className="w-5 h-5 text-gold-dark" /> {isHi ? "मेरे फ़ोटो" : "My Photos"}
             </h2>
             {photos.length > 0 ? (
               <ul className="grid grid-cols-3 gap-3">
                 {photos.map((p, i) => (
                   <li key={p.id} className="relative aspect-[4/5] rounded-2xl overflow-hidden border border-gold/40 bg-ivory">
                     <img src={p.url} alt={`Your photo ${i + 1}`} loading="lazy" className="w-full h-full object-cover object-top" />
-                    {p.pending && <span className="absolute inset-x-0 bottom-0 bg-maroon-deep/90 text-ivory text-xs font-bold text-center py-1">Awaiting approval</span>}
+                    {p.pending && <span className="absolute inset-x-0 bottom-0 bg-maroon-deep/90 text-ivory text-xs font-bold text-center py-1">{isHi ? "समीक्षाधीन" : "Awaiting approval"}</span>}
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-base text-ink-muted">Profiles with a photo receive far more attention from families.</p>
+              <p className="text-base text-ink-muted">{isHi ? "फ़ोटो वाले प्रोफ़ाइल पर परिवारों की प्रतिक्रिया कहीं अधिक रहती है।" : "Profiles with a photo receive far more attention from families."}</p>
             )}
             {!familyView && (
               <Link href="/app/settings" className="inline-flex min-h-[48px] items-center px-6 rounded-full border-2 border-maroon/25 text-base font-bold text-maroon-deep">
-                Add or change photos →
+                {isHi ? "फ़ोटो जोड़ें या बदलें →" : "Add or change photos →"}
               </Link>
             )}
           </section>
 
           <section aria-labelledby="pref-h" className="rounded-3xl border border-gold/45 bg-cream shadow-card p-5 sm:p-6 space-y-4">
             <h2 id="pref-h" className="flex items-center gap-2.5 font-serif text-xl sm:text-2xl font-bold text-maroon-deep">
-              <HeartHandshake className="w-5 h-5 text-gold-dark" /> Looking For
+              <HeartHandshake className="w-5 h-5 text-gold-dark" /> {isHi ? "पार्टनर अपेक्षाएँ" : "Looking For"}
             </h2>
             {preferences ? (
               <ul className="space-y-1.5 text-base text-ink">
-                <li>Age {preferences.ageMin} to {preferences.ageMax} years</li>
-                <li>Height {feetInches(preferences.heightMinCm).replace(/ \(.*/, "")} to {feetInches(preferences.heightMaxCm).replace(/ \(.*/, "")}</li>
-                <li>{preferences.communities.length ? preferences.communities.map(pretty).join(", ") : "Any community"}</li>
-                <li>{preferences.excludeSameGotra ? "A different gotra" : "Any gotra"}</li>
+                <li>{isHi ? "आयु" : "Age"} {preferences.ageMin} – {preferences.ageMax} {isHi ? "वर्ष" : "years"}</li>
+                <li>{isHi ? "कद" : "Height"} {feetInches(preferences.heightMinCm).replace(/ \(.*/, "")} – {feetInches(preferences.heightMaxCm).replace(/ \(.*/, "")}</li>
+                <li>{preferences.communities.length ? preferences.communities.map(pretty).join(", ") : isHi ? "सभी समुदाय" : "Any community"}</li>
+                <li>{preferences.excludeSameGotra ? (isHi ? "अलग गोत्र आवश्यक" : "A different gotra") : isHi ? "कोई भी गोत्र" : "Any gotra"}</li>
               </ul>
             ) : (
-              <p className="text-base text-ink-muted">You have not said what you are looking for yet.</p>
+              <p className="text-base text-ink-muted">{isHi ? "अभी पार्टनर प्राथमिकताएँ नहीं जोड़ी गई हैं।" : "You have not said what you are looking for yet."}</p>
             )}
             <Link href="/app?tab=preferences" className="inline-flex min-h-[48px] items-center px-6 rounded-full border-2 border-maroon/25 text-base font-bold text-maroon-deep">
-              Change my preferences →
+              {isHi ? "मेरी प्राथमिकताएँ बदलें →" : "Change my preferences →"}
             </Link>
           </section>
         </div>

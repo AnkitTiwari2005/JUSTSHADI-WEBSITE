@@ -38,9 +38,9 @@ export function VedicMandalaMedallion({
   tone?: "light" | "dark";
   animateSpin?: boolean;
 }) {
-  const strokePrimary = tone === "dark" ? "#E7C983" : "#C8963E";
-  const strokeSecondary = tone === "dark" ? "#F8E7B9" : "#561326";
-  const fillAccent = tone === "dark" ? "#7C1F38" : "#561326";
+  const strokePrimary = tone === "dark" ? "#F5C672" : "#EE9D0C";
+  const strokeSecondary = tone === "dark" ? "#F8E7B9" : "#A50F50";
+  const fillAccent = tone === "dark" ? "#7C1F38" : "#A50F50";
 
   return (
     <svg
@@ -99,7 +99,7 @@ export function BlueShieldHeritageBadge({ size = 20, className = "" }: { size?: 
       <path
         d="M128 22C105 38 77 45 45 45V119C45 171 78 209 128 234C178 209 211 171 211 119V45C179 45 151 38 128 22Z"
         fill={`url(#${gradId})`}
-        stroke="#C8963E"
+        stroke="#EE9D0C"
         strokeWidth="9"
         strokeLinejoin="round"
       />
@@ -136,7 +136,7 @@ export function KalashCalligraphyDivider({ className = "py-4" }: { className?: s
         />
         <motion.path
           d="M60 4C54 11 52 16 60 24C68 16 66 11 60 4Z"
-          fill="#C8963E"
+          fill="#EE9D0C"
           fillOpacity="0.22"
           stroke="#9A6D22"
           strokeWidth="1.4"
@@ -151,8 +151,8 @@ export function KalashCalligraphyDivider({ className = "py-4" }: { className?: s
           strokeWidth="1.35"
           strokeLinejoin="round"
         />
-        <circle cx="40" cy="16" r="2" fill="#C8963E" />
-        <circle cx="80" cy="16" r="2" fill="#C8963E" />
+        <circle cx="40" cy="16" r="2" fill="#EE9D0C" />
+        <circle cx="80" cy="16" r="2" fill="#EE9D0C" />
       </svg>
       <div className="h-px flex-1 bg-gradient-to-l from-transparent via-gold/45 to-gold/75" />
     </div>
@@ -193,8 +193,8 @@ export function CompatibilityFitArc({
         <defs>
           <linearGradient id={gradId} x1="0" y1="0" x2="60" y2="60" gradientUnits="userSpaceOnUse">
             <stop offset="0%" stopColor="#F6E2AE" />
-            <stop offset="55%" stopColor="#C8963E" />
-            <stop offset="100%" stopColor={tone === "dark" ? "#E7C983" : "#561326"} />
+            <stop offset="55%" stopColor="#EE9D0C" />
+            <stop offset="100%" stopColor={tone === "dark" ? "#F5C672" : "#A50F50"} />
           </linearGradient>
         </defs>
         <circle
@@ -277,10 +277,10 @@ export function NorthIndianKundliSvg({
       className={`border-2 border-gold/80 rounded-2xl bg-ivory shadow-inner shrink-0 ${className}`}
     >
       <title>{`${title} — North Indian Bhava Kundli`}</title>
-      <rect x="6" y="6" width="268" height="268" rx="10" fill="none" stroke="#C8963E" strokeOpacity="0.35" strokeWidth="1" />
+      <rect x="6" y="6" width="268" height="268" rx="10" fill="none" stroke="#EE9D0C" strokeOpacity="0.35" strokeWidth="1" />
       <line x1="0" y1="0" x2="280" y2="280" stroke="#9A6D22" strokeWidth="1.35" />
       <line x1="280" y1="0" x2="0" y2="280" stroke="#9A6D22" strokeWidth="1.35" />
-      <polygon points="140,0 280,140 140,280 0,140" fill="none" stroke="#4A0E1C" strokeWidth="2" />
+      <polygon points="140,0 280,140 140,280 0,140" fill="none" stroke="#770B39" strokeWidth="2" />
       {NORTH_HOUSES.map((h) => {
         const rashiNum = ((lagnaIndex + (h.n - 1)) % 12) + 1;
         const hasMars = h.n === marsHouse;
@@ -293,7 +293,7 @@ export function NorthIndianKundliSvg({
               y={h.y - (labelLines.length > 0 ? 7 : 0)}
               textAnchor="middle"
               className="text-[11px] font-bold"
-              fill={h.n === 1 ? "#4A0E1C" : "#6B565C"}
+              fill={h.n === 1 ? "#770B39" : "#542C3D"}
             >
               {h.n === 1 ? `Lagna (${rashiNum})` : `${rashiNum}`}
             </text>
@@ -344,23 +344,23 @@ export function MangalKalashEmblem({
       <defs>
         <linearGradient id={goldId} x1="40" y1="30" x2="216" y2="224" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#F6E2AE" />
-          <stop offset="52%" stopColor="#C8963E" />
+          <stop offset="52%" stopColor="#EE9D0C" />
           <stop offset="100%" stopColor="#8C5E14" />
         </linearGradient>
       </defs>
       {/* Mango leaves + sacred lotus crown */}
-      <path d="M120 121C87 124 59 117 40 91C75 85 104 94 120 121Z" fill="#2D0812" stroke={`url(#${goldId})`} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M123 119C94 108 76 87 73 59C103 68 120 91 123 119Z" fill="#2D0812" stroke={`url(#${goldId})`} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M128 120C110 104 110 80 128 59C146 80 146 104 128 120Z" fill="#2D0812" stroke={`url(#${goldId})`} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M133 119C162 108 180 87 183 59C153 68 136 91 133 119Z" fill="#2D0812" stroke={`url(#${goldId})`} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M136 121C169 124 197 117 216 91C181 85 152 94 136 121Z" fill="#2D0812" stroke={`url(#${goldId})`} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M128 80C108 81 96 65 97 46C113 48 125 59 128 80Z" fill="#2D0812" stroke={`url(#${goldId})`} strokeWidth="5" strokeLinejoin="round" />
-      <path d="M128 80C148 81 160 65 159 46C143 48 131 59 128 80Z" fill="#2D0812" stroke={`url(#${goldId})`} strokeWidth="5" strokeLinejoin="round" />
-      <path d="M128 80C109 67 112 47 128 31C144 47 147 67 128 80Z" fill="#2D0812" stroke={`url(#${goldId})`} strokeWidth="5" strokeLinejoin="round" />
+      <path d="M120 121C87 124 59 117 40 91C75 85 104 94 120 121Z" fill="#480622" stroke={`url(#${goldId})`} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M123 119C94 108 76 87 73 59C103 68 120 91 123 119Z" fill="#480622" stroke={`url(#${goldId})`} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M128 120C110 104 110 80 128 59C146 80 146 104 128 120Z" fill="#480622" stroke={`url(#${goldId})`} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M133 119C162 108 180 87 183 59C153 68 136 91 133 119Z" fill="#480622" stroke={`url(#${goldId})`} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M136 121C169 124 197 117 216 91C181 85 152 94 136 121Z" fill="#480622" stroke={`url(#${goldId})`} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M128 80C108 81 96 65 97 46C113 48 125 59 128 80Z" fill="#480622" stroke={`url(#${goldId})`} strokeWidth="5" strokeLinejoin="round" />
+      <path d="M128 80C148 81 160 65 159 46C143 48 131 59 128 80Z" fill="#480622" stroke={`url(#${goldId})`} strokeWidth="5" strokeLinejoin="round" />
+      <path d="M128 80C109 67 112 47 128 31C144 47 147 67 128 80Z" fill="#480622" stroke={`url(#${goldId})`} strokeWidth="5" strokeLinejoin="round" />
       {/* Ceremonial brass Kalash urn */}
       <motion.path
         d="M95 127C97 142 78 148 73 168C65 195 89 219 110 221H146C167 219 191 195 183 168C178 148 159 142 161 127H95Z"
-        fill="#2D0812"
+        fill="#480622"
         stroke={`url(#${goldId})`}
         strokeWidth="5.5"
         strokeLinecap="round"
@@ -372,8 +372,8 @@ export function MangalKalashEmblem({
       />
       <path d="M80 155C106 164 150 164 176 155" stroke={`url(#${goldId})`} strokeWidth="4.5" strokeLinecap="round" />
       <path d="M93 204C113 212 143 212 163 204" stroke={`url(#${goldId})`} strokeWidth="4.5" strokeLinecap="round" />
-      <path d="M161 119H95C91.7 119 89 121.7 89 125C89 128.3 91.7 131 95 131H161C164.3 131 167 128.3 167 125C167 121.7 164.3 119 161 119Z" fill="#2D0812" stroke={`url(#${goldId})`} strokeWidth="4.5" />
-      <path d="M128 172L135 182L128 192L121 182L128 172Z" fill="#E7C983" />
+      <path d="M161 119H95C91.7 119 89 121.7 89 125C89 128.3 91.7 131 95 131H161C164.3 131 167 128.3 167 125C167 121.7 164.3 119 161 119Z" fill="#480622" stroke={`url(#${goldId})`} strokeWidth="4.5" />
+      <path d="M128 172L135 182L128 192L121 182L128 172Z" fill="#F5C672" />
     </svg>
   );
 }
@@ -392,15 +392,15 @@ export function NakshatraAstrolabeEmblem({
   spinWheel?: boolean;
   className?: string;
 }) {
-  const ringMain = tone === "dark" ? "#E7C983" : "#C8963E";
-  const accentDark = tone === "dark" ? "#F8E7B9" : "#2D0812";
+  const ringMain = tone === "dark" ? "#F5C672" : "#EE9D0C";
+  const accentDark = tone === "dark" ? "#F8E7B9" : "#480622";
 
   return (
     <svg width={size} height={size} viewBox="0 0 256 256" fill="none" aria-hidden="true" className={`shrink-0 ${className}`}>
       {/* Suspension Ring */}
       <circle cx="128" cy="27" r="11" stroke={ringMain} strokeWidth="5" />
       <path d="M122 37V49M134 37V49" stroke={ringMain} strokeWidth="4.5" />
-      <path d="M116 53L120 45H136L140 53H116Z" fill="#2D0812" stroke={ringMain} strokeWidth="4" strokeLinejoin="round" />
+      <path d="M116 53L120 45H136L140 53H116Z" fill="#480622" stroke={ringMain} strokeWidth="4" strokeLinejoin="round" />
       {/* Concentric Astrolabe Rings */}
       <circle cx="128" cy="140" r="88" stroke={ringMain} strokeWidth="4.5" />
       <circle cx="128" cy="140" r="76" stroke={accentDark} strokeOpacity="0.6" strokeWidth="3.5" />
@@ -415,10 +415,10 @@ export function NakshatraAstrolabeEmblem({
       {/* Crescent Moon & Rotating Nakshatra Core */}
       <path d="M101 98C91 95 83 103 85 112C87 122 100 126 107 118C97 121 90 107 101 98Z" stroke={ringMain} strokeWidth="3.5" strokeLinejoin="round" />
       <g className={spinWheel ? "origin-[128px_140px] animate-spin-slow" : ""}>
-        <path d="M75 193L83 178L167 94L181 87L174 101L90 185L75 193Z" fill="#2D0812" stroke={ringMain} strokeWidth="3.5" strokeLinejoin="round" />
+        <path d="M75 193L83 178L167 94L181 87L174 101L90 185L75 193Z" fill="#480622" stroke={ringMain} strokeWidth="3.5" strokeLinejoin="round" />
         <path
           d="M128 112L136.1 126H152.2L144.2 140L152.2 154H136.1L128 168L119.9 154H103.8L111.8 140L103.8 126H119.9L128 112Z"
-          fill="#2D0812"
+          fill="#480622"
           stroke={ringMain}
           strokeWidth="3.8"
           strokeLinejoin="round"
@@ -441,12 +441,12 @@ export function SixMatrixRadarSeal({ size = 56, className = "" }: { size?: numbe
       <defs>
         <linearGradient id={gradId} x1="16" y1="12" x2="104" y2="108" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#F6E2AE" stopOpacity="0.45" />
-          <stop offset="100%" stopColor="#C8963E" stopOpacity="0.2" />
+          <stop offset="100%" stopColor="#EE9D0C" stopOpacity="0.2" />
         </linearGradient>
       </defs>
-      <polygon points="60,12 102,36 102,84 60,108 18,84 18,36" stroke="#C8963E" strokeOpacity="0.45" strokeWidth="1.4" />
-      <polygon points="60,28 88,44 88,76 60,92 32,76 32,44" stroke="#561326" strokeOpacity="0.22" strokeWidth="1.1" />
-      <path d="M60 12V108M18 36L102 84M102 36L18 84" stroke="#C8963E" strokeOpacity="0.28" strokeWidth="1" />
+      <polygon points="60,12 102,36 102,84 60,108 18,84 18,36" stroke="#EE9D0C" strokeOpacity="0.45" strokeWidth="1.4" />
+      <polygon points="60,28 88,44 88,76 60,92 32,76 32,44" stroke="#A50F50" strokeOpacity="0.22" strokeWidth="1.1" />
+      <path d="M60 12V108M18 36L102 84M102 36L18 84" stroke="#EE9D0C" strokeOpacity="0.28" strokeWidth="1" />
       <motion.polygon
         points="60,18 96,42 90,80 60,101 25,78 28,39"
         fill={`url(#${gradId})`}
@@ -466,7 +466,7 @@ export function SixMatrixRadarSeal({ size = 56, className = "" }: { size?: numbe
         [25, 78],
         [28, 39],
       ].map(([cx, cy], idx) => (
-        <circle key={idx} cx={cx} cy={cy} r="3.2" fill="#2D0812" stroke="#E7C983" strokeWidth="1.2" />
+        <circle key={idx} cx={cx} cy={cy} r="3.2" fill="#480622" stroke="#F5C672" strokeWidth="1.2" />
       ))}
     </svg>
   );
@@ -499,7 +499,7 @@ export function FreeToolMedallionIcon({
             <circle cx="16" cy="16" r="10.5" stroke="#8C5E14" strokeWidth="1.6" />
             <circle cx="16" cy="16" r="6" stroke="currentColor" strokeWidth="1.3" strokeDasharray="2.5 2.5" />
             <path d="M16 3.5V7M16 25V28.5M3.5 16H7M25 16H28.5" stroke="#8C5E14" strokeWidth="1.6" strokeLinecap="round" />
-            <circle cx="16" cy="16" r="2.2" fill="#2D0812" />
+            <circle cx="16" cy="16" r="2.2" fill="#480622" />
           </>
         )}
         {tool === "manglik" && (
@@ -519,7 +519,7 @@ export function FreeToolMedallionIcon({
           <>
             <polygon points="16,4 26,10 26,22 16,28 6,22 6,10" stroke="#8C5E14" strokeWidth="1.6" strokeLinejoin="round" />
             <path d="M16 9V23M9.5 12.5L22.5 19.5M22.5 12.5L9.5 19.5" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
-            <circle cx="16" cy="16" r="2.3" fill="#C8963E" />
+            <circle cx="16" cy="16" r="2.3" fill="#EE9D0C" />
           </>
         )}
         {tool === "budget" && (
@@ -552,28 +552,28 @@ export function PrivacyPillarGlyph({
         {kind === "progressive" && (
           <>
             <circle cx="14" cy="14" r="9.5" stroke="currentColor" strokeWidth="1.5" strokeOpacity="0.45" />
-            <path d="M14 4.5A9.5 9.5 0 0 1 23.5 14" stroke="#E7C983" strokeWidth="2" strokeLinecap="round" />
-            <circle cx="14" cy="14" r="3" fill="#E7C983" />
+            <path d="M14 4.5A9.5 9.5 0 0 1 23.5 14" stroke="#F5C672" strokeWidth="2" strokeLinecap="round" />
+            <circle cx="14" cy="14" r="3" fill="#F5C672" />
           </>
         )}
         {kind === "shield" && (
           <>
             <path d="M14 3.5L22 6.8V13.5C22 18.7 18.6 22.8 14 24.6C9.4 22.8 6 18.7 6 13.5V6.8L14 3.5Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-            <path d="M10.5 14L13 16.5L18 11.5" stroke="#E7C983" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M10.5 14L13 16.5L18 11.5" stroke="#F5C672" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
           </>
         )}
         {kind === "watermark" && (
           <>
             <rect x="4.5" y="6.5" width="19" height="15" rx="3" stroke="currentColor" strokeWidth="1.6" />
-            <circle cx="14" cy="14" r="3.5" stroke="#E7C983" strokeWidth="1.5" />
-            <path d="M5.5 20.5L10.5 15.5M17.5 12.5L22.5 7.5" stroke="#E7C983" strokeOpacity="0.65" strokeWidth="1.3" strokeLinecap="round" />
+            <circle cx="14" cy="14" r="3.5" stroke="#F5C672" strokeWidth="1.5" />
+            <path d="M5.5 20.5L10.5 15.5M17.5 12.5L22.5 7.5" stroke="#F5C672" strokeOpacity="0.65" strokeWidth="1.3" strokeLinecap="round" />
           </>
         )}
         {kind === "family" && (
           <>
             <path d="M7.5 22V14.5C7.5 10.9 10.4 8 14 8C17.6 8 20.5 10.9 20.5 14.5V22" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-            <circle cx="11.2" cy="13.5" r="2" fill="#E7C983" />
-            <circle cx="16.8" cy="13.5" r="2" fill="#E7C983" />
+            <circle cx="11.2" cy="13.5" r="2" fill="#F5C672" />
+            <circle cx="16.8" cy="13.5" r="2" fill="#F5C672" />
             <path d="M9 22C9 19 19 19 19 22" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
           </>
         )}
@@ -594,7 +594,7 @@ export function StepTriptychEmblem({ step }: { step: "01" | "02" | "03" }) {
       <svg viewBox="0 0 28 28" className="w-5 h-5 text-maroon-deep" fill="none">
         {step === "01" && (
           <>
-            <path d="M14 5C10 9.5 9.5 14 14 19.5C18.5 14 18 9.5 14 5Z" fill="#C8963E" fillOpacity="0.25" stroke="#8C5E14" strokeWidth="1.5" />
+            <path d="M14 5C10 9.5 9.5 14 14 19.5C18.5 14 18 9.5 14 5Z" fill="#EE9D0C" fillOpacity="0.25" stroke="#8C5E14" strokeWidth="1.5" />
             <path d="M7.5 16C9.5 12.5 12.5 13 14 17.5C15.5 13 18.5 12.5 20.5 16C18.5 20.5 16 21.5 14 20.5C12 21.5 9.5 20.5 7.5 16Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
           </>
         )}
@@ -649,14 +649,14 @@ export function SwipeDeckGlyph({ className = "w-4 h-4 text-gold-dark shrink-0" }
         width="11.5"
         height="15"
         rx="2.8"
-        fill="#FFFDF9"
+        fill="#FFFDFC"
         stroke="currentColor"
         strokeWidth="1.75"
       />
       <path
         d="M14.25 13.7C13 12.6 11.75 11.55 11.75 10.3C11.75 9.5 12.35 8.95 13.05 8.95C13.55 8.95 14 9.25 14.25 9.65C14.5 9.25 14.95 8.95 15.45 8.95C16.15 8.95 16.75 9.5 16.75 10.3C16.75 11.55 15.5 12.6 14.25 13.7Z"
-        fill="#C8963E"
-        stroke="#8C5E14"
+        fill="#EE9D0C"
+        stroke="#875000"
         strokeWidth="0.9"
         strokeLinejoin="round"
       />
@@ -676,8 +676,8 @@ export function SacredWeddingRingsEmblem({
   tone?: "light" | "dark";
   className?: string;
 }) {
-  const goldStroke = tone === "dark" ? "#E7C983" : "#C8963E";
-  const ringContrast = tone === "dark" ? "#F8E7B9" : "#2D0812";
+  const goldStroke = tone === "dark" ? "#F5C672" : "#EE9D0C";
+  const ringContrast = tone === "dark" ? "#F8E7B9" : "#480622";
 
   return (
     <svg width={size} height={size} viewBox="0 0 256 256" fill="none" aria-hidden="true" className={`shrink-0 ${className}`}>
@@ -723,7 +723,7 @@ export function RoyalToranArchBanner({ className = "w-64 sm:w-80 h-auto shrink-0
       <svg viewBox="8 8 496 108" fill="none" className={className}>
         <motion.path
           d="M12 34C78 8 154 12 222 31C244.7 37.7 267.3 37.7 290 31C358 12 434 8 500 34"
-          stroke="#C8963E"
+          stroke="#EE9D0C"
           strokeWidth="1.6"
           strokeLinecap="round"
           initial={{ pathLength: 0 }}
@@ -733,7 +733,7 @@ export function RoyalToranArchBanner({ className = "w-64 sm:w-80 h-auto shrink-0
         />
         <path
           d="M29 29C53 51 76.3 48 99 20C123 47.3 146.3 48 169 22C188.3 51.3 209 55.3 231 34M281 34C303 55.3 323.7 51.3 343 22C365.7 48 389 47.3 413 20C435.7 48 459 51 483 29"
-          stroke="#C8963E"
+          stroke="#EE9D0C"
           strokeOpacity="0.7"
           strokeWidth="1.15"
         />
@@ -749,10 +749,10 @@ export function RoyalToranArchBanner({ className = "w-64 sm:w-80 h-auto shrink-0
           "M346 23C356 35 351 51 339 62C344 46 333 34 346 23Z",
           "M305 31C314 44 307 61 294 71C300 55 292 41 305 31Z",
         ].map((d, i) => (
-          <path key={i} d={d} fill="#2D0812" stroke="#C8963E" strokeWidth="1.2" />
+          <path key={i} d={d} fill="#480622" stroke="#EE9D0C" strokeWidth="1.2" />
         ))}
         {/* Hanging Brass Temple Bells */}
-        <path d="M53 35V62M143 20V58M231 36V75M459 35V62M369 20V58M281 36V75" stroke="#C8963E" strokeWidth="1.15" />
+        <path d="M53 35V62M143 20V58M231 36V75M459 35V62M369 20V58M281 36V75" stroke="#EE9D0C" strokeWidth="1.15" />
         {(
           [
             [53, 77],
@@ -764,17 +764,61 @@ export function RoyalToranArchBanner({ className = "w-64 sm:w-80 h-auto shrink-0
           ] as const
         ).map(([bx, by]) => (
           <g key={bx}>
-            <path d={`M${bx - 7} ${by}C${bx - 5} ${by - 2} ${bx - 4} ${by - 4} ${bx - 4} ${by - 7}C${bx - 4} ${by - 12} ${bx + 4} ${by - 12} ${bx + 4} ${by - 7}C${bx + 4} ${by - 4} ${bx + 5} ${by - 2} ${bx + 7} ${by}H${bx - 7}Z`} fill="#C8963E" stroke="#8C5E14" strokeWidth="0.8" />
-            <circle cx={bx} cy={by + 3} r="1.8" fill="#C8963E" />
+            <path d={`M${bx - 7} ${by}C${bx - 5} ${by - 2} ${bx - 4} ${by - 4} ${bx - 4} ${by - 7}C${bx - 4} ${by - 12} ${bx + 4} ${by - 12} ${bx + 4} ${by - 7}C${bx + 4} ${by - 4} ${bx + 5} ${by - 2} ${bx + 7} ${by}H${bx - 7}Z`} fill="#EE9D0C" stroke="#8C5E14" strokeWidth="0.8" />
+            <circle cx={bx} cy={by + 3} r="1.8" fill="#EE9D0C" />
           </g>
         ))}
         {/* Center Kalash Crown */}
-        <path d="M247 72C247 78 240 80 242 89C244 101 268 101 270 89C272 80 265 78 265 72H247Z" fill="#2D0812" stroke="#C8963E" strokeWidth="1.35" />
-        <rect x="245" y="68" width="22" height="4" rx="2" fill="#C8963E" />
-        <path d="M256 48C244 56 247 63 256 67C265 63 268 56 256 48Z" fill="#2D0812" stroke="#C8963E" strokeWidth="1.2" />
-        <path d="M256 113C247 107 250 100 256 95C262 100 265 107 256 113Z" fill="#2D0812" stroke="#C8963E" strokeWidth="1.1" />
+        <path d="M247 72C247 78 240 80 242 89C244 101 268 101 270 89C272 80 265 78 265 72H247Z" fill="#480622" stroke="#EE9D0C" strokeWidth="1.35" />
+        <rect x="245" y="68" width="22" height="4" rx="2" fill="#EE9D0C" />
+        <path d="M256 48C244 56 247 63 256 67C265 63 268 56 256 48Z" fill="#480622" stroke="#EE9D0C" strokeWidth="1.2" />
+        <path d="M256 113C247 107 250 100 256 95C262 100 265 107 256 113Z" fill="#480622" stroke="#EE9D0C" strokeWidth="1.1" />
       </svg>
       <div className="h-px flex-1 bg-gradient-to-l from-transparent via-gold/35 to-gold/65" />
     </div>
+  );
+}
+
+/**
+ * Bespoke Navbar Icons — selective high-craft geometric micro-SVGs
+ */
+export function NavSearchGlyph({ className = "w-4 h-4 text-gold-dark shrink-0" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+      <circle cx="10.5" cy="10.5" r="6.25" stroke="currentColor" strokeWidth="1.85" />
+      <circle cx="10.5" cy="10.5" r="2.2" fill="currentColor" fillOpacity="0.16" />
+      <path d="M15.2 15.2L20 20" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function NavChakraGlyph({ className = "w-4 h-4 text-gold-dark shrink-0" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+      <circle cx="12" cy="12" r="8.2" stroke="currentColor" strokeWidth="1.75" />
+      <circle cx="12" cy="12" r="2.6" fill="#EE9D0C" fillOpacity="0.28" stroke="currentColor" strokeWidth="1.4" />
+      <path
+        d="M12 3.8V9.4M12 14.6V20.2M3.8 12H9.4M14.6 12H20.2M6.2 6.2L10.1 10.1M13.9 13.9L17.8 17.8M17.8 6.2L13.9 10.1M10.1 13.9L6.2 17.8"
+        stroke="currentColor"
+        strokeWidth="1.35"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function NavCrownGlyph({ className = "w-4 h-4 text-gold-dark shrink-0" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+      <path
+        d="M4.2 17.5L3 8.2L8.4 12.1L12 5.5L15.6 12.1L21 8.2L19.8 17.5H4.2Z"
+        fill="#EE9D0C"
+        fillOpacity="0.22"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinejoin="round"
+      />
+      <path d="M5.5 20H18.5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+    </svg>
   );
 }

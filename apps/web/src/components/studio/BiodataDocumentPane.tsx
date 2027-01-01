@@ -999,7 +999,8 @@ export function BiodataDocumentPane({
                 onChange={(e) => onChangeOcrLanguage(e.target.value as OcrLanguageMode)}
                 className="px-1.5 py-0.5 rounded-lg border border-maroon/20 bg-cream text-[11px] font-semibold text-maroon-deep"
               >
-                <option value="eng">English</option>
+                <option value="auto">Auto (recommended)</option>
+                <option value="eng">English only</option>
                 <option value="eng+hin">Hindi + English</option>
               </select>
             </label>

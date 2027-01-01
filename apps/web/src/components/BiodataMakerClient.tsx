@@ -2,7 +2,7 @@
 
 import React, { useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
-import { Download, Loader2, Printer, RotateCcw, Share2, Upload, UserCheck } from "lucide-react";
+import { Download, Loader2, Printer, RotateCcw, Share2, Upload, UserCheck, UserRound, X } from "lucide-react";
 import { ALL_GOTRAS, BIODATA_INVOCATIONS, COMMUNITY_OPTIONS } from "@justshadi/shared";
 import { useLanguage } from "@/components/LanguageContext";
 import { useToast } from "@/components/ToastProvider";
@@ -32,10 +32,10 @@ const THEMES = {
     footerRule: "border-gold/35",
     footerBrand: "text-maroon-deep",
     paperHex: "255,253,249",
-    wmInk: "#6B1226",
-    wmAccent: "#9A6E1C",
-    wmGlow: "rgba(184,134,11,0.065)",
-    wmEdge: "rgba(154,110,28,0.055)",
+    wmInk: "#A50F50",
+    wmAccent: "#875000",
+    wmGlow: "rgba(238,157,12,0.065)",
+    wmEdge: "rgba(135,80,0,0.055)",
   },
   crimson: {
     name: "Wine Burgundy Border",
@@ -48,10 +48,10 @@ const THEMES = {
     footerRule: "border-maroon/25",
     footerBrand: "text-maroon",
     paperHex: "255,255,255",
-    wmInk: "#7A1328",
-    wmAccent: "#A87C20",
-    wmGlow: "rgba(122,19,40,0.038)",
-    wmEdge: "rgba(122,19,40,0.045)",
+    wmInk: "#770B39",
+    wmAccent: "#875000",
+    wmGlow: "rgba(165,15,80,0.038)",
+    wmEdge: "rgba(165,15,80,0.045)",
   },
   minimal: {
     name: "Classic Crisp Monochrome",
@@ -77,157 +77,43 @@ function BiodataStationeryWatermark({ theme }: { theme: ThemeConfig }) {
   const uid = useId().replace(/:/g, "");
   const ink = theme.wmInk;
   const accent = theme.wmAccent;
-  const archGradId = `wm-arch-${uid}`;
-  const monoGradId = `wm-mono-${uid}`;
-
-  // Symmetrical Rajasthani Mehrab (Mandap) Arch echoing the official JustShadi logo silhouette
-  const outerArch =
-    "M 42 264 L 42 138 " +
-    "C 42 117 52 106 67 101 " +
-    "C 69 81 83 68 101 63 " +
-    "C 105 45 118 36 130 23 " +
-    "C 142 36 155 45 159 63 " +
-    "C 177 68 191 81 193 101 " +
-    "C 208 106 218 117 218 138 " +
-    "L 218 264";
-
-  const innerArch =
-    "M 51 264 L 51 140 " +
-    "C 51 124 59 113 73 109 " +
-    "C 75 91 88 77 105 73 " +
-    "C 109 56 120 47 130 35 " +
-    "C 140 47 151 56 155 73 " +
-    "C 172 77 185 91 187 109 " +
-    "C 201 113 209 124 209 140 " +
-    "L 209 264";
-
-  const heartPath =
-    "M 124.5 223 " +
-    "C 124.5 223 116 217.6 116 212.5 " +
-    "C 116 209.4 118.4 207.4 120.8 207.4 " +
-    "C 122.6 207.4 123.8 208.5 124.5 209.8 " +
-    "C 125.2 208.5 126.4 207.4 128.2 207.4 " +
-    "C 130.6 207.4 133 209.4 133 212.5 " +
-    "C 133 217.6 124.5 223 124.5 223 Z";
+  const ringGradId = `wm-ring-${uid}`;
 
   return (
-    <div aria-hidden="true" className="pointer-events-none select-none absolute inset-0 z-0 overflow-hidden">
-      {/* Single bespoke blind-deboss JustShadi Mandap Arch watermark — clean negative space, zero repeating noise */}
-      <div className="absolute left-1/2 top-[56%] -translate-x-1/2 -translate-y-1/2 opacity-[0.095] print:opacity-[0.08]">
+    <div aria-hidden="true" className="pointer-events-none select-none absolute inset-0 z-0 overflow-hidden flex items-center justify-center">
+      {/* Subtle engraved JustShadi Official Logo crest watermark */}
+      <div className="relative flex flex-col items-center justify-center translate-y-6 opacity-[0.09] print:opacity-[0.08]">
         <svg
-          width="320"
-          height="384"
-          viewBox="0 0 260 312"
+          width="340"
+          height="340"
+          viewBox="0 0 340 340"
           fill="none"
           role="presentation"
-          className="w-[260px] h-[312px] sm:w-[320px] sm:h-[384px] print:w-[300px] print:h-[360px]"
+          className="w-[260px] h-[260px] sm:w-[340px] sm:h-[340px] print:w-[320px] print:h-[320px]"
         >
           <defs>
-            <linearGradient id={archGradId} x1="42" y1="12" x2="218" y2="268" gradientUnits="userSpaceOnUse">
+            <linearGradient id={ringGradId} x1="20" y1="20" x2="320" y2="320" gradientUnits="userSpaceOnUse">
               <stop offset="0%" stopColor={accent} />
               <stop offset="50%" stopColor={ink} />
               <stop offset="100%" stopColor={accent} />
             </linearGradient>
-            <linearGradient id={monoGradId} x1="88" y1="115" x2="176" y2="195" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor={ink} />
-              <stop offset="100%" stopColor={accent} />
-            </linearGradient>
           </defs>
-
-          {/* Subtle translucent paper tint inside arch silhouette */}
-          <path d={`${outerArch} Z`} fill={accent} fillOpacity="0.06" />
-
-          {/* Twin scalloped Rajasthani Mehrab / Mandap arch strokes */}
-          <path d={outerArch} stroke={`url(#${archGradId})`} strokeWidth="2.1" strokeLinejoin="round" />
-          <path d={innerArch} stroke={accent} strokeWidth="0.9" strokeLinejoin="round" opacity="0.8" />
-
-          {/* Delicate lotus kalash finial crowning the arch apex */}
-          <path
-            d="M 130 9 C 126.5 14 126.5 18 130 22 C 133.5 18 133.5 14 130 9 Z"
-            fill={accent}
-            fillOpacity="0.35"
-            stroke={ink}
-            strokeWidth="0.9"
-          />
-          <circle cx="130" cy="6.2" r="1.7" fill={ink} />
-          <circle cx="122.5" cy="18.5" r="1.1" fill={accent} />
-          <circle cx="137.5" cy="18.5" r="1.1" fill={accent} />
-
-          {/* Side pillar base capitals */}
-          <path d="M 32 264 H 228" stroke={`url(#${archGradId})`} strokeWidth="1.6" strokeLinecap="round" />
-          <path d="M 42 269 H 218" stroke={accent} strokeWidth="0.85" strokeLinecap="round" opacity="0.7" />
-          <circle cx="42" cy="264" r="2.2" fill={ink} />
-          <circle cx="218" cy="264" r="2.2" fill={ink} />
-          <circle cx="42" cy="146" r="1.6" fill={accent} />
-          <circle cx="218" cy="146" r="1.6" fill={accent} />
-
-          {/* Custom engraved intertwined JS monogram (echoing the official crest) */}
-          <text
-            x="110"
-            y="174"
-            textAnchor="middle"
-            fill={`url(#${monoGradId})`}
-            fontFamily="Georgia, 'Times New Roman', serif"
-            fontSize="82"
-            fontWeight="400"
-          >
-            J
-          </text>
-          <text
-            x="148"
-            y="182"
-            textAnchor="middle"
-            fill={`url(#${monoGradId})`}
-            fontFamily="Georgia, 'Times New Roman', serif"
-            fontSize="78"
-            fontWeight="400"
-          >
-            S
-          </text>
-
-          {/* Subtle curved gathbandhan ribbon sweep tying J & S together */}
-          <path
-            d="M 86 154 C 102 140 120 144 130 153 C 140 162 158 164 174 150"
-            stroke={accent}
-            strokeWidth="1.25"
-            strokeLinecap="round"
-            opacity="0.72"
-          />
-          <circle cx="130" cy="153" r="3" fill={ink} />
-          <circle cx="130" cy="153" r="1.2" fill={theme.paperHex === "255,255,255" ? "#FFFFFF" : "#FFFDF9"} />
-
-          {/* Signature interlocking twin hearts flanked by crisp hairlines */}
-          <path d="M 68 214.5 H 109" stroke={accent} strokeWidth="0.9" strokeLinecap="round" opacity="0.75" />
-          <path d="M 151 214.5 H 192" stroke={accent} strokeWidth="0.9" strokeLinecap="round" opacity="0.75" />
-          <path d={heartPath} stroke={ink} strokeWidth="1.2" strokeLinejoin="round" />
-          <path d={heartPath} transform="translate(11 0)" stroke={accent} strokeWidth="1.2" strokeLinejoin="round" />
-
-          {/* Single dignified brand wordmark inside the arch pedestal */}
-          <text
-            x="130"
-            y="246"
-            textAnchor="middle"
-            fill={ink}
-            fontFamily="Georgia, 'Times New Roman', serif"
-            fontSize="12"
-            fontWeight="700"
-            letterSpacing="4.2"
-          >
-            JUSTSHADI.IN
-          </text>
-          <text
-            x="130"
-            y="286"
-            textAnchor="middle"
-            fill={accent}
-            fontFamily="Georgia, 'Times New Roman', serif"
-            fontSize="8.5"
-            fontWeight="600"
-            letterSpacing="3.4"
-          >
-            EST. 2005 · NEW DELHI
-          </text>
+          <circle cx="170" cy="170" r="154" stroke={`url(#${ringGradId})`} strokeWidth="1.6" strokeDasharray="4 4" />
+          <circle cx="170" cy="170" r="144" stroke={accent} strokeWidth="0.9" opacity="0.7" />
         </svg>
+        <img
+          src="/images/justshadi-logo-transparent.webp"
+          alt=""
+          width={216}
+          height={216}
+          className="absolute w-[170px] h-[170px] sm:w-[216px] sm:h-[216px] print:w-[200px] print:h-[200px] object-contain grayscale contrast-125"
+        />
+        <span
+          className="absolute bottom-6 font-serif text-[10px] font-bold tracking-[0.34em] uppercase"
+          style={{ color: ink }}
+        >
+          JUSTSHADI.IN · EST. 2005
+        </span>
       </div>
     </div>
   );
@@ -291,9 +177,9 @@ export function BiodataMakerClient() {
   const tb = SITE_DICTIONARY[lang].biodata;
   const [theme, setTheme] = useState<keyof typeof THEMES>("ivory");
   const [fields, setFields] = useState<BiodataFields>(DEFAULT_FIELDS);
-  const [photoPreview, setPhotoPreview] = useState<string>("/images/biodata-sample-portrait.jpg");
+  const [photoPreview, setPhotoPreview] = useState<string>("");
   const [hydrated, setHydrated] = useState(false);
-  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState<false | "colour" | "bw">(false);
   const [loadedFromProfile, setLoadedFromProfile] = useState(false);
   const [memberProfile, setMemberProfile] = useState<{
     profile: MemberProfilePayload;
@@ -366,7 +252,7 @@ export function BiodataMakerClient() {
 
   function resetDraft() {
     setFields(DEFAULT_FIELDS);
-    setPhotoPreview("/images/biodata-sample-portrait.jpg");
+    setPhotoPreview("");
     try {
       window.localStorage.removeItem(DRAFT_STORAGE_KEY);
     } catch {}
@@ -686,12 +572,12 @@ export function BiodataMakerClient() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
               <button
                 type="button"
-                disabled={downloadingPdf}
+                disabled={Boolean(downloadingPdf)}
                 onPointerEnter={preloadDirectPdf}
                 onFocus={preloadDirectPdf}
                 onClick={async () => {
                   if (!cardRef.current || downloadingPdf) return;
-                  setDownloadingPdf(true);
+                  setDownloadingPdf("colour");
                   try {
                     const filename = `JustShadi-Biodata-${fields.fullName || "Member"}.pdf`;
                     await downloadElementPdf({
@@ -709,8 +595,37 @@ export function BiodataMakerClient() {
                 }}
                 className="min-h-[46px] py-3 px-4 rounded-xl bg-maroon-deep text-ivory font-bold text-xs flex items-center justify-center gap-2 hover:bg-maroon transition-colors disabled:opacity-60"
               >
-                {downloadingPdf ? <Loader2 className="w-4 h-4 animate-spin text-gold-soft" /> : <Download className="w-4 h-4 text-gold-soft" />}
-                <span>{downloadingPdf ? (lang === "hi" ? "PDF बन रहा है..." : "Building PDF...") : tb.downloadPdf}</span>
+                {downloadingPdf === "colour" ? <Loader2 className="w-4 h-4 animate-spin text-gold-soft" /> : <Download className="w-4 h-4 text-gold-soft" />}
+                <span>{downloadingPdf === "colour" ? (lang === "hi" ? "PDF बन रहा है..." : "Building PDF...") : tb.downloadPdf}</span>
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(downloadingPdf)}
+                onPointerEnter={preloadDirectPdf}
+                onFocus={preloadDirectPdf}
+                onClick={async () => {
+                  if (!cardRef.current || downloadingPdf) return;
+                  setDownloadingPdf("bw");
+                  try {
+                    const filename = `JustShadi-Biodata-${fields.fullName || "Member"}-BW.pdf`;
+                    await downloadElementPdf({
+                      element: cardRef.current,
+                      filename,
+                      ink: "bw",
+                      backgroundColor: "#ffffff",
+                      fitOnePage: true,
+                    });
+                    toast.success(lang === "hi" ? "बायोडाटा PDF डाउनलोड हो गया!" : "Biodata PDF downloaded directly!");
+                  } catch {
+                    toast.error(lang === "hi" ? "PDF बनाने में समस्या आई — प्रिंट विकल्प आज़माएं।" : "Could not generate PDF directly. Try Print instead.");
+                  } finally {
+                    setDownloadingPdf(false);
+                  }
+                }}
+                className="min-h-[44px] py-2.5 px-4 rounded-xl border border-maroon/30 bg-white text-maroon-deep font-bold text-xs flex items-center justify-center gap-2 hover:bg-cream transition-colors disabled:opacity-60"
+              >
+                {downloadingPdf === "bw" ? <Loader2 className="w-4 h-4 animate-spin " /> : <Download className="w-4 h-4" />}
+                <span>{downloadingPdf === "bw" ? (lang === "hi" ? "PDF बन रहा है..." : "Building PDF...") : lang === "hi" ? "B&W PDF डाउनलोड" : "Download B&W PDF"}</span>
               </button>
               <button
                 type="button"
@@ -766,7 +681,7 @@ export function BiodataMakerClient() {
                 className={`relative z-10 text-center print:text-left print:flex print:items-center print:gap-5 border-b pb-5 print:pb-3 ${activeTheme.divider}`}
               >
                 {photoPreview ? (
-                  <div className="relative z-20 inline-block rounded-2xl bg-white p-0.5 mx-auto print:mx-0 mb-3 print:mb-0 shadow-sm shrink-0">
+                  <div className="relative group/pic inline-block rounded-2xl bg-white p-0.5 mx-auto print:mx-0 mb-3 print:mb-0 shadow-sm shrink-0">
                     <Image
                       src={photoPreview}
                       alt={fields.fullName}
@@ -775,8 +690,27 @@ export function BiodataMakerClient() {
                       unoptimized
                       className={`w-24 h-24 print:w-20 print:h-24 rounded-xl object-cover object-top border-2 block ${activeTheme.photoRing}`}
                     />
+                    <button
+                      type="button"
+                      aria-label="Remove portrait photo"
+                      onClick={() => setPhotoPreview("")}
+                      className="no-print absolute -top-2 -right-2 w-6 h-6 rounded-full bg-maroon-deep text-ivory border border-gold/60 inline-flex items-center justify-center shadow-sm opacity-90 hover:opacity-100"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
                   </div>
-                ) : null}
+                ) : (
+                  <label
+                    className={`no-print print:hidden mx-auto mb-3 w-24 h-24 rounded-2xl border-2 border-dashed border-gold/55 bg-ivory/75 hover:bg-ivory-deep/55 hover:border-maroon flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors text-center p-2 shrink-0`}
+                    title={lang === "hi" ? "फ़ोटो अपलोड करें (वैकल्पिक)" : "Upload portrait photo (optional)"}
+                  >
+                    <UserRound className="w-7 h-7 text-gold-dark/75" aria-hidden="true" />
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted leading-tight">
+                      {lang === "hi" ? "फ़ोटो जोड़ें" : "Add Photo"}
+                    </span>
+                    <input type="file" accept="image/*" className="sr-only" onChange={handlePhotoFile} />
+                  </label>
+                )}
                 <div className="min-w-0">
                   <h2 className={`font-serif text-3xl sm:text-4xl print:text-[32px] font-bold leading-tight ${activeTheme.accent}`}>
                     {fields.fullName || "Your Name"}

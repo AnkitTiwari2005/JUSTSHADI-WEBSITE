@@ -143,7 +143,8 @@ async function handleGET(req: Request, context: { params: Promise<{ id: string }
   // Server-side PDF-to-JPEG rendering for universal older-Chrome / Windows 7 compatibility
   // (bypasses Vercel's 4.5 MB POST cap because bytes are read directly from encrypted DB storage).
   if (isPdf && wantImageRender) {
-    if (!isStaff && !isOwner) {
+    // Only the Studio viewer uses this. Rendering costs server memory, so members are not offered it.
+    if (!isStaff) {
       return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
     }
     if (!checkRateLimit(`media-pdf-img:${ctx.user.id}`, 90, 60_000)) {
@@ -168,7 +169,7 @@ async function handleGET(req: Request, context: { params: Promise<{ id: string }
       });
     } catch (err) {
       if (err instanceof PdfPreviewError) {
-        const msg = err.status === 413 ? "PDF file is too large for preview." : "Could not render PDF preview.";
+        const msg = err.status === 413 ? "PDF file is too large or too complex for preview." : "Could not render PDF preview.";
         return NextResponse.json({ ok: false, error: msg }, { status: err.status });
       }
       throw err;

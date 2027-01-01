@@ -8,33 +8,32 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        ivory: "#FAF6EF",
-        "ivory-deep": "#F1E7D6",
-        cream: "#FFFDF9",
+        ivory: "rgb(var(--c-ivory) / <alpha-value>)",
+        "ivory-deep": "rgb(var(--c-ivory-deep) / <alpha-value>)",
+        cream: "rgb(var(--c-cream) / <alpha-value>)",
         maroon: {
-          DEFAULT: "#5C1124",
-          deep: "#2D0812",
-          mid: "#4A0E1C",
-          soft: "#7C2238",
+          DEFAULT: "rgb(var(--c-maroon) / <alpha-value>)",
+          deep: "rgb(var(--c-maroon-deep) / <alpha-value>)",
+          mid: "rgb(var(--c-maroon-mid) / <alpha-value>)",
+          soft: "rgb(var(--c-maroon-soft) / <alpha-value>)",
         },
         gold: {
-          DEFAULT: "#C8963E",
-          soft: "#E7C983",
-          dark: "#85560F",
+          DEFAULT: "rgb(var(--c-gold) / <alpha-value>)",
+          soft: "rgb(var(--c-gold-soft) / <alpha-value>)",
+          dark: "rgb(var(--c-gold-dark) / <alpha-value>)",
         },
-        vermilion: "#9E1B32",
-        peacock: "#0F6B5C",
-        saffron: "#C96A10",
+        vermilion: "rgb(var(--c-vermilion) / <alpha-value>)",
+        peacock: "rgb(var(--c-peacock) / <alpha-value>)",
+        saffron: "rgb(var(--c-saffron) / <alpha-value>)",
         ink: {
-          DEFAULT: "#1F1215",
-          muted: "#423035",
-          deep: "#2D0812",
+          DEFAULT: "rgb(var(--c-ink) / <alpha-value>)",
+          muted: "rgb(var(--c-ink-muted) / <alpha-value>)",
+          deep: "rgb(var(--c-maroon-deep) / <alpha-value>)",
         },
-        // Used by the legal pages and the Studio panels; they were referenced in the markup but never defined, so those
-        // classes silently produced no CSS.
-        parchment: "#F5EEDF",
-        line: "rgba(92, 17, 36, 0.14)",
-        muted: "#423035",
+        // Used by the legal pages and the Studio panels; keep RGB variable-backed so Print/PDF stays classic Patrika.
+        parchment: "rgb(var(--c-parchment) / <alpha-value>)",
+        line: "rgb(var(--c-maroon) / 0.14)",
+        muted: "rgb(var(--c-ink-muted) / <alpha-value>)",
       },
       // Extra opacity steps the design already uses (e.g. border-maroon/12). Tailwind's built-in scale has no 8, 12 or 92, so
       // those classes used to generate nothing.
@@ -49,9 +48,9 @@ const config: Config = {
         dev: ["var(--font-devanagari)", "var(--font-serif-display)", "serif"],
       },
       boxShadow: {
-        card: "0 1px 2px rgba(45, 8, 18, 0.06), 0 10px 24px -10px rgba(45, 8, 18, 0.16), 0 1px 0 rgba(255, 255, 255, 0.9) inset",
-        lift: "0 4px 10px rgba(45, 8, 18, 0.09), 0 22px 44px -14px rgba(45, 8, 18, 0.26), 0 1px 0 rgba(255, 248, 224, 0.55) inset",
-        gold: "0 14px 32px -10px rgba(200, 150, 62, 0.45), 0 1px 0 rgba(255, 250, 232, 0.85) inset",
+        card: "0 1px 2px rgb(var(--c-maroon-deep) / 0.06), 0 10px 24px -10px rgb(var(--c-maroon-deep) / 0.16), 0 1px 0 rgba(255, 255, 255, 0.9) inset",
+        lift: "0 4px 10px rgb(var(--c-maroon-deep) / 0.09), 0 22px 44px -14px rgb(var(--c-maroon-deep) / 0.24), 0 1px 0 rgb(var(--c-gold-soft) / 0.35) inset",
+        gold: "0 14px 32px -10px rgb(var(--c-gold) / 0.42), 0 1px 0 rgba(255, 250, 232, 0.85) inset",
       },
     },
   },

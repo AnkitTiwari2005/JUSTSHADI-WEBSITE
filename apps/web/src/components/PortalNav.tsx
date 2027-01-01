@@ -7,6 +7,8 @@ import { LayoutDashboard, Heart, MessageCircle, Users, Settings, Crown, LogOut, 
 import { clearPortalCache } from "@/lib/portal-cache";
 import { useToast } from "@/components/ToastProvider";
 import { SwipeDeckGlyph } from "@/components/BespokeSvgElements";
+import { useLanguage } from "@/components/LanguageContext";
+import { EXTRA_UI_DICT } from "@/lib/i18n-extended";
 
 const TABS = [
   { href: "/app", label: "Dashboard", short: "Home", icon: LayoutDashboard },
@@ -39,7 +41,31 @@ export function PortalNav({
   const pathname = usePathname();
   const router = useRouter();
   const { toast } = useToast();
+  const { lang } = useLanguage();
+  const pn = EXTRA_UI_DICT[lang].portalNav;
   const [detectedDelegateName, setDetectedDelegateName] = useState<string | null>(null);
+  const [unreadChatCount, setUnreadChatCount] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    const onUnread = (e: Event) => {
+      const detail = (e as CustomEvent<number>).detail;
+      if (typeof detail === "number" && active) setUnreadChatCount(detail);
+    };
+    window.addEventListener("justshadi:chat-unread", onUnread);
+    fetch("/api/app/chat", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { ok?: boolean; totalUnreadCount?: number } | null) => {
+        if (active && j?.ok && typeof j.totalUnreadCount === "number") {
+          setUnreadChatCount(j.totalUnreadCount);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      window.removeEventListener("justshadi:chat-unread", onUnread);
+    };
+  }, [pathname]);
 
   useEffect(() => {
     if (actingAsName !== undefined) return;
@@ -102,10 +128,10 @@ export function PortalNav({
       {effectiveActingAs && (
         <div className="bg-amber-50 border border-amber-300 text-amber-950 rounded-2xl px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
           <span>
-            <strong>Family Mode Active:</strong> Managing profile &amp; shortlists for <strong>{effectiveActingAs.replace(/\.$/, "")}</strong>.
+            <strong>{pn.familyBannerTitle}</strong> {pn.familyBannerBody} <strong>{effectiveActingAs.replace(/\.$/, "")}</strong>.
           </span>
           <button type="button" onClick={handleClear} className="underline font-bold">
-            Switch back to own account
+            {pn.switchBack}
           </button>
         </div>
       )}
@@ -115,6 +141,7 @@ export function PortalNav({
         <div className="contents lg:flex lg:min-w-0 lg:flex-1 lg:items-center lg:gap-0.5">
           {TABS.map(({ href, label, short, icon }) => {
             const active = current === href;
+            const loc = pn.tabs[href];
             return (
               <Link
                 key={href}
@@ -128,8 +155,13 @@ export function PortalNav({
                 }`}
               >
                 <TabIcon icon={icon} />
-                <span className="xl:hidden">{short}</span>
-                <span className="hidden xl:inline">{label}</span>
+                <span className="xl:hidden">{loc?.short ?? short}</span>
+                <span className="hidden xl:inline">{loc?.label ?? label}</span>
+                {href === "/app/chat" && unreadChatCount > 0 && (
+                  <span className="ml-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-gold text-maroon-deep text-[10px] font-extrabold inline-flex items-center justify-center tabular-nums">
+                    {unreadChatCount > 99 ? "99+" : unreadChatCount}
+                  </span>
+                )}
               </Link>
             );
           })}
@@ -141,7 +173,7 @@ export function PortalNav({
           className="min-h-[50px] lg:min-h-[40px] whitespace-nowrap px-1 lg:px-2.5 py-1.5 rounded-xl text-[12px] lg:text-xs font-semibold text-rose-800 hover:bg-rose-50 flex flex-col lg:flex-row items-center justify-center gap-1 lg:gap-1.5"
         >
           <LogOut className="w-4 h-4" />
-          <span>Sign Out</span>
+          <span>{pn.signOut}</span>
         </button>
       </nav>
     </div>

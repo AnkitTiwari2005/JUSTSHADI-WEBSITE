@@ -114,9 +114,9 @@ export function StudioShell({
   const renderRailContent = (isMobile = false) => {
     const slim = !isMobile && railCollapsed;
     return (
-      <div className="flex flex-col h-full bg-[#2D0812] text-[#FAF6EF] select-none">
+      <div className="flex flex-col h-full bg-[#480622] text-[#FFF9F6] select-none">
         <div
-          className={`border-b border-[#F3E5AB]/15 flex items-center gap-2 ${
+          className={`border-b border-[#F5C672]/15 flex items-center gap-2 ${
             slim ? "px-2.5 py-3.5 justify-center" : "px-4 py-4 justify-between"
           }`}
         >
@@ -124,10 +124,10 @@ export function StudioShell({
             <MandapCrestLogo size={36} />
             {!slim && (
               <div className="min-w-0">
-                <div className="font-serif text-base font-bold tracking-tight text-[#FAF6EF] truncate">
+                <div className="font-serif text-base font-bold tracking-tight text-[#FFF9F6] truncate">
                   JustShadi Studio
                 </div>
-                <div className="text-[11px] text-[#E2B45C] tracking-wide truncate">
+                <div className="text-[11px] text-[#EE9D0C] tracking-wide truncate">
                   Sector 15 Rohini · Est. 2005
                 </div>
               </div>
@@ -142,7 +142,7 @@ export function StudioShell({
               }}
               title="Collapse sidebar for wider workspace"
               aria-label="Collapse sidebar"
-              className="w-8 h-8 rounded-lg bg-[#3D0D1A] hover:bg-[#4F1324] text-[#FAF6EF]/80 hover:text-[#FAF6EF] flex items-center justify-center shrink-0 transition-colors"
+              className="w-8 h-8 rounded-lg bg-[#770B39] hover:bg-[#4F1324] text-[#FFF9F6]/80 hover:text-[#FFF9F6] flex items-center justify-center shrink-0 transition-colors"
             >
               <PanelLeftClose className="w-4 h-4" />
             </button>
@@ -152,7 +152,7 @@ export function StudioShell({
               type="button"
               onClick={closeMobileNav}
               aria-label="Close Studio menu"
-              className="min-h-[44px] min-w-[44px] rounded-full bg-[#3D0D1A] text-[#FAF6EF] flex items-center justify-center hover:bg-[#4F1324]"
+              className="min-h-[44px] min-w-[44px] rounded-full bg-[#770B39] text-[#FFF9F6] flex items-center justify-center hover:bg-[#4F1324]"
             >
               <X className="w-5 h-5" />
             </button>
@@ -173,7 +173,7 @@ export function StudioShell({
               }}
               title="Expand sidebar labels"
               aria-label="Expand sidebar"
-              className="w-full min-h-[38px] rounded-xl bg-[#3D0D1A] hover:bg-[#4F1324] text-[#E2B45C] flex items-center justify-center transition-colors mb-1"
+              className="w-full min-h-[38px] rounded-xl bg-[#770B39] hover:bg-[#4F1324] text-[#EE9D0C] flex items-center justify-center transition-colors mb-1"
             >
               <PanelLeftOpen className="w-4 h-4" />
             </button>
@@ -184,7 +184,7 @@ export function StudioShell({
             return (
               <div key={group.heading} className="space-y-0.5">
                 {!slim && (
-                  <div className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[#E2B45C]/80">
+                  <div className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[#EE9D0C]/80">
                     {group.heading}
                   </div>
                 )}
@@ -211,18 +211,18 @@ export function StudioShell({
                             : "justify-between gap-2 px-3 py-2 min-h-[40px]"
                         } ${
                           isActive
-                            ? "bg-[#FAF6EF] text-[#2D0812] shadow-sm font-semibold"
-                            : "text-[#FAF6EF]/85 hover:bg-[#3E0F1C] hover:text-[#FAF6EF]"
+                            ? "bg-[#FFF9F6] text-[#480622] shadow-sm font-semibold"
+                            : "text-[#FFF9F6]/85 hover:bg-[#770B39] hover:text-[#FFF9F6]"
                         }`}
                       >
                         <span className="flex items-center gap-2.5 min-w-0">
-                          <Icon className={`w-4 h-4 shrink-0 ${isActive ? "text-[#2D0812]" : "text-[#E2B45C]"}`} />
+                          <Icon className={`w-4 h-4 shrink-0 ${isActive ? "text-[#480622]" : "text-[#EE9D0C]"}`} />
                           {!slim && <span className="text-[13px] truncate">{item.label}</span>}
                         </span>
                         {!slim && badge > 0 && (
                           <span
                             className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums shrink-0 ${
-                              isActive ? "bg-[#2D0812] text-[#FAF6EF]" : "bg-[#E2B45C] text-[#2D0812]"
+                              isActive ? "bg-[#480622] text-[#FFF9F6]" : "bg-[#EE9D0C] text-[#480622]"
                             }`}
                           >
                             {badge > 99 ? "99+" : badge}
@@ -231,7 +231,7 @@ export function StudioShell({
                         {slim && badge > 0 && (
                           <span
                             aria-hidden="true"
-                            className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#E2B45C]"
+                            className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#EE9D0C]"
                           />
                         )}
                       </button>
@@ -243,14 +243,14 @@ export function StudioShell({
           })}
         </div>
 
-        <div className={`border-t border-[#F3E5AB]/15 bg-[#24060E] ${slim ? "p-2 space-y-1.5" : "p-3.5 space-y-2.5"}`}>
+        <div className={`border-t border-[#F5C672]/15 bg-[#480622] ${slim ? "p-2 space-y-1.5" : "p-3.5 space-y-2.5"}`}>
           {!slim && staffUser && (
-            <div className="rounded-xl bg-[#380B17] border border-[#E2B45C]/25 px-3 py-2 space-y-0.5">
+            <div className="rounded-xl bg-[#63092F] border border-[#EE9D0C]/25 px-3 py-2 space-y-0.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-[#F3D283]">{staffUser.role.replace("_", " ")}</span>
-                <span className="text-[11px] font-mono text-[#FAF6EF]/75">{staffUser.memberCode}</span>
+                <span className="text-[11px] font-bold text-[#F5C672]">{staffUser.role.replace("_", " ")}</span>
+                <span className="text-[11px] font-mono text-[#FFF9F6]/75">{staffUser.memberCode}</span>
               </div>
-              <div className="text-[11px] text-[#FAF6EF]/80 truncate">{staffUser.email ?? "Rohini Desk Account"}</div>
+              <div className="text-[11px] text-[#FFF9F6]/80 truncate">{staffUser.email ?? "Rohini Desk Account"}</div>
             </div>
           )}
           <div className={`flex items-center gap-1.5 ${slim ? "flex-col" : ""}`}>
@@ -260,7 +260,7 @@ export function StudioShell({
               aria-label={slim ? "Public Site" : undefined}
               className={`${
                 slim ? "w-full min-h-[36px]" : "flex-1 min-h-[38px]"
-              } inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#380B17] hover:bg-[#4B1221] text-xs font-semibold text-[#FAF6EF] border border-[#F3E5AB]/15`}
+              } inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#63092F] hover:bg-[#4B1221] text-xs font-semibold text-[#FFF9F6] border border-[#F5C672]/15`}
             >
               <Home className="w-3.5 h-3.5" />
               {!slim && <span>Public Site</span>}
@@ -272,7 +272,7 @@ export function StudioShell({
               aria-label={slim ? "Sign Out" : undefined}
               className={`${
                 slim ? "w-full min-h-[36px]" : "flex-1 min-h-[38px]"
-              } inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#FAF6EF]/10 hover:bg-red-900/60 text-xs font-semibold text-[#FAF6EF] border border-[#F3E5AB]/20`}
+              } inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#FFF9F6]/10 hover:bg-red-900/60 text-xs font-semibold text-[#FFF9F6] border border-[#F5C672]/20`}
             >
               <LogOut className="w-3.5 h-3.5" />
               {!slim && <span>Sign Out</span>}
@@ -292,7 +292,7 @@ export function StudioShell({
   );
 
   return (
-    <div className="min-h-screen bg-[#FAF6EF] text-ink flex flex-col lg:flex-row print:min-h-0 print:bg-white print:block">
+    <div className="min-h-screen bg-[#FFF9F6] text-ink flex flex-col lg:flex-row print:min-h-0 print:bg-white print:block">
       {/* Desktop Left Rail */}
       <aside
         className={`hidden lg:block print:hidden shrink-0 lg:sticky lg:top-0 lg:h-screen border-r border-maroon/20 transition-[width] duration-200 ${
@@ -310,7 +310,7 @@ export function StudioShell({
         onClick={(e) => {
           if (e.target === mobileDialogRef.current) closeMobileNav();
         }}
-        className="m-0 p-0 h-full max-h-none w-[290px] max-w-[85vw] bg-[#2D0812] border-r border-[#E2B45C]/30 backdrop:bg-maroon-deep/65 open:block"
+        className="m-0 p-0 h-full max-h-none w-[290px] max-w-[85vw] bg-[#480622] border-r border-[#EE9D0C]/30 backdrop:bg-maroon-deep/65 open:block"
       >
         {mobileOpen && renderRailContent(true)}
       </dialog>
@@ -354,7 +354,7 @@ export function StudioShell({
               className="w-full text-left px-3 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-sm font-semibold text-maroon-deep flex items-center justify-between"
             >
               <span>Search Members for &ldquo;{cmdQuery.trim()}&rdquo;</span>
-              <span className="text-xs font-bold text-[#7A5612]">Directory &rarr;</span>
+              <span className="text-xs font-bold text-[#875000]">Directory &rarr;</span>
             </button>
           )}
           {cmdTargets.map((item) => {
@@ -373,10 +373,10 @@ export function StudioShell({
                   <Icon className="w-4 h-4 text-maroon-deep" />
                   <span>
                     <span className="block text-sm font-semibold text-maroon-deep">{item.label}</span>
-                    <span className="block text-xs text-[#5A444B]">{item.shortDesc}</span>
+                    <span className="block text-xs text-[#542C3D]">{item.shortDesc}</span>
                   </span>
                 </span>
-                <span className="text-xs text-[#5A444B]">Open</span>
+                <span className="text-xs text-[#542C3D]">Open</span>
               </button>
             );
           })}
@@ -386,7 +386,7 @@ export function StudioShell({
       {/* Main Editorial Workspace */}
       <div className="flex-1 min-w-0 flex flex-col">
         <header
-          className={`sticky top-0 z-20 print:hidden bg-[#FAF6EF]/95 backdrop-blur border-b border-maroon/12 px-4 sm:px-6 flex flex-wrap items-center justify-between gap-2 ${
+          className={`sticky top-0 z-20 print:hidden bg-[#FFF9F6]/95 backdrop-blur border-b border-maroon/12 px-4 sm:px-6 flex flex-wrap items-center justify-between gap-2 ${
             isIntakeMode ? "py-2" : "py-3.5 lg:px-8"
           }`}
         >
@@ -401,7 +401,7 @@ export function StudioShell({
             </button>
             <div className="min-w-0">
               {!isIntakeMode && (
-                <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#7A5612] truncate">
+                <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#875000] truncate">
                   Rohini Studio Desk · {currentTabMeta.label}
                 </div>
               )}
@@ -436,7 +436,7 @@ export function StudioShell({
               {pricingMode === "PAID_ACTIVE" ? "Paid Active" : "Free Promo"}
             </span>
 
-            <span className="hidden xl:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-cream border border-maroon/15 text-[#4E3B41]">
+            <span className="hidden xl:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-cream border border-maroon/15 text-[#542C3D]">
               Photos: {defaultPhotoVisibility.replace(/_/g, " ")}
             </span>
           </div>

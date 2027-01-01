@@ -13,6 +13,7 @@ import { VedicMandalaMedallion } from "@/components/BespokeSvgElements";
 import { useShortlist } from "@/components/ShortlistContext";
 import { useLanguage } from "@/components/LanguageContext";
 import { SITE_DICTIONARY } from "@/lib/i18n";
+import { HOME_EXTRA_DICT } from "@/lib/i18n-extended";
 
 export function QuickHeroSearch() {
   const router = useRouter();
@@ -313,16 +314,13 @@ export function FeaturedProfilesSection({
   );
 }
 
-const DIRECTORY_TABS = [
-  { key: "community", label: "Communities & Castes" },
-  { key: "location", label: "NCR & States" },
-  { key: "profession", label: "Professions" },
-  { key: "nri", label: "NRI & Special" },
-] as const;
+type DirectoryTabKey = "community" | "location" | "profession" | "nri";
 
 export function GotraInteractiveFinder() {
+  const { lang } = useLanguage();
+  const c = HOME_EXTRA_DICT[lang].circle;
   const [selectedGotra, setSelectedGotra] = useState("Garg");
-  const [dirTab, setDirTab] = useState<(typeof DIRECTORY_TABS)[number]["key"]>("community");
+  const [dirTab, setDirTab] = useState<DirectoryTabKey>("community");
 
   const tabItems = MATRIMONY_DIRECTORIES.filter((d) => {
     if (d.isHub) return false;
@@ -339,10 +337,10 @@ export function GotraInteractiveFinder() {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="max-w-xl">
             <h3 className="editorial-heading font-serif text-2xl sm:text-3xl font-semibold text-maroon-deep">
-              Gotra-Aware Exclusion Finder
+              {c.gotraTitle}
             </h3>
             <p className="editorial-prose text-sm text-ink-muted mt-2 leading-relaxed">
-              Select your Gotra below to automatically exclude same-gotra (plus optional Maternal Mama &amp; Grandmother Gotras) across Search and Swipe decks.
+              {c.gotraDesc}
             </p>
             <div className="mt-4 flex balance-wrap gap-2">
               {TOP_GOTRAS.slice(0, 12).map((g) => (
@@ -368,25 +366,25 @@ export function GotraInteractiveFinder() {
             <VedicMandalaMedallion
               className="pointer-events-none select-none absolute -top-12 -right-12 w-40 h-40 opacity-[0.1]"
             />
-            <div className="relative z-10 text-[11px] uppercase tracking-wider font-bold text-gold-dark">Active Exclusion Rule</div>
+            <div className="relative z-10 text-[11px] uppercase tracking-wider font-bold text-gold-dark">{c.ruleBadge}</div>
             <AnimatePresence mode="wait">
               <motion.div
-                key={selectedGotra}
+                key={`${selectedGotra}-${lang}`}
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                 className="relative z-10 font-serif text-2xl font-bold text-maroon-deep"
               >
-                {selectedGotra} Matches Hidden
+                {selectedGotra} {c.matchesHiddenSuffix}
               </motion.div>
             </AnimatePresence>
-            <p className="relative z-10 text-xs text-ink-muted">Members who set this as a Must-Have do not see these in Search, Swipe or recommendations.</p>
+            <p className="relative z-10 text-xs text-ink-muted">{c.ruleNote}</p>
             <Link
               href={`/search?excludeOwnGotra=true&gotra=${encodeURIComponent(selectedGotra)}`}
               className="relative z-10 btn-shimmer min-h-[44px] w-full py-2.5 px-4 rounded-xl bg-maroon-deep text-ivory text-center text-xs font-bold hover:bg-maroon transition-colors flex items-center justify-center"
             >
-              Search Excluding {selectedGotra} →
+              {c.searchExcludingPrefix} {selectedGotra} →
             </Link>
           </div>
         </div>
@@ -396,7 +394,7 @@ export function GotraInteractiveFinder() {
       <div className="bg-cream border border-maroon/12 rounded-3xl p-6 sm:p-8 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-maroon/10 pb-4">
           <div role="tablist" aria-label="Matrimony portal categories" className="inline-flex flex-wrap gap-1.5 bg-ivory-deep p-1.5 rounded-2xl border border-maroon/10">
-            {DIRECTORY_TABS.map((t) => {
+            {c.dirTabs.map((t) => {
               const active = dirTab === t.key;
               return (
                 <button
@@ -415,7 +413,7 @@ export function GotraInteractiveFinder() {
             })}
           </div>
           <Link href="/matrimony" className="text-xs font-bold text-maroon-deep underline decoration-gold shrink-0">
-            Explore All {MATRIMONY_DIRECTORIES.length} Directories →
+            {c.exploreAllPrefix} {MATRIMONY_DIRECTORIES.length} {c.exploreAllSuffix}
           </Link>
         </div>
 
@@ -442,11 +440,19 @@ export function GotraInteractiveFinder() {
   );
 }
 
-export function FaqAccordion({ faqs }: { faqs: { q: string; a: string }[] }) {
+export function FaqAccordion({
+  faqs,
+  hiFaqs,
+}: {
+  faqs: { q: string; a: string }[];
+  hiFaqs?: readonly { q: string; a: string }[];
+}) {
+  const { lang } = useLanguage();
+  const displayFaqs = lang === "hi" && hiFaqs && hiFaqs.length > 0 ? hiFaqs : faqs;
   const [openIdx, setOpenIdx] = useState<number | null>(0);
   return (
     <div className="divide-y divide-maroon/10 border-y border-maroon/12">
-      {faqs.map((item, idx) => {
+      {displayFaqs.map((item, idx) => {
         const isOpen = openIdx === idx;
         const panelId = `faq-panel-${idx}`;
         return (

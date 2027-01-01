@@ -20,6 +20,7 @@ import { useToast } from "@/components/ToastProvider";
 import {
   extractBiodataFromFile,
   preparePortraitFileCandidate,
+  prewarmBiodataOcrWorker,
   rotatePortraitCandidate90,
 } from "@/lib/biodata-extract/index";
 import type { ExtractedImageCandidate, OcrLanguageMode } from "@/lib/biodata-extract/types";
@@ -95,7 +96,7 @@ function createEmptyTab(overrides: Partial<BiodataWorkspaceTab> = {}): BiodataWo
     imagePreviewUrl: null,
     pageCount: 0,
     usedOcr: false,
-    ocrLanguage: "eng",
+    ocrLanguage: "auto",
     confidenceNote: "",
     rawText: "",
     parsed: null,
@@ -326,7 +327,9 @@ export function StudioIntakeTab({
   }, []);
 
   useEffect(() => {
+    const timer = window.setTimeout(() => prewarmBiodataOcrWorker("eng"), 900);
     return () => {
+      window.clearTimeout(timer);
       for (const t of tabsRef.current) {
         if (t.imagePreviewUrl) URL.revokeObjectURL(t.imagePreviewUrl);
       }
@@ -375,7 +378,7 @@ export function StudioIntakeTab({
     if (!prefill) return;
     const citySlug = prefill.citySlug
       ? prefill.citySlug.toLowerCase().replace(/[^a-z0-9]+/g, "-")
-      : "new-delhi";
+      : "";
     const freshTab = createEmptyTab({
       leadId: prefill.leadId,
       title: [prefill.firstName, prefill.lastName].filter(Boolean).join(" ") || "Lead Biodata",
@@ -542,6 +545,8 @@ export function StudioIntakeTab({
 
         const created = j.createdLinks[0]!;
         let uploadedPhotos = 0;
+        const postSaveTasks: Array<Promise<void>> = [];
+
         if (created.userId && current.photos.length > 0) {
           const uploadSingle = async (p: ExtractedImageCandidate, isPrimary: boolean) => {
             const fd = new FormData();
@@ -556,14 +561,15 @@ export function StudioIntakeTab({
 
           if (await uploadSingle(current.photos[0]!, true)) uploadedPhotos++;
           if (current.photos.length > 1) {
-            const restResults = await Promise.all(
-              current.photos.slice(1).map((p) => uploadSingle(p, false))
+            postSaveTasks.push(
+              Promise.all(current.photos.slice(1).map((p) => uploadSingle(p, false))).then((restResults) => {
+                uploadedPhotos += restResults.filter(Boolean).length;
+              })
             );
-            uploadedPhotos += restResults.filter(Boolean).length;
           }
         }
 
-        // Persist the original uploaded biodata file (PDF/image <= 3.5 MB) and extracted text on the member record
+        // Persist the original uploaded biodata file (PDF/image <= 3.5 MB) and extracted text concurrently
         if (created.userId) {
           const src = current.sourceFile;
           const canStoreBinary =
@@ -576,23 +582,31 @@ export function StudioIntakeTab({
             const docFd = new FormData();
             docFd.append("file", src);
             docFd.append("mediaType", "BIODATA_DOC");
-            await fetch(`/api/studio/members/${created.userId}`, {
-              method: "POST",
-              body: docFd,
-            }).catch(() => null);
+            postSaveTasks.push(
+              fetch(`/api/studio/members/${created.userId}`, {
+                method: "POST",
+                body: docFd,
+              }).then(() => undefined, () => undefined)
+            );
           }
           if (!current.queueItemId && current.rawText.trim().length >= 10) {
             const label = current.filename ? `[${current.filename}]\n` : "";
-            await fetch(`/api/studio/members/${created.userId}`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                action: "add_note",
-                category: "BIODATA_SOURCE",
-                note: `${label}${current.rawText.trim()}`.slice(0, 4000),
-              }),
-            }).catch(() => null);
+            postSaveTasks.push(
+              fetch(`/api/studio/members/${created.userId}`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  action: "add_note",
+                  category: "BIODATA_SOURCE",
+                  note: `${label}${current.rawText.trim()}`.slice(0, 4000),
+                }),
+              }).then(() => undefined, () => undefined)
+            );
           }
+        }
+
+        if (postSaveTasks.length > 0) {
+          await Promise.all(postSaveTasks);
         }
 
         const failedPhotos = current.photos.length - uploadedPhotos;
@@ -766,11 +780,26 @@ export function StudioIntakeTab({
       setMobilePane("document");
 
       const quietBatch = newTabs.length > 1;
-      for (const tab of newTabs) {
-        if (tab.sourceFile) {
-          await extractIntoTab(tab.id, tab.sourceFile, "eng", { quiet: quietBatch });
-        }
-      }
+      // Fast-lane digital documents concurrently while pre-decoding images/PDFs; internal OCR queue serializes safely.
+      const isScanCandidate = (f: File) =>
+        f.type.startsWith("image/") || /\.(pdf|jpe?g|png|webp|bmp|heic|heif)$/i.test(f.name);
+      const fastTabs = newTabs.filter((t) => t.sourceFile && !isScanCandidate(t.sourceFile));
+      const scanTabs = newTabs.filter((t) => t.sourceFile && isScanCandidate(t.sourceFile));
+
+      const runConcurrent = async (list: typeof newTabs, limit: number) => {
+        let cursor = 0;
+        const workers = Array.from({ length: Math.min(limit, list.length) }, async () => {
+          while (cursor < list.length) {
+            const next = list[cursor++];
+            if (next?.sourceFile) {
+              await extractIntoTab(next.id, next.sourceFile, "auto", { quiet: quietBatch });
+            }
+          }
+        });
+        await Promise.all(workers);
+      };
+
+      await Promise.all([runConcurrent(fastTabs, 4), runConcurrent(scanTabs, 2)]);
       if (quietBatch) {
         toast.success(`Opened ${newTabs.length} biodata tabs cleanly.`);
       }
@@ -866,7 +895,7 @@ export function StudioIntakeTab({
 
   function handleReReadActiveTab(overrideRawText?: string) {
     if (!activeTab) return;
-    if (!overrideRawText && activeTab.sourceFile && (activeTab.usedOcr || activeTab.ocrLanguage !== "eng")) {
+    if (!overrideRawText && activeTab.sourceFile && (activeTab.usedOcr || activeTab.ocrLanguage === "eng+hin")) {
       void extractIntoTab(activeTab.id, activeTab.sourceFile, activeTab.ocrLanguage, { forceOcr: true });
       return;
     }
@@ -1118,48 +1147,56 @@ export function StudioIntakeTab({
     let queuedCount = 0;
     const failed: string[] = [];
 
-    for (const file of batch) {
-      try {
-        const extracted = await extractBiodataFromFile(file, { ocrLanguage: "eng" });
-        const parsed = parseBiodataText(extracted.text, { filenameHint: file.name });
-        const mapped = mapParsedBiodataToForms(parsed);
-        const name =
-          [mapped.coreForm.firstName, mapped.coreForm.lastName].filter(Boolean).join(" ") ||
-          file.name.replace(/\.[^.]+$/, "");
-        const item = {
-          filename: file.name,
-          sourceFormat: extracted.format,
-          candidateName: name,
-          gender: mapped.coreForm.gender,
-          age: computeAgeFromDob(mapped.coreForm.dob),
-          cityLabel: mapped.coreForm.citySlug,
-          mobile: mapped.coreForm.mobile,
-          rawText: extracted.text,
-          draftPayload: {
-            coreForm: mapped.coreForm,
-            extendedForm: mapped.extendedForm,
-            staffNotes: mapped.staffNotes,
-            autoFilledKeys: mapped.autoFilledKeys,
-            checkKeys: mapped.checkKeys,
-            additionalMobiles: parsed.additionalMobiles,
-          },
-          photos: await queuePhotos(extracted.images.filter((i) => i.autoSelected)),
-        };
-        const res = await fetch("/api/studio/intake-queue", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "enqueue", items: [item] }),
-        });
-        if (res.ok) queuedCount++;
-        else {
-          const j = (await res.json().catch(() => null)) as { error?: string } | null;
-          failed.push(j?.error ? `${file.name} (${j.error})` : file.name);
+    let cursor = 0;
+    const workerCount = Math.min(3, batch.length);
+    await Promise.all(
+      Array.from({ length: workerCount }, async () => {
+        while (cursor < batch.length) {
+          const file = batch[cursor++];
+          if (!file) continue;
+          try {
+            const extracted = await extractBiodataFromFile(file, { ocrLanguage: "auto" });
+            const parsed = parseBiodataText(extracted.text, { filenameHint: file.name });
+            const mapped = mapParsedBiodataToForms(parsed);
+            const name =
+              [mapped.coreForm.firstName, mapped.coreForm.lastName].filter(Boolean).join(" ") ||
+              file.name.replace(/\.[^.]+$/, "");
+            const item = {
+              filename: file.name,
+              sourceFormat: extracted.format,
+              candidateName: name,
+              gender: mapped.coreForm.gender,
+              age: computeAgeFromDob(mapped.coreForm.dob),
+              cityLabel: mapped.coreForm.citySlug,
+              mobile: mapped.coreForm.mobile,
+              rawText: extracted.text,
+              draftPayload: {
+                coreForm: mapped.coreForm,
+                extendedForm: mapped.extendedForm,
+                staffNotes: mapped.staffNotes,
+                autoFilledKeys: mapped.autoFilledKeys,
+                checkKeys: mapped.checkKeys,
+                additionalMobiles: parsed.additionalMobiles,
+              },
+              photos: await queuePhotos(extracted.images.filter((i) => i.autoSelected)),
+            };
+            const res = await fetch("/api/studio/intake-queue", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ action: "enqueue", items: [item] }),
+            });
+            if (res.ok) queuedCount++;
+            else {
+              const j = (await res.json().catch(() => null)) as { error?: string } | null;
+              failed.push(j?.error ? `${file.name} (${j.error})` : file.name);
+            }
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : "";
+            failed.push(msg ? `${file.name} (${msg})` : file.name);
+          }
         }
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "";
-        failed.push(msg ? `${file.name} (${msg})` : file.name);
-      }
-    }
+      })
+    );
     if (failed.length) toast.error(`Not added (${failed.length}): ${failed.slice(0, 5).join(", ")}`);
     if (queuedCount) toast.success(`Added ${queuedCount} biodata item(s) to the Rohini Queue.`);
     setQueueRefreshSignal((n) => n + 1);
@@ -1241,7 +1278,7 @@ export function StudioIntakeTab({
       const parts = l.name.trim().split(/\s+/);
       const firstName = parts[0] ?? "";
       const lastName = parts.slice(1).join(" ");
-      const citySlug = (l.city || "new-delhi").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      const citySlug = (l.city ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
       const rawText = [
         `Name: ${l.name}`,
         `Mobile: ${l.mobile}`,
@@ -1266,7 +1303,7 @@ export function StudioIntakeTab({
           citySlug,
         },
         staffNotes: [l.topic, l.message, l.staffNotes].filter(Boolean).join(" — "),
-        autoFilledKeys: ["firstName", ...(lastName ? ["lastName"] : []), "mobile", "citySlug"],
+        autoFilledKeys: ["firstName", ...(lastName ? ["lastName"] : []), "mobile", ...(citySlug ? ["citySlug"] : [])],
         checkKeys: ["gender", "dob"],
       });
     });
@@ -1485,7 +1522,7 @@ export function StudioIntakeTab({
               <h2 className="font-serif text-lg sm:text-xl font-bold text-maroon-deep">
                 Biodata Workspace
               </h2>
-              <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-[#4E3B41] tabular-nums">
+              <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-[#542C3D] tabular-nums">
                 <span>
                   <strong className="text-maroon-deep">{summaryCounts.open}</strong> open
                 </span>
