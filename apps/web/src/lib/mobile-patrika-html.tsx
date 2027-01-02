@@ -42,25 +42,56 @@ export interface MobileBiodataFieldsInput {
 
 const IMAGE_CACHE = new Map<string, string>();
 
-function readPublicImageDataUri(relName: string, mime: string): string {
-  const key = `${relName}|${mime}`;
-  const hit = IMAGE_CACHE.get(key);
-  if (hit !== undefined) return hit;
-
+function resolvePublicImagePath(relName: string): string | null {
   const candidates = [
     path.join(process.cwd(), "public", "images", relName),
     path.join(process.cwd(), "apps", "web", "public", "images", relName),
   ];
   for (const candidate of candidates) {
     try {
-      if (fs.existsSync(candidate)) {
-        const b64 = fs.readFileSync(candidate).toString("base64");
-        const uri = `data:${mime};base64,${b64}`;
-        IMAGE_CACHE.set(key, uri);
-        return uri;
-      }
+      if (fs.existsSync(candidate)) return candidate;
     } catch {
       // Try next path candidate
+    }
+  }
+  return null;
+}
+
+/** Shrinks the cover photograph to 2x print density (~92 KB vs 312 KB) so mobile PDF WebView writes fast without memory pressure. */
+async function warmMobileCoverCache(): Promise<void> {
+  const key = "ganesha-patrika-cover.jpg|image/jpeg";
+  if (IMAGE_CACHE.has(key)) return;
+  const coverPath = resolvePublicImagePath("ganesha-patrika-cover.jpg");
+  if (!coverPath) {
+    IMAGE_CACHE.set(key, "");
+    return;
+  }
+  try {
+    const { default: sharp } = await import("sharp");
+    const compact = await sharp(coverPath)
+      .resize({ width: 560, withoutEnlargement: true })
+      .jpeg({ quality: 82, mozjpeg: true })
+      .toBuffer();
+    IMAGE_CACHE.set(key, `data:image/jpeg;base64,${compact.toString("base64")}`);
+  } catch {
+    // Fallback handled synchronously by readPublicImageDataUri
+  }
+}
+
+function readPublicImageDataUri(relName: string, mime: string): string {
+  const key = `${relName}|${mime}`;
+  const hit = IMAGE_CACHE.get(key);
+  if (hit !== undefined) return hit;
+
+  const found = resolvePublicImagePath(relName);
+  if (found) {
+    try {
+      const b64 = fs.readFileSync(found).toString("base64");
+      const uri = `data:${mime};base64,${b64}`;
+      IMAGE_CACHE.set(key, uri);
+      return uri;
+    } catch {
+      // Fallback below
     }
   }
   IMAGE_CACHE.set(key, "");
@@ -444,7 +475,10 @@ export async function renderMobileKundliHtml(opts: {
   borderStyle?: PatrikaBorderStyle;
   ink?: PdfInkMode;
 }): Promise<{ html: string; filename: string }> {
-  const { renderToStaticMarkup } = await import("react-dom/server");
+  const [{ renderToStaticMarkup }] = await Promise.all([
+    import("react-dom/server"),
+    warmMobileCoverCache(),
+  ]);
   const lang: PatrikaLang = opts.lang === "hi" ? "hi" : "en";
   const gender: "male" | "female" = opts.gender === "female" ? "female" : "male";
   const ayanamsa: AyanamsaSystem = opts.input.ayanamsa === "raman" ? "raman" : "lahiri";
@@ -478,7 +512,10 @@ export async function renderMobileMatchHtml(opts: {
   borderStyle?: PatrikaBorderStyle;
   ink?: PdfInkMode;
 }): Promise<{ html: string; filename: string }> {
-  const { renderToStaticMarkup } = await import("react-dom/server");
+  const [{ renderToStaticMarkup }] = await Promise.all([
+    import("react-dom/server"),
+    warmMobileCoverCache(),
+  ]);
   const lang: PatrikaLang = opts.lang === "hi" ? "hi" : "en";
   const ayanamsa: AyanamsaSystem = opts.groom.ayanamsa === "raman" || opts.bride.ayanamsa === "raman" ? "raman" : "lahiri";
   const rahuMode: RahuNodeMode = opts.groom.rahuMode === "mean" || opts.bride.rahuMode === "mean" ? "mean" : "true";
