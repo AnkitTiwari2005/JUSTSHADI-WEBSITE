@@ -61,6 +61,8 @@ function ChatInner() {
   const activeIdRef = useRef<string | null>(activeId);
   activeIdRef.current = activeId;
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  // Only the newest request may update the screen, so a slow reply for one chat cannot replace another.
+  const latestLoad = useRef(0);
 
   const markThreadRead = useCallback(async (threadId: string) => {
     try {
@@ -86,6 +88,7 @@ function ChatInner() {
     const qs = new URLSearchParams();
     if (tid) qs.set("threadId", tid);
     if (pid) qs.set("peerId", pid);
+    const ticket = ++latestLoad.current;
     const url = qs.toString() ? `/api/app/chat?${qs.toString()}` : "/api/app/chat";
     try {
       const res = await fetch(url, { cache: "no-store" });
@@ -101,6 +104,7 @@ function ChatInner() {
         activeThreadId?: string | null;
         totalUnreadCount?: number;
       };
+      if (ticket !== latestLoad.current) return;
       if (!res.ok || !j.ok) {
         setLoadErr(j.error ?? "Unable to open Safe Chat right now.");
         setLoaded(true);
@@ -126,11 +130,13 @@ function ChatInner() {
         void markThreadRead(resolvedId);
       }
     } catch {
+      if (ticket !== latestLoad.current) return;
       setLoadErr("Network issue refreshing messages — retrying shortly.");
     }
   }, [markThreadRead]);
 
   useEffect(() => {
+    setDraft("");
     const seen = peekPortal<{ threads?: ThreadItem[]; messages?: ChatMsg[]; activeThreadId?: string | null }>("chat:last");
     if (seen && !threadParam && !peerParam && !activeIdRef.current) {
       setThreads(seen.threads ?? []);
@@ -160,6 +166,8 @@ function ChatInner() {
   async function sendMsg(e: React.FormEvent) {
     e.preventDefault();
     if (!draft.trim() || sending) return;
+    const targetThreadId = activeId;
+    const targetPeerParam = peerParam;
     setErr("");
     setSending(true);
     try {
@@ -167,24 +175,30 @@ function ChatInner() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          threadId: activeId ?? undefined,
-          peerId: !activeId ? peerParam ?? undefined : undefined,
+          threadId: targetThreadId ?? undefined,
+          peerId: !targetThreadId ? targetPeerParam ?? undefined : undefined,
           message: draft,
         }),
       });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok) {
-        const msg = j.error ?? "Unable to send message.";
-        setErr(msg);
-        toast.error(msg);
+        if (activeIdRef.current === targetThreadId) {
+          const msg = j.error ?? "Unable to send message.";
+          setErr(msg);
+          toast.error(msg);
+        }
         return;
       }
-      setDraft("");
-      await loadChat(activeId, peerParam);
+      if (activeIdRef.current === targetThreadId) {
+        setDraft("");
+        await loadChat(targetThreadId, targetPeerParam);
+      }
     } catch {
-      const msg = "Network error sending message.";
-      setErr(msg);
-      toast.error(msg);
+      if (activeIdRef.current === targetThreadId) {
+        const msg = "Network error sending message.";
+        setErr(msg);
+        toast.error(msg);
+      }
     } finally {
       setSending(false);
     }
@@ -244,6 +258,11 @@ function ChatInner() {
                   key={t.id}
                   type="button"
                   onClick={() => {
+                    // A half-typed message belongs to the chat it was typed in.
+                    if (t.id !== activeId) {
+                      setDraft("");
+                      setMessages([]);
+                    }
                     setActiveId(t.id);
                     setMobileShowThread(true);
                     void loadChat(t.id);

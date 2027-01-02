@@ -65,7 +65,7 @@ export function VedicChartCard({
                 className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg transition-all ${
                   active
                     ? "bg-maroon text-gold-soft shadow-sm"
-                    : "text-maroon/80 hover:text-maroon hover:bg-cream"
+                    : "text-maroon-mid/85 hover:text-maroon hover:bg-cream"
                 }`}
               >
                 {key === "north"

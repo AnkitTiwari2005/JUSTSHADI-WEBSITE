@@ -214,6 +214,10 @@ export function SudarshanChakraSvg({
                       textAnchor="middle"
                       dominantBaseline="middle"
                       fontSize="9.5"
+                      paintOrder="stroke"
+                      stroke="#fffdfc"
+                      strokeWidth="3.5"
+                      strokeLinejoin="round"
                       fontWeight={isSelected ? "800" : "700"}
                       fill={isSelected ? "#A50F50" : "#875000"}
                     >

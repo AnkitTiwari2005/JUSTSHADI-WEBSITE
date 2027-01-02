@@ -21,10 +21,10 @@ export function PatrikaBorderPicker({
   return (
     <div className={`pt-3 border-t space-y-2 ${dark ? "border-[#35538C]" : "border-[#D8AE63]/45"}`}>
       <div className="flex items-center justify-between">
-        <span className={`text-[11px] font-bold uppercase tracking-wider ${dark ? "text-[#E2ECFF]" : "text-maroon/80"}`}>
+        <span className={`text-[11px] font-bold uppercase tracking-wider ${dark ? "text-[#E2ECFF]" : "text-maroon-mid/85"}`}>
           {lang === "hi" ? "पत्रिका PDF बॉर्डर डिज़ाइन चुनें" : "Choose Patrika PDF Border Design"}
         </span>
-        <span className={`text-[10.5px] font-medium ${dark ? "text-[#93C5FD]" : "text-maroon/65"}`}>
+        <span className={`text-[10.5px] font-medium ${dark ? "text-[#93C5FD]" : "text-maroon-mid/85"}`}>
           {value === "swastik"
             ? lang === "hi" ? "चयनित: स्वस्तिक" : "Selected: Swastik"
             : lang === "hi" ? "चयनित: पारंपरिक तोरण" : "Selected: Classic Toran"}

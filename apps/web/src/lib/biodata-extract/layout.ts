@@ -13,7 +13,9 @@ export interface Word {
 const LABEL_START_RE =
   /^(?:[^:]{2,30}:|(?:name|full\s+name|candidate|education|college|occupation|company|profession|annual|income|salary|father|mother|siblings?|brothers?|sisters?|address|contact|mobile|phone|height|weight|caste|sub\s*-?\s*caste|gotra|gothra|date|dob|birth|manglik|rashi|nakshatra|diet|religion|complexion|native|शिक्षा|व्यवसाय|पिता|माता|पता|मोबाइल|नाम|जन्म|गोत्र)\b)/i;
 
-const NOISE_ONLY_GLYPH_RE = /^[\s|¦[\]()<>~`^_=+.*·•\-–—\\\/]+$/;
+/** Bits of borders and ornaments. A single "-", "/" or "(" is not one: it separates a label from its value. */
+const NOISE_ONLY_GLYPH_RE = /^(?:[\s|¦<>~`^_=*·•\\[\]]+|[-–—.+]{3,})$/;
+const SEPARATOR_RE = /^[-–—/:()]{1,2}$/;
 
 function cleanLayoutToken(raw: string): string {
   return raw
@@ -82,7 +84,9 @@ export function textFromWords(words: Word[]): string {
     .map((w) => ({ ...w, text: cleanLayoutToken(w.text) }))
     .filter((w) => {
       if (!w.text || NOISE_ONLY_GLYPH_RE.test(w.text)) return false;
-      const hasContent = /[A-Za-z0-9\u0900-\u097F]{2}/.test(w.text);
+      if (SEPARATOR_RE.test(w.text)) return w.confidence >= 25;
+      // "D.O.B" and "T.O.B" are read with very low confidence, and are the only label on their line.
+      const hasContent = /[A-Za-z0-9\u0900-\u097F]{2}|^(?:[A-Za-z]\.){2}[A-Za-z]/.test(w.text);
       if (w.confidence < 24 && !hasContent) return false;
       if (w.confidence < 38 && w.text.length <= 2 && !/[0-9:\u0900-\u097F]/.test(w.text)) return false;
       return true;

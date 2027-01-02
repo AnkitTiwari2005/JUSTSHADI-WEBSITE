@@ -110,7 +110,7 @@ export function GocharAndVivahPanel({
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gold/25 bg-ivory/80 p-4 no-print">
         <div className="flex flex-wrap items-center gap-2">
           <Calendar className="h-4 w-4 text-maroon" />
-          <label htmlFor="gochar-date-input" className="text-xs font-semibold uppercase tracking-wider text-maroon/75">
+          <label htmlFor="gochar-date-input" className="text-xs font-semibold uppercase tracking-wider text-maroon-mid/85">
             {lang === "hi" ? "गोचर तिथि:" : "Transit Date:"}
           </label>
           <input
@@ -155,7 +155,7 @@ export function GocharAndVivahPanel({
               type="button"
               onClick={() => setInspectWho("primary")}
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                inspectWho === "primary" ? "bg-maroon text-gold-soft" : "text-maroon/75"
+                inspectWho === "primary" ? "bg-maroon text-gold-soft" : "text-maroon-mid/85"
               }`}
             >
               {primaryPerson.name}
@@ -164,7 +164,7 @@ export function GocharAndVivahPanel({
               type="button"
               onClick={() => setInspectWho("secondary")}
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                inspectWho === "secondary" ? "bg-maroon text-gold-soft" : "text-maroon/75"
+                inspectWho === "secondary" ? "bg-maroon text-gold-soft" : "text-maroon-mid/85"
               }`}
             >
               {secondaryPerson.name}
@@ -176,13 +176,13 @@ export function GocharAndVivahPanel({
       {/* Key Transit Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="rounded-2xl border border-gold/25 bg-cream p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-maroon/70">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-maroon-mid/85">
             {lang === "hi" ? "शनि गोचर स्थिति" : "Shani (Saturn) Transit"}
           </p>
           <p className="mt-1 font-serif text-base font-bold text-maroon-deep">
             {lang === "hi" ? activeGochar.shaniTransit.statusHi : activeGochar.shaniTransit.statusEn}
           </p>
-          <p className="mt-1 text-xs text-maroon/70">
+          <p className="mt-1 text-xs text-maroon-mid/85">
             {lang === "hi"
               ? `${activeGochar.rows[6]!.signNameHi} · चंद्र से ${activeGochar.rows[6]!.fromMoonHouse}वें`
               : `${activeGochar.rows[6]!.signNameEn} · ${activeGochar.rows[6]!.fromMoonHouse}th from Moon`}
@@ -190,13 +190,13 @@ export function GocharAndVivahPanel({
         </div>
 
         <div className="rounded-2xl border border-gold/25 bg-cream p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-maroon/70">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-maroon-mid/85">
             {lang === "hi" ? "गुरु (बृहस्पति) गोचर" : "Guru (Jupiter) Transit"}
           </p>
           <p className="mt-1 font-serif text-base font-bold text-maroon-deep">
             {verdictLabel(activeGochar.rows[4]!.verdict, lang)}
           </p>
-          <p className="mt-1 text-xs text-maroon/70">
+          <p className="mt-1 text-xs text-maroon-mid/85">
             {lang === "hi"
               ? `${activeGochar.rows[4]!.signNameHi} · चंद्र से ${activeGochar.rows[4]!.fromMoonHouse}वें`
               : `${activeGochar.rows[4]!.signNameEn} · ${activeGochar.rows[4]!.fromMoonHouse}th from Moon`}
@@ -204,7 +204,7 @@ export function GocharAndVivahPanel({
         </div>
 
         <div className="rounded-2xl border border-gold/25 bg-cream p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-maroon/70">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-maroon-mid/85">
             {lang === "hi" ? "चंद्र बल व तारा बल" : "Chandra Bal & Tara Bal"}
           </p>
           <p className="mt-1 font-serif text-base font-bold text-maroon-deep">
@@ -219,13 +219,13 @@ export function GocharAndVivahPanel({
         </div>
 
         <div className="rounded-2xl border border-gold/25 bg-cream p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-maroon/70">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-maroon-mid/85">
             {lang === "hi" ? "राहु - केतु अक्ष" : "Rahu – Ketu Axis"}
           </p>
           <p className="mt-1 font-serif text-base font-bold text-maroon-deep">
             {lang === "hi" ? activeGochar.rows[7]!.signNameHi : activeGochar.rows[7]!.signNameEn} / {lang === "hi" ? activeGochar.rows[8]!.signNameHi : activeGochar.rows[8]!.signNameEn}
           </p>
-          <p className="mt-1 text-xs text-maroon/70 tabular-nums">
+          <p className="mt-1 text-xs text-maroon-mid/85 tabular-nums">
             {lang === "hi"
               ? `चंद्र से ${activeGochar.rows[7]!.fromMoonHouse}वें व ${activeGochar.rows[8]!.fromMoonHouse}वें`
               : `${activeGochar.rows[7]!.fromMoonHouse}th & ${activeGochar.rows[8]!.fromMoonHouse}th from Moon`}
@@ -263,7 +263,7 @@ export function GocharAndVivahPanel({
       >
         <table className="w-full min-w-[640px] border-separate border-spacing-0 text-left text-xs">
           <thead>
-            <tr className="bg-ivory/90 text-[11px] uppercase tracking-wider text-maroon/70">
+            <tr className="bg-ivory/90 text-[11px] uppercase tracking-wider text-maroon-mid/85">
               <th className="sticky left-0 z-10 bg-ivory px-4 py-3 font-semibold border-b border-gold/20">
                 {lang === "hi" ? "ग्रह" : "Planet"}
               </th>
@@ -283,9 +283,9 @@ export function GocharAndVivahPanel({
                 </th>
                 <td className="px-3 py-2.5 font-medium text-maroon border-b border-gold/10">
                   {lang === "hi" ? r.signNameHi : r.signNameEn}{" "}
-                  <span className="font-mono text-[11px] text-maroon/70 tabular-nums">{r.dms}</span>
+                  <span className="font-mono text-[11px] text-maroon-mid/85 tabular-nums">{r.dms}</span>
                 </td>
-                <td className="px-3 py-2.5 text-maroon/80 border-b border-gold/10">
+                <td className="px-3 py-2.5 text-maroon-mid/85 border-b border-gold/10">
                   {lang === "hi" ? r.nakshatraNameHi : r.nakshatraNameEn}-{r.pada}
                 </td>
                 <td className="px-3 py-2.5 font-bold tabular-nums text-maroon border-b border-gold/10">
@@ -296,17 +296,17 @@ export function GocharAndVivahPanel({
                     {verdictLabel(r.verdict, lang)}
                   </span>
                   {r.vedhaPlanetEn && (
-                    <span className="ml-1.5 text-[11px] text-maroon/70">
+                    <span className="ml-1.5 text-[11px] text-maroon-mid/85">
                       ({lang === "hi" ? `${r.vedhaPlanetHi} से` : `via ${r.vedhaPlanetEn}`})
                     </span>
                   )}
                   {r.bavBindus != null && (
-                    <span className="ml-1.5 text-[11px] font-medium text-maroon/75 tabular-nums">
+                    <span className="ml-1.5 text-[11px] font-medium text-maroon-mid/85 tabular-nums">
                       · {r.bavBindus} {lang === "hi" ? "बिंदु" : "BAV"}
                     </span>
                   )}
                 </td>
-                <td className="px-3 py-2.5 text-[11px] text-maroon/75 tabular-nums border-b border-gold/10">
+                <td className="px-3 py-2.5 text-[11px] text-maroon-mid/85 tabular-nums border-b border-gold/10">
                   {r.nextIngressDate ? `${date(r.nextIngressDate)} → ${lang === "hi" ? r.nextIngressSignHi : r.nextIngressSignEn}` : "—"}
                 </td>
               </tr>
@@ -321,7 +321,7 @@ export function GocharAndVivahPanel({
           <h3 className="font-serif text-xl font-bold text-maroon-deep">
             {lang === "hi" ? "विवाह मुहूर्त समय — अगले 24 महीने" : "Auspicious Vivah Timing — Next 24 Months"}
           </h3>
-          <p className="text-xs text-maroon/70 mt-1">
+          <p className="text-xs text-maroon-mid/85 mt-1">
             {lang === "hi"
               ? "सूर्य बल, गुरु बल, खरमास, चातुर्मास एवं गुरु/शुक्र अस्त पर आधारित संकेत।"
               : "Evaluates Surya Bal, Guru Bal, Kharmas, Chaturmas, Guru Asta & Shukra Asta across the next 24 months."}
@@ -361,7 +361,7 @@ export function GocharAndVivahPanel({
           <div tabIndex={0} role="region" aria-label="24-month Vivah periods" className="overflow-x-auto border-t border-gold/15">
             <table className="w-full min-w-[600px] text-left text-xs">
               <thead>
-                <tr className="bg-ivory text-[11px] uppercase text-maroon/70">
+                <tr className="bg-ivory text-[11px] uppercase text-maroon-mid/85">
                   <th className="px-4 py-2.5">{lang === "hi" ? "अवधि" : "Window"}</th>
                   <th className="px-3 py-2.5">{lang === "hi" ? "सूर्य" : "Sun"}</th>
                   <th className="px-3 py-2.5">{lang === "hi" ? "सूर्य बल" : "Surya Bal"}</th>
@@ -377,9 +377,9 @@ export function GocharAndVivahPanel({
                     <td className="px-4 py-2 font-mono text-[11px] tabular-nums text-maroon whitespace-nowrap">
                       {date(w.startDate)} – {date(w.endDate)}
                     </td>
-                    <td className="px-3 py-2 text-maroon/80">{lang === "hi" ? w.sunSignHi : w.sunSignEn}</td>
+                    <td className="px-3 py-2 text-maroon-mid/85">{lang === "hi" ? w.sunSignHi : w.sunSignEn}</td>
                     <td className="px-3 py-2">{w.suryaBal ? verdictLabel(w.suryaBal, lang) : "—"}</td>
-                    <td className="px-3 py-2 text-maroon/80">{lang === "hi" ? w.jupSignHi : w.jupSignEn}</td>
+                    <td className="px-3 py-2 text-maroon-mid/85">{lang === "hi" ? w.jupSignHi : w.jupSignEn}</td>
                     <td className="px-3 py-2">{w.guruBal ? verdictLabel(w.guruBal, lang) : "—"}</td>
                     <td className="px-3 py-2 text-[11px] text-rose-800">
                       {w.restrictionsEn.length

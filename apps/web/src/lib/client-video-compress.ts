@@ -182,6 +182,10 @@ async function runEncodePass(params: {
       reject(new Error("Compression cancelled."));
       return;
     }
+    if (typeof document !== "undefined" && document.hidden) {
+      reject(new Error("Compression stopped because this tab was hidden. Keep this tab open and try again."));
+      return;
+    }
 
     const v = document.createElement("video");
     v.preload = "auto";
@@ -210,6 +214,7 @@ async function runEncodePass(params: {
       if (rafId !== null) cancelAnimationFrame(rafId);
       if (timerId !== null) window.clearTimeout(timerId);
       signal?.removeEventListener("abort", onAbort);
+      document.removeEventListener("visibilitychange", onHidden);
       try {
         v.pause();
         v.src = "";
@@ -238,6 +243,17 @@ async function runEncodePass(params: {
       reject(new Error("Compression cancelled."));
     };
     signal?.addEventListener("abort", onAbort);
+
+    // A hidden tab stops drawing frames while the clip keeps playing, which would publish a frozen video.
+    const onHidden = () => {
+      if (!document.hidden || finished) return;
+      try {
+        if (recorder && recorder.state !== "inactive") recorder.stop();
+      } catch {}
+      cleanup();
+      reject(new Error("Compression stopped because this tab was hidden. Keep this tab open and try again."));
+    };
+    document.addEventListener("visibilitychange", onHidden);
 
     v.onerror = () => {
       cleanup();

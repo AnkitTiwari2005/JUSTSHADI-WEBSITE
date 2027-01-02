@@ -37,6 +37,7 @@ export const ROUTE_POLICY: Record<string, Policy> = {
   "/api/lead": { access: "public" },
   "/api/careers/apply": { access: "public" },
   "/api/kundli": { access: "public", note: "pair-with-member mode additionally needs a verified session" },
+  "/api/mobile/pdf": { access: "public", note: "rate-limited stateless Patrika, Biodata & Budget print HTML generator for mobile" },
   "/api/profiles": { access: "public", note: "guests get compact teaser cards only" },
   "/api/public/cms": { access: "public", note: "read-only published stories, FAQs, jobs, services, blog & directories" },
   "/api/public/showcase-video": { access: "public", note: "read-only compressed homepage showcase video & poster streaming with HTTP Range support" },

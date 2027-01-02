@@ -495,8 +495,8 @@ export function MemberProfileViewModal({
       >
         <div className="flex flex-col max-h-[92vh] lg:h-full print:block print:h-auto print:max-h-none print:overflow-visible">
           {/* Top Action Bar */}
-          <div className="shrink-0 z-20 px-5 sm:px-7 py-3 bg-[#480622] text-[#FFF9F6] border-b border-[#EE9D0C]/30 flex flex-wrap items-center justify-between gap-2 print:hidden">
-            <div className="flex items-center gap-2 text-xs">
+          <div className="relative shrink-0 z-20 px-5 sm:px-7 py-3 bg-[#480622] text-[#FFF9F6] border-b border-[#EE9D0C]/30 flex flex-wrap items-center justify-between gap-2 print:hidden">
+            <div className="flex items-center gap-2 text-xs max-sm:pr-11">
               <span className="font-mono font-bold text-[#F5C672]">{detail?.user.memberCode ?? "Loading..."}</span>
               {editing ? (
                 <span className="px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-100 border border-amber-300/40 text-[10px] font-bold">
@@ -524,7 +524,8 @@ export function MemberProfileViewModal({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            {/* On phones the actions are one swipeable row, so they do not push the profile off the screen. */}
+            <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-1 max-sm:[&>*]:shrink-0 max-sm:[&>*]:whitespace-nowrap">
               {!loading && p && hasSourceBiodata && (
                 <button
                   type="button"
@@ -632,7 +633,7 @@ export function MemberProfileViewModal({
                 disabled={saving}
                 onClick={onClose}
                 aria-label="Close profile preview"
-                className="min-h-[34px] min-w-[34px] rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center disabled:opacity-50"
+                className="max-sm:absolute max-sm:right-3 max-sm:top-2 min-h-[34px] min-w-[34px] rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center disabled:opacity-50"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1037,7 +1038,7 @@ export function MemberProfileViewModal({
                         <span className="font-serif text-5xl font-bold text-[#F5C672] tracking-wider">
                           {initialsOf(p.firstName, p.lastName)}
                         </span>
-                        <span className="text-[11px] uppercase tracking-[0.2em] text-[#F5C672]/75">
+                        <span className="text-[11px] uppercase tracking-[0.2em] text-[#F5C672]/90">
                           No Photo Uploaded
                         </span>
                       </div>
@@ -1134,15 +1135,15 @@ export function MemberProfileViewModal({
 
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
                       <div className="rounded-xl bg-white/8 border border-white/12 px-3 py-2">
-                        <div className="text-[10px] uppercase tracking-wider text-[#F5C672]/75">Community</div>
+                        <div className="text-[10px] uppercase tracking-wider text-[#F5C672]/90">Community</div>
                         <div className="text-xs font-bold text-white truncate">{fmtLabel(p.communitySlug)}</div>
                       </div>
                       <div className="rounded-xl bg-white/8 border border-white/12 px-3 py-2">
-                        <div className="text-[10px] uppercase tracking-wider text-[#F5C672]/75">Own Gotra</div>
+                        <div className="text-[10px] uppercase tracking-wider text-[#F5C672]/90">Own Gotra</div>
                         <div className="text-xs font-bold text-white truncate">{p.ownGotra ?? "Not set"}</div>
                       </div>
                       <div className="rounded-xl bg-white/8 border border-white/12 px-3 py-2 col-span-2 sm:col-span-1">
-                        <div className="text-[10px] uppercase tracking-wider text-[#F5C672]/75">Income</div>
+                        <div className="text-[10px] uppercase tracking-wider text-[#F5C672]/90">Income</div>
                         <div className="text-xs font-bold text-white truncate">{p.incomeBracketPersonal ?? "Disclosed on consent"}</div>
                       </div>
                     </div>

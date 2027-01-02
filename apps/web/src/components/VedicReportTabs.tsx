@@ -65,7 +65,7 @@ export function VedicReportTabs<T extends string>({
               }}
               onKeyDown={(e) => handleKeyDown(e, i)}
               className={`relative shrink-0 min-h-[44px] px-3.5 py-2.5 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors ${
-                selected ? "text-maroon" : "text-maroon/70 hover:text-maroon"
+                selected ? "text-maroon" : "text-maroon-mid/85 hover:text-maroon"
               }`}
             >
               <span className="inline-flex items-center gap-1.5">
@@ -75,7 +75,7 @@ export function VedicReportTabs<T extends string>({
                     className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
                       selected
                         ? "bg-maroon text-gold-soft"
-                        : "bg-ivory text-maroon/75 border border-gold/25"
+                        : "bg-ivory text-maroon-mid/85 border border-gold/25"
                     }`}
                   >
                     {tab.badge}

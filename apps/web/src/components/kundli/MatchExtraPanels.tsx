@@ -122,7 +122,7 @@ export function MatchAvakahadaAndFaladeshPanel({ report, lang }: { report: FullK
                   {k.score} / {k.max}
                 </span>
               </div>
-              <p className="text-xs text-maroon/80 leading-relaxed">{k.text[lang]}</p>
+              <p className="text-xs text-maroon-mid/85 leading-relaxed">{k.text[lang]}</p>
             </div>
           ))}
         </div>
@@ -131,7 +131,7 @@ export function MatchAvakahadaAndFaladeshPanel({ report, lang }: { report: FullK
           {reading.summary.map((s) => (
             <div key={s.title.en} className="rounded-2xl border border-gold/30 border-t-4 border-t-maroon bg-white p-4 space-y-1">
               <h4 className="font-serif text-base font-bold text-maroon-deep">{s.title[lang]}</h4>
-              <p className="text-xs text-maroon/80 leading-relaxed">{s.text[lang].replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, "$3-$2-$1")}</p>
+              <p className="text-xs text-maroon-mid/85 leading-relaxed">{s.text[lang].replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, "$3-$2-$1")}</p>
             </div>
           ))}
         </div>
@@ -216,7 +216,7 @@ export function MatchChartsDashasSavComparison({
                 type="button"
                 onClick={() => setPlanetViewWho(who)}
                 className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold ${
-                  planetViewWho === who ? "bg-maroon text-gold-soft" : "text-maroon/75"
+                  planetViewWho === who ? "bg-maroon text-gold-soft" : "text-maroon-mid/85"
                 }`}
               >
                 {p.name} ({hi ? "सभी ग्रह" : "Planets"})
@@ -262,7 +262,7 @@ export function MatchChartsDashasSavComparison({
                 <tr key={b.label}>
                   <th scope="row" className="text-left px-3 py-2 font-bold text-maroon whitespace-nowrap">{b.label}</th>
                   {b.av.savTotals.map((pts, idx) => (
-                    <td key={idx} className={`px-2 py-2 ${pts >= 28 ? "font-bold text-emerald-800 bg-emerald-50/70" : "text-maroon/80"}`}>{pts}</td>
+                    <td key={idx} className={`px-2 py-2 ${pts >= 28 ? "font-bold text-emerald-800 bg-emerald-50/70" : "text-maroon-mid/85"}`}>{pts}</td>
                   ))}
                   <td className="px-3 py-2 font-bold text-maroon">{b.av.grandTotal}</td>
                 </tr>
@@ -286,7 +286,7 @@ export function MatchChartsDashasSavComparison({
               <div>
                 <h3 className="font-serif text-lg font-bold text-maroon-deep">{role}: {person.name}</h3>
                 {mdNow && (
-                  <p className="text-xs font-semibold text-maroon/80 mt-0.5 tabular-nums">
+                  <p className="text-xs font-semibold text-maroon-mid/85 mt-0.5 tabular-nums">
                     {hi ? "वर्तमान:" : "Active:"} {pName(mdNow.lord, lang)} {hi ? "महादशा" : "MD"}
                     {adNow ? ` / ${pName(adNow.lord, lang)} ${hi ? "अंतर्दशा" : "AD"} (${date(adNow.startDate)} – ${date(adNow.endDate)})` : ""}
                   </p>
@@ -344,7 +344,7 @@ export function MatchChartsDashasSavComparison({
               <div className="rounded-2xl border border-gold/20 bg-white p-3.5 space-y-1.5 text-xs">
                 <p className="font-bold text-maroon">{hi ? "प्रमुख योग:" : "Active Classical Yogas:"}</p>
                 {yogas.length === 0 ? (
-                  <p className="text-maroon/75">{hi ? "जांचे गए प्रमुख योगों में से कोई सक्रिय नहीं है।" : "None of the checked yogas are formed."}</p>
+                  <p className="text-maroon-mid/85">{hi ? "जांचे गए प्रमुख योगों में से कोई सक्रिय नहीं है।" : "None of the checked yogas are formed."}</p>
                 ) : (
                   yogas.map((y) => (
                     <p key={y.nameEn} className="text-maroon/85">
@@ -381,7 +381,7 @@ export function MatchSadeSatiPanel({ report, lang }: { report: FullKundliMatchRe
             <p className="font-semibold text-maroon/90">
               {hi ? stripLatinParens(p.sadeSati.currentStatusHi, lang) : p.sadeSati.currentStatusEn}
             </p>
-            <div className="text-[11px] text-maroon/75 space-y-0.5 pt-1">
+            <div className="text-[11px] text-maroon-mid/85 space-y-0.5 pt-1">
               {p.sadeSati.cycles.slice(0, 3).map((c) => (
                 <div key={c.cycleNumber}>
                   {hi ? `चक्र ${c.cycleNumber}:` : `Cycle ${c.cycleNumber}:`} {date(c.startDate)} – {date(c.endDate)}

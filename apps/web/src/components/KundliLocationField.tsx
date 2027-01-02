@@ -46,14 +46,14 @@ const LOCATION_TONES: Record<LocationTone, {
   applyBtn: string;
 }> = {
   default: {
-    label: "text-maroon/80",
+    label: "text-maroon-mid/85",
     link: "text-maroon underline decoration-gold/60 underline-offset-2 hover:text-gold-dark",
-    icon: "text-maroon/65",
+    icon: "text-maroon-mid/85",
     searchBorder: "border-gold/40 focus:border-maroon",
     browseBox: "border-[#EE9D0C]/65 bg-white/85",
-    browseTitle: "text-maroon/75",
+    browseTitle: "text-maroon-mid/85",
     selectBorder: "border-[#EE9D0C]/75 focus:border-maroon focus:ring-maroon/10",
-    coordBox: "bg-ivory/80 border-gold/20 text-maroon/80",
+    coordBox: "bg-ivory/80 border-gold/20 text-maroon-mid/85",
     coordTag: "text-gold-dark",
     subBox: "border-gold/20 bg-ivory/75",
     subInput: "border-gold/25 bg-cream",
@@ -340,7 +340,7 @@ export function KundliLocationField({
             role="listbox"
             className="absolute z-40 mt-1 max-h-72 w-full overflow-auto rounded-xl border border-gold/30 bg-cream py-1 shadow-xl editorial-scroll"
           >
-            <li role="presentation" className="px-3 py-1.5 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-maroon/65 border-b border-gold/15">
+            <li role="presentation" className="px-3 py-1.5 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-maroon-mid/85 border-b border-gold/15">
               <span>
                 {dirIdx
                   ? `${dirIdx.count.toLocaleString("en-IN")} locations · ${dirIdx.countryCount} countries`
@@ -364,12 +364,12 @@ export function KundliLocationField({
                 >
                   <span className="min-w-0 truncate">
                     <strong className="font-semibold">{city.name}</strong>{" "}
-                    <span className="text-maroon/70">
+                    <span className="text-maroon-mid/85">
                       {city.state}
                       {city.country !== "India" ? `, ${city.country}` : ""}
                     </span>
                   </span>
-                  <span className="shrink-0 font-mono text-[10px] text-maroon/70 tabular-nums">
+                  <span className="shrink-0 font-mono text-[10px] text-maroon-mid/85 tabular-nums">
                     {city.lat.toFixed(2)}°, {city.lng.toFixed(2)}° · {city.tzOffsetHours >= 0 ? `+${city.tzOffsetHours}` : city.tzOffsetHours}h
                   </span>
                 </button>

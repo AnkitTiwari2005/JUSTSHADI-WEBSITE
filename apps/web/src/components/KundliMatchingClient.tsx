@@ -501,7 +501,7 @@ export function KundliMatchingClient({
                   onClick={() => setLang(l)}
                   aria-pressed={active}
                   className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
-                    active ? "bg-maroon text-gold-soft shadow-xs" : "text-maroon/75 hover:text-maroon"
+                    active ? "bg-maroon text-gold-soft shadow-xs" : "text-maroon-mid/85 hover:text-maroon"
                   }`}
                 >
                   {l === "en" ? "English" : "हिन्दी"}
@@ -530,7 +530,7 @@ export function KundliMatchingClient({
                   onClick={() => setMode(item.id)}
                   aria-pressed={active}
                   className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
-                    active ? "bg-maroon text-gold-soft shadow-xs" : "text-maroon/75 hover:text-maroon"
+                    active ? "bg-maroon text-gold-soft shadow-xs" : "text-maroon-mid/85 hover:text-maroon"
                   }`}
                 >
                   {lang === "hi" ? item.hi : item.en}
@@ -541,7 +541,7 @@ export function KundliMatchingClient({
 
           {/* Ayanamsa & Rahu Options */}
           <div className="flex flex-wrap items-center gap-3 text-xs">
-            <label className="inline-flex items-center gap-1.5 font-medium text-maroon/80">
+            <label className="inline-flex items-center gap-1.5 font-medium text-maroon-mid/85">
               <span>{lang === "hi" ? "अयनांश:" : "Ayanamsa:"}</span>
               <select
                 value={ayanamsa}
@@ -553,7 +553,7 @@ export function KundliMatchingClient({
               </select>
             </label>
 
-            <label className="inline-flex items-center gap-1.5 font-medium text-maroon/80">
+            <label className="inline-flex items-center gap-1.5 font-medium text-maroon-mid/85">
               <span>{lang === "hi" ? "राहु-केतु:" : "Nodes:"}</span>
               <select
                 value={rahuMode}
@@ -588,7 +588,7 @@ export function KundliMatchingClient({
             </p>
             <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 items-end">
               <div>
-                <label className="block text-[10px] uppercase text-maroon/70">{lang === "hi" ? "किसके लिए" : "Apply To"}</label>
+                <label className="block text-[10px] uppercase text-maroon-mid/85">{lang === "hi" ? "किसके लिए" : "Apply To"}</label>
                 <select aria-label={lang === "hi" ? "किसके लिए" : "Apply To"}
                   value={samvatTarget}
                   onChange={(e) => setSamvatTarget(e.target.value as "groom" | "bride")}
@@ -599,7 +599,7 @@ export function KundliMatchingClient({
                 </select>
               </div>
               <div>
-                <label className="block text-[10px] uppercase text-maroon/70">{lang === "hi" ? "संवत वर्ष" : "Samvat Year"}</label>
+                <label className="block text-[10px] uppercase text-maroon-mid/85">{lang === "hi" ? "संवत वर्ष" : "Samvat Year"}</label>
                 <input aria-label={lang === "hi" ? "संवत वर्ष" : "Samvat Year"}
                   type="number"
                   value={vsYear}
@@ -608,7 +608,7 @@ export function KundliMatchingClient({
                 />
               </div>
               <div>
-                <label className="block text-[10px] uppercase text-maroon/70">{lang === "hi" ? "मास" : "Masa"}</label>
+                <label className="block text-[10px] uppercase text-maroon-mid/85">{lang === "hi" ? "मास" : "Masa"}</label>
                 <select aria-label={lang === "hi" ? "मास" : "Masa"}
                   value={vsMasa}
                   onChange={(e) => setVsMasa(Number(e.target.value))}
@@ -633,7 +633,7 @@ export function KundliMatchingClient({
                 </select>
               </div>
               <div>
-                <label className="block text-[10px] uppercase text-maroon/70">{lang === "hi" ? "पक्ष" : "Paksha"}</label>
+                <label className="block text-[10px] uppercase text-maroon-mid/85">{lang === "hi" ? "पक्ष" : "Paksha"}</label>
                 <select aria-label={lang === "hi" ? "पक्ष" : "Paksha"}
                   value={vsPaksha}
                   onChange={(e) => setVsPaksha(e.target.value as "Shukla" | "Krishna")}
@@ -644,7 +644,7 @@ export function KundliMatchingClient({
                 </select>
               </div>
               <div>
-                <label className="block text-[10px] uppercase text-maroon/70">{lang === "hi" ? "तिथि (1-15)" : "Tithi (1-15)"}</label>
+                <label className="block text-[10px] uppercase text-maroon-mid/85">{lang === "hi" ? "तिथि (1-15)" : "Tithi (1-15)"}</label>
                 <input aria-label={lang === "hi" ? "तिथि (1-15)" : "Tithi (1-15)"}
                   type="number"
                   min={1}
@@ -1279,7 +1279,7 @@ export function KundliMatchingClient({
                             : lang === "hi" ? "ध्यान दें" : "Present"}
                         </span>
                       </div>
-                      <p className="text-xs text-maroon/80 leading-relaxed">
+                      <p className="text-xs text-maroon-mid/85 leading-relaxed">
                         {lang === "hi" ? dc.summaryHi : dc.summaryEn}
                       </p>
                       {parihara.length > 0 && (
@@ -1290,7 +1290,7 @@ export function KundliMatchingClient({
                       )}
                       {remedies.length > 0 && (
                         <div className="space-y-1 pt-1">
-                          <p className="text-[11px] font-bold uppercase tracking-wider text-maroon/70">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-maroon-mid/85">
                             {lang === "hi" ? "पारंपरिक उपाय (निःशुल्क)" : "Suggested Remedies (Free)"}
                           </p>
                           <ul className="list-disc pl-4 space-y-1 text-[11px] text-maroon/85">

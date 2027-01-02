@@ -12,6 +12,10 @@ import {
 
 export const dynamic = "force-dynamic";
 
+// A <video> asks for the same file in many byte ranges, so keep the one decoded copy instead of
+// reading megabytes from the database every time. `version` changes on every upload or reset.
+let decodedVideo: { key: string; version: string; mime: string; buf: Buffer } | null = null;
+
 async function handleGET(req: Request) {
   if (!hasDatabase()) {
     return NextResponse.json({ ok: false, error: "Showcase media unavailable." }, { status: 404 });
@@ -44,25 +48,39 @@ async function handleGET(req: Request) {
         ? posterBlob.mimeType
         : "image/webp";
 
+    const version = showcase.updatedAt ?? "";
+    const posterCacheControl =
+      version && reqUrl.searchParams.get("v") === version ? "public, max-age=3600" : "public, max-age=60";
+
     return new NextResponse(new Uint8Array(posterBuf), {
       status: 200,
       headers: {
         "Content-Type": safeImgMime,
         "Content-Length": String(posterBuf.byteLength),
-        "Cache-Control": "public, max-age=300, stale-while-revalidate=86400",
+        "Cache-Control": posterCacheControl,
         "X-Content-Type-Options": "nosniff",
       },
     });
   }
 
   const blobKey = showcase.videoBlobKey || SHOWCASE_VIDEO_BLOB_KEY;
-  const [blob] = await db.select().from(mediaBlobs).where(eq(mediaBlobs.mediaKey, blobKey)).limit(1);
-  if (!blob) {
-    return NextResponse.json({ ok: false, error: "Showcase video blob missing." }, { status: 404 });
+  const version = showcase.updatedAt ?? "";
+  let video = decodedVideo?.key === blobKey && decodedVideo.version === version ? decodedVideo : null;
+  if (!video) {
+    const [blob] = await db.select().from(mediaBlobs).where(eq(mediaBlobs.mediaKey, blobKey)).limit(1);
+    if (!blob) {
+      return NextResponse.json({ ok: false, error: "Showcase video blob missing." }, { status: 404 });
+    }
+    video = decodedVideo = {
+      key: blobKey,
+      version,
+      mime: sanitizeShowcaseMime(blob.mimeType) ?? "video/webm",
+      buf: Buffer.from(decryptAtRest(blob.dataBase64, blob.mediaKey), "base64"),
+    };
   }
 
-  const safeVideoMime = sanitizeShowcaseMime(blob.mimeType) ?? "video/webm";
-  const videoBuf = Buffer.from(decryptAtRest(blob.dataBase64, blob.mediaKey), "base64");
+  const safeVideoMime = video.mime;
+  const videoBuf = video.buf;
   const total = videoBuf.byteLength;
   const parsedRange = parseByteRange(req.headers.get("range"), total);
 
@@ -81,7 +99,10 @@ async function handleGET(req: Request) {
     "Content-Type": safeVideoMime,
     "Accept-Ranges": "bytes",
     "Content-Length": String(slice.byteLength),
-    "Cache-Control": "public, max-age=300, stale-while-revalidate=3600",
+    // The page links the video with its version, so that address can be kept longer. Not forever:
+    // a video removed by the admin (for example on a couple's request) must stop being served.
+    "Cache-Control":
+      version && reqUrl.searchParams.get("v") === version ? "public, max-age=3600" : "public, max-age=60",
     "X-Content-Type-Options": "nosniff",
     "Content-Disposition": 'inline; filename="justshadi-showcase.' + (safeVideoMime === "video/mp4" ? "mp4" : "webm") + '"',
   };

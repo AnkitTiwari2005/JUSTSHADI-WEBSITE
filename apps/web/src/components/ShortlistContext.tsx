@@ -469,7 +469,7 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
                           >
                             View Profile →
                           </Link>
-                          <label className="inline-flex items-center gap-1 font-semibold text-maroon/80 cursor-pointer select-none">
+                          <label className="inline-flex items-center gap-1 font-semibold text-maroon-mid/85 cursor-pointer select-none">
                             <input
                               type="checkbox"
                               checked={compareIds.includes(item.userId)}

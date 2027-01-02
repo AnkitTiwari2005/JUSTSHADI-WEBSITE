@@ -517,7 +517,7 @@ export function FreeKundliClient({
                 onClick={() => setLang(l)}
                 aria-pressed={active}
                 className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
-                  active ? "bg-maroon text-gold-soft shadow-xs" : "text-maroon/75 hover:text-maroon"
+                  active ? "bg-maroon text-gold-soft shadow-xs" : "text-maroon-mid/85 hover:text-maroon"
                 }`}
               >
                 {l === "en" ? "English" : "हिन्दी"}
@@ -543,7 +543,7 @@ export function FreeKundliClient({
                   type="button"
                   onClick={() => setMode(item.id)}
                   className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
-                    active ? "bg-maroon text-gold-soft shadow-xs" : "text-maroon/75 hover:text-maroon"
+                    active ? "bg-maroon text-gold-soft shadow-xs" : "text-maroon-mid/85 hover:text-maroon"
                   }`}
                 >
                   {lang === "hi" ? item.hi : item.en}
@@ -1101,20 +1101,20 @@ export function FreeKundliClient({
             {/* 4 Avakahada Key Strip */}
             <div className="mt-6 print:mt-3 pt-5 print:pt-3 border-t border-white/15 print:border-[#C8963E]/40 grid grid-cols-2 sm:grid-cols-4 print:grid-cols-4 gap-4 text-xs">
               <div>
-                <p className="text-ivory/65 print:text-[#5C3A21]">{lang === "hi" ? "नामाक्षर" : "Name Letter"}</p>
+                <p className="text-ivory/80 print:text-[#5C3A21]">{lang === "hi" ? "नामाक्षर" : "Name Letter"}</p>
                 <p className="mt-0.5 font-serif text-base font-bold text-gold-soft print:text-[#2D0812] uppercase">{primarySyllable(report.avakahada.nakshatraEn, report.avakahada.syllables, report.avakahada.pada, lang)}</p>
               </div>
               <div>
-                <p className="text-ivory/65 print:text-[#5C3A21]">{lang === "hi" ? "भाग्य रत्न" : "Lucky Ratna"}</p>
+                <p className="text-ivory/80 print:text-[#5C3A21]">{lang === "hi" ? "भाग्य रत्न" : "Lucky Ratna"}</p>
                 <p className="mt-0.5 font-semibold text-white print:text-[#2D0812]">{lang === "hi" ? report.avakahada.luckyGemHi : report.avakahada.luckyGemEn}</p>
               </div>
               <div>
-                <p className="text-ivory/65 print:text-[#5C3A21]">{lang === "hi" ? "इष्ट देव" : "Ishta Devata"}</p>
+                <p className="text-ivory/80 print:text-[#5C3A21]">{lang === "hi" ? "इष्ट देव" : "Ishta Devata"}</p>
                 <p className="mt-0.5 font-semibold text-white print:text-[#2D0812]">{lang === "hi" ? report.avakahada.ishtaDevataHi : report.avakahada.ishtaDevataEn}</p>
               </div>
               {full && (
               <div>
-                <p className="text-ivory/65 print:text-[#5C3A21]">{lang === "hi" ? "मांगलिक स्थिति" : "Manglik Status"}</p>
+                <p className="text-ivory/80 print:text-[#5C3A21]">{lang === "hi" ? "मांगलिक स्थिति" : "Manglik Status"}</p>
                 <p className="mt-0.5 font-semibold text-white print:text-[#2D0812]">{lang === "hi" ? report.manglik.labelHi : report.manglik.labelEn}</p>
               </div>
               )}
@@ -1276,7 +1276,7 @@ export function FreeKundliClient({
                     <h2 className="font-serif text-2xl font-bold text-maroon-deep">
                       {lang === "hi" ? "सभी दशाएँ — संपूर्ण क्रम एवं अवधि" : "All Dashas — Complete Sequence & Periods"}
                     </h2>
-                    <p className="text-xs text-maroon/75 mt-0.5">
+                    <p className="text-xs text-maroon-mid/85 mt-0.5">
                       {lang === "hi"
                         ? "विंशोत्तरी (महादशा → अंतर्दशा → प्रत्यंतर → सूक्ष्म → प्राण), योगिनी व जैमिनी चर दशा एक ही क्रम में अवधि सहित।"
                         : "Vimshottari (MD → AD → PD → SD → PrD), Yogini & Jaimini Chara dashas merged together in sequence with period durations."}
@@ -1320,7 +1320,7 @@ export function FreeKundliClient({
                       <h3 className="font-serif text-xl font-bold text-maroon-deep">
                         {lang === "hi" ? "1. विंशोत्तरी महादशा व अंतर्दशा (120 वर्ष)" : "1. Vimshottari Mahadasha & Antardasha"}
                       </h3>
-                      <p className="text-xs text-maroon/75 mt-0.5 tabular-nums">
+                      <p className="text-xs text-maroon-mid/85 mt-0.5 tabular-nums">
                         {lang === "hi" ? "जन्म समय भोग्य दशा:" : "Balance at birth:"}{" "}
                         <strong>{planetLabel(report.vimshottari.balanceLord)}</strong> (
                         {report.vimshottari.balanceYears} {lang === "hi" ? "व" : "y"}{" "}
@@ -1334,14 +1334,14 @@ export function FreeKundliClient({
                       <button
                         type="button"
                         onClick={() => setDashaView("table")}
-                        className={`px-3 py-1.5 rounded-lg transition-colors ${dashaView === "table" ? "bg-maroon text-gold-soft" : "text-maroon/75 hover:text-maroon"}`}
+                        className={`px-3 py-1.5 rounded-lg transition-colors ${dashaView === "table" ? "bg-maroon text-gold-soft" : "text-maroon-mid/85 hover:text-maroon"}`}
                       >
                         {lang === "hi" ? "संयुक्त तालिका" : "Combined Table"}
                       </button>
                       <button
                         type="button"
                         onClick={() => setDashaView("cards")}
-                        className={`px-3 py-1.5 rounded-lg transition-colors ${dashaView === "cards" ? "bg-maroon text-gold-soft" : "text-maroon/75 hover:text-maroon"}`}
+                        className={`px-3 py-1.5 rounded-lg transition-colors ${dashaView === "cards" ? "bg-maroon text-gold-soft" : "text-maroon-mid/85 hover:text-maroon"}`}
                       >
                         {lang === "hi" ? "कार्ड दृश्य" : "Compact Cards"}
                       </button>
@@ -1376,7 +1376,7 @@ export function FreeKundliClient({
                         className={`rounded-full px-2.5 py-1 font-semibold border transition-colors ${
                           dashaFilter === md.lord
                             ? "bg-maroon text-gold-soft border-maroon"
-                            : "bg-white text-maroon/80 border-gold/25 hover:border-gold"
+                            : "bg-white text-maroon-mid/85 border-gold/25 hover:border-gold"
                         }`}
                       >
                         {planetLabel(md.lord)}
@@ -1418,8 +1418,8 @@ export function FreeKundliClient({
                                         <span className="font-serif text-sm font-bold" style={{ color: mdCol.ink }}>
                                           {planetLabel(md.lord)}
                                         </span>
-                                        <span className="ml-1.5 text-[11px] text-maroon/70">({formatDashaSpan(spanDays(md.startDate, md.endDate), lang)})</span>
-                                        <div className="font-mono text-[10.5px] text-maroon/70">
+                                        <span className="ml-1.5 text-[11px] text-maroon-mid/85">({formatDashaSpan(spanDays(md.startDate, md.endDate), lang)})</span>
+                                        <div className="font-mono text-[10.5px] text-maroon-mid/85">
                                           {date(md.startDate)} – {date(md.endDate)}
                                         </div>
                                       </div>
@@ -1495,13 +1495,13 @@ export function FreeKundliClient({
                                                 <span className="font-bold" style={{ color: pdCol.ink }}>
                                                   {planetLabel(ad.lord)}/{planetLabel(pd.lord)}{pd.isCurrent ? " ★" : ""}
                                                 </span>
-                                                <span className="font-mono text-[10.5px] text-maroon/80">
+                                                <span className="font-mono text-[10.5px] text-maroon-mid/85">
                                                   {pd.startIst} – {pd.endIst} ({formatDashaSpan(pd.durationDays, lang)})
                                                 </span>
                                               </button>
                                               {pdOpen && (
                                                 <div className="pt-2 border-t border-gold/20 space-y-2">
-                                                  <div className="text-[10.5px] font-bold uppercase tracking-wider text-maroon/75">
+                                                  <div className="text-[10.5px] font-bold uppercase tracking-wider text-maroon-mid/85">
                                                     {lang === "hi" ? "सूक्ष्म दशा (प्राण देखने हेतु क्लिक करें)" : "Sookshma Dashas (IST · click any to view Praana)"}
                                                   </div>
                                                   <div className="grid grid-cols-1 md:grid-cols-3 gap-1.5">
@@ -1520,13 +1520,13 @@ export function FreeKundliClient({
                                                             <span className="font-bold text-[11px]" style={{ color: getPlanetColor(sd.lord).ink }}>
                                                               {planetLabel(pd.lord)}/{planetLabel(sd.lord)}{sd.isCurrent ? " ★" : ""}
                                                             </span>
-                                                            <span className="font-mono text-[10px] text-maroon/80">
+                                                            <span className="font-mono text-[10px] text-maroon-mid/85">
                                                               {sd.startIst} – {sd.endIst} ({formatDashaSpan(sd.durationDays, lang)})
                                                             </span>
                                                           </button>
                                                           {sdOpen && (
                                                             <div className="pt-2 border-t border-gold/20">
-                                                              <div className="text-[10px] font-bold uppercase tracking-wider text-maroon/75 mb-1.5">
+                                                              <div className="text-[10px] font-bold uppercase tracking-wider text-maroon-mid/85 mb-1.5">
                                                                 {lang === "hi" ? "प्राण दशा (सटीक भारतीय समय)" : "Praana Dashas (exact IST clock times)"}
                                                               </div>
                                                               <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
@@ -1577,14 +1577,14 @@ export function FreeKundliClient({
                           <summary className="cursor-pointer list-none px-4 py-3 flex flex-wrap items-center justify-between gap-3">
                             <div className="flex items-center gap-3">
                               <span className="font-serif text-base font-bold text-maroon-deep">{planetLabel(md.lord)}</span>
-                              <span className="text-xs text-maroon/70 tabular-nums">({formatDashaSpan(spanDays(md.startDate, md.endDate), lang)})</span>
+                              <span className="text-xs text-maroon-mid/85 tabular-nums">({formatDashaSpan(spanDays(md.startDate, md.endDate), lang)})</span>
                               {md.isCurrent && (
                                 <span className="rounded-full bg-maroon px-2 py-0.5 text-[10px] font-bold text-gold-soft uppercase">
                                   {lang === "hi" ? "वर्तमान" : "Running"}
                                 </span>
                               )}
                             </div>
-                            <span className="text-xs font-mono text-maroon/75 tabular-nums">
+                            <span className="text-xs font-mono text-maroon-mid/85 tabular-nums">
                               {date(md.startDate)} – {date(md.endDate)}
                             </span>
                           </summary>
@@ -1593,7 +1593,7 @@ export function FreeKundliClient({
                               <div
                                 key={ad.lord}
                                 className={`rounded-xl border px-3 py-2 flex items-center justify-between gap-2 ${
-                                  ad.isCurrent ? "border-maroon bg-maroon text-gold-soft font-semibold" : "border-gold/20 bg-cream text-maroon/80"
+                                  ad.isCurrent ? "border-maroon bg-maroon text-gold-soft font-semibold" : "border-gold/20 bg-cream text-maroon-mid/85"
                                 }`}
                               >
                                 <span>{planetLabel(md.lord)} / {planetLabel(ad.lord)}</span>
@@ -1631,7 +1631,7 @@ export function FreeKundliClient({
                 <div tabIndex={0} role="region" aria-label="Ashtakavarga Grid" className="overflow-x-auto">
                   <table className="w-full min-w-[600px] text-center text-xs border-separate border-spacing-0">
                     <thead>
-                      <tr className="bg-ivory text-maroon/70">
+                      <tr className="bg-ivory text-maroon-mid/85">
                         <th className="text-left px-3 py-2.5">{lang === "hi" ? "ग्रह" : "Planet"}</th>
                         {RASHIS.map((r) => (
                           <th key={r.index} className="px-2 py-2.5">{SIGN_SHORT[lang][r.index]}</th>
@@ -1646,7 +1646,7 @@ export function FreeKundliClient({
                             {PLANET_NAMES[row.planet as PlanetKey]?.[lang] ?? row.planet}
                           </th>
                           {row.points.map((pt, sIdx) => (
-                            <td key={sIdx} className={`px-2 py-2 tabular-nums ${pt >= 5 ? "font-bold text-emerald-800 bg-emerald-50/70" : pt <= 2 ? "text-rose-700" : "text-maroon/80"}`}>
+                            <td key={sIdx} className={`px-2 py-2 tabular-nums ${pt >= 5 ? "font-bold text-emerald-800 bg-emerald-50/70" : pt <= 2 ? "text-rose-700" : "text-maroon-mid/85"}`}>
                               {pt}
                             </td>
                           ))}
@@ -1680,7 +1680,7 @@ export function FreeKundliClient({
               <div tabIndex={0} role="region" aria-label="Divisional Charts" className="overflow-x-auto">
                 <table className="w-full min-w-[700px] text-left text-xs">
                   <thead>
-                    <tr className="bg-ivory text-maroon/70">
+                    <tr className="bg-ivory text-maroon-mid/85">
                       <th className="px-3 py-2.5">{lang === "hi" ? "ग्रह / लग्न" : "Body"}</th>
                       {report.vargas.map((v) => (
                         <th key={v.code} className="px-2.5 py-2.5">{lang === "hi" ? VARGA_SHORT_HI[v.code] ?? v.code : v.code}</th>
@@ -1702,7 +1702,7 @@ export function FreeKundliClient({
                           {lang === "hi" ? pl.nameHi : pl.nameEn}
                         </th>
                         {report.vargas.map((v) => (
-                          <td key={v.code} className="px-2.5 py-2 text-maroon/80">
+                          <td key={v.code} className="px-2.5 py-2 text-maroon-mid/85">
                             {lang === "hi" ? RASHIS[v.planetSignIndices[pIdx]!]!.hi : RASHIS[v.planetSignIndices[pIdx]!]!.en.split(" ")[0]}
                           </td>
                         ))}

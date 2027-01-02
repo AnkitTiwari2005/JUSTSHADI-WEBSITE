@@ -120,7 +120,7 @@ export function PanditJiClient({
                     type="button"
                     onClick={() => setLang(l)}
                     className={`relative px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
-                      active ? "text-gold-soft" : "text-maroon/75 hover:text-maroon"
+                      active ? "text-gold-soft" : "text-maroon-mid/85 hover:text-maroon"
                     }`}
                   >
                     {active && (
@@ -141,7 +141,7 @@ export function PanditJiClient({
             {lang === "hi" ? "पं. संतोष कुमार शास्त्री" : "Pt. Santosh Kumar Shastri"}
           </h1>
 
-          <p className="text-base sm:text-lg text-maroon/80 leading-relaxed max-w-2xl">
+          <p className="text-base sm:text-lg text-maroon-mid/85 leading-relaxed max-w-2xl">
             {lang === "hi"
               ? "20 वर्षों से अधिक अनुभव के साथ दिल्ली एनसीआर एवं प्रवासी भारतीय परिवारों के लिए प्रमाणित अष्टकूट कुंडली मिलान, मांगलिक परिहार, शुभ विवाह मुहूर्त एवं वास्तु परामर्श।"
               : "For over two decades from Sector 15 Rohini, New Delhi, Pt. Santosh Kumar Shastri has guided Indian and NRI families with unhurried, non-fearmongering Jyotish reviews, Muhurat fixing, and Parashari Parihara."}
@@ -171,7 +171,7 @@ export function PanditJiClient({
               alt={heroPhoto?.title ?? (lang === "hi" ? "वैदिक ज्योतिष और कुंडली परामर्श डेस्क" : "Traditional Vedic Patrika & Jyotish Advisory Desk")}
               className="w-full h-72 sm:h-80 rounded-2xl object-cover object-[50%_18%]"
             />
-            <div className="px-2 pt-3 pb-1 flex flex-wrap items-center justify-between gap-2 text-xs text-maroon/75">
+            <div className="px-2 pt-3 pb-1 flex flex-wrap items-center justify-between gap-2 text-xs text-maroon-mid/85">
               <span>{heroPhoto?.title ?? "Sector 15, Rohini · New Delhi"}</span>
               {gallery.length > 1 ? (
                 <div className="flex items-center gap-1.5" role="group" aria-label={lang === "hi" ? "पंडित जी गैलरी चयन" : "Pandit Ji gallery selector"}>
@@ -220,7 +220,7 @@ export function PanditJiClient({
                 <h3 className="font-serif text-lg font-bold text-maroon-deep">
                   {lang === "hi" ? item.hiTitle : item.enTitle}
                 </h3>
-                <ul className="space-y-2 text-xs sm:text-sm text-maroon/80 leading-snug">
+                <ul className="space-y-2 text-xs sm:text-sm text-maroon-mid/85 leading-snug">
                   {(lang === "hi" ? item.hiPoints : item.enPoints).map((point) => (
                     <li key={point} className="flex items-start gap-2.5">
                       <span
@@ -243,7 +243,7 @@ export function PanditJiClient({
           <h2 className="font-serif text-2xl font-bold text-maroon-deep">
             {lang === "hi" ? "परामर्श से पहले निःशुल्क रिपोर्ट देखें" : "Prepare Your Charts Free Before Booking"}
           </h2>
-          <p className="text-sm text-maroon/75">
+          <p className="text-sm text-maroon-mid/85">
             {lang === "hi"
               ? "हमारे सभी 36-गुण, 10 पोरुथम, दशमांश व विवाह मुहूर्त उपकरण बिना किसी शुल्क के सीधे ऑनलाइन उपलब्ध हैं।"
               : "Generate 36-Guna Ashtakoot, 10-Porutham, D9 Navamsa, Ashtakavarga and 24-month Vivah Muhurat PDFs completely free right on our site."}
@@ -273,7 +273,7 @@ export function PanditJiClient({
                 <img src={g.imageUrl} alt={g.title} className="w-full h-56 object-cover object-[50%_18%]" />
                 <div className="p-3">
                   <p className="font-serif text-sm font-bold text-maroon-deep">{g.title}</p>
-                  <p className="text-xs text-maroon/70 mt-0.5">{g.caption}</p>
+                  <p className="text-xs text-maroon-mid/85 mt-0.5">{g.caption}</p>
                 </div>
               </div>
             ))}
@@ -287,7 +287,7 @@ export function PanditJiClient({
           <h2 className="font-serif text-2xl font-bold text-maroon-deep">
             {lang === "hi" ? "व्यक्तिगत परामर्श बुक करें" : "Book a Private Family Session"}
           </h2>
-          <p className="text-sm text-maroon/75 leading-relaxed">
+          <p className="text-sm text-maroon-mid/85 leading-relaxed">
             {lang === "hi"
               ? "रोहिणी सेक्टर-15 कार्यालय में व्यक्तिगत भेंट अथवा ज़ूम/फ़ोन द्वारा परिवार के साथ सुरक्षित परामर्श। जन्म तिथि, समय व स्थान की जानकारी भेजें।"
               : "Meet in person at Sector 15 Rohini, New Delhi, or connect over Video / Phone with both families present. Share birth details for your session request below."}

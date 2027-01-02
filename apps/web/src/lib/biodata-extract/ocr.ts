@@ -1,5 +1,5 @@
 import { asciiDigits, latinMonths } from "../biodata-hindi.ts";
-import { prepareDocument, rotate, toInkGray, type Gray } from "./image-prep.ts";
+import { hasSidewaysText, headlineShare, prepareDocument, textBlobs, unreadShare, rotate, toInkGray, type Gray } from "./image-prep.ts";
 import { textFromWords, type Word } from "./layout.ts";
 import { normalizeOcrText } from "./ocr-normalize.ts";
 import type { ExtractionProgress, OcrLanguageMode } from "./types.ts";
@@ -375,6 +375,9 @@ export function prepareCanvasForOcr(
   return out;
 }
 
+/** White margin round the page handed to the reader. */
+const SHEET_PAD = 30;
+
 function canvasFromGray(page: Gray, longSide: number): HTMLCanvasElement {
   const full = document.createElement("canvas");
   full.width = page.width;
@@ -387,7 +390,7 @@ function canvasFromGray(page: Gray, longSide: number): HTMLCanvasElement {
   full.getContext("2d")!.putImageData(new ImageData(rgba, page.width, page.height), 0, 0);
 
   const scale = Math.min(3, longSide / Math.max(page.width, page.height));
-  const pad = 30;
+  const pad = SHEET_PAD;
   const out = document.createElement("canvas");
   out.width = Math.round(page.width * scale) + pad * 2;
   out.height = Math.round(page.height * scale) + pad * 2;
@@ -480,13 +483,28 @@ interface Read {
   text: string;
   conf: number;
   score: number;
+  /** Where each word was found, for noticing writing that was left out. */
+  words?: Word[];
 }
 
 const cueCount = (text: string) => new Set((text.match(BIODATA_CUE_TOKEN_RE) ?? []).map((s) => s.toLowerCase())).size;
 
-/** A read good enough to stop at immediately: confident, rich biodata cues, and both phone and DOB. */
-const isStrong = (read: Read) =>
-  read.conf >= 78 && cueCount(read.text) >= 5 && PHONE_RE.test(asciiDigits(read.text)) && hasDob(read.text);
+/** Share of a page's text width joined by a head line: 10 or less for English, 16-25 for bilingual, 75+ for Hindi. */
+const DEVANAGARI_SHARE = 13;
+/** Text-sized ink left out of a reading, in percent, that calls for reading the page another way. */
+const UNREAD_SHARE = 8;
+
+/** A read the reader itself is sure of, with enough biodata labels to show it is the right text. */
+const isConfident = (read: Read) => read.conf >= 75 && cueCount(read.text) >= 4;
+
+const letterCount = (text: string) => text.match(/[A-Za-z0-9\u0900-\u097F]/g)?.length ?? 0;
+
+/** Anything that could be a biodata: a label, or a few dozen characters the reader half believes. */
+const hasAnyText = (read: Read) => cueCount(read.text) > 0 || (read.conf >= 40 && letterCount(read.text) >= 30);
+
+/** The two facts most often lost to a poor photo. Any reading may supply them; they are merged at the end. */
+const hasKeyFacts = (reads: Read[]) =>
+  reads.some((r) => PHONE_RE.test(asciiDigits(r.text))) && reads.some((r) => hasDob(r.text));
 
 const isSuspiciousHindiFallback = (read: Read): boolean => {
   const txt = read.text;
@@ -496,87 +514,90 @@ const isSuspiciousHindiFallback = (read: Read): boolean => {
   return weirdPunct / Math.max(1, txt.length) > 0.06;
 };
 
-function cropVerticalSlice(source: HTMLCanvasElement, yStartRatio: number, yEndRatio: number): HTMLCanvasElement {
-  const sy = Math.max(0, Math.floor(source.height * yStartRatio));
-  const ey = Math.min(source.height, Math.ceil(source.height * yEndRatio));
-  const ch = Math.max(24, ey - sy);
-  const c = document.createElement("canvas");
-  c.width = source.width;
-  c.height = ch;
-  const ctx = c.getContext("2d");
-  if (ctx) {
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, c.width, ch);
-    ctx.drawImage(source, 0, sy, source.width, ch, 0, 0, c.width, ch);
-  }
-  return c;
-}
-
-export function devanagariShare(text: string): number {
-  const hindi = (text.match(/[\u0904-\u0939\u093E-\u094D]/g) ?? []).length;
-  const latin = (text.match(/[A-Za-z]/g) ?? []).length;
-  return hindi + latin ? hindi / (hindi + latin) : 0;
-}
-
 type TesseractWorker = Awaited<ReturnType<(typeof import("tesseract.js"))["createWorker"]>>;
 type EngineLanguage = "eng" | "eng+hin";
 
-let warmWorker: TesseractWorker | null = null;
-let warmWorkerLang: EngineLanguage | "" = "";
-let warmWorkerPromise: Promise<TesseractWorker> | null = null;
-let warmIdleTimer: ReturnType<typeof setTimeout> | null = null;
-let ocrQueue: Promise<unknown> = Promise.resolve();
-const WARM_WORKER_IDLE_MS = 120_000;
+/** One reading engine (its own background worker). Pages queue for whichever lane is free. */
+interface Lane {
+  worker: Promise<TesseractWorker> | null;
+  language: EngineLanguage;
+  busy: boolean;
+  idle: ReturnType<typeof setTimeout> | null;
+}
 
-async function ensureWarmWorker(startLanguage: EngineLanguage): Promise<TesseractWorker> {
-  if (warmWorker) return warmWorker;
-  if (warmWorkerPromise) {
-    const w = await warmWorkerPromise;
-    return w;
+const WARM_WORKER_IDLE_MS = 120_000;
+const lanes: Lane[] = [];
+const waiting: Array<(lane: Lane) => void> = [];
+
+/** Two engines on a computer with the cores and memory for them, so a batch of files is read side by side. */
+export function ocrLaneCount(nav: { hardwareConcurrency?: number; deviceMemory?: number } | undefined): number {
+  return (nav?.hardwareConcurrency ?? 1) >= 4 && (nav?.deviceMemory ?? 4) >= 4 ? 2 : 1;
+}
+
+function claim(lane: Lane): Lane {
+  lane.busy = true;
+  if (lane.idle) clearTimeout(lane.idle);
+  lane.idle = null;
+  return lane;
+}
+
+function acquireLane(): Promise<Lane> {
+  // A warm engine first; a second one is only started when the first is busy.
+  const free = lanes.find((l) => !l.busy && l.worker) ?? lanes.find((l) => !l.busy);
+  if (free) return Promise.resolve(claim(free));
+  if (lanes.length < ocrLaneCount(typeof navigator === "undefined" ? undefined : navigator)) {
+    const lane: Lane = { worker: null, language: "eng", busy: false, idle: null };
+    lanes.push(lane);
+    return Promise.resolve(claim(lane));
   }
+  return new Promise((resolve) => waiting.push(resolve));
+}
+
+async function disposeLane(lane: Lane) {
+  const pending = lane.worker;
+  lane.worker = null;
+  if (pending) await pending.then((w) => w.terminate()).catch(() => {});
+}
+
+function releaseLane(lane: Lane) {
+  const next = waiting.shift();
+  if (next) {
+    next(lane);
+    return;
+  }
+  lane.busy = false;
+  lane.idle = setTimeout(() => void disposeLane(lane), WARM_WORKER_IDLE_MS);
+}
+
+function startEngine(lane: Lane, language: EngineLanguage): Promise<TesseractWorker> {
+  if (lane.worker) return lane.worker;
   const origin = typeof window !== "undefined" ? window.location.origin : "";
-  warmWorkerPromise = (async () => {
+  lane.language = language;
+  const pending = (async () => {
     const { createWorker } = await import("tesseract.js");
-    const created = await createWorker(startLanguage.split("+"), 1, {
+    return createWorker(language.split("+"), 1, {
       workerPath: `${origin}/ocr/worker.min.js`,
       corePath: `${origin}/ocr/core`,
       langPath: `${origin}/ocr/lang`,
       workerBlobURL: false,
       gzip: true,
     });
-    warmWorker = created;
-    warmWorkerLang = startLanguage;
-    return created;
-  })().finally(() => {
-    warmWorkerPromise = null;
+  })();
+  lane.worker = pending;
+  // A failed start (offline, blocked file) must not be remembered: the next upload tries again.
+  pending.catch(() => {
+    if (lane.worker === pending) lane.worker = null;
   });
-  return warmWorkerPromise;
+  return pending;
 }
 
-/** Pre-warms the local Tesseract WASM engine silently in idle time so the first dropped scan extracts immediately. */
+/** Starts the local reading engine in idle time, so that the first scan dropped in is read at once. */
 export function prewarmBiodataOcrWorker(language: EngineLanguage = "eng"): void {
-  if (typeof window === "undefined") return;
-  if (warmWorker || warmWorkerPromise) return;
-  void ensureWarmWorker(language)
-    .then(() => scheduleWarmWorkerIdleDispose())
-    .catch(() => {});
-}
-
-async function disposeWarmWorker() {
-  if (warmIdleTimer) {
-    clearTimeout(warmIdleTimer);
-    warmIdleTimer = null;
-  }
-  const w = warmWorker;
-  warmWorker = null;
-  warmWorkerLang = "";
-  warmWorkerPromise = null;
-  if (w) await w.terminate().catch(() => {});
-}
-
-function scheduleWarmWorkerIdleDispose() {
-  if (warmIdleTimer) clearTimeout(warmIdleTimer);
-  warmIdleTimer = setTimeout(() => void disposeWarmWorker(), WARM_WORKER_IDLE_MS);
+  if (typeof window === "undefined" || lanes.some((l) => l.worker || l.busy)) return;
+  void acquireLane().then(async (lane) => {
+    await startEngine(lane, language).catch(() => {});
+    releaseLane(lane);
+  });
 }
 
 type RecognizeOptions = {
@@ -585,62 +606,108 @@ type RecognizeOptions = {
   onMeta?: (meta: { avgConfidence: number; passesUsed: number; language: EngineLanguage }) => void;
 };
 
+interface PageRead {
+  text: string;
+  conf: number;
+  passes: number;
+  language: EngineLanguage;
+}
+
 /**
- * Runs self-hosted Tesseract.js OCR lazily inside the browser with `workerBlobURL: false` under `/ocr/*`, so no
- * external CDN or CSP violations occur. One warm engine is reused for back-to-back uploads (closed after 90s idle).
+ * Reads pages with self-hosted Tesseract.js inside the browser (`/ocr/*`, no external address).
  *
- * Each page is first cleaned up (see image-prep.ts) and read with column-aware layout. When that read is weak, the
- * untouched picture is read with the older sharpen / adaptive / Otsu passes and whichever result scores best wins.
- * In "auto" mode a quick look decides between English and English + Hindi.
+ * Each page is cleaned up once (image-prep.ts), its script is judged from the picture, and it is read once. Only a
+ * weak read, or a missing phone number or birth date, is followed by another look with a different clean-up.
  */
 export async function recognizeCanvasesWithOcr(
   canvases: HTMLCanvasElement[],
   options: RecognizeOptions = {}
 ): Promise<string> {
   if (canvases.length === 0) return "";
-  const task = ocrQueue.then(() => runRecognizeInternal(canvases, options));
-  ocrQueue = task.catch(() => {});
-  return task;
+  let finished = 0;
+  const report = (message: string, step: number) =>
+    options.onProgress?.({
+      phase: "running_ocr",
+      message,
+      percent: Math.round(20 + (Math.min(canvases.length, finished + step) / canvases.length) * 72),
+    });
+
+  const pages = await Promise.all(
+    canvases.map(async (canvas, i) => {
+      if (isCanvasMostlyBlank(canvas)) return null;
+      const lane = await acquireLane();
+      try {
+        const label = canvases.length > 1 ? ` page ${i + 1} of ${canvases.length}` : " the page";
+        return await readPage(lane, canvas, options.language, (what, step) => report(`${what}${label}...`, step));
+      } catch (err) {
+        await disposeLane(lane);
+        throw err;
+      } finally {
+        finished++;
+        releaseLane(lane);
+      }
+    })
+  );
+
+  const read = pages.filter((p): p is PageRead => p !== null);
+  options.onMeta?.({
+    avgConfidence: read.length ? Math.round(read.reduce((sum, p) => sum + p.conf, 0) / read.length) : 0,
+    passesUsed: read.reduce((sum, p) => sum + p.passes, 0),
+    language: read.some((p) => p.language === "eng+hin") ? "eng+hin" : "eng",
+  });
+  return read
+    .map((p) => p.text)
+    .filter(Boolean)
+    .join("\n")
+    .trim();
 }
 
-async function runRecognizeInternal(canvases: HTMLCanvasElement[], options: RecognizeOptions): Promise<string> {
-  const auto = !options.language || options.language === "auto";
-  // Start with single-script "eng" in auto mode (faster boot, zero Devanagari halo confusion on ornate Latin serif),
-  // and escalate seamlessly to "eng+hin" whenever Hindi/low-confidence cues indicate Devanagari content.
-  const startLanguage: EngineLanguage = options.language === "eng+hin" ? "eng+hin" : "eng";
+async function readPage(
+  lane: Lane,
+  rawCanvas: HTMLCanvasElement,
+  wanted: OcrLanguageMode | undefined,
+  say: (what: string, step: number) => void
+): Promise<PageRead> {
+  const auto = !wanted || wanted === "auto";
+  say("Cleaning up", 0);
+  // Let the message paint before the pixel work.
+  await new Promise((r) => setTimeout(r, 0));
+
+  const cropCanvas = cropWhiteMargins(rawCanvas);
+  const clean = prepareCleanPage(cropCanvas);
+  // Pick the language from the page itself, so a Hindi biodata is not read several times in English first.
+  const blobs = clean ? textBlobs(clean.page) : [];
+  let language: EngineLanguage = auto
+    ? clean && headlineShare(blobs) >= DEVANAGARI_SHARE
+      ? "eng+hin"
+      : "eng"
+    : wanted === "eng+hin"
+      ? "eng+hin"
+      : "eng";
 
   const { PSM } = await import("tesseract.js");
-  if (warmIdleTimer) {
-    clearTimeout(warmIdleTimer);
-    warmIdleTimer = null;
-  }
-
-  let language = startLanguage;
-  if (!warmWorker) {
-    options.onProgress?.({ phase: "running_ocr", message: "Starting high-accuracy OCR engine...", percent: 14 });
-  }
-  const engine = await ensureWarmWorker(startLanguage);
-
-  async function switchLanguage(next: EngineLanguage) {
+  const engine = await startEngine(lane, language);
+  const switchTo = async (next: EngineLanguage) => {
     language = next;
-    if (warmWorkerLang === next) return;
+    if (lane.language === next) return;
     await engine.reinitialize(next, 1);
-    warmWorkerLang = next;
-  }
+    lane.language = next;
+  };
+  await switchTo(language);
 
-  const texts: string[] = [];
-  let confSum = 0;
-  let totalPasses = 0;
-  let workerBroken = false;
-
-  async function runPass(canvas: HTMLCanvasElement, psm: string): Promise<Read> {
-    await engine.setParameters({
-      preserve_interword_spaces: "1",
-      user_defined_dpi: "300",
-      tessedit_pageseg_mode: psm as unknown as typeof PSM.AUTO,
-    }).catch(() => {});
+  const reads: Read[] = [];
+  let best: Read = { text: "", conf: 0, score: -1 };
+  const pass = async (canvas: HTMLCanvasElement, psm: string): Promise<Read> => {
+    await engine
+      .setParameters({
+        preserve_interword_spaces: "1",
+        user_defined_dpi: "300",
+        tessedit_pageseg_mode: psm as unknown as typeof PSM.AUTO,
+        // Polarity is already dark-on-light after the clean-up; trying each weak word inverted only costs time.
+        tessedit_do_invert: "0",
+      })
+      .catch(() => {});
     const res = await engine.recognize(canvas, {}, { text: true, blocks: true });
-    totalPasses++;
     const words: Word[] = (res?.data?.blocks ?? []).flatMap((block) =>
       block.paragraphs.flatMap((p) =>
         p.lines.flatMap((l) => l.words.map((w) => ({ text: w.text, confidence: w.confidence, ...w.bbox })))
@@ -648,149 +715,81 @@ async function runRecognizeInternal(canvases: HTMLCanvasElement[], options: Reco
     );
     const raw = (words.length ? textFromWords(words) : (res?.data?.text ?? "")).trim();
     const conf = Number(res?.data?.confidence ?? 0);
-    return { text: normalizeOcrText(raw), conf, score: scoreOcrRead(raw, conf) };
-  }
+    const read = { text: normalizeOcrText(raw), conf, score: scoreOcrRead(raw, conf), words };
+    reads.push(read);
+    if (read.score > best.score) best = read;
+    return read;
+  };
+  const column = String(PSM.SINGLE_COLUMN ?? "4");
+  const cleanSheet = clean ? canvasFromGray(clean.page, 2400) : null;
 
-  const better = (a: Read | null, b: Read) => (!a || b.score > a.score ? b : a);
-
-  try {
-    await switchLanguage(startLanguage);
-    for (let i = 0; i < canvases.length; i++) {
-      const rawCanvas = canvases[i]!;
-      if (isCanvasMostlyBlank(rawCanvas)) continue;
-
-      const at = (step: number) => Math.round(20 + ((i + step) / canvases.length) * 72);
-      const say = (message: string, step: number) =>
-        options.onProgress?.({ phase: "running_ocr", message, percent: at(step) });
-      say(`Trimming margins & cleaning page ${i + 1} of ${canvases.length}...`, 0);
-      await new Promise((r) => setTimeout(r, 0));
-
-      // Crop whitespace BEFORE perspective/lighting cleanup so 100% of OCR pixels read actual content.
-      const croppedRaw = cropWhiteMargins(rawCanvas);
-      const clean = prepareCleanPage(croppedRaw);
-      const cropCanvas = croppedRaw;
-      const allReads: Read[] = [];
-      let best: Read | null = null;
-
-      const recordPass = async (canvas: HTMLCanvasElement, psm: string): Promise<Read> => {
-        const r = await runPass(canvas, psm);
-        allReads.push(r);
-        return r;
-      };
-
-      say(`Reading page ${i + 1} of ${canvases.length}...`, 0.2);
-      if (clean) {
-        best = better(best, await recordPass(canvasFromGray(clean.page, 2400), String(PSM.SINGLE_COLUMN ?? "4")));
-        if (best && ((clean.sideways && !isStrong(best)) || best.conf < 55)) {
-          say(`Checking orientation of page ${i + 1}...`, 0.35);
-          best = better(best, await recordPass(canvasFromGray(rotate(clean.page, 180), 2400), String(PSM.SINGLE_COLUMN ?? "4")));
-        }
-      }
-
-      if (!best || !isStrong(best)) {
-        say(`Enhancing ink & typography on page ${i + 1}...`, 0.5);
-        best = better(
-          best,
-          await recordPass(
-            prepareCanvasForOcr(cropCanvas, { sharpen: true, skipCrop: true, targetLongSide: 2500 }),
-            String(PSM.SINGLE_COLUMN ?? "4")
-          )
-        );
-      }
-
-      if (!best || !isStrong(best)) {
-        say(`Deep adaptive thresholding on page ${i + 1}...`, 0.65);
-        best = better(
-          best,
-          await recordPass(
-            prepareCanvasForOcr(cropCanvas, { adaptive: true, sharpen: true, skipCrop: true, targetLongSide: 2550 }),
-            String(PSM.SINGLE_BLOCK ?? "6")
-          )
-        );
-      }
-
-      if (best && (!isStrong(best) || cueCount(best.text) < 5)) {
-        const layoutTarget = clean ? canvasFromGray(clean.page, 2400) : prepareCanvasForOcr(cropCanvas, { sharpen: true, skipCrop: true });
-        best = better(best, await recordPass(layoutTarget, String(PSM.AUTO ?? "3")));
-      }
-
-      // Auto-escalate to bilingual English+Hindi only when English passes look suspicious or lack biodata cues.
-      if (auto && language === "eng" && best && isSuspiciousHindiFallback(best)) {
-        say(`Checking Hindi / Devanagari script on page ${i + 1}...`, 0.78);
-        await switchLanguage("eng+hin");
-        if (clean) {
-          best = better(best, await recordPass(canvasFromGray(clean.page, 2400), String(PSM.SINGLE_COLUMN ?? "4")));
-        }
-        if (!best || !isStrong(best)) {
-          best = better(
-            best,
-            await recordPass(
-              prepareCanvasForOcr(cropCanvas, { adaptive: true, sharpen: true, skipCrop: true, targetLongSide: 2500 }),
-              String(PSM.SINGLE_BLOCK ?? "6")
-            )
-          );
-        }
-      }
-
-      // Targeted Phone & DOB crop booster when body extracted well but compressed mobile digits or DOB still missed.
-      if (best && cropCanvas.height >= 400) {
-        const normSoFar = asciiDigits(best.text);
-        if (!PHONE_RE.test(normSoFar) || !hasDob(normSoFar)) {
-          say(`Scanning header & contact bands closely on page ${i + 1}...`, 0.88);
-          const bandReads = [
-            cropVerticalSlice(cropCanvas, 0, 0.36),
-            cropVerticalSlice(cropCanvas, 0.64, 1),
-          ];
-          for (const band of bandReads) {
-            const boostCanvas = prepareCanvasForOcr(band, {
-              adaptive: true,
-              sharpen: true,
-              skipCrop: true,
-              targetLongSide: 2400,
-            });
-            best = better(best, await recordPass(boostCanvas, String(PSM.SPARSE_TEXT ?? "11")));
-          }
-        }
-      }
-
-      // Last-resort 90/270/180 rotation rescue for sideways WhatsApp camera scans.
-      if (!best || (best.conf < 46 && (best.text.match(/[A-Za-z0-9\u0900-\u097F]/g) ?? []).length < 70)) {
-        for (const deg of [90, 270, 180] as const) {
-          say(`Checking ${deg}° rotation on page ${i + 1}...`, 0.94);
-          const turned = prepareCanvasForOcr(rotateCanvas(cropCanvas, deg), {
-            adaptive: true,
-            sharpen: true,
-            skipCrop: true,
-            targetLongSide: 2100,
-          });
-          const read = await recordPass(turned, String(PSM.AUTO ?? "3"));
-          best = better(best, read);
-          if (read.conf >= 65 && cueCount(read.text) >= 4) break;
-        }
-      }
-
-      if (best) {
-        const merged = mergeBiodataOcrReads(
-          best.text,
-          allReads.filter((r) => r !== best).map((r) => r.text)
-        );
-        confSum += best.conf;
-        if (merged) texts.push(merged);
+  say("Reading", 0.2);
+  if (clean && cleanSheet) {
+    const first = await pass(cleanSheet, column);
+    // Confident, yet a good part of the writing is not in the result: read it again as one block.
+    let skipped = 0;
+    if (first.words!.length >= 8) {
+      const s = clean.page.width / (cleanSheet.width - SHEET_PAD * 2);
+      const at = (v: number) => (v - SHEET_PAD) * s;
+      skipped = unreadShare(blobs, first.words!.map((w) => ({ x0: at(w.x0), y0: at(w.y0), x1: at(w.x1), y1: at(w.y1) })));
+      if (skipped >= UNREAD_SHARE) {
+        say("Reading the missed parts of", 0.4);
+        await pass(cleanSheet, String(PSM.SINGLE_BLOCK ?? "6"));
       }
     }
-  } catch (err) {
-    workerBroken = true;
-    throw err;
-  } finally {
-    if (workerBroken) await disposeWarmWorker();
-    else scheduleWarmWorkerIdleDispose();
+    // A page lying on its side can be turned either way; a weak read usually means it is upside down.
+    if ((clean.sideways && !isConfident(first)) || first.conf < 55) {
+      say("Checking which way up is", 0.4);
+      await pass(canvasFromGray(rotate(clean.page, 180), 2400), column);
+    }
+    // The head line can be missed on a very poor photo: a weak English read is repeated once with Hindi.
+    if (auto && language === "eng" && isSuspiciousHindiFallback(best)) {
+      say("Checking for Hindi on", 0.5);
+      await switchTo("eng+hin");
+      await pass(cleanSheet, column);
+      if (best.conf < 55) {
+        await pass(canvasFromGray(rotate(clean.page, 180), 2400), column);
+      }
+    }
   }
 
-  options.onMeta?.({
-    avgConfidence: canvases.length ? Math.round(confSum / canvases.length) : 0,
-    passesUsed: totalPasses,
-    language,
-  });
+  // A portrait or an ornament page has no words to find: further readings would only cost time, unless 90° reveals horizontal text.
+  const nothingHere = reads.length > 0 && reads.every((r) => !hasAnyText(r));
+  const needsSidewaysRescue = Boolean(nothingHere && clean && hasSidewaysText(clean.page, blobs));
 
-  return texts.join("\n").trim();
+  // Each further reading is a different clean-up of the same page, made only while something is still missing.
+  if (!nothingHere && !(reads.length > 0 && isConfident(best) && hasKeyFacts(reads))) {
+    say("Looking again at", 0.65);
+    await pass(prepareCanvasForOcr(cropCanvas, { sharpen: true, skipCrop: true, targetLongSide: 2400 }), column);
+    // A confident page that simply has no phone number or birth date is finished after that second look.
+    if (!isConfident(best)) {
+      say("Lifting faint text on", 0.8);
+      await pass(
+        prepareCanvasForOcr(cropCanvas, { adaptive: true, sharpen: true, skipCrop: true, targetLongSide: 2400 }),
+        String(PSM.SINGLE_BLOCK ?? "6")
+      );
+      if (!isConfident(best) && !hasKeyFacts(reads) && cleanSheet) await pass(cleanSheet, String(PSM.AUTO ?? "3"));
+    }
+  }
+
+  // Last resort for a sideways camera photo that the clean-up could not judge (including unflagged 90°/270° scans).
+  if ((needsSidewaysRescue || !nothingHere) && best.conf < 46 && letterCount(best.text) < 70) {
+    for (const deg of [90, 270] as const) {
+      say(`Turning ${deg}°`, 0.94);
+      const turned = prepareCanvasForOcr(rotateCanvas(cropCanvas, deg), {
+        adaptive: true,
+        sharpen: true,
+        skipCrop: true,
+        targetLongSide: 2100,
+      });
+      const read = await pass(turned, String(PSM.AUTO ?? "3"));
+      if (read.conf >= 65 && cueCount(read.text) >= 4) break;
+    }
+  }
+
+  const merged = mergeBiodataOcrReads(
+    best.text,
+    reads.filter((r) => r !== best).map((r) => r.text)
+  );
+  return { text: merged, conf: best.conf, passes: reads.length, language };
 }

@@ -412,7 +412,7 @@ export function PatrikaPreviewModal({
           <button
             type="button"
             onClick={() => setSelectedSet(new Set())}
-            className="text-ivory/65 hover:text-ivory hover:underline"
+            className="text-ivory/80 hover:text-ivory hover:underline"
           >
             {t("Clear", "हटाएं")}
           </button>
@@ -469,7 +469,7 @@ export function PatrikaPreviewModal({
                           p.{formatPageRanges(sec.pages)}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-[10.5px] text-ivory/65 line-clamp-1">
+                      <p className="mt-0.5 text-[10.5px] text-ivory/80 line-clamp-1">
                         {hi ? sec.descriptionHi : sec.descriptionEn}
                       </p>
                     </button>
@@ -584,7 +584,7 @@ export function PatrikaPreviewModal({
                     type="button"
                     onClick={() => setSpread(false)}
                     className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg ${
-                      !spread ? "bg-white/15 text-ivory" : "text-ivory/65 hover:text-ivory"
+                      !spread ? "bg-white/15 text-ivory" : "text-ivory/80 hover:text-ivory"
                     }`}
                     title="Single page"
                   >
@@ -594,7 +594,7 @@ export function PatrikaPreviewModal({
                     type="button"
                     onClick={() => setSpread(true)}
                     className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg ${
-                      spread ? "bg-white/15 text-ivory" : "text-ivory/65 hover:text-ivory"
+                      spread ? "bg-white/15 text-ivory" : "text-ivory/80 hover:text-ivory"
                     }`}
                     title="Two-page booklet spread"
                   >
@@ -668,7 +668,7 @@ export function PatrikaPreviewModal({
                       type="button"
                       onClick={() => onLangChange(code)}
                       className={`px-2 py-1 rounded-lg ${
-                        lang === code ? "bg-maroon text-gold-soft" : "text-ivory/65 hover:text-ivory"
+                        lang === code ? "bg-maroon text-gold-soft" : "text-ivory/80 hover:text-ivory"
                       }`}
                     >
                       {code === "en" ? "EN" : "हिं"}

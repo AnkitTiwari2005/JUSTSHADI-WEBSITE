@@ -12,6 +12,9 @@ const nextConfig: NextConfig = {
   },
   serverExternalPackages: ["@napi-rs/canvas", "pdfjs-dist"],
   outputFileTracingIncludes: {
+    "/api/mobile/pdf": [
+      "./public/images/**/*",
+    ],
     "/api/studio/pdf-preview": [
       "../../node_modules/pdfjs-dist/legacy/build/**/*",
       "../../node_modules/pdfjs-dist/standard_fonts/**/*",

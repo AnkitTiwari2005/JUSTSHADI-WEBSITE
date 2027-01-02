@@ -21,8 +21,9 @@ export function middleware(req: NextRequest) {
   }
   const res = NextResponse.next();
   // API responses can carry personal data chosen by the session cookie; never let a shared cache or the bfcache keep them.
-  // Media has its own, deliberate cache policy and sets it in the route.
-  if (!req.nextUrl.pathname.startsWith("/api/media/") && !req.nextUrl.pathname.startsWith("/api/health")) {
+  // Media and the public homepage video have their own, deliberate cache policies and set them in the route.
+  const path = req.nextUrl.pathname;
+  if (!path.startsWith("/api/media/") && !path.startsWith("/api/health") && path !== "/api/public/showcase-video") {
     res.headers.set("Cache-Control", "private, no-store");
   }
   return res;

@@ -91,19 +91,19 @@ export function PlanetaryTable({
             <td className="px-3 py-2.5 font-medium text-maroon border-b border-gold/10">
               {lang === "hi" ? lagnaSignHi : lagnaSignEn}
             </td>
-            <td className="px-3 py-2.5 font-mono tabular-nums text-maroon/80 border-b border-gold/10">{lagnaDms}</td>
-            <td className="px-3 py-2.5 text-maroon/70 border-b border-gold/10">—</td>
-            <td className="px-3 py-2.5 text-maroon/80 border-b border-gold/10">
+            <td className="px-3 py-2.5 font-mono tabular-nums text-maroon-mid/85 border-b border-gold/10">{lagnaDms}</td>
+            <td className="px-3 py-2.5 text-maroon-mid/85 border-b border-gold/10">—</td>
+            <td className="px-3 py-2.5 text-maroon-mid/85 border-b border-gold/10">
               {lagnaSignIndex !== undefined ? planetLabel(RASHI_LORDS[lagnaSignIndex]!) : "—"}
             </td>
-            <td className="px-3 py-2.5 text-maroon/70 border-b border-gold/10">—</td>
+            <td className="px-3 py-2.5 text-maroon-mid/85 border-b border-gold/10">—</td>
             <td className="px-3 py-2.5 font-bold tabular-nums text-maroon border-b border-gold/10">1</td>
-            <td className="px-3 py-2.5 tabular-nums text-maroon/70 border-b border-gold/10">1</td>
-            <td className="px-3 py-2.5 text-maroon/70 border-b border-gold/10">
+            <td className="px-3 py-2.5 tabular-nums text-maroon-mid/85 border-b border-gold/10">1</td>
+            <td className="px-3 py-2.5 text-maroon-mid/85 border-b border-gold/10">
               {lang === "hi" ? "जन्म लग्न" : "Ascendant"}
             </td>
-            <td className="px-3 py-2.5 text-maroon/70 border-b border-gold/10">—</td>
-            <td className="px-3 py-2.5 text-maroon/70 border-b border-gold/10">—</td>
+            <td className="px-3 py-2.5 text-maroon-mid/85 border-b border-gold/10">—</td>
+            <td className="px-3 py-2.5 text-maroon-mid/85 border-b border-gold/10">—</td>
           </tr>
           )}
 
@@ -144,7 +144,7 @@ export function PlanetaryTable({
                 <td className="px-3 py-2.5 font-mono tabular-nums text-maroon/85 border-b border-gold/10">
                   {p.dms}
                 </td>
-                <td className="px-3 py-2.5 text-maroon/80 border-b border-gold/10 whitespace-nowrap">
+                <td className="px-3 py-2.5 text-maroon-mid/85 border-b border-gold/10 whitespace-nowrap">
                   {lang === "hi" ? p.nakshatraNameHi : p.nakshatraNameEn}{" "}
                   <span className="font-semibold text-maroon tabular-nums">({p.pada})</span>
                 </td>
@@ -157,7 +157,7 @@ export function PlanetaryTable({
                 <td className="px-3 py-2.5 font-semibold tabular-nums text-maroon border-b border-gold/10">
                   {timeUnknown ? "—" : p.house}
                 </td>
-                <td className="px-3 py-2.5 tabular-nums text-maroon/75 border-b border-gold/10">
+                <td className="px-3 py-2.5 tabular-nums text-maroon-mid/85 border-b border-gold/10">
                   {timeUnknown ? (
                     "—"
                   ) : p.chalitHouse !== p.house ? (
@@ -174,7 +174,7 @@ export function PlanetaryTable({
                 <td className="px-3 py-2.5 font-semibold text-maroon border-b border-gold/10">
                   {lang === "hi" ? p.avasthaHi : p.avasthaEn}
                 </td>
-                <td className="px-3 py-2.5 font-mono text-[12px] tabular-nums text-maroon/80 border-b border-gold/10 whitespace-nowrap">
+                <td className="px-3 py-2.5 font-mono text-[12px] tabular-nums text-maroon-mid/85 border-b border-gold/10 whitespace-nowrap">
                   {tropicalLabel(p.tropicalSignEn)} {p.tropicalDms}
                 </td>
               </tr>
@@ -197,7 +197,7 @@ export function PlanetaryTable({
               <td className="px-3 py-2.5 font-mono tabular-nums text-maroon/85 border-b border-gold/10">
                 {op.dms}
               </td>
-              <td className="px-3 py-2.5 text-maroon/80 border-b border-gold/10 whitespace-nowrap">
+              <td className="px-3 py-2.5 text-maroon-mid/85 border-b border-gold/10 whitespace-nowrap">
                 {hi ? op.nakshatraNameHi : op.nakshatraNameEn}{" "}
                 <span className="font-semibold text-maroon tabular-nums">({op.pada})</span>
               </td>
@@ -210,7 +210,7 @@ export function PlanetaryTable({
               <td className="px-3 py-2.5 font-semibold tabular-nums text-maroon border-b border-gold/10">
                 {timeUnknown ? "—" : op.house}
               </td>
-              <td className="px-3 py-2.5 text-maroon/65 border-b border-gold/10">—</td>
+              <td className="px-3 py-2.5 text-maroon-mid/85 border-b border-gold/10">—</td>
               <td className="px-3 py-2.5 border-b border-gold/10">
                 <span className="inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold bg-stone-100 text-stone-800 border border-stone-300">
                   {hi ? "बाह्य ग्रह" : "Outer"}
@@ -219,7 +219,7 @@ export function PlanetaryTable({
               <td className="px-3 py-2.5 font-semibold text-maroon border-b border-gold/10">
                 {hi ? op.avasthaHi : op.avasthaEn}
               </td>
-              <td className="px-3 py-2.5 text-maroon/65 border-b border-gold/10">—</td>
+              <td className="px-3 py-2.5 text-maroon-mid/85 border-b border-gold/10">—</td>
             </tr>
           ))}
         </tbody>

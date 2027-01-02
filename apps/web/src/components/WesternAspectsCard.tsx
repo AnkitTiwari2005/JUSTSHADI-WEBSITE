@@ -61,7 +61,7 @@ export function WesternAspectsCard({
                 aria-pressed={active}
                 onClick={() => setFilter(key)}
                 className={`relative px-2.5 py-1 text-[11px] font-semibold rounded-lg transition-colors ${
-                  active ? "text-gold-soft" : "text-maroon/75 hover:text-maroon"
+                  active ? "text-gold-soft" : "text-maroon-mid/85 hover:text-maroon"
                 }`}
               >
                 {active && (

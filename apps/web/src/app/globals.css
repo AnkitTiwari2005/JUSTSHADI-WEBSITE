@@ -99,6 +99,11 @@
   text-wrap: balance;
 }
 
+/* Playfair has deeper descenders than the old serif: large headings that wrap need room between their lines. */
+.font-serif:is([class*="text-4xl"], [class*="text-5xl"], [class*="text-6xl"]):not([class*="leading-"]):not(.js-patrika *) {
+  line-height: 1.18;
+}
+
 .editorial-prose {
   text-wrap: pretty;
 }

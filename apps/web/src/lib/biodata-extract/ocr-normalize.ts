@@ -121,6 +121,10 @@ export function normalizeOcrText(raw: string): string {
       .replace(/\s*[|`¦]+\s*$/, "")
       // Collapse extreme horizontal noise while keeping single tab gaps
       .replace(/[ \t]{2,}/g, (ws) => (ws.includes("\t") ? "\t" : ws.length >= 4 ? "\t" : " "))
+      // A smudged colon or bullet before a value comes through as "+ "
+      .replace(/([\t:])\s*\+\s+(?=[A-Za-z\u0900-\u097F])/g, (_, sep: string) => (sep === ":" ? ": " : "\t"))
+      // The dot over this gotra's name is the first thing a poor photo loses
+      .replace(/शाडिल्य/g, "शांडिल्य")
       .trim();
 
     if (!line || SCANNER_FOOTER_LINE_RE.test(line)) continue;

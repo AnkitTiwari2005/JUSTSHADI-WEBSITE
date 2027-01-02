@@ -588,7 +588,7 @@ export function MemberInspectorDrawer({
                     </legend>
                     <div className="grid sm:grid-cols-2 gap-3 text-xs">
                       <label className="space-y-1">
-                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon/80">First Name</span>
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon-mid/85">First Name</span>
                         <input
                           value={form.firstName}
                           onChange={(e) => setForm({ ...form, firstName: e.target.value })}
@@ -597,7 +597,7 @@ export function MemberInspectorDrawer({
                         />
                       </label>
                       <label className="space-y-1">
-                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon/80">Last Name</span>
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon-mid/85">Last Name</span>
                         <input
                           value={form.lastName}
                           onChange={(e) => setForm({ ...form, lastName: e.target.value })}
@@ -605,7 +605,7 @@ export function MemberInspectorDrawer({
                         />
                       </label>
                       <label className="space-y-1">
-                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon/80">Gender</span>
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon-mid/85">Gender</span>
                         <select
                           value={form.gender}
                           onChange={(e) => setForm({ ...form, gender: e.target.value })}
@@ -616,7 +616,7 @@ export function MemberInspectorDrawer({
                         </select>
                       </label>
                       <label className="space-y-1">
-                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon/80">Date of Birth</span>
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon-mid/85">Date of Birth</span>
                         <input
                           type="date"
                           value={form.dob}
@@ -625,7 +625,7 @@ export function MemberInspectorDrawer({
                         />
                       </label>
                       <label className="space-y-1">
-                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon/80">Community / Caste</span>
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon-mid/85">Community / Caste</span>
                         <input
                           list="studio-inspector-communities"
                           value={form.communitySlug}
@@ -641,7 +641,7 @@ export function MemberInspectorDrawer({
                         </datalist>
                       </label>
                       <label className="space-y-1">
-                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon/80">Sub-Caste / Sect</span>
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon-mid/85">Sub-Caste / Sect</span>
                         <input
                           value={form.subCaste}
                           onChange={(e) => setForm({ ...form, subCaste: e.target.value })}
@@ -649,7 +649,7 @@ export function MemberInspectorDrawer({
                         />
                       </label>
                       <label className="space-y-1">
-                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon/80">Living City</span>
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon-mid/85">Living City</span>
                         <input
                           list="studio-inspector-cities"
                           value={form.citySlug}
@@ -665,7 +665,7 @@ export function MemberInspectorDrawer({
                         </datalist>
                       </label>
                       <label className="space-y-1">
-                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon/80">Marital Status</span>
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon-mid/85">Marital Status</span>
                         <select
                           value={form.maritalStatus}
                           onChange={(e) => setForm({ ...form, maritalStatus: e.target.value })}
@@ -682,7 +682,7 @@ export function MemberInspectorDrawer({
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                       <label className="space-y-1">
-                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon/80">Height (cm)</span>
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon-mid/85">Height (cm)</span>
                         <input
                           type="number"
                           min={120}
@@ -693,7 +693,7 @@ export function MemberInspectorDrawer({
                         />
                       </label>
                       <label className="space-y-1">
-                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon/80">Weight (kg)</span>
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon-mid/85">Weight (kg)</span>
                         <input
                           type="number"
                           min={35}
@@ -704,7 +704,7 @@ export function MemberInspectorDrawer({
                         />
                       </label>
                       <label className="space-y-1">
-                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon/80">Diet</span>
+                        <span className="font-semibold uppercase tracking-wider text-[10.5px] text-maroon-mid/85">Diet</span>
                         <select
                           value={form.diet}
                           onChange={(e) => setForm({ ...form, diet: e.target.value })}

@@ -243,6 +243,199 @@ export function warp(src: Gray, quad: [Point, Point, Point, Point]): Gray {
   return { data, width, height };
 }
 
+/** Running average over `reach` values each side, in place. */
+function smooth(values: Float32Array, reach: number): void {
+  const sums = new Float64Array(values.length + 1);
+  for (let i = 0; i < values.length; i++) sums[i + 1] = sums[i]! + values[i]!;
+  for (let i = 0; i < values.length; i++) {
+    const from = Math.max(0, i - reach);
+    const to = Math.min(values.length, i + reach + 1);
+    values[i] = (sums[to]! - sums[from]!) / (to - from);
+  }
+}
+
+/**
+ * White writing on a dark header bar ("BIO DATA", a name band) is turned into dark writing, on the bar only. The bar
+ * is found by its shape, not by rows of the picture, so a tilted photo keeps the lines above and below it.
+ */
+export function invertBanners(data: Uint8Array, w: number, h: number): Uint8Array {
+  if (w < 48 || h < 48) return data;
+  const DARK = 110;
+  const seen = new Uint8Array(w * h);
+  const stack = new Int32Array(w * h);
+  const thick = Math.max(8, Math.round(h * 0.016));
+  const glyph = Math.max(24, Math.round(h * 0.08));
+  let out = data;
+  for (let start = 0; start < data.length; start++) {
+    if (seen[start] || data[start]! >= DARK) continue;
+    // The stack doubles as the list of the blob's pixels: nothing is popped, a second cursor walks it.
+    let size = 0;
+    let next = 0;
+    stack[size++] = start;
+    seen[start] = 1;
+    let x0 = w;
+    let x1 = 0;
+    let y0 = h;
+    let y1 = 0;
+    while (next < size) {
+      const i = stack[next++]!;
+      const x = i % w;
+      const y = (i / w) | 0;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
+        if (j >= 0 && j < data.length && !seen[j] && data[j]! < DARK) {
+          seen[j] = 1;
+          stack[size++] = j;
+        }
+      }
+    }
+    const bw = x1 - x0 + 1;
+    const bh = y1 - y0 + 1;
+    if (bw < w * 0.3 || bh < thick || size < w * thick * 0.2) continue;
+
+    // The blob inside its own box, then everything reachable from the box's edge without crossing it.
+    const mask = new Uint8Array(bw * bh);
+    for (let k = 0; k < size; k++) {
+      const i = stack[k]!;
+      mask[(((i / w) | 0) - y0) * bw + (i % w) - x0] = 1;
+    }
+    // A bar is thick and solid in most of its columns; lettering and ruled lines are not.
+    let columns = 0;
+    let solid = 0;
+    for (let x = 0; x < bw; x++) {
+      let top = -1;
+      let bottom = -1;
+      let count = 0;
+      for (let y = 0; y < bh; y++) {
+        if (!mask[y * bw + x]) continue;
+        if (top < 0) top = y;
+        bottom = y;
+        count++;
+      }
+      if (top < 0) continue;
+      columns++;
+      if (count >= thick && count >= (bottom - top + 1) * 0.55) solid++;
+    }
+    if (solid < columns * 0.6) continue;
+
+    // Flip the bar, and the small holes in it: the white letters. A large hole is the paper, and is left alone.
+    // Worked out column by column, because a phone photo is rarely lit evenly: the bar comes out exactly as bright
+    // as the paper beside it and the letters black, so evening the light afterwards leaves no shadow or box.
+    if (out === data) out = new Uint8Array(data);
+    const margin = Math.max(6, Math.round(h * 0.02));
+    const barAt = new Float32Array(bw);
+    const paperAt = new Float32Array(bw);
+    for (let x = 0; x < bw; x++) {
+      let sum = 0;
+      let n = 0;
+      let top = -1;
+      let bottom = -1;
+      for (let y = 0; y < bh; y++) {
+        if (!mask[y * bw + x]) continue;
+        sum += data[(y0 + y) * w + x0 + x]!;
+        n++;
+        if (top < 0) top = y;
+        bottom = y;
+      }
+      barAt[x] = n ? sum / n : x ? barAt[x - 1]! : 60;
+      // The brightest few pixels just above and below this column of the bar.
+      let paper = 0;
+      for (let d = 3; n && d <= margin; d += 2) {
+        for (const y of [y0 + top - d, y0 + bottom + d]) if (y >= 0 && y < h) paper = Math.max(paper, data[y * w + x0 + x]!);
+      }
+      paperAt[x] = paper;
+    }
+    smooth(barAt, 4);
+    // A letter above or below must not set the level, so take the brightest nearby column, then even it out.
+    const reach = Math.max(8, Math.round(w * 0.012));
+    const widest = Float32Array.from(paperAt);
+    for (let x = 0; x < bw; x++) {
+      for (let k = Math.max(0, x - reach); k <= Math.min(bw - 1, x + reach); k++) widest[x] = Math.max(widest[x]!, paperAt[k]!);
+      if (widest[x]! < barAt[x]! + 40) widest[x] = 235;
+    }
+    smooth(widest, reach);
+    const flip = (v: number, x: number) =>
+      Math.max(0, Math.min(255, (widest[x]! * (widest[x]! - v)) / Math.max(20, widest[x]! - barAt[x]!))) | 0;
+    const at = (p: number) => (y0 + ((p / bw) | 0)) * w + x0 + (p % bw);
+    const visited = new Uint8Array(bw * bh);
+    const isHole = new Uint8Array(bw * bh);
+    const region: number[] = [];
+    for (let p = 0; p < mask.length; p++) {
+      if (mask[p]) {
+        out[at(p)] = flip(data[at(p)]!, p % bw);
+        continue;
+      }
+      if (visited[p]) continue;
+      region.length = 0;
+      region.push(p);
+      visited[p] = 1;
+      let enclosed = true;
+      let top = bh;
+      let bottom = 0;
+      let left = bw;
+      let right = 0;
+      for (let k = 0; k < region.length; k++) {
+        const q = region[k]!;
+        const x = q % bw;
+        const y = (q / bw) | 0;
+        if (x === 0 || y === 0 || x === bw - 1 || y === bh - 1) enclosed = false;
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+        left = Math.min(left, x);
+        right = Math.max(right, x);
+        for (const r of [x > 0 ? q - 1 : -1, x < bw - 1 ? q + 1 : -1, q - bw, q + bw]) {
+          if (r >= 0 && r < mask.length && !visited[r] && !mask[r]) {
+            visited[r] = 1;
+            region.push(r);
+          }
+        }
+      }
+      if (enclosed && bottom - top < glyph && right - left < glyph * 3) {
+        for (const q of region) {
+          out[at(q)] = flip(data[at(q)]!, q % bw);
+          isHole[q] = 1;
+        }
+      }
+    }
+    // A blurred photo leaves a soft grey rim outside the bar, which would survive as a box or a shadow.
+    const rim = Math.max(3, Math.round(h * 0.004));
+    for (let p = 0; p < mask.length; p++) {
+      if (!mask[p]) continue;
+      const x = p % bw;
+      const y = (p / bw) | 0;
+      for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]] as const) {
+        for (let d = 1; d <= rim; d++) {
+          const lx = x + dx * d;
+          const ly = y + dy * d;
+          const inBox = lx >= 0 && lx < bw && ly >= 0 && ly < bh;
+          // Stop at the bar again, or at a letter inside it.
+          if (inBox && (mask[ly * bw + lx] || isHole[ly * bw + lx])) break;
+          const gx = x0 + lx;
+          const gy = y0 + ly;
+          if (gx < 0 || gx >= w || gy < 0 || gy >= h) break;
+          const i = gy * w + gx;
+          if (data[i]! < DARK) break;
+          out[i] = Math.max(out[i]!, widest[Math.max(0, Math.min(bw - 1, lx))]! | 0);
+        }
+        // The same soft edge just inside the bar would flip to a grey outline.
+        const ox = x + dx;
+        const oy = y + dy;
+        if (ox >= 0 && ox < bw && oy >= 0 && oy < bh && (mask[oy * bw + ox] || isHole[oy * bw + ox])) continue;
+        for (let d = 0; d < rim; d++) {
+          const lx = x - dx * d;
+          const ly = y - dy * d;
+          if (lx < 0 || lx >= bw || ly < 0 || ly >= bh || !mask[ly * bw + lx]) break;
+          out[(y0 + ly) * w + x0 + lx] = widest[lx]! | 0;
+        }
+      }
+    }
+  }
+  return out;
+}
+
 /**
  * Evens out the lighting: the paper's own brightness is estimated tile by tile and divided away, which removes shadows,
  * folds, coloured card stock and faded ink's grey cast. Light-on-dark artwork is inverted first.
@@ -260,67 +453,8 @@ export function flattenLighting(src: Gray): Gray {
   }
   if (n && percentile(centre, n, 0.5) < 100) {
     data = data.map((v) => 255 - v);
-  } else if (w >= 48 && h >= 48) {
-    // Mixed cards (e.g. dark maroon/navy top header banner with white name text + light cream body):
-    // find contiguous horizontal dark runs whose interior strip is dark (< 88 median) and carries bright text,
-    // inverting the whole banner run (including its dark top/bottom padding) to light-paper ink.
-    const bandH = Math.max(4, Math.min(16, Math.round(h / 45)));
-    const xStart = Math.floor(w * 0.16);
-    const xEnd = Math.ceil(w * 0.84);
-    const bands = Math.ceil(h / bandH);
-    const rowDark = new Uint8Array(bands);
-    const bandBright = new Uint32Array(bands);
-    const bandTotal = new Uint32Array(bands);
-    const bandHist = new Uint32Array(256);
-    let anyDarkBand = false;
-    for (let b = 0; b < bands; b++) {
-      bandHist.fill(0);
-      let bCount = 0;
-      let brightInk = 0;
-      const y0 = b * bandH;
-      const y1 = Math.min(h, y0 + bandH);
-      for (let y = y0; y < y1; y++) {
-        for (let x = xStart; x < xEnd; x += 2) {
-          const px = data[y * w + x]!;
-          bandHist[px]!++;
-          if (px > 165) brightInk++;
-          bCount++;
-        }
-      }
-      bandBright[b] = brightInk;
-      bandTotal[b] = bCount;
-      if (bCount >= 16 && percentile(bandHist, bCount, 0.5) < 88) {
-        rowDark[b] = 1;
-        anyDarkBand = true;
-      }
-    }
-    if (anyDarkBand) {
-      const mutable = new Uint8Array(data);
-      let runStart = -1;
-      for (let b = 0; b <= bands; b++) {
-        if (b < bands && rowDark[b]) {
-          if (runStart < 0) runStart = b;
-        } else if (runStart >= 0) {
-          let runBright = 0;
-          let runTotal = 0;
-          for (let k = runStart; k < b; k++) {
-            runBright += bandBright[k]!;
-            runTotal += bandTotal[k]!;
-          }
-          const runShare = runTotal ? runBright / runTotal : 0;
-          if (b - runStart >= 2 && runShare >= 0.006 && runShare <= 0.45) {
-            const y0 = runStart * bandH;
-            const y1 = Math.min(h, b * bandH);
-            for (let y = y0; y < y1; y++) {
-              const rOff = y * w;
-              for (let x = 0; x < w; x++) mutable[rOff + x] = 255 - mutable[rOff + x]!;
-            }
-          }
-          runStart = -1;
-        }
-      }
-      data = mutable;
-    }
+  } else {
+    data = invertBanners(data, w, h);
   }
 
   const tile = Math.max(16, Math.round(Math.max(w, h) / 60));
@@ -548,4 +682,112 @@ export function prepareDocument(source: Gray): { page: Gray; sideways: boolean; 
   const degrees = skew.sideways ? detectSkew(page).degrees : skew.degrees;
   if (degrees) page = rotate(page, -degrees);
   return { page: removeRules(page), sideways: skew.sideways, cropped: Boolean(quad), degrees };
+}
+
+/** A blob the size of a letter or a word, in the page's own pixels. */
+export interface Blob {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  /** One near-unbroken stroke runs across its upper half, as the head line of a Devanagari word does. */
+  headed: boolean;
+}
+
+/** Every letter- or word-sized blob on a cleaned page. Costs a few milliseconds. */
+export function textBlobs(page: Gray): Blob[] {
+  const small = shrink(page, 1400);
+  const { data, width: w, height: h } = small;
+  const scale = page.width / w;
+  const seen = new Uint8Array(w * h);
+  const stack = new Int32Array(w * h);
+  const ink = (i: number) => data[i]! < 150;
+  const blobs: Blob[] = [];
+  for (let start = 0; start < data.length; start++) {
+    if (seen[start] || !ink(start)) continue;
+    let top = 0;
+    stack[top++] = start;
+    seen[start] = 1;
+    let x0 = w;
+    let x1 = 0;
+    let y0 = h;
+    let y1 = 0;
+    while (top) {
+      const i = stack[--top]!;
+      const x = i % w;
+      const y = (i / w) | 0;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
+        if (j >= 0 && j < data.length && !seen[j] && ink(j)) {
+          seen[j] = 1;
+          stack[top++] = j;
+        }
+      }
+    }
+    const bw = x1 - x0 + 1;
+    const bh = y1 - y0 + 1;
+    if (bh < 9 || bh > h / 16 || bw > bh * 14 || bw < 3) continue;
+    let headed = false;
+    // The head line sits under the marks above it and over the body of the letters.
+    if (bw >= bh * 1.3) {
+      const last = y0 + Math.ceil(bh * 0.5);
+      for (let y = y0; y <= last && !headed; y++) {
+        let run = 0;
+        for (let x = x0; x <= x1 && !headed; x++) {
+          run = ink(y * w + x) ? run + 1 : 0;
+          headed = run >= bw * 0.8;
+        }
+      }
+    }
+    blobs.push({ x0: x0 * scale, y0: y0 * scale, x1: (x1 + 1) * scale, y1: (y1 + 1) * scale, headed });
+  }
+  return blobs;
+}
+
+/**
+ * How much of the page's text is joined by a head line, as a percentage of its width. Lets the reader pick Hindi or
+ * English before the first pass instead of finding out after several wasted ones.
+ */
+export function headlineShare(blobs: readonly Blob[]): number {
+  let all = 0;
+  let headed = 0;
+  for (const b of blobs) {
+    all += b.x1 - b.x0;
+    if (b.headed) headed += b.x1 - b.x0;
+  }
+  return Math.round((headed / Math.max(1, all)) * 100);
+}
+
+/**
+ * Checks in a few milliseconds whether turning a page 90° reveals aligned horizontal words when upright text is sparse.
+ * Distinguishes sideways camera scans (whose vertical letters miss horizontal word grouping) from pure photos.
+ */
+export function hasSidewaysText(page: Gray, blobs: readonly Blob[]): boolean {
+  if (page.width < 48 || page.height < 48) return false;
+  const small = shrink(page, 900);
+  const rotated = textBlobs(rotate(small, 90));
+  const wideCount = (list: readonly Blob[]) => list.filter((b) => b.x1 - b.x0 >= (b.y1 - b.y0) * 1.4).length;
+  const wideRotated = wideCount(rotated);
+  const wideUpright = wideCount(blobs);
+  return wideRotated >= 8 && wideRotated > wideUpright * 1.5;
+}
+
+/**
+ * The share of the page's text that no recognised word covers. The reader's layout step sometimes leaves out a whole
+ * column of labels while still reporting high confidence; this is how that is noticed.
+ */
+export function unreadShare(blobs: readonly Blob[], words: ReadonlyArray<{ x0: number; y0: number; x1: number; y1: number }>): number {
+  let all = 0;
+  let missed = 0;
+  for (const b of blobs) {
+    const width = b.x1 - b.x0;
+    const x = (b.x0 + b.x1) / 2;
+    const y = (b.y0 + b.y1) / 2;
+    all += width;
+    if (!words.some((w) => x >= w.x0 - 4 && x <= w.x1 + 4 && y >= w.y0 - 4 && y <= w.y1 + 4)) missed += width;
+  }
+  return Math.round((missed / Math.max(1, all)) * 100);
 }

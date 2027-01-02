@@ -217,7 +217,7 @@ export function Footer({
                   value={nlEmail}
                   onChange={(e) => setNlEmail(e.target.value)}
                   placeholder={f.digestPlaceholder}
-                  className="flex-1 min-w-0 min-h-[44px] rounded-xl bg-white/10 border border-gold/35 px-3.5 py-2 text-base sm:text-sm text-white placeholder:text-ivory/65 focus:outline-none focus:border-gold"
+                  className="flex-1 min-w-0 min-h-[44px] rounded-xl bg-white/10 border border-gold/35 px-3.5 py-2 text-base sm:text-sm text-white placeholder:text-ivory/80 focus:outline-none focus:border-gold"
                 />
                 <button
                   type="submit"
@@ -267,7 +267,7 @@ export function Footer({
               <a href={phoneHref} className="hover:text-gold-soft">{phoneDisplay}</a> ·{" "}
               <a href={whatsappHref} className="hover:text-gold-soft">{f.whatsappPrefix} {whatsappDisplay}</a>
             </p>
-            <p className="text-xs text-ivory/65">{hoursIst}</p>
+            <p className="text-xs text-ivory/80">{hoursIst}</p>
             <p className="text-xs text-ivory/80">
               <a href={`mailto:${BRAND_INFO.supportEmail}`} className="hover:text-gold-soft">{BRAND_INFO.supportEmail}</a>
             </p>
@@ -288,7 +288,7 @@ export function Footer({
           </div>
         </div>
 
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-12 pt-6 border-t border-gold/20 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-ivory/65">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-12 pt-6 border-t border-gold/20 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-ivory/80">
           <span>© 2005–2027 {BRAND_INFO.brandName} · {BRAND_INFO.legalEntity}. {f.copyrightSuffix}</span>
           <span>{f.bottomNotice}</span>
         </div>
@@ -314,13 +314,14 @@ export function Footer({
         type="button"
         aria-label={f.matchmakerDock}
         onClick={() => callbackDialogRef.current?.showModal()}
-        className={`spring-lift active:scale-95 no-print fixed right-4 bottom-4 max-md:bottom-[68px] z-30 min-h-[44px] inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-maroon-deep text-ivory text-xs font-semibold border border-gold/60 ring-1 ring-inset ring-white/10 shadow-lift hover:bg-maroon hover:border-gold ${
+        className={`spring-lift active:scale-95 no-print fixed right-4 bottom-4 max-md:bottom-[68px] z-30 min-h-[44px] min-w-[44px] justify-center inline-flex items-center gap-2 px-3 py-2 rounded-xl max-sm:rounded-full bg-maroon-deep text-ivory text-xs font-semibold border border-gold/60 ring-1 ring-inset ring-white/10 shadow-lift hover:bg-maroon hover:border-gold ${
           hideFloatingButtonOnMobile || showCookieBanner ? "max-md:hidden" : ""
         }`}
       >
         <PhoneCall className="w-3.5 h-3.5 text-gold-soft shrink-0" />
-        <span className="h-3.5 w-px bg-gold/35 shrink-0" aria-hidden="true" />
-        <span className="tracking-wide">{f.matchmakerDock}</span>
+        {/* On a phone the label would cover the page's own text, so the button is just the icon there. */}
+        <span className="h-3.5 w-px bg-gold/35 shrink-0 max-sm:hidden" aria-hidden="true" />
+        <span className="tracking-wide max-sm:hidden">{f.matchmakerDock}</span>
         <span className="relative flex h-1.5 w-1.5 shrink-0" aria-hidden="true">
           <span className="motion-safe:animate-ping absolute inline-flex h-full w-full rounded-full bg-gold-soft opacity-65" />
           <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-gold" />

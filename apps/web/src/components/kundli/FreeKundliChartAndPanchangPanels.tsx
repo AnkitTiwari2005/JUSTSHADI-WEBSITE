@@ -86,7 +86,7 @@ export function BhavChalitPanel({ report, lang }: { report: FullPersonKundliRepo
               <h3 className="font-serif text-xl font-bold text-maroon-deep">
                 {hi ? "भाव चलित: भाव मध्य व स्थानांतरित ग्रह" : "Bhav Chalit: 12 House Mid-Cusps & Shifts"}
               </h3>
-              <p className="text-xs text-maroon/75 mt-0.5 tabular-nums">
+              <p className="text-xs text-maroon-mid/85 mt-0.5 tabular-nums">
                 {hi ? "दशम लग्न (मध्य आकाश):" : "Midheaven (MC):"} <strong>{localizeDms(report.chalit.mcDms, lang)}</strong>
               </p>
             </div>
@@ -97,7 +97,7 @@ export function BhavChalitPanel({ report, lang }: { report: FullPersonKundliRepo
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 text-xs">
                 {report.chalit.cusps.map((c) => (
                   <div key={c.house} className="rounded-xl border border-gold/20 bg-ivory/75 px-3 py-2">
-                    <div className="text-[10px] font-bold uppercase text-maroon/70">
+                    <div className="text-[10px] font-bold uppercase text-maroon-mid/85">
                       {hi ? `भाव ${c.house}` : `House ${c.house}`}
                     </div>
                     <div className="mt-0.5 font-semibold text-maroon tabular-nums">
@@ -175,7 +175,7 @@ export function DeepPanchangAndGhatPanel({
               [hi ? "शुभ रत्न व इष्टदेव" : "Lucky Gem & Deity", `${hi ? stripLatinParens(a.luckyGemHi, lang) : a.luckyGemEn} · ${hi ? stripLatinParens(a.ishtaDevataHi, lang) : a.ishtaDevataEn}`],
             ].map(([k, v]) => (
               <div key={k} className="rounded-xl border border-gold/20 bg-ivory/70 px-3 py-2">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-maroon/70">{k}</p>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-maroon-mid/85">{k}</p>
                 <p className="mt-0.5 text-xs font-bold text-maroon">{v}</p>
               </div>
             ))}
@@ -188,7 +188,7 @@ export function DeepPanchangAndGhatPanel({
             <h3 className="font-serif text-xl font-bold text-maroon-deep">
               {hi ? `घात चक्र (${ghat.rashiHi} राशि)` : `Ghat Chakra (${ghat.rashiEn} Moon Sign)`}
             </h3>
-            <span className="text-[11px] font-semibold text-maroon/70">
+            <span className="text-[11px] font-semibold text-maroon-mid/85">
               {hi ? "यात्रा व नवीन कार्य सावधानी" : "Cautions for travel & new ventures"}
             </span>
           </div>
@@ -206,7 +206,7 @@ export function DeepPanchangAndGhatPanel({
               [hi ? "घात ग्रह (राशि अनुसार)" : "Ghat Planets", hi ? ghat.planetsHi : ghat.planetsEn],
             ].map(([k, v]) => (
               <div key={k} className={`rounded-xl border border-gold/20 bg-ivory/70 px-3 py-2 ${k === (hi ? "घात ग्रह (राशि अनुसार)" : "Ghat Planets") ? "sm:col-span-2" : ""}`}>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-maroon/70">{k}</p>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-maroon-mid/85">{k}</p>
                 <p className="mt-0.5 text-xs font-bold text-maroon tabular-nums">{v}</p>
               </div>
             ))}
@@ -226,7 +226,7 @@ export function DeepPanchangAndGhatPanel({
             <h3 className="font-serif text-xl font-bold text-maroon-deep">
               {hi ? "सूक्ष्म पंचांग, संवत एवं समय संस्कार" : "Samvat, Deep Panchang & Time Corrections"}
             </h3>
-            <p className="text-xs text-maroon/70 mt-0.5">
+            <p className="text-xs text-maroon-mid/85 mt-0.5">
               {hi ? "स्थानीय एवं मानक सूर्योदय, वेलांतर, साम्पातिक काल व समाप्ति काल" : "Local & Standard sunrise/sunset, Equation of Time, LST & Samapti Kaal"}
             </p>
           </div>
@@ -246,7 +246,7 @@ export function DeepPanchangAndGhatPanel({
               [hi ? "जन्म वार" : "Weekday", hi ? p.weekdayHi : p.weekdayEn],
             ].map(([k, v]) => (
               <div key={k} className="rounded-xl border border-gold/20 bg-ivory px-3 py-2">
-                <p className="text-[10px] font-bold uppercase text-maroon/70">{k}</p>
+                <p className="text-[10px] font-bold uppercase text-maroon-mid/85">{k}</p>
                 <p className="mt-0.5 font-bold text-maroon">{v}</p>
               </div>
             ))}
@@ -373,7 +373,7 @@ export function JaiminiPaddhatiPanel({ report, lang }: { report: FullPersonKundl
           <h2 className="font-serif text-2xl font-bold text-maroon-deep">
             {hi ? "जैमिनी पद्धति (संपूर्ण विश्लेषण)" : "Jaimini Paddhati (Complete System)"}
           </h2>
-          <p className="text-xs text-maroon/75 mt-0.5">
+          <p className="text-xs text-maroon-mid/85 mt-0.5">
             {hi
               ? "चर कारक, जन्म, नवांश, पद (आरूढ़), कारकांश, स्वांश, उपपद कुंडली, जैमिनी राशि दृष्टि एवं विशेष लग्न"
               : "Chara Karakas, D1, D9, Pad (Arudha), Karakamsha, Swansh, Upapada charts, Rashi Drishti & Special Lagnas"}
@@ -506,7 +506,7 @@ export function JaiminiPaddhatiPanel({ report, lang }: { report: FullPersonKundl
                   <tr key={sp.code} className="hover:bg-ivory/40">
                     <th scope="row" className="px-3 py-2 font-bold text-maroon">{hi ? sp.labelHi : sp.labelEn}</th>
                     <td className="px-3 py-2 font-semibold text-maroon whitespace-nowrap">{hi ? sp.signHi : sp.signEn}</td>
-                    <td className="px-3 py-2 text-maroon/80">{hi ? sp.noteHi : sp.noteEn}</td>
+                    <td className="px-3 py-2 text-maroon-mid/85">{hi ? sp.noteHi : sp.noteEn}</td>
                   </tr>
                 ))}
               </tbody>
@@ -532,8 +532,8 @@ export function GrahaDrishtiAndKpPanel({ report, lang }: { report: FullPersonKun
         : v >= 15
           ? "bg-amber-50 text-maroon"
           : v >= 8
-            ? "bg-ivory text-maroon/80"
-            : "text-maroon/40";
+            ? "bg-ivory text-maroon-mid/85"
+            : "text-maroon-mid/70";
 
   return (
     <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-5">
@@ -544,7 +544,7 @@ export function GrahaDrishtiAndKpPanel({ report, lang }: { report: FullPersonKun
               ? hi ? "पाराशरी स्फुट ग्रह दृष्टि चक्र (विरूप)" : "Parashari Graha Drishti Matrix (Virupas)"
               : hi ? "कृष्णमूर्ति पद्धति (के.पी. भाव व उप-स्वामी)" : "Krishnamurti Paddhati (KP System)"}
           </h3>
-          <p className="text-xs text-maroon/75 mt-0.5">
+          <p className="text-xs text-maroon-mid/85 mt-0.5">
             {section === "drishti"
               ? hi ? "स्तंभ के ग्रह द्वारा पंक्ति के ग्रह पर दृष्टि बल (0–60 विरूप; 60 = पूर्ण दृष्टि)" : "Column planet aspecting Row planet (0–60 Virupas; 60 = Full aspect)"
               : report.timeUnknown ? (hi ? "सटीक जन्म समय आवश्यक" : "Needs the exact birth time")
@@ -556,14 +556,14 @@ export function GrahaDrishtiAndKpPanel({ report, lang }: { report: FullPersonKun
           <button
             type="button"
             onClick={() => setSection("drishti")}
-            className={`px-3 py-1.5 rounded-lg transition-colors ${section === "drishti" ? "bg-maroon text-gold-soft" : "text-maroon/75 hover:text-maroon"}`}
+            className={`px-3 py-1.5 rounded-lg transition-colors ${section === "drishti" ? "bg-maroon text-gold-soft" : "text-maroon-mid/85 hover:text-maroon"}`}
           >
             {hi ? "ग्रह दृष्टि (विरूप)" : "Graha Drishti"}
           </button>
           <button
             type="button"
             onClick={() => setSection("kp")}
-            className={`px-3 py-1.5 rounded-lg transition-colors ${section === "kp" ? "bg-maroon text-gold-soft" : "text-maroon/75 hover:text-maroon"}`}
+            className={`px-3 py-1.5 rounded-lg transition-colors ${section === "kp" ? "bg-maroon text-gold-soft" : "text-maroon-mid/85 hover:text-maroon"}`}
           >
             {hi ? "के.पी. पद्धति" : "KP System"}
           </button>
@@ -605,7 +605,7 @@ export function GrahaDrishtiAndKpPanel({ report, lang }: { report: FullPersonKun
               </tbody>
             </table>
           </div>
-          <p className="text-xs text-maroon/75">
+          <p className="text-xs text-maroon-mid/85">
             {hi
               ? "शास्त्रीय पूर्ण दृष्टियाँ (60 विरूप): सभी ग्रह 7वें भाव पर; मंगल 4थे व 8वें; गुरु व राहु/केतु 5वें व 9वें; शनि 3रे व 10वें भाव पर पूर्ण दृष्टि रखते हैं।"
               : "Classical full aspects (60 Virupas): all planets 7th; Mars also 4th & 8th; Jupiter & Rahu/Ketu 5th & 9th; Saturn 3rd & 10th."}
@@ -710,7 +710,7 @@ export function GrahaMaitriAllThreePanel({ report, lang }: { report: FullPersonK
           ? "bg-rose-100 text-rose-950 font-bold"
           : rel === "Shatru"
             ? "bg-rose-50 text-rose-900 font-semibold"
-            : "text-maroon/75";
+            : "text-maroon-mid/85";
 
   return (
     <div className="rounded-3xl border border-gold/25 bg-cream p-5 space-y-4">
@@ -719,7 +719,7 @@ export function GrahaMaitriAllThreePanel({ report, lang }: { report: FullPersonK
           <h3 className="font-serif text-xl font-bold text-maroon-deep">
             {hi ? "ग्रह मैत्री चक्र (नैसर्गिक, तात्कालिक व पंचधा)" : "Graha Maitri Chakras (All 3 Friendships)"}
           </h3>
-          <p className="text-xs text-maroon/75 mt-0.5">{current.title}</p>
+          <p className="text-xs text-maroon-mid/85 mt-0.5">{current.title}</p>
         </div>
         <div className="inline-flex flex-wrap rounded-xl border border-gold/25 bg-ivory p-1 text-xs font-semibold">
           {(
@@ -733,7 +733,7 @@ export function GrahaMaitriAllThreePanel({ report, lang }: { report: FullPersonK
               key={id}
               type="button"
               onClick={() => setMatrixMode(id)}
-              className={`px-3 py-1.5 rounded-lg transition-colors ${matrixMode === id ? "bg-maroon text-gold-soft" : "text-maroon/75 hover:text-maroon"}`}
+              className={`px-3 py-1.5 rounded-lg transition-colors ${matrixMode === id ? "bg-maroon text-gold-soft" : "text-maroon-mid/85 hover:text-maroon"}`}
             >
               {label}
             </button>

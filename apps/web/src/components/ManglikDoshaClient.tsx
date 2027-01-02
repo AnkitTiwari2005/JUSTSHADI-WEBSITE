@@ -208,7 +208,7 @@ export function ManglikDoshaClient({
               {lang === "hi" ? "मांगलिक दोष व अपवाद (परिहार) जांच" : "Manglik Dosha & Cancellation Checker"}
             </h1>
           )}
-          <p className="mt-2 max-w-2xl text-sm text-maroon/75 leading-relaxed">
+          <p className="mt-2 max-w-2xl text-sm text-maroon-mid/85 leading-relaxed">
             {lang === "hi"
               ? "भाव 1, 2, 4, 7, 8 व 12 में मंगल की स्थिति, चंद्र व शुक्र कुंडली मिलान, गुरु दृष्टि, स्वराशि व 28+ आयु परिहार सहित।"
               : "Inspects Mars across houses 1, 2, 4, 7, 8 & 12 from Lagna, Moon, and Venus with classical Parashari cancellations and actionable guidance."}
@@ -225,7 +225,7 @@ export function ManglikDoshaClient({
                 onClick={() => setLang(l)}
                 aria-pressed={active}
                 className={`relative px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
-                  active ? "text-gold-soft" : "text-maroon/75 hover:text-maroon"
+                  active ? "text-gold-soft" : "text-maroon-mid/85 hover:text-maroon"
                 }`}
               >
                 {active && (
@@ -246,7 +246,7 @@ export function ManglikDoshaClient({
       <div className="rounded-3xl border border-gold/25 bg-cream p-5 sm:p-6 shadow-sm space-y-4 no-print">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-maroon-mid/85 mb-1">
               {lang === "hi" ? "नाम" : "Full Name"}
             </label>
             <input aria-label={lang === "hi" ? "नाम" : "Full Name"}
@@ -258,7 +258,7 @@ export function ManglikDoshaClient({
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-maroon-mid/85 mb-1">
               {lang === "hi" ? "जन्म तिथि" : "Birth Date"}
             </label>
             <input aria-label={lang === "hi" ? "जन्म तिथि" : "Birth Date"}
@@ -271,7 +271,7 @@ export function ManglikDoshaClient({
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-maroon-mid/85 mb-1">
               {lang === "hi" ? "जन्म समय" : "Birth Time"}
             </label>
             <input aria-label={lang === "hi" ? "जन्म समय" : "Birth Time"}
@@ -283,7 +283,7 @@ export function ManglikDoshaClient({
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-maroon/70 mb-1">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-maroon-mid/85 mb-1">
               {lang === "hi" ? "अयनांश" : "Ayanamsa"}
             </label>
             <select aria-label={lang === "hi" ? "अयनांश" : "Ayanamsa"}
@@ -460,17 +460,17 @@ export function ManglikDoshaClient({
               {/* 3 Perspective Grid */}
               <div className="grid grid-cols-3 gap-3 pt-1">
                 <div className="rounded-2xl bg-cream border border-gold/20 p-3 text-center">
-                  <p className="text-[10px] uppercase font-semibold text-maroon/70">{lang === "hi" ? "लग्न से मंगल" : "From Lagna"}</p>
+                  <p className="text-[10px] uppercase font-semibold text-maroon-mid/85">{lang === "hi" ? "लग्न से मंगल" : "From Lagna"}</p>
                   <p className="mt-0.5 font-serif text-xl font-bold text-maroon-deep tabular-nums">
                     {report.timeUnknown ? "—" : `H-${m.marsHouseLagna}`}
                   </p>
                 </div>
                 <div className="rounded-2xl bg-cream border border-gold/20 p-3 text-center">
-                  <p className="text-[10px] uppercase font-semibold text-maroon/70">{lang === "hi" ? "चंद्र से मंगल" : "From Moon"}</p>
+                  <p className="text-[10px] uppercase font-semibold text-maroon-mid/85">{lang === "hi" ? "चंद्र से मंगल" : "From Moon"}</p>
                   <p className="mt-0.5 font-serif text-xl font-bold text-maroon-deep tabular-nums">H-{m.marsHouseMoon}</p>
                 </div>
                 <div className="rounded-2xl bg-cream border border-gold/20 p-3 text-center">
-                  <p className="text-[10px] uppercase font-semibold text-maroon/70">{lang === "hi" ? "शुक्र से मंगल" : "From Venus"}</p>
+                  <p className="text-[10px] uppercase font-semibold text-maroon-mid/85">{lang === "hi" ? "शुक्र से मंगल" : "From Venus"}</p>
                   <p className="mt-0.5 font-serif text-xl font-bold text-maroon-deep tabular-nums">H-{m.marsHouseVenus}</p>
                 </div>
               </div>
@@ -491,7 +491,7 @@ export function ManglikDoshaClient({
                   ))}
                 </ul>
               ) : (
-                <p className="text-xs text-maroon/75">
+                <p className="text-xs text-maroon-mid/85">
                   {lang === "hi"
                     ? "इस कुंडली में स्वराशि/उच्च या आयु अपवाद लागू नहीं हो रहा है; दोनों पक्ष मांगलिक होने या सरल उपाय से संतुलन प्राप्त होता है।"
                     : "No automatic sign/age cancellation triggered — matching with a Manglik partner or simple Tuesday remedies balances Kuja cleanly."}
@@ -506,11 +506,11 @@ export function ManglikDoshaClient({
                   <h3 className="font-serif text-base font-bold text-maroon-deep">
                     {lang === "hi" ? "वर्तमान मंगल गोचर" : "Current Mars Transit"}
                   </h3>
-                  <p className="text-xs text-maroon/80">
+                  <p className="text-xs text-maroon-mid/85">
                     {lang === "hi" ? marsGochar.summaryHi : marsGochar.summaryEn}
                   </p>
                   {marsGochar.nextIngressDate && (
-                    <p className="text-[11px] font-medium text-maroon/70 tabular-nums">
+                    <p className="text-[11px] font-medium text-maroon-mid/85 tabular-nums">
                       {lang === "hi" ? "अगला परिवर्तन: " : "Next Sign Shift: "}
                       {marsGochar.nextIngressDate} → {lang === "hi" ? marsGochar.nextIngressSignHi : marsGochar.nextIngressSignEn}
                     </p>
@@ -522,7 +522,7 @@ export function ManglikDoshaClient({
                 <h3 className="font-serif text-base font-bold text-maroon-deep">
                   {lang === "hi" ? "पारंपरिक उपाय व मिलान सलाह" : "Traditional Remedies & Next Steps"}
                 </h3>
-                <ul className="list-disc pl-4 space-y-1 text-xs text-maroon/80">
+                <ul className="list-disc pl-4 space-y-1 text-xs text-maroon-mid/85">
                   {(lang === "hi" ? m.remediesHi : m.remediesEn).map((r, i) => (
                     <li key={i}>{r}</li>
                   ))}

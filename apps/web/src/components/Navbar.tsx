@@ -253,7 +253,7 @@ export function Navbar({ pricingBanner }: { pricingBanner?: string }) {
                   />
                 </span>
               </div>
-              <div className="font-dev text-[10.5px] font-semibold tracking-[0.16em] uppercase text-gold-dark mt-0.5 hidden sm:block">
+              <div className="font-dev text-[10.5px] font-semibold tracking-[0.14em] uppercase text-gold-dark mt-1.5 hidden sm:block">
                 शुभ विवाह · Est. 2005
               </div>
             </div>

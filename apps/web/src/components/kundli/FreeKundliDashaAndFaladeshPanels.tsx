@@ -39,7 +39,7 @@ export function YoginiAndCharaExpandablePanels({ report, lang }: { report: FullP
           <h3 className="font-serif text-lg font-bold text-maroon-deep">
             {hi ? "2. योगिनी दशा (सभी 15 चक्र · अंतर्दशा सहित)" : "2. Yogini Dasha (All 15 Cycles · with Antardashas)"}
           </h3>
-          <p className="text-[11px] text-maroon/70">
+          <p className="text-[11px] text-maroon-mid/85">
             {hi ? "अंतर्दशा देखने हेतु किसी भी योगिनी चक्र पर क्लिक करें" : "Expand any cycle to view its 8 Yogini Antardashas"}
           </p>
         </div>
@@ -64,7 +64,7 @@ export function YoginiAndCharaExpandablePanels({ report, lang }: { report: FullP
                   <div
                     key={`${sb.yogini}-${si}`}
                     className={`rounded-lg border px-2.5 py-1 flex items-center justify-between gap-1 text-[11px] ${
-                      sb.isCurrent ? "border-maroon bg-amber-100/90 font-bold text-maroon" : "border-gold/15 bg-white text-maroon/80"
+                      sb.isCurrent ? "border-maroon bg-amber-100/90 font-bold text-maroon" : "border-gold/15 bg-white text-maroon-mid/85"
                     }`}
                   >
                     <span>{word(sb.yogini, hi)}</span>
@@ -83,7 +83,7 @@ export function YoginiAndCharaExpandablePanels({ report, lang }: { report: FullP
           <h3 className="font-serif text-lg font-bold text-maroon-deep">
             {hi ? "3. जैमिनी चर दशा (अंतर्दशा सहित)" : "3. Jaimini Chara Dasha (with 12 Antardashas)"}
           </h3>
-          <p className="text-[11px] text-maroon/70">{hi ? report.charaDasha.directionHi : report.charaDasha.directionEn}</p>
+          <p className="text-[11px] text-maroon-mid/85">{hi ? report.charaDasha.directionHi : report.charaDasha.directionEn}</p>
         </div>
         <div className="space-y-1.5 text-xs">
           {report.charaDasha.periods.map((c, idx) => (
@@ -106,7 +106,7 @@ export function YoginiAndCharaExpandablePanels({ report, lang }: { report: FullP
                   <div
                     key={`${sb.signEn}-${si}`}
                     className={`rounded-lg border px-2.5 py-1 flex items-center justify-between gap-1 text-[11px] ${
-                      sb.isCurrent ? "border-maroon bg-amber-100/90 font-bold text-maroon" : "border-gold/15 bg-white text-maroon/80"
+                      sb.isCurrent ? "border-maroon bg-amber-100/90 font-bold text-maroon" : "border-gold/15 bg-white text-maroon-mid/85"
                     }`}
                   >
                     <span>{hi ? sb.signHi : sb.signEn}</span>
@@ -162,7 +162,7 @@ export function ShubhRatnaDoshaSadeSatiFaladeshPanel({
               <h3 className="font-serif text-xl font-bold text-maroon-deep">
                 {hi ? "मांगलिक दोष एवं शास्त्रीय परिहार" : "Manglik Dosha & Parashari Cancellations"}
               </h3>
-              <p className="text-xs text-maroon/75 mt-0.5">
+              <p className="text-xs text-maroon-mid/85 mt-0.5">
                 {hi ? stripLatinParens(report.manglik.summaryHi, lang) : report.manglik.summaryEn}
               </p>
             </div>
@@ -186,7 +186,7 @@ export function ShubhRatnaDoshaSadeSatiFaladeshPanel({
               [hi ? "शुक्र से भाव" : "From Venus", String(report.manglik.marsHouseVenus)],
             ].map(([k, v]) => (
               <div key={k} className="rounded-xl border border-gold/20 bg-ivory px-3 py-2">
-                <p className="text-[10px] font-bold uppercase text-maroon/70">{k}</p>
+                <p className="text-[10px] font-bold uppercase text-maroon-mid/85">{k}</p>
                 <p className="mt-0.5 font-bold text-maroon text-sm">{v}</p>
               </div>
             ))}
@@ -232,7 +232,7 @@ export function ShubhRatnaDoshaSadeSatiFaladeshPanel({
                   : { cls: "bg-ivory text-maroon border border-gold/30", label: hi ? "संतुलित" : "Balanced" };
             return (
               <div key={pc.title} className="rounded-2xl border border-gold/25 bg-white p-3.5 text-center space-y-1">
-                <p className="text-[11px] font-bold text-maroon/75">{pc.title}</p>
+                <p className="text-[11px] font-bold text-maroon-mid/85">{pc.title}</p>
                 <p className="font-serif text-lg font-bold text-maroon-deep">{rName(pc.sIdx, hi)}</p>
                 <p className="text-xs font-semibold tabular-nums text-maroon/85">
                   {hi ? "शनि:" : "Shani:"} <b>{bav}/8</b> · {hi ? "सर्व:" : "SAV:"} <b>{savVal}</b>
@@ -250,7 +250,7 @@ export function ShubhRatnaDoshaSadeSatiFaladeshPanel({
                 {hi ? `चक्र ${c.cycleNumber}` : `Cycle ${c.cycleNumber}`}: {date(c.startDate)} – {date(c.endDate)}
                 {c.isCurrent ? (hi ? " ★ वर्तमान" : " ★ Active") : ""}
               </p>
-              <div className="space-y-0.5 text-[11px] text-maroon/80">
+              <div className="space-y-0.5 text-[11px] text-maroon-mid/85">
                 {c.phases.map((ph, idx) => (
                   <div key={idx} className={ph.isCurrent ? "font-bold text-maroon" : ""}>
                     {hi ? ph.phaseHi : ph.phaseEn} ({hi ? ph.signHi : ph.signEn}): <span className="font-mono tabular-nums">{date(ph.startDate)}–{date(ph.endDate)}</span>
@@ -266,7 +266,7 @@ export function ShubhRatnaDoshaSadeSatiFaladeshPanel({
             {currentAndComingDhaiya(report.sadeSati).map((dh, idx) => (
               <div key={idx} className={`rounded-xl border px-3 py-2 ${dh.isCurrent ? "border-maroon bg-amber-50 font-bold" : "border-gold/20 bg-white"}`}>
                 <p className="text-maroon font-semibold">{hi ? dh.phaseHi : dh.phaseEn} · {hi ? dh.signHi : dh.signEn}</p>
-                <p className="font-mono text-[11px] text-maroon/75 tabular-nums mt-0.5">{date(dh.startDate)} – {date(dh.endDate)}</p>
+                <p className="font-mono text-[11px] text-maroon-mid/85 tabular-nums mt-0.5">{date(dh.startDate)} – {date(dh.endDate)}</p>
               </div>
             ))}
           </div>
@@ -293,7 +293,7 @@ export function ShubhRatnaDoshaSadeSatiFaladeshPanel({
             [hi ? "राशि / नक्षत्र स्वामी" : "Rashi / Star Lord", `${hi ? a.rashiLordHi : a.rashiLordEn} · ${word(a.nakshatraLord, hi)}`],
           ].map(([k, v]) => (
             <div key={k} className="rounded-xl border border-gold/20 bg-ivory/75 px-3 py-2">
-              <p className="text-[10px] font-bold uppercase text-maroon/70">{k}</p>
+              <p className="text-[10px] font-bold uppercase text-maroon-mid/85">{k}</p>
               <p className="mt-0.5 font-bold text-maroon">{v}</p>
             </div>
           ))}
@@ -309,15 +309,15 @@ export function ShubhRatnaDoshaSadeSatiFaladeshPanel({
                 </span>
               </div>
               <p className="font-bold text-emerald-900 text-sm">{hi ? rc.primaryHi : rc.primaryEn}</p>
-              <p className="text-maroon/80">{hi ? `उपरत्न: ${rc.alternatesHi}` : `Alternates: ${rc.alternatesEn}`}</p>
-              <p className="text-maroon/80">{hi ? `धातु व अँगुली: ${rc.metalHi} · ${rc.fingerHi}` : `Metal & Finger: ${rc.metalEn} · ${rc.fingerEn}`}</p>
-              <p className="text-maroon/80">{hi ? `धारणीय समय: ${rc.dayTimeHi}` : `Timing: ${rc.dayTimeEn}`}</p>
+              <p className="text-maroon-mid/85">{hi ? `उपरत्न: ${rc.alternatesHi}` : `Alternates: ${rc.alternatesEn}`}</p>
+              <p className="text-maroon-mid/85">{hi ? `धातु व अँगुली: ${rc.metalHi} · ${rc.fingerHi}` : `Metal & Finger: ${rc.metalEn} · ${rc.fingerEn}`}</p>
+              <p className="text-maroon-mid/85">{hi ? `धारणीय समय: ${rc.dayTimeHi}` : `Timing: ${rc.dayTimeEn}`}</p>
               <p className="font-serif font-bold text-maroon-deep bg-ivory rounded-lg px-2.5 py-1.5 text-center">{rc.mantra}</p>
             </div>
           ))}
         </div>
 
-        <ul className="list-disc pl-5 text-[11.5px] text-maroon/80 space-y-0.5">
+        <ul className="list-disc pl-5 text-[11.5px] text-maroon-mid/85 space-y-0.5">
           {TRIKONA_RATNA_GUIDELINES[lang].map((g, i) => (
             <li key={i}>{g}</li>
           ))}
@@ -334,11 +334,11 @@ export function ShubhRatnaDoshaSadeSatiFaladeshPanel({
             <div key={idx} className={`rounded-2xl border p-4 ${y.present && y.category === "benefic" ? "border-emerald-200 bg-emerald-50/50" : y.present ? "border-amber-300 bg-amber-50/60" : "border-gold/20 bg-white/80"}`}>
               <div className="flex items-center justify-between gap-2">
                 <h4 className="font-serif text-base font-bold text-maroon-deep">{hi ? stripLatinParens(y.nameHi, lang) : y.nameEn}</h4>
-                <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${y.present ? "bg-maroon text-gold-soft" : "bg-ivory text-maroon/70"}`}>
+                <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${y.present ? "bg-maroon text-gold-soft" : "bg-ivory text-maroon-mid/85"}`}>
                   {y.present ? (hi ? "सक्रिय" : "Active") : (hi ? "अनुपस्थित" : "Absent")}
                 </span>
               </div>
-              <p className="mt-1 text-xs text-maroon/75">{hi ? stripLatinParens(y.summaryHi, lang) : y.summaryEn}</p>
+              <p className="mt-1 text-xs text-maroon-mid/85">{hi ? stripLatinParens(y.summaryHi, lang) : y.summaryEn}</p>
             </div>
           ))}
         </div>
@@ -379,7 +379,7 @@ export function ShubhRatnaDoshaSadeSatiFaladeshPanel({
             {[...reading.nature, ...reading.grahaPhal, ...reading.lifeAreas, ...reading.wellbeing, ...reading.dasha].map((b, i) => (
               <div key={i} className="rounded-2xl border border-gold/20 bg-white p-4 space-y-1">
                 <h4 className="font-serif text-base font-bold text-maroon-deep">{b.title[lang]}</h4>
-                <p className="text-xs text-maroon/80 leading-relaxed">{localizeSyllablesInText(b.text[lang], a.nakshatraEn, a.syllables, lang)}</p>
+                <p className="text-xs text-maroon-mid/85 leading-relaxed">{localizeSyllablesInText(b.text[lang], a.nakshatraEn, a.syllables, lang)}</p>
               </div>
             ))}
           </div>
@@ -390,7 +390,7 @@ export function ShubhRatnaDoshaSadeSatiFaladeshPanel({
             {extraFaladesh.map((b, i) => (
               <div key={i} className="rounded-2xl border border-gold/20 bg-white p-4 space-y-1">
                 <h4 className="font-serif text-base font-bold text-maroon-deep">{b.title[lang]}</h4>
-                <p className="text-xs text-maroon/80 leading-relaxed">{b.text[lang]}</p>
+                <p className="text-xs text-maroon-mid/85 leading-relaxed">{b.text[lang]}</p>
               </div>
             ))}
           </div>
@@ -404,9 +404,9 @@ export function ShubhRatnaDoshaSadeSatiFaladeshPanel({
                   <h4 className="font-serif text-base font-bold text-maroon-deep">
                     {hi ? `${bf.house}. ${bf.sanskritNameHi} (${bf.signHi})` : `${bf.house}. ${bf.sanskritNameEn} (${bf.signEn})`}
                   </h4>
-                  <span className="text-[11px] font-semibold text-maroon/70">{hi ? bf.themeHi : bf.themeEn}</span>
+                  <span className="text-[11px] font-semibold text-maroon-mid/85">{hi ? bf.themeHi : bf.themeEn}</span>
                 </div>
-                <p className="text-xs text-maroon/80 leading-relaxed">{hi ? bf.readingHi : bf.readingEn}</p>
+                <p className="text-xs text-maroon-mid/85 leading-relaxed">{hi ? bf.readingHi : bf.readingEn}</p>
               </div>
             ))}
           </div>
@@ -422,9 +422,9 @@ export function ShubhRatnaDoshaSadeSatiFaladeshPanel({
                     <h4 className="font-serif text-sm font-bold text-maroon-deep">
                       {nk.number}. {hi ? nk.nameHi : nk.nameEn}{mine ? (hi ? " ★ जन्म" : " ★ Birth") : ""}
                     </h4>
-                    <span className="text-[10px] font-semibold text-maroon/70">{pName(nk.lord, hi)}</span>
+                    <span className="text-[10px] font-semibold text-maroon-mid/85">{pName(nk.lord, hi)}</span>
                   </div>
-                  <p className="text-[11px] text-maroon/80 leading-relaxed">{hi ? nk.faladeshHi : nk.faladeshEn}</p>
+                  <p className="text-[11px] text-maroon-mid/85 leading-relaxed">{hi ? nk.faladeshHi : nk.faladeshEn}</p>
                 </div>
               );
             })}
@@ -472,7 +472,7 @@ export function ShubhRatnaDoshaSadeSatiFaladeshPanel({
                   {pName(pk, hi)} · {PLANET_PRACTICE[pk].deity[lang]}
                 </h4>
                 <p className="font-semibold text-maroon/90">{PLANET_PRACTICE[pk].practice[lang]}</p>
-                <p className="text-maroon/75">{hi ? "वार व दान:" : "Day & Daan:"} {PLANET_REMEDY[pk].day[lang]} · {PLANET_REMEDY[pk].daan[lang]}</p>
+                <p className="text-maroon-mid/85">{hi ? "वार व दान:" : "Day & Daan:"} {PLANET_REMEDY[pk].day[lang]} · {PLANET_REMEDY[pk].daan[lang]}</p>
                 <p className="font-serif font-bold text-maroon-deep bg-ivory rounded px-2 py-1 mt-1 text-center">{PLANET_REMEDY[pk].mantra}</p>
               </div>
             ))}

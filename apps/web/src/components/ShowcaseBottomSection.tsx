@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import type { ShowcaseMediaConfig } from "@justshadi/db";
@@ -24,6 +24,45 @@ export function ShowcaseBottomSection({
     hasActiveVideo && showcaseMedia?.posterBlobKey
       ? `/api/public/showcase-video?poster=1${versionParam}`
       : "/images/story-haveli-couple.webp";
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  // Play only while the video is on screen, so visitors who never scroll this far do not download it.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || typeof IntersectionObserver === "undefined") return;
+    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+    if (saveData || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Browsers only start a silent video by themselves. The controls let the visitor turn sound on.
+    video.muted = true;
+    let ownPause = false;
+    let stoppedByVisitor = false;
+    const onPause = () => {
+      if (!ownPause) stoppedByVisitor = true;
+      ownPause = false;
+    };
+    const onPlay = () => {
+      stoppedByVisitor = false;
+    };
+    video.addEventListener("pause", onPause);
+    video.addEventListener("play", onPlay);
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          if (!stoppedByVisitor) video.play().catch(() => {});
+        } else if (!video.paused) {
+          ownPause = true;
+          video.pause();
+        }
+      },
+      { threshold: 0.35 }
+    );
+    observer.observe(video);
+    return () => {
+      observer.disconnect();
+      video.removeEventListener("pause", onPause);
+      video.removeEventListener("play", onPlay);
+    };
+  }, [videoSrc]);
 
   return (
     <section className="pt-8 pb-14 sm:pt-10 sm:pb-16 bg-ivory border-t border-maroon/10">
@@ -33,14 +72,14 @@ export function ShowcaseBottomSection({
           <div className="lg:col-span-6 relative aspect-[16/10] rounded-2xl overflow-hidden border border-gold/45 shadow-sm bg-ivory-deep">
             {hasActiveVideo && videoSrc ? (
               <video
+                ref={videoRef}
                 src={videoSrc}
                 poster={posterSrc}
                 controls
-                autoPlay
                 loop
-                muted={showcaseMedia?.mutedByDefault !== false}
+                muted
                 playsInline
-                preload="metadata"
+                preload="none"
                 aria-label={
                   isHi
                     ? "JustShadi परिवारों की शुभ विवाह झलकियाँ"
