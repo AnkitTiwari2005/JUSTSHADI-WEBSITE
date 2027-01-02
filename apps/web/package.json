@@ -12,7 +12,7 @@
     "start": "next start -p 3000",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src --max-warnings=100000",
-    "test": "node --experimental-strip-types --test \"src/**/*.test.ts\"",
+    "test": "node --experimental-strip-types --test \"src/**/*.test.ts\" && tsx --tsconfig tsconfig.json --test \"src/**/*.test.tsx\"",
     "e2e": "node --experimental-strip-types --test --test-concurrency=1 e2e/flows.e2e.ts",
     "attack": "node --experimental-strip-types --test --test-concurrency=1 e2e/attack1-auth.e2e.ts e2e/attack2-access.e2e.ts e2e/attack3-surface.e2e.ts e2e/attack4-business.e2e.ts e2e/attack5-studio.e2e.ts e2e/attack6-review.e2e.ts e2e/attack7-prelaunch.e2e.ts e2e/attack8-round2.e2e.ts e2e/attack9-intake.e2e.ts e2e/attack10-account.e2e.ts",
     "attack:2": "node --experimental-strip-types --test --test-concurrency=1 e2e/attack2-access.e2e.ts",
@@ -56,6 +56,7 @@
     "eslint-config-next": "^15.5.9",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",
+    "tsx": "^4.23.16",
     "typescript": "^5.7.2"
   }
 }

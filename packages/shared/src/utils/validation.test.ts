@@ -98,3 +98,17 @@ test("normalizeGotra / sameGotra treat spelling variants and Devanagari gotras a
   assert.equal(isUnreadableGotra("???"), true);
   assert.equal(isUnreadableGotra("गर्ग"), false);
 });
+
+test("LeadEnquirySchema accepts every source the website's enquiry forms send", () => {
+  // The Elite page sends "elite"; leaving it out made every Elite enquiry fail.
+  for (const source of ["contact", "callback", "service", "elite", "pandit_ji", "newsletter"]) {
+    const parsed = LeadEnquirySchema.safeParse({
+      source,
+      name: "Asha",
+      mobile: "9876543210",
+      email: "asha@example.com",
+      acceptedPrivacy: true,
+    });
+    assert.equal(parsed.success, true, source);
+  }
+});

@@ -179,7 +179,7 @@ export const SearchFilterSchema = z
 
 export const LeadEnquirySchema = z
   .object({
-    source: z.enum(["contact", "callback", "exit_review", "advisor", "service", "pandit_ji", "newsletter"]),
+    source: z.enum(["contact", "callback", "exit_review", "advisor", "service", "elite", "pandit_ji", "newsletter"]),
     name: z.string().trim().min(2, "Please enter your name.").max(80).optional(),
     mobile: z
       .string()

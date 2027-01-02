@@ -1,9 +1,10 @@
 "use client";
 
-import React from "react";
+import React, { useId } from "react";
 import { ChevronDown, ChevronUp, ImagePlus, X } from "lucide-react";
 import type { ExtractedImageCandidate } from "@/lib/biodata-extract/types";
 import { INITIAL_EXTENDED_FORM, type ExtendedIntakeFormState } from "./biodataWorkspaceTypes";
+import { FieldInfoBadge, IntakeFieldLabel } from "./IntakeFieldHelp";
 
 export { INITIAL_EXTENDED_FORM, type ExtendedIntakeFormState };
 
@@ -36,6 +37,7 @@ export function ExtendedIntakeFields({
   splitMode = false,
   onFieldTouched,
 }: ExtendedIntakeFieldsProps) {
+  const fieldPrefix = useId();
   const autoSet = new Set(autoFilledKeys);
   const checkSet = new Set(checkKeys);
 
@@ -77,20 +79,20 @@ export function ExtendedIntakeFields({
 
   function fieldClass(field: string) {
     const base =
-      "mt-1 w-full min-h-[40px] px-3 py-2 rounded-xl border text-[13px] text-ink focus:outline-none focus:border-maroon transition-colors";
+      "w-full min-h-[40px] px-3 py-2 rounded-xl border text-sm text-ink focus:outline-none focus:border-maroon transition-colors";
     if (checkSet.has(field)) return `${base} border-amber-400 bg-amber-50/45`;
     if (autoSet.has(field)) return `${base} border-gold/55 bg-[#FDF8EC]`;
     return `${base} border-maroon/20 bg-ivory focus:bg-cream`;
   }
 
-  const twoColGrid = splitMode ? "grid grid-cols-1 sm:grid-cols-2 gap-3.5" : "grid grid-cols-2 sm:grid-cols-4 gap-3";
+  const twoColGrid = splitMode ? "grid grid-cols-1 sm:grid-cols-2 gap-4" : "grid grid-cols-2 sm:grid-cols-4 gap-3.5";
 
   return (
     <div className="rounded-2xl border border-maroon/15 bg-ivory/40">
       <button
         type="button"
         onClick={onToggle}
-        className="w-full px-4 py-3 flex items-center justify-between text-xs font-bold text-maroon-deep hover:bg-ivory/75 rounded-2xl transition-colors"
+        className="w-full px-4 py-3 flex items-center justify-between text-[13.5px] font-bold text-maroon-deep hover:bg-ivory/75 rounded-2xl transition-colors"
       >
         <span>
           {showPhotoSection
@@ -111,16 +113,21 @@ export function ExtendedIntakeFields({
       {open && (
         <div className="p-4 pt-3 border-t border-maroon/10 space-y-5">
           {/* Cultural & Marital */}
-          <div className="space-y-2.5">
-            <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#875000]">
+          <div className="space-y-3">
+            <div className="text-xs font-bold uppercase tracking-[0.11em] text-[#875000]">
               Cultural &amp; Gotra Exclusion
             </div>
             <div className={twoColGrid}>
-              <label className="block text-xs font-semibold text-maroon-deep">
-                <span className="inline-flex items-center">
-                  Marital Status {badge("maritalStatus")}
-                </span>
+              <div className="space-y-1.5">
+                <IntakeFieldLabel
+                  htmlFor={`${fieldPrefix}-maritalStatus`}
+                  label="Marital Status"
+                  tip="Select marital history if mentioned on the biodata (Never Married, Divorced, Awaiting Divorce, etc.)."
+                  badge={badge("maritalStatus")}
+                />
                 <select
+                  id={`${fieldPrefix}-maritalStatus`}
+                  aria-label="Marital Status"
                   value={value.maritalStatus}
                   onChange={(e) => patch("maritalStatus", e.target.value)}
                   className={fieldClass("maritalStatus")}
@@ -132,57 +139,79 @@ export function ExtendedIntakeFields({
                   <option value="widow_widower">Widow / Widower</option>
                   <option value="annulled">Annulled</option>
                 </select>
-              </label>
+              </div>
 
-              <label className="block text-xs font-semibold text-maroon-deep">
-                <span className="inline-flex items-center">
-                  Maternal (Mama) Gotra {badge("maternalGotra")}
-                </span>
+              <div className="space-y-1.5">
+                <IntakeFieldLabel
+                  htmlFor={`${fieldPrefix}-maternalGotra`}
+                  label="Maternal (Mama) Gotra"
+                  tip="Mother's / Mama family gotra used for Mama-side gotra exclusion (like Bansal, Singhal, Goyal)."
+                  tipAlign="right"
+                  badge={badge("maternalGotra")}
+                />
                 <input
+                  id={`${fieldPrefix}-maternalGotra`}
+                  aria-label="Maternal (Mama) Gotra"
                   value={value.maternalGotra}
                   onChange={(e) => patch("maternalGotra", e.target.value)}
-                  placeholder="e.g. Bansal"
+                  placeholder="Enter maternal gotra"
                   className={fieldClass("maternalGotra")}
                 />
-              </label>
+              </div>
 
-              <label className="block text-xs font-semibold text-maroon-deep">
-                <span className="inline-flex items-center">
-                  Religion {badge("religion")}
-                </span>
+              <div className="space-y-1.5">
+                <IntakeFieldLabel
+                  htmlFor={`${fieldPrefix}-religion`}
+                  label="Religion"
+                  tip="Family faith as stated in the biodata (Hindu, Jain, Sikh, Arya Samaj, etc.)."
+                  badge={badge("religion")}
+                />
                 <input
+                  id={`${fieldPrefix}-religion`}
+                  aria-label="Religion"
                   value={value.religion}
                   onChange={(e) => patch("religion", e.target.value)}
-                  placeholder="Hindu / Jain / Sikh"
+                  placeholder="Enter religion"
                   className={fieldClass("religion")}
                 />
-              </label>
+              </div>
 
-              <label className="block text-xs font-semibold text-maroon-deep">
-                <span className="inline-flex items-center">
-                  Sub-Caste / Sect {badge("subCaste")}
-                </span>
+              <div className="space-y-1.5">
+                <IntakeFieldLabel
+                  htmlFor={`${fieldPrefix}-subCaste`}
+                  label="Sub-Caste / Sect"
+                  tip="Specific sub-sect or regional community branch if mentioned (like Bisa Agarwal, Digambar Jain, Saraswat)."
+                  tipAlign="right"
+                  badge={badge("subCaste")}
+                />
                 <input
+                  id={`${fieldPrefix}-subCaste`}
+                  aria-label="Sub-Caste / Sect"
                   value={value.subCaste}
                   onChange={(e) => patch("subCaste", e.target.value)}
-                  placeholder="e.g. Bisa Agarwal"
+                  placeholder="Enter sub-caste or sect"
                   className={fieldClass("subCaste")}
                 />
-              </label>
+              </div>
             </div>
           </div>
 
           {/* Career & Education Tiers */}
-          <div className="space-y-2.5 pt-3 border-t border-maroon/10">
-            <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#875000]">
+          <div className="space-y-3 pt-3 border-t border-maroon/10">
+            <div className="text-xs font-bold uppercase tracking-[0.11em] text-[#875000]">
               Education Tiers, Firm &amp; Income
             </div>
             <div className={twoColGrid}>
-              <label className="block text-xs font-semibold text-maroon-deep">
-                <span className="inline-flex items-center">
-                  Education Tier {badge("educationTier")}
-                </span>
+              <div className="space-y-1.5">
+                <IntakeFieldLabel
+                  htmlFor={`${fieldPrefix}-educationTier`}
+                  label="Education Tier"
+                  tip="Broad qualification group used for quick filtering. Leave Auto / Unspecified if unsure."
+                  badge={badge("educationTier")}
+                />
                 <select
+                  id={`${fieldPrefix}-educationTier`}
+                  aria-label="Education Tier"
                   value={value.educationTier}
                   onChange={(e) => patch("educationTier", e.target.value)}
                   className={fieldClass("educationTier")}
@@ -196,13 +225,19 @@ export function ExtendedIntakeFields({
                   <option value="bachelors">Bachelor&apos;s / Graduate</option>
                   <option value="diploma">Diploma</option>
                 </select>
-              </label>
+              </div>
 
-              <label className="block text-xs font-semibold text-maroon-deep">
-                <span className="inline-flex items-center">
-                  Profession Sector {badge("professionSector")}
-                </span>
+              <div className="space-y-1.5">
+                <IntakeFieldLabel
+                  htmlFor={`${fieldPrefix}-professionSector`}
+                  label="Profession Sector"
+                  tip="Broad industry category for partner search filters. Leave Auto / Unspecified if already in Occupation."
+                  tipAlign="right"
+                  badge={badge("professionSector")}
+                />
                 <select
+                  id={`${fieldPrefix}-professionSector`}
+                  aria-label="Profession Sector"
                   value={value.professionSector}
                   onChange={(e) => patch("professionSector", e.target.value)}
                   className={fieldClass("professionSector")}
@@ -220,45 +255,61 @@ export function ExtendedIntakeFields({
                   <option value="engineers">Engineers</option>
                   <option value="defence">Defence</option>
                 </select>
-              </label>
+              </div>
 
-              <label className="block text-xs font-semibold text-maroon-deep">
-                <span className="inline-flex items-center">
-                  Employer / Firm {badge("employerName")}
-                </span>
+              <div className="space-y-1.5">
+                <IntakeFieldLabel
+                  htmlFor={`${fieldPrefix}-employerName`}
+                  label="Employer / Firm"
+                  tip="Company name, clinic, organization, or family firm name (respects privacy toggle on member card)."
+                  badge={badge("employerName")}
+                />
                 <input
+                  id={`${fieldPrefix}-employerName`}
+                  aria-label="Employer or Firm"
                   value={value.employerName}
                   onChange={(e) => patch("employerName", e.target.value)}
-                  placeholder="Company or Family Firm"
+                  placeholder="Enter company or family firm"
                   className={fieldClass("employerName")}
                 />
-              </label>
+              </div>
 
-              <label className="block text-xs font-semibold text-maroon-deep">
-                <span className="inline-flex items-center">
-                  Annual Income {badge("incomeBracketPersonal")}
-                </span>
+              <div className="space-y-1.5">
+                <IntakeFieldLabel
+                  htmlFor={`${fieldPrefix}-income`}
+                  label="Annual Income"
+                  tip="Personal annual income package or range (like 20-30 LPA, 50+ LPA)."
+                  tipAlign="right"
+                  badge={badge("incomeBracketPersonal")}
+                />
                 <input
+                  id={`${fieldPrefix}-income`}
+                  aria-label="Annual Income"
                   value={value.incomeBracketPersonal}
                   onChange={(e) => patch("incomeBracketPersonal", e.target.value)}
-                  placeholder="e.g. 25-35 LPA"
+                  placeholder="Enter annual package"
                   className={fieldClass("incomeBracketPersonal")}
                 />
-              </label>
+              </div>
             </div>
           </div>
 
           {/* Kundli & Origin */}
-          <div className="space-y-2.5 pt-3 border-t border-maroon/10">
-            <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#875000]">
+          <div className="space-y-3 pt-3 border-t border-maroon/10">
+            <div className="text-xs font-bold uppercase tracking-[0.11em] text-[#875000]">
               Janam Kundli &amp; Hometown
             </div>
             <div className={twoColGrid}>
-              <label className="block text-xs font-semibold text-maroon-deep">
-                <span className="inline-flex items-center">
-                  Manglik Status {badge("manglikStatus")}
-                </span>
+              <div className="space-y-1.5">
+                <IntakeFieldLabel
+                  htmlFor={`${fieldPrefix}-manglikStatus`}
+                  label="Manglik Status"
+                  tip="Select Non-Manglik, Manglik, or Anshik if mentioned; leave Unknown / Calculate Later otherwise."
+                  badge={badge("manglikStatus")}
+                />
                 <select
+                  id={`${fieldPrefix}-manglikStatus`}
+                  aria-label="Manglik Status"
                   value={value.manglikStatus}
                   onChange={(e) => patch("manglikStatus", e.target.value)}
                   className={fieldClass("manglikStatus")}
@@ -268,127 +319,177 @@ export function ExtendedIntakeFields({
                   <option value="manglik">Manglik</option>
                   <option value="anshik_manglik">Anshik (Partial) Manglik</option>
                 </select>
-              </label>
+              </div>
 
-              <label className="block text-xs font-semibold text-maroon-deep">
-                <span className="inline-flex items-center">
-                  Native Place / Origin {badge("nativeCity")}
-                </span>
+              <div className="space-y-1.5">
+                <IntakeFieldLabel
+                  htmlFor={`${fieldPrefix}-nativeCity`}
+                  label="Native Place / Origin"
+                  tip="Ancestral hometown or origin city written in the family section (like Ballabhgarh, Rohtak, Meerut)."
+                  tipAlign="right"
+                  badge={badge("nativeCity")}
+                />
                 <input
+                  id={`${fieldPrefix}-nativeCity`}
+                  aria-label="Native Place or Origin"
                   value={value.nativeCity}
                   onChange={(e) => patch("nativeCity", e.target.value)}
-                  placeholder="e.g. Ballabhgarh"
+                  placeholder="Enter native hometown"
                   className={fieldClass("nativeCity")}
                 />
-              </label>
+              </div>
 
-              <label className="block text-xs font-semibold text-maroon-deep">
-                <span className="inline-flex items-center">
-                  Rashi / Nakshatra {badge("rashi")}
-                </span>
+              <div className="space-y-1.5">
+                <IntakeFieldLabel
+                  htmlFor={`${fieldPrefix}-rashi`}
+                  label="Rashi / Nakshatra"
+                  tip="Moon sign (Rashi) and birth star (Nakshatra) separated by a slash if written, like Mesha / Ashwini."
+                  badge={badge("rashi")}
+                />
                 <input
+                  id={`${fieldPrefix}-rashi`}
+                  aria-label="Rashi and Nakshatra"
                   value={[value.rashi, value.nakshatra].filter(Boolean).join(" / ")}
                   onChange={(e) => {
                     const [r, n] = e.target.value.split("/").map((s) => s.trim());
                     onChange((prev) => ({ ...prev, rashi: r ?? "", nakshatra: n ?? "" }));
                     onFieldTouched?.("rashi");
                   }}
-                  placeholder="e.g. Mesha / Ashwini"
+                  placeholder="Enter Rashi / Nakshatra"
                   className={fieldClass("rashi")}
                 />
-              </label>
+              </div>
 
-              <label className="block text-xs font-semibold text-maroon-deep">
-                <span className="inline-flex items-center">
-                  Complexion / Blood {badge("complexion")}
-                </span>
+              <div className="space-y-1.5">
+                <IntakeFieldLabel
+                  htmlFor={`${fieldPrefix}-complexion`}
+                  label="Complexion / Blood"
+                  tip="Complexion or blood group note only when explicitly stated in the source biodata."
+                  tipAlign="right"
+                  badge={badge("complexion")}
+                />
                 <input
+                  id={`${fieldPrefix}-complexion`}
+                  aria-label="Complexion or Blood Group"
                   value={value.complexion}
                   onChange={(e) => patch("complexion", e.target.value)}
-                  placeholder="e.g. Fair"
+                  placeholder="Enter complexion or blood group"
                   className={fieldClass("complexion")}
                 />
-              </label>
+              </div>
 
-              <label className="block text-xs font-semibold text-maroon-deep">
-                <span className="inline-flex items-center">
-                  State / NRI Country {badge("stateSlug")}
-                </span>
+              <div className="space-y-1.5">
+                <IntakeFieldLabel
+                  htmlFor={`${fieldPrefix}-stateSlug`}
+                  label="State / NRI Country"
+                  tip="Indian state or country of residence for NRI profiles (like Delhi, Haryana, UK, USA)."
+                  badge={badge("stateSlug")}
+                />
                 <input
+                  id={`${fieldPrefix}-stateSlug`}
+                  aria-label="State or NRI Country"
                   value={value.nriResidencyStatus || value.stateSlug}
                   onChange={(e) => patch("stateSlug", e.target.value)}
-                  placeholder="e.g. Delhi / Haryana"
+                  placeholder="Enter state or NRI country"
                   className={fieldClass("stateSlug")}
                 />
-              </label>
+              </div>
 
-              <label className="flex items-center gap-2.5 min-h-[40px] pt-5 text-xs font-semibold text-maroon-deep cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={value.ownHouse}
-                  onChange={(e) => patch("ownHouse", e.target.checked)}
-                  className="w-4 h-4 accent-maroon"
+              <div className="flex items-center gap-2 min-h-[40px] pt-6">
+                <label className="inline-flex items-center gap-2.5 text-[13.5px] font-semibold text-maroon-deep cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={value.ownHouse}
+                    onChange={(e) => patch("ownHouse", e.target.checked)}
+                    className="w-4 h-4 accent-maroon"
+                  />
+                  <span>Own Residential House</span>
+                </label>
+                <FieldInfoBadge
+                  tip="Tick only when the biodata states that the family owns a residential home."
+                  fieldLabel="Own Residential House"
+                  align="right"
                 />
-                Own Residential House
-              </label>
+              </div>
             </div>
           </div>
 
           {/* Family & Bio */}
-          <div className="space-y-2.5 pt-3 border-t border-maroon/10">
-            <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#875000]">
+          <div className="space-y-3 pt-3 border-t border-maroon/10">
+            <div className="text-xs font-bold uppercase tracking-[0.11em] text-[#875000]">
               Family Details &amp; Summary
             </div>
             <div className={twoColGrid}>
-              <label className="block text-xs font-semibold text-maroon-deep">
-                <span className="inline-flex items-center">
-                  Father&apos;s Name &amp; Occupation {badge("fatherOccupation")}
-                </span>
+              <div className="space-y-1.5">
+                <IntakeFieldLabel
+                  htmlFor={`${fieldPrefix}-father`}
+                  label="Father's Name & Occupation"
+                  tip="Father's name along with business, service, or retired status as written."
+                  badge={badge("fatherOccupation")}
+                />
                 <input
+                  id={`${fieldPrefix}-father`}
+                  aria-label="Father's Name and Occupation"
                   value={value.fatherOccupation}
                   onChange={(e) => patch("fatherOccupation", e.target.value)}
-                  placeholder="Business / Designation"
+                  placeholder="Enter father's name & work"
                   className={fieldClass("fatherOccupation")}
                 />
-              </label>
+              </div>
 
-              <label className="block text-xs font-semibold text-maroon-deep">
-                <span className="inline-flex items-center">
-                  Mother&apos;s Name &amp; Occupation {badge("motherOccupation")}
-                </span>
+              <div className="space-y-1.5">
+                <IntakeFieldLabel
+                  htmlFor={`${fieldPrefix}-mother`}
+                  label="Mother's Name & Occupation"
+                  tip="Mother's name and whether homemaker, educator, professional, or business partner."
+                  tipAlign="right"
+                  badge={badge("motherOccupation")}
+                />
                 <input
+                  id={`${fieldPrefix}-mother`}
+                  aria-label="Mother's Name and Occupation"
                   value={value.motherOccupation}
                   onChange={(e) => patch("motherOccupation", e.target.value)}
-                  placeholder="Homemaker / Teacher"
+                  placeholder="Enter mother's name & work"
                   className={fieldClass("motherOccupation")}
                 />
-              </label>
+              </div>
 
-              <label className="block text-xs font-semibold text-maroon-deep sm:col-span-2">
-                <span className="inline-flex items-center">
-                  Siblings Summary {badge("siblingsSummary")}
-                </span>
+              <div className="space-y-1.5 sm:col-span-2">
+                <IntakeFieldLabel
+                  htmlFor={`${fieldPrefix}-siblings`}
+                  label="Siblings Summary"
+                  tip="Count and marital status of brothers and sisters (like 1 Elder Brother Married, 1 Younger Sister)."
+                  badge={badge("siblingsSummary")}
+                />
                 <input
+                  id={`${fieldPrefix}-siblings`}
+                  aria-label="Siblings Summary"
                   value={value.siblingsSummary}
                   onChange={(e) => patch("siblingsSummary", e.target.value)}
-                  placeholder="e.g. 1 Elder Brother (Married), 1 Sister"
+                  placeholder="Enter brothers & sisters details"
                   className={fieldClass("siblingsSummary")}
                 />
-              </label>
+              </div>
             </div>
 
-            <label className="block text-xs font-semibold text-maroon-deep">
-              <span className="inline-flex items-center">
-                About / Family Notes &amp; Address {badge("bioShort")}
-              </span>
+            <div className="space-y-1.5">
+              <IntakeFieldLabel
+                htmlFor={`${fieldPrefix}-bioShort`}
+                label="About / Family Notes & Address"
+                tip="Brief summary of family values, partner preferences, or residential address."
+                badge={badge("bioShort")}
+              />
               <textarea
+                id={`${fieldPrefix}-bioShort`}
+                aria-label="About, Family Notes and Address"
                 rows={3}
                 value={value.bioShort}
                 onChange={(e) => patch("bioShort", e.target.value)}
-                placeholder="Summary of family background, expectations, or address..."
+                placeholder="Enter family background, expectations, or address..."
                 className={fieldClass("bioShort")}
               />
-            </label>
+            </div>
           </div>
 
           {showPhotoSection && (

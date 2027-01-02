@@ -4,11 +4,13 @@ import React from "react";
 import { ManglikPrintBooklet as BaseBooklet } from "./ManglikPrintBooklet.shared";
 import { PatrikaFitScope } from "./print/Patrika";
 
-export function ManglikPrintBooklet(props: React.ComponentProps<typeof BaseBooklet>) {
-  const depKey = `${props.lang ?? "en"}|${props.report.name}|${props.report.dob}|${props.report.time}`;
+/** Memoised so that typing elsewhere on the screen does not rebuild (and re-measure) the whole booklet. */
+export const ManglikPrintBooklet: React.NamedExoticComponent<React.ComponentProps<typeof BaseBooklet>> = React.memo(function ManglikPrintBooklet(
+  props: React.ComponentProps<typeof BaseBooklet>
+) {
   return (
-    <PatrikaFitScope depKey={depKey}>
+    <PatrikaFitScope>
       <BaseBooklet {...props} />
     </PatrikaFitScope>
   );
-}
+});

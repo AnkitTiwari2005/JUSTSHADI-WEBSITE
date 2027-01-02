@@ -180,7 +180,7 @@ function ChatInner() {
           message: draft,
         }),
       });
-      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; threadId?: string };
       if (!res.ok) {
         if (activeIdRef.current === targetThreadId) {
           const msg = j.error ?? "Unable to send message.";
@@ -189,9 +189,10 @@ function ChatInner() {
         }
         return;
       }
-      if (activeIdRef.current === targetThreadId) {
+      // On a first message the refresh may already have picked up the new thread; that is still this chat.
+      if (activeIdRef.current === targetThreadId || (j.threadId && activeIdRef.current === j.threadId)) {
         setDraft("");
-        await loadChat(targetThreadId, targetPeerParam);
+        await loadChat(j.threadId ?? targetThreadId, targetPeerParam);
       }
     } catch {
       if (activeIdRef.current === targetThreadId) {

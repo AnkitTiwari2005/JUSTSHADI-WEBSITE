@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useId, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowDownRight,
@@ -24,6 +24,7 @@ import {
   type CoreIntakeFormState,
 } from "./biodataWorkspaceTypes";
 import { ExtendedIntakeFields, type ExtendedIntakeFormState } from "./ExtendedIntakeFields";
+import { IntakeFieldLabel } from "./IntakeFieldHelp";
 import type { StaffRole } from "./studioTypes";
 
 interface BiodataTabFormPaneProps {
@@ -100,6 +101,7 @@ export function BiodataTabFormPane({
   onDismissError,
   onHindiKeyboardWarning,
 }: BiodataTabFormPaneProps) {
+  const fieldPrefix = useId();
   const [extendedOpen, setExtendedOpen] = useState(true);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -241,10 +243,10 @@ export function BiodataTabFormPane({
         <option value="bengaluru">Bengaluru</option>
       </datalist>
 
-      {/* Main Generous Natural-Height Form Card (NO cramped inner scrollbox!) */}
-      <div className="bg-cream border border-maroon/15 rounded-2xl overflow-hidden">
+      {/* Main Generous Natural-Height Form Card (overflow-visible so hover tooltips never clip!) */}
+      <div className="bg-cream border border-maroon/15 rounded-2xl">
         {/* Readiness & Guidance Header */}
-        <div className="px-4 py-3 bg-ivory/85 border-b border-maroon/10 space-y-2">
+        <div className="px-4 py-3 bg-ivory/85 border-b border-maroon/10 rounded-t-2xl space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex flex-wrap items-center gap-3 text-[#542C3D]">
               <span className="inline-flex items-center gap-1.5">
@@ -390,44 +392,61 @@ export function BiodataTabFormPane({
         {/* Full Spacious Fields Body */}
         <div className="p-4 sm:p-5 space-y-5">
           <div>
-            <h4 className="font-serif text-base font-bold text-maroon-deep mb-3">Basic details</h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
-              <label className="space-y-1 block">
-                <span className="font-semibold text-maroon-deep inline-flex items-center">
-                  First Name * <ProvenanceBadge field="firstName" />
-                </span>
+            <h4 className="font-serif text-lg font-bold text-maroon-deep mb-3.5">Basic details</h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <IntakeFieldLabel
+                  htmlFor={`${fieldPrefix}-firstName`}
+                  label="First Name"
+                  required
+                  tip="Candidate's first or given name as shown on the biodata (omit titles like Mr, Ms, or Kumari)."
+                  badge={<ProvenanceBadge field="firstName" />}
+                />
                 <input
+                  id={`${fieldPrefix}-firstName`}
+                  aria-label="First Name"
                   required
                   data-field-key="firstName"
-                  placeholder="e.g. Ananya"
+                  placeholder="Enter first name"
                   value={tab.coreForm.firstName}
                   onKeyDown={checkDevanagariAccident}
                   onPaste={(e) => handleInputPaste(e, (val) => handleCoreChange("firstName", val))}
                   onChange={(e) => handleCoreChange("firstName", e.target.value)}
                   className={inputBoxClass("firstName", !hasName)}
                 />
-              </label>
+              </div>
 
-              <label className="space-y-1 block">
-                <span className="font-semibold text-maroon-deep inline-flex items-center">
-                  Last Name <ProvenanceBadge field="lastName" />
-                </span>
+              <div className="space-y-1.5">
+                <IntakeFieldLabel
+                  htmlFor={`${fieldPrefix}-lastName`}
+                  label="Last Name"
+                  tip="Family surname if written on the biodata. Leave blank if not mentioned."
+                  tipAlign="right"
+                  badge={<ProvenanceBadge field="lastName" />}
+                />
                 <input
+                  id={`${fieldPrefix}-lastName`}
+                  aria-label="Last Name"
                   data-field-key="lastName"
-                  placeholder="e.g. Singhal"
+                  placeholder="Enter surname (optional)"
                   value={tab.coreForm.lastName}
                   onKeyDown={checkDevanagariAccident}
                   onPaste={(e) => handleInputPaste(e, (val) => handleCoreChange("lastName", val))}
                   onChange={(e) => handleCoreChange("lastName", e.target.value)}
                   className={inputBoxClass("lastName")}
                 />
-              </label>
+              </div>
 
-              <label className="space-y-1 block">
-                <span className="font-semibold text-maroon-deep inline-flex items-center">
-                  Gender * <ProvenanceBadge field="gender" />
-                </span>
+              <div className="space-y-1.5">
+                <IntakeFieldLabel
+                  htmlFor={`${fieldPrefix}-gender`}
+                  label="Gender"
+                  required
+                  tip="Select Bride (18+) or Groom (21+) based on the biodata or portrait."
+                  badge={<ProvenanceBadge field="gender" />}
+                />
                 <select
+                  id={`${fieldPrefix}-gender`}
                   aria-label="Gender"
                   data-field-key="gender"
                   value={tab.coreForm.gender}
@@ -437,24 +456,30 @@ export function BiodataTabFormPane({
                   <option value="bride">Bride (18+)</option>
                   <option value="groom">Groom (21+)</option>
                 </select>
-              </label>
+              </div>
 
-              <label className="space-y-1 block">
-                <span className="font-semibold text-maroon-deep flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center">
-                    Date of Birth * <ProvenanceBadge field="dob" />
-                  </span>
-                  {liveAge !== null && (
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
-                        underageWarning ? "bg-red-100 text-red-900" : "bg-parchment text-maroon-deep"
-                      }`}
-                    >
-                      {liveAge} yrs
-                    </span>
-                  )}
-                </span>
+              <div className="space-y-1.5">
+                <IntakeFieldLabel
+                  htmlFor={`${fieldPrefix}-dob`}
+                  label="Date of Birth"
+                  required
+                  tip="Exact birth date from the biodata. Used for legal age validation and Janam Kundli calculations."
+                  tipAlign="right"
+                  badge={<ProvenanceBadge field="dob" />}
+                  rightSlot={
+                    liveAge !== null ? (
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums shrink-0 ${
+                          underageWarning ? "bg-red-100 text-red-900" : "bg-parchment text-maroon-deep"
+                        }`}
+                      >
+                        {liveAge} yrs
+                      </span>
+                    ) : null
+                  }
+                />
                 <input
+                  id={`${fieldPrefix}-dob`}
                   required
                   type="date"
                   aria-label="Date of birth"
@@ -463,15 +488,20 @@ export function BiodataTabFormPane({
                   onChange={(e) => handleCoreChange("dob", e.target.value)}
                   className={`${inputBoxClass("dob", !hasValidDob || underageWarning)} tabular-nums`}
                 />
-              </label>
+              </div>
 
-              <label className="space-y-1 block">
-                <span className="font-semibold text-maroon-deep inline-flex items-center">
-                  Community / Caste <ProvenanceBadge field="communitySlug" />
-                </span>
+              <div className="space-y-1.5">
+                <IntakeFieldLabel
+                  htmlFor={`${fieldPrefix}-community`}
+                  label="Community / Caste"
+                  tip="Family community or caste (like Agarwal, Jain, Khatri, Brahmin). Suggestions appear as you type."
+                  badge={<ProvenanceBadge field="communitySlug" />}
+                />
                 <input
+                  id={`${fieldPrefix}-community`}
+                  aria-label="Community or Caste"
                   list={`js-community-list-${tab.id}`}
-                  placeholder="e.g. agarwal / jain"
+                  placeholder="Type or select community"
                   value={tab.coreForm.communitySlug}
                   onKeyDown={checkDevanagariAccident}
                   onChange={(e) => handleCoreChange("communitySlug", e.target.value)}
@@ -486,29 +516,40 @@ export function BiodataTabFormPane({
                     Not written. Use “{tab.coreForm.communitySuggestion}” (guessed from surname or gotra)
                   </button>
                 )}
-              </label>
+              </div>
 
-              <label className="space-y-1 block">
-                <span className="font-semibold text-maroon-deep inline-flex items-center">
-                  Own Gotra <ProvenanceBadge field="ownGotra" />
-                </span>
+              <div className="space-y-1.5">
+                <IntakeFieldLabel
+                  htmlFor={`${fieldPrefix}-ownGotra`}
+                  label="Own Gotra"
+                  tip="Self or paternal gotra for Sagotra exclusion (like Garg, Bansal, Oswal, Bhardwaj)."
+                  tipAlign="right"
+                  badge={<ProvenanceBadge field="ownGotra" />}
+                />
                 <input
+                  id={`${fieldPrefix}-ownGotra`}
+                  aria-label="Own Gotra"
                   list={`js-gotra-list-${tab.id}`}
-                  placeholder="e.g. Garg / Oswal / Bhardwaj"
+                  placeholder="Enter father's gotra"
                   value={tab.coreForm.ownGotra}
                   onKeyDown={checkDevanagariAccident}
                   onChange={(e) => handleCoreChange("ownGotra", e.target.value)}
                   className={inputBoxClass("ownGotra")}
                 />
-              </label>
+              </div>
 
-              <label className="space-y-1 block">
-                <span className="font-semibold text-maroon-deep inline-flex items-center">
-                  Birth Time (24h HH:MM) <ProvenanceBadge field="birthTime" />
-                </span>
+              <div className="space-y-1.5">
+                <IntakeFieldLabel
+                  htmlFor={`${fieldPrefix}-birthTime`}
+                  label="Birth Time (24h HH:MM)"
+                  tip="24-hour time of birth, like 10:22 or 21:45. Leave blank if exact birth time is not known."
+                  badge={<ProvenanceBadge field="birthTime" />}
+                />
                 <input
+                  id={`${fieldPrefix}-birthTime`}
+                  aria-label="Birth Time (24h HH:MM)"
                   data-field-key="birthTime"
-                  placeholder="e.g. 10:22"
+                  placeholder="HH:MM (24-hour)"
                   value={tab.extendedForm.birthTime}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -521,15 +562,21 @@ export function BiodataTabFormPane({
                   }}
                   className={`${inputBoxClass("birthTime")} tabular-nums`}
                 />
-              </label>
+              </div>
 
-              <label className="space-y-1 block">
-                <span className="font-semibold text-maroon-deep inline-flex items-center">
-                  Birth Place <ProvenanceBadge field="birthPlace" />
-                </span>
+              <div className="space-y-1.5">
+                <IntakeFieldLabel
+                  htmlFor={`${fieldPrefix}-birthPlace`}
+                  label="Birth Place"
+                  tip="City or town of birth (like New Delhi, Jaipur, London) used for Kundli chart calculation."
+                  tipAlign="right"
+                  badge={<ProvenanceBadge field="birthPlace" />}
+                />
                 <input
+                  id={`${fieldPrefix}-birthPlace`}
+                  aria-label="Birth Place"
                   data-field-key="birthPlace"
-                  placeholder="e.g. New Delhi"
+                  placeholder="Enter birth city / town"
                   value={tab.extendedForm.birthPlace}
                   onKeyDown={checkDevanagariAccident}
                   onChange={(e) => {
@@ -539,28 +586,38 @@ export function BiodataTabFormPane({
                   }}
                   className={inputBoxClass("birthPlace")}
                 />
-              </label>
+              </div>
 
-              <label className="space-y-1 block">
-                <span className="font-semibold text-maroon-deep inline-flex items-center">
-                  Living City <ProvenanceBadge field="citySlug" />
-                </span>
+              <div className="space-y-1.5">
+                <IntakeFieldLabel
+                  htmlFor={`${fieldPrefix}-livingCity`}
+                  label="Living City"
+                  tip="City or locality where the candidate or family currently resides (like Rohini, South Delhi, Gurgaon)."
+                  badge={<ProvenanceBadge field="citySlug" />}
+                />
                 <input
+                  id={`${fieldPrefix}-livingCity`}
+                  aria-label="Living City"
                   list={`js-city-list-${tab.id}`}
-                  placeholder="e.g. rohini / new-delhi"
+                  placeholder="Type or select living city"
                   value={tab.coreForm.citySlug}
                   onKeyDown={checkDevanagariAccident}
                   onChange={(e) => handleCoreChange("citySlug", e.target.value)}
                   className={inputBoxClass("citySlug")}
                 />
-              </label>
+              </div>
 
               <div className="grid grid-cols-2 gap-2.5">
-                <label className="space-y-1 block">
-                  <span className="font-semibold text-maroon-deep inline-flex items-center">
-                    Height <ProvenanceBadge field="heightCm" />
-                  </span>
+                <div className="space-y-1.5">
+                  <IntakeFieldLabel
+                    htmlFor={`${fieldPrefix}-height`}
+                    label="Height"
+                    tip="Select height in feet/inches or cm as mentioned on the biodata."
+                    tipAlign="center"
+                    badge={<ProvenanceBadge field="heightCm" />}
+                  />
                   <select
+                    id={`${fieldPrefix}-height`}
                     aria-label="Height"
                     value={matchedHeightCm}
                     onChange={(e) => handleCoreChange("heightCm", e.target.value)}
@@ -576,29 +633,39 @@ export function BiodataTabFormPane({
                       <option value={matchedHeightCm}>{matchedHeightCm} cm</option>
                     )}
                   </select>
-                </label>
+                </div>
 
-                <label className="space-y-1 block">
-                  <span className="font-semibold text-maroon-deep inline-flex items-center">
-                    Weight (kg) <ProvenanceBadge field="weightKg" />
-                  </span>
+                <div className="space-y-1.5">
+                  <IntakeFieldLabel
+                    htmlFor={`${fieldPrefix}-weight`}
+                    label="Weight (kg)"
+                    tip="Optional weight in kilograms (accepted range: 35 to 160 kg)."
+                    tipAlign="right"
+                    badge={<ProvenanceBadge field="weightKg" />}
+                  />
                   <input
+                    id={`${fieldPrefix}-weight`}
+                    aria-label="Weight (kg)"
                     type="number"
                     min={35}
                     max={160}
-                    placeholder="62"
+                    placeholder="Weight in kg"
                     value={tab.coreForm.weightKg}
                     onChange={(e) => handleCoreChange("weightKg", e.target.value)}
                     className={`${inputBoxClass("weightKg")} tabular-nums`}
                   />
-                </label>
+                </div>
               </div>
 
-              <label className="space-y-1 block sm:col-span-2">
-                <span className="font-semibold text-maroon-deep inline-flex items-center">
-                  Diet Preference <ProvenanceBadge field="diet" />
-                </span>
+              <div className="space-y-1.5 sm:col-span-2">
+                <IntakeFieldLabel
+                  htmlFor={`${fieldPrefix}-diet`}
+                  label="Diet Preference"
+                  tip="Select dietary habit (Pure Veg, Jain, No Onion / Garlic, Eggetarian, or Non-Veg) if stated."
+                  badge={<ProvenanceBadge field="diet" />}
+                />
                 <select
+                  id={`${fieldPrefix}-diet`}
                   aria-label="Diet"
                   value={tab.coreForm.diet}
                   onChange={(e) => handleCoreChange("diet", e.target.value)}
@@ -611,79 +678,95 @@ export function BiodataTabFormPane({
                   <option value="eggetarian">Eggetarian</option>
                   <option value="non_veg">Non-Veg</option>
                 </select>
-              </label>
+              </div>
 
-              <label className="space-y-1 block sm:col-span-2">
-                <span className="font-semibold text-maroon-deep flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center">
-                    Education <ProvenanceBadge field="educationDetail" />
-                  </span>
-                  {tab.coreForm.educationDetail.length >= 100 && (
-                    <span className="text-[10px] font-mono text-[#59464B] tabular-nums">
-                      {tab.coreForm.educationDetail.length}/140
-                    </span>
-                  )}
-                </span>
+              <div className="space-y-1.5 sm:col-span-2">
+                <IntakeFieldLabel
+                  htmlFor={`${fieldPrefix}-education`}
+                  label="Education"
+                  tip="Highest qualification, degree, and college or university (like CA, B.Tech DTU, MBA, MBBS)."
+                  badge={<ProvenanceBadge field="educationDetail" />}
+                  rightSlot={
+                    tab.coreForm.educationDetail.length >= 100 ? (
+                      <span className="text-[10px] font-mono text-[#59464B] tabular-nums shrink-0">
+                        {tab.coreForm.educationDetail.length}/140
+                      </span>
+                    ) : null
+                  }
+                />
                 <textarea
+                  id={`${fieldPrefix}-education`}
+                  aria-label="Education"
                   maxLength={140}
                   rows={tab.coreForm.educationDetail.length > 52 ? 2 : 1}
-                  placeholder="e.g. CA / B.Tech DTU"
+                  placeholder="Enter highest degree & institute"
                   value={tab.coreForm.educationDetail}
                   onChange={(e) => handleCoreChange("educationDetail", e.target.value)}
                   className={inputBoxClass("educationDetail")}
                 />
-              </label>
+              </div>
 
-              <label className="space-y-1 block sm:col-span-2">
-                <span className="font-semibold text-maroon-deep flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center">
-                    Occupation &amp; Role <ProvenanceBadge field="occupationTitle" />
-                  </span>
-                  {tab.coreForm.occupationTitle.length >= 90 && (
-                    <span className="text-[10px] font-mono text-[#59464B] tabular-nums">
-                      {tab.coreForm.occupationTitle.length}/120
-                    </span>
-                  )}
-                </span>
+              <div className="space-y-1.5 sm:col-span-2">
+                <IntakeFieldLabel
+                  htmlFor={`${fieldPrefix}-occupation`}
+                  label="Occupation & Role"
+                  tip="Current designation, profession, or family business overview (max 120 characters)."
+                  badge={<ProvenanceBadge field="occupationTitle" />}
+                  rightSlot={
+                    tab.coreForm.occupationTitle.length >= 90 ? (
+                      <span className="text-[10px] font-mono text-[#59464B] tabular-nums shrink-0">
+                        {tab.coreForm.occupationTitle.length}/120
+                      </span>
+                    ) : null
+                  }
+                />
                 <textarea
+                  id={`${fieldPrefix}-occupation`}
+                  aria-label="Occupation and Role"
                   maxLength={120}
                   rows={tab.coreForm.occupationTitle.length > 52 ? 2 : 1}
-                  placeholder="e.g. Senior Manager"
+                  placeholder="Enter job title or business role"
                   value={tab.coreForm.occupationTitle}
                   onChange={(e) => handleCoreChange("occupationTitle", e.target.value)}
                   className={inputBoxClass("occupationTitle")}
                 />
-              </label>
+              </div>
             </div>
           </div>
 
           {/* Staff-only Contact & Internal Notes Card */}
-          <div className="rounded-2xl border border-gold/45 bg-parchment/45 p-4 space-y-3">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-maroon-deep">
-              <KeyRound className="w-3.5 h-3.5 text-gold-dark" aria-hidden="true" />
+          <div className="rounded-2xl border border-gold/45 bg-parchment/45 p-4 space-y-3.5">
+            <div className="flex items-center gap-1.5 text-[13.5px] font-bold text-maroon-deep">
+              <KeyRound className="w-4 h-4 text-gold-dark shrink-0" aria-hidden="true" />
               Staff only — Contact &amp; Family Verification (never shown on website)
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
-              <label className="space-y-1 block">
-                <span className="font-semibold text-maroon-deep inline-flex items-center">
-                  10-Digit Mobile * <ProvenanceBadge field="mobile" />
-                </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <IntakeFieldLabel
+                  htmlFor={`${fieldPrefix}-mobile`}
+                  label="10-Digit Mobile"
+                  required
+                  tip="Primary 10-digit Indian mobile number used for login activation and Rohini desk calls. Kept private."
+                  badge={<ProvenanceBadge field="mobile" />}
+                />
                 <input
+                  id={`${fieldPrefix}-mobile`}
+                  aria-label="10-Digit Mobile"
                   required
                   data-field-key="mobile"
-                  placeholder="e.g. 9811200011"
+                  placeholder="Enter 10-digit mobile number"
                   value={tab.coreForm.mobile}
                   onKeyDown={checkDevanagariAccident}
                   onPaste={(e) => handleInputPaste(e, (val) => handleCoreChange("mobile", val))}
                   onChange={(e) => handleCoreChange("mobile", e.target.value)}
                   className={`${inputBoxClass("mobile", !hasValidMobile)} tabular-nums`}
                 />
-              </label>
+              </div>
 
               {tab.additionalMobiles.length > 0 && (
-                <div className="space-y-1">
-                  <span className="font-semibold text-maroon-deep block">Extracted Contact Numbers</span>
+                <div className="space-y-1.5">
+                  <span className="text-[13.5px] font-semibold text-maroon-deep block">Extracted Contact Numbers</span>
                   <div className="flex flex-wrap gap-1.5 pt-1">
                     {tab.additionalMobiles.map((m) => {
                       const active = tab.coreForm.mobile.replace(/\D/g, "").endsWith(m.mobile);
@@ -707,16 +790,22 @@ export function BiodataTabFormPane({
               )}
             </div>
 
-            <label className="block text-xs font-semibold text-maroon-deep">
-              Notes for Rohini desk / Unmapped biodata lines
+            <div className="space-y-1.5">
+              <IntakeFieldLabel
+                htmlFor={`${fieldPrefix}-staffNotes`}
+                label="Notes for Rohini desk / Unmapped biodata lines"
+                tip="Internal staff notes, secondary contact numbers, or any leftover text extracted from the biodata."
+              />
               <textarea
+                id={`${fieldPrefix}-staffNotes`}
+                aria-label="Notes for Rohini desk and unmapped biodata lines"
                 rows={3}
                 value={tab.staffNotes}
                 onChange={(e) => onChangeStaffNotes(e.target.value)}
-                placeholder="Anything to note about this family or leftover lines..."
-                className="mt-1 w-full p-3 rounded-xl border border-maroon/20 bg-cream text-xs text-ink focus:outline-none focus:border-maroon"
+                placeholder="Enter internal desk notes or leftover details..."
+                className="w-full p-3 rounded-xl border border-maroon/20 bg-cream text-sm text-ink focus:outline-none focus:border-maroon"
               />
-            </label>
+            </div>
           </div>
 
           {/* Full Family, Career & Kundli Details */}
@@ -761,7 +850,7 @@ export function BiodataTabFormPane({
         )}
 
         {/* Dedicated Non-Overlapping Card Verification Footer (ZERO covered fields on laptops/mobile!) */}
-        <div className="px-4 sm:px-5 py-3.5 bg-ivory border-t border-maroon/15 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="px-4 sm:px-5 py-3.5 bg-ivory border-t border-maroon/15 rounded-b-2xl flex flex-wrap items-center justify-between gap-2.5">
           <label className="inline-flex items-center gap-2.5 cursor-pointer text-xs sm:text-[13px] font-semibold text-maroon-deep">
             <input
               type="checkbox"
@@ -835,9 +924,17 @@ export function BiodataTabFormPane({
               <button
                 type="submit"
                 disabled={tab.saving || Boolean(tab.createdLink)}
-                className="min-h-[40px] px-4 rounded-xl bg-maroon-deep text-ivory hover:bg-maroon text-xs font-bold transition-colors inline-flex items-center gap-1.5 disabled:opacity-55"
+                className={`min-h-[40px] px-4 rounded-xl text-xs font-bold transition-colors inline-flex items-center gap-1.5 ${
+                  tab.createdLink
+                    ? "bg-emerald-700 text-white border border-emerald-800 shadow-sm cursor-default"
+                    : "bg-maroon-deep text-ivory hover:bg-maroon disabled:opacity-55"
+                }`}
               >
-                <Check className="w-4 h-4" aria-hidden="true" />
+                {tab.createdLink ? (
+                  <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                )}
                 {tab.saving
                   ? "Creating..."
                   : tab.createdLink

@@ -286,6 +286,7 @@ async function handlePOST(req: Request) {
 
   return NextResponse.json({
     ok: true,
+    threadId: thread.id,
     message: {
       id: inserted?.id,
       senderId: ctx.effectiveUserId,

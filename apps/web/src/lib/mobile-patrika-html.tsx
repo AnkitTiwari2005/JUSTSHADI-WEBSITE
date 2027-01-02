@@ -619,7 +619,7 @@ export function renderMobileBiodataHtml(opts: {
   const safePhoto =
     typeof opts.photoDataUrl === "string" &&
     opts.photoDataUrl.length <= 1_200_000 &&
-    /^data:image\/(?:jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(opts.photoDataUrl)
+    /^data:image\/(?:jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(opts.photoDataUrl)
       ? opts.photoDataUrl
       : "";
 
@@ -846,11 +846,13 @@ export function renderMobileBudgetHtml(opts: {
   const ink: PdfInkMode = opts.ink === "bw" ? "bw" : "colour";
   const totalBudget = Math.min(100_000_000, Math.max(100_000, Math.round(Number(opts.totalBudget) || 2_500_000)));
   const guests = Math.min(5000, Math.max(10, Math.round(Number(opts.guests) || 300)));
-  const brideSharedSharePct = Math.min(100, Math.max(0, Math.round(Number(opts.brideSharedSharePct) ?? 50)));
+  const share = Number(opts.brideSharedSharePct ?? 50);
+  const brideSharedSharePct = Number.isFinite(share) ? Math.min(100, Math.max(0, Math.round(share))) : 50;
   const rawWeights = opts.weights ?? {};
 
   const rows = BUDGET_CATEGORIES.map((c) => {
-    const w = Math.min(100, Math.max(0, Math.round(Number(rawWeights[c.id] ?? c.weight))));
+    const given = Number(rawWeights[c.id] ?? c.weight);
+    const w = Number.isFinite(given) ? Math.min(100, Math.max(0, Math.round(given))) : c.weight;
     return { ...c, w };
   });
   const totalWeight = Math.max(1, rows.reduce((s, r) => s + r.w, 0));

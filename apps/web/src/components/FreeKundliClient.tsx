@@ -410,7 +410,10 @@ export function FreeKundliClient({
 
   const chartKey = report ? chartPersonKey(report.name, report.dob) : "";
   const familyStale = hasFamilyDetails(patrikaMeta) && familyTypedFor.key !== chartKey;
-  const printMeta = metaForChart(patrikaMeta, familyTypedFor.key, chartKey);
+  const printMeta = useMemo(
+    () => metaForChart(patrikaMeta, familyTypedFor.key, chartKey),
+    [patrikaMeta, familyTypedFor.key, chartKey]
+  );
 
   function setFamilyField(field: "fatherName" | "motherName" | "grandfatherName" | "gotra", value: string) {
     setFamilyTypedFor({ key: chartKey, name: report?.name ?? "" });

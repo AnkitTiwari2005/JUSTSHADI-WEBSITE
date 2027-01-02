@@ -104,4 +104,13 @@ test("mobile-patrika-html renders watermarked Biodata and 10-row Wedding Budget 
   });
   assert.ok(budget.html.includes("Venue, Mandap &amp; Stay"));
   assert.ok(budget.html.includes("Grand Total Celebration Allocation (300 Guests)"));
+
+  const budgetNan = renderMobileBudgetHtml({
+    totalBudget: Number.NaN,
+    guests: Number.NaN,
+    brideSharedSharePct: Number.NaN,
+    weights: { venue: Number.NaN },
+    lang: "en",
+  });
+  assert.equal(budgetNan.html.includes("NaN"), false, "Budget HTML must never contain NaN%");
 });

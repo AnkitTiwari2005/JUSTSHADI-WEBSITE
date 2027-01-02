@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import type { ExtendedKundliInput } from "@justshadi/kundli";
 import { safeRoute } from "@/lib/api-safe";
 import { getClientIp, readJsonBody } from "@/lib/auth";
 import { jsonError } from "@/lib/guards";
+import { BirthDetailsError, sanitizeManglikPerson, sanitizePerson } from "@/lib/mobile-birth-details";
 import { checkSharedRateLimit } from "@/lib/shared-rate-limit";
 import {
   renderMobileBiodataHtml,
@@ -17,37 +17,11 @@ import type { PatrikaBorderStyle, PatrikaLang } from "@/components/print/Patrika
 
 export const runtime = "nodejs";
 
-function sanitizePerson(raw: unknown, fallbackName: string, defaultGender: "male" | "female"): ExtendedKundliInput {
-  const src = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-  const mode = src.mode === "nakshatra" || src.mode === "name" ? src.mode : "birth";
-  const ayanamsa = src.ayanamsa === "raman" ? "raman" : "lahiri";
-  const rahuMode = src.rahuMode === "mean" ? "mean" : "true";
-  const gender = src.gender === "female" ? "female" : src.gender === "male" ? "male" : defaultGender;
+/** The renderer's limit for the photo data URL: about 850 KB of image. */
+const MAX_PHOTO_DATA_URL = 1_200_000;
 
-  const str = (v: unknown, maxLen: number) =>
-    typeof v === "string" ? v.trim().slice(0, maxLen) : undefined;
-  const num = (v: unknown, min: number, max: number) => {
-    const n = Number(v);
-    return Number.isFinite(n) && n >= min && n <= max ? n : undefined;
-  };
-
-  return {
-    name: str(src.name, 80) || fallbackName,
-    mode,
-    dob: typeof src.dob === "string" && /^\d{4}-\d{2}-\d{2}$/.test(src.dob) ? src.dob : "1995-05-15",
-    time: typeof src.time === "string" && /^\d{2}:\d{2}(:\d{2})?$/.test(src.time) ? src.time.slice(0, 5) : "10:30",
-    timeUnknown: Boolean(src.timeUnknown),
-    place: str(src.place, 100) || "New Delhi, Delhi",
-    lat: num(src.lat, -90, 90) ?? 28.6139,
-    lng: num(src.lng, -180, 180) ?? 77.209,
-    tzOffsetHours: num(src.tzOffsetHours, -12, 14) ?? 5.5,
-    rashiIndex: num(src.rashiIndex, 0, 11),
-    nakshatraIndex: num(src.nakshatraIndex, 0, 26),
-    charan: num(src.charan, 1, 4),
-    ayanamsa,
-    rahuMode,
-    gender,
-  };
+function normalizePhotoDataUrl(raw: unknown): string {
+  return typeof raw === "string" ? raw.trim().replace(/\s+/g, "") : "";
 }
 
 function sanitizeBiodataFields(raw: unknown): MobileBiodataFieldsInput {
@@ -85,7 +59,8 @@ async function handlePOST(req: Request) {
     return jsonError(429, "Too many Patrika PDF requests. Please wait a few minutes.");
   }
 
-  const body = await readJsonBody<Record<string, unknown>>(req);
+  // A biodata may carry a photo of up to 1.2 MB, which is more than the default request limit.
+  const body = await readJsonBody<Record<string, unknown>>(req, 1.5 * 1024 * 1024);
   if (!body || typeof body.kind !== "string") {
     return NextResponse.json({ ok: false, error: "Invalid PDF request payload." }, { status: 400 });
   }
@@ -122,7 +97,7 @@ async function handlePOST(req: Request) {
   }
 
   if (body.kind === "manglik") {
-    const person = sanitizePerson(body.input, lang === "hi" ? "नमूना कुंडली" : "Sample Chart", "male");
+    const person = sanitizeManglikPerson(body.input, lang === "hi" ? "नमूना कुंडली" : "Sample Chart");
     const result = await renderMobileManglikHtml({
       input: person,
       lang,
@@ -132,10 +107,19 @@ async function handlePOST(req: Request) {
   }
 
   if (body.kind === "biodata") {
+    // A photo that cannot be used is reported, not silently left out of the biodata.
+    const photo = normalizePhotoDataUrl(body.photoDataUrl);
+    if (
+      photo &&
+      (photo.length > MAX_PHOTO_DATA_URL ||
+        !/^data:image\/(?:jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(photo))
+    ) {
+      return jsonError(422, "Use a JPG, PNG or WebP photo under 850 KB.");
+    }
     const result = renderMobileBiodataHtml({
       fields: sanitizeBiodataFields(body.fields),
       theme: typeof body.theme === "string" ? body.theme : "ivory",
-      photoDataUrl: typeof body.photoDataUrl === "string" ? body.photoDataUrl : undefined,
+      photoDataUrl: photo || undefined,
       lang,
       ink,
     });
@@ -159,4 +143,13 @@ async function handlePOST(req: Request) {
   return NextResponse.json({ ok: false, error: "Unsupported PDF document kind." }, { status: 400 });
 }
 
-export const POST = safeRoute(handlePOST);
+async function handlePOSTWithBirthErrors(req: Request) {
+  try {
+    return await handlePOST(req);
+  } catch (err) {
+    if (err instanceof BirthDetailsError) return jsonError(422, err.message);
+    throw err;
+  }
+}
+
+export const POST = safeRoute(handlePOSTWithBirthErrors);

@@ -7,11 +7,13 @@ import { PatrikaFitScope } from "./print/Patrika";
 
 export type { KundliPatrikaMeta };
 
-export function KundliMatchPrintBooklet(props: React.ComponentProps<typeof BaseBooklet>) {
-  const depKey = `${props.lang ?? "en"}|${props.borderStyle ?? "classic"}|${props.ayanamsa ?? "lahiri"}|${props.rahuMode ?? "true"}|${props.report.groom.name}|${props.report.bride.name}|${props.report.baseMatch?.totalScore ?? ""}`;
+/** Memoised so that typing elsewhere on the screen does not rebuild (and re-measure) the whole booklet. */
+export const KundliMatchPrintBooklet: React.NamedExoticComponent<React.ComponentProps<typeof BaseBooklet>> = React.memo(function KundliMatchPrintBooklet(
+  props: React.ComponentProps<typeof BaseBooklet>
+) {
   return (
-    <PatrikaFitScope depKey={depKey}>
+    <PatrikaFitScope>
       <BaseBooklet {...props} />
     </PatrikaFitScope>
   );
-}
+});
