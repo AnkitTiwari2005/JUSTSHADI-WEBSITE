@@ -5,6 +5,7 @@ import { MEMBERSHIP_PLANS } from "@justshadi/shared";
 import { checkRateLimit, getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { fulfillStoreIapMembership } from "@/lib/billing";
+import { normalizeAndValidateGstin } from "@/lib/gst-invoice";
 import { forbidDelegate, forbidStaff, requirePhoneVerified } from "@/lib/guards";
 import { dispatchExpoPushForUser } from "@/lib/push-sender";
 import { resolveMobileSku, verifyAppleStorePurchase, verifyGooglePlayPurchase } from "@/lib/iap-verify";
@@ -31,7 +32,17 @@ async function handlePOST(req: Request) {
     signedTransactionInfo?: string;
     purchaseToken?: string;
     packageName?: string;
+    gstin?: string;
+    customerGstin?: string;
+    billingState?: string;
   }>(req, 32 * 1024);
+
+  const gstCheck = normalizeAndValidateGstin(body?.customerGstin ?? body?.gstin);
+  if (!gstCheck.valid) {
+    return NextResponse.json({ ok: false, error: "Invalid GSTIN format or checksum." }, { status: 422 });
+  }
+  const billingState =
+    typeof body?.billingState === "string" ? body.billingState.trim().slice(0, 60) || null : null;
 
   const platform = body?.platform;
   const productId = typeof body?.productId === "string" ? body.productId.trim() : "";
@@ -79,7 +90,16 @@ async function handlePOST(req: Request) {
     paymentReference: verified.data.paymentReference,
     amountInr,
     periodEndsAt: verified.data.endsAt,
+    customerGstin: gstCheck.value,
+    billingState,
   });
+
+  if (result.status === "conflict") {
+    return NextResponse.json(
+      { ok: false, error: "This store purchase is already linked to another JustShadi account." },
+      { status: 409 }
+    );
+  }
 
   if (result.status === "fulfilled") {
     await writeAuditLog(ctx.user.id, "IAP_PURCHASE_VERIFIED", "subscriptions", null, {

@@ -11,6 +11,7 @@ import {
   type RahuNodeMode,
 } from "./ephemeris.ts";
 import { NAKSHATRAS, RASHIS } from "./tables.ts";
+import { resolveHistoricalTzOffsetHours } from "./timezone.ts";
 
 // ==========================================
 // 1. SUDARSHAN CHAKRA (LAGNA + CHANDRA + SURYA)
@@ -451,6 +452,8 @@ export function computeVarshphalReport(params: {
   lat?: number;
   lng?: number;
   tzOffsetHours?: number;
+  tzName?: string;
+  place?: string;
   ayanamsa?: AyanamsaSystem;
   rahuMode?: RahuNodeMode;
   targetYear: number;
@@ -460,8 +463,17 @@ export function computeVarshphalReport(params: {
   const rahuMode = params.rahuMode ?? "true";
   const lat = params.lat ?? 28.6139;
   const lng = params.lng ?? 77.2090;
-  const tz = params.tzOffsetHours ?? 5.5;
   const timeUnknown = Boolean(params.timeUnknown);
+  const tz = resolveHistoricalTzOffsetHours({
+    dob: params.dob,
+    time: params.time,
+    timeUnknown,
+    tzName: params.tzName,
+    place: params.place,
+    lat,
+    lng,
+    tzOffsetHours: params.tzOffsetHours,
+  });
 
   // Validates DOB & parses parts strictly via natal computation
   const natalState = computePlanetaryState({

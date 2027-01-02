@@ -203,3 +203,49 @@ test("same-gotra exclusion honours spelling variants and dashboard strict keys; 
   const outRange = evaluateMatch(seeker, loose, { ...cand, ownGotra: "Goyal", age: 41 });
   assert.ok(inRange.overallScore > outRange.overallScore, "age outside the preferred range must lower the score even if not strict");
 });
+
+test("evaluateMatch enforces bidirectional strict city and Delhi NCR cluster dealbreakers (#27)", () => {
+  const ncrSeeker: MatchMemberProfile = { ...baseSeeker, citySlug: "delhi", metroCluster: "delhi-ncr" };
+  const gurugramCand: MatchMemberProfile = {
+    ...baseSeeker,
+    userId: "u-ggn",
+    gender: "bride",
+    age: 26,
+    ownGotra: "Mittal",
+    maternalGotra: "Singhal",
+    heightCm: 163,
+    weightKg: 55,
+    citySlug: "gurugram",
+    metroCluster: "delhi-ncr",
+  };
+  const mumbaiCand: MatchMemberProfile = {
+    ...gurugramCand,
+    userId: "u-mum",
+    citySlug: "mumbai",
+    metroCluster: "mumbai-mmr",
+  };
+  const strictNcrPrefs: MemberPreferences = {
+    ...basePrefs,
+    acceptedCities: ["delhi-ncr"],
+    strictDealbreakers: [...basePrefs.strictDealbreakers, "city"],
+  };
+
+  assert.equal(evaluateMatch(ncrSeeker, strictNcrPrefs, gurugramCand).eligible, true);
+  const mumRes = evaluateMatch(ncrSeeker, strictNcrPrefs, mumbaiCand);
+  assert.equal(mumRes.eligible, false);
+  assert.ok(mumRes.disqualificationReasons.some((r) => /city/i.test(r)));
+
+  const mumbaiCandStrictPrefs: MemberPreferences = {
+    ...basePrefs,
+    preferredGender: "groom",
+    heightMinCm: 170,
+    heightMaxCm: 185,
+    weightMinKg: 60,
+    weightMaxKg: 90,
+    acceptedCities: ["mumbai"],
+    strictDealbreakers: ["city"],
+  };
+  const biBlocked = evaluateMatch(ncrSeeker, basePrefs, gurugramCand, mumbaiCandStrictPrefs);
+  assert.equal(biBlocked.eligible, false);
+  assert.ok(biBlocked.disqualificationReasons.some((r) => /candidate's strict/i.test(r)));
+});

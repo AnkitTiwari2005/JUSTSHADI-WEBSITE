@@ -49,7 +49,7 @@ export function RegisterClient({ nextPath = "/app" }: { nextPath?: string }) {
   const [statusMsg, setStatusMsg] = useState("");
   const [isError, setIsError] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [otpStep, setOtpStep] = useState<{ mobile: string; preview?: string } | null>(null);
+  const [otpStep, setOtpStep] = useState<{ mobile: string } | null>(null);
   const [otpCode, setOtpCode] = useState("");
   const [otpErr, setOtpErr] = useState("");
 
@@ -94,7 +94,6 @@ export function RegisterClient({ nextPath = "/app" }: { nextPath?: string }) {
         ok?: boolean;
         error?: string;
         message?: string;
-        otpPreviewCode?: string;
         user?: { mobile: string };
       };
       if (!res.ok) {
@@ -105,20 +104,7 @@ export function RegisterClient({ nextPath = "/app" }: { nextPath?: string }) {
         return;
       }
 
-      try {
-        const savedDna = window.localStorage.getItem("js_match_dna");
-        if (savedDna) {
-          const vector = JSON.parse(savedDna) as number[];
-          await fetch("/api/profile/match-dna", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ vector }),
-          });
-        }
-      } catch {}
-
-      setOtpStep({ mobile: json.user?.mobile ?? payload.mobile, preview: json.otpPreviewCode });
-      if (json.otpPreviewCode) setOtpCode(json.otpPreviewCode);
+      setOtpStep({ mobile: json.user?.mobile ?? payload.mobile });
       const okMsg = json.message ?? "Account registered cleanly!";
       setStatusMsg(okMsg);
       toast.success(okMsg);
@@ -151,10 +137,20 @@ export function RegisterClient({ nextPath = "/app" }: { nextPath?: string }) {
         return;
       }
       toast.success("Mobile verified! Entering your matches.");
+      try {
+        const savedDna = window.localStorage.getItem("js_match_dna");
+        if (savedDna) {
+          const vector = JSON.parse(savedDna) as number[];
+          await fetch("/api/profile/match-dna", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ vector }),
+          });
+        }
+      } catch {}
       if (typeof window !== "undefined") {
         window.dispatchEvent(new Event("justshadi:auth-changed"));
       }
-      router.push(safeDest);
       router.push(safeDest);
       router.refresh();
     } catch {
@@ -205,11 +201,9 @@ export function RegisterClient({ nextPath = "/app" }: { nextPath?: string }) {
               {lang === "hi" ? `मोबाइल +91 ${otpStep.mobile} सत्यापित करें` : `Verify Mobile +91 ${otpStep.mobile}`}
             </h2>
             <p className="text-xs text-ink-muted leading-relaxed">
-              {otpStep.preview
-                ? `Staging Console OTP: ${otpStep.preview} (pre-filled cleanly below)`
-                : lang === "hi"
-                  ? "अपने मोबाइल पर प्राप्त 6-अंकीय OTP कोड दर्ज करें।"
-                  : "Enter the 6-digit SMS code sent to confirm your mobile number."}
+              {lang === "hi"
+                ? "अपने मोबाइल पर प्राप्त 6-अंकीय OTP कोड दर्ज करें।"
+                : "Enter the 6-digit SMS code sent to confirm your mobile number and activate your session."}
             </p>
             <input aria-label={lang === "hi" ? "6-अंकीय OTP" : "6-digit OTP"}
               value={otpCode}
@@ -234,16 +228,12 @@ export function RegisterClient({ nextPath = "/app" }: { nextPath?: string }) {
                     ? "OTP पुष्टि करें व आगे बढ़ें →"
                     : "Confirm OTP & Enter Matches →"}
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  router.push(safeDest);
-                  router.refresh();
-                }}
-                className="min-h-[48px] px-5 rounded-xl border border-maroon/20 text-xs font-bold text-maroon-deep"
+              <Link
+                href={safeDest !== "/app" ? `/login?next=${encodeURIComponent(safeDest)}` : "/login"}
+                className="min-h-[48px] inline-flex items-center px-5 rounded-xl border border-maroon/20 text-xs font-bold text-maroon-deep"
               >
-                {lang === "hi" ? "अभी छोड़ें →" : "Skip for Now →"}
-              </button>
+                {lang === "hi" ? "साइन इन पृष्ठ पर जाएँ →" : "Sign in later →"}
+              </Link>
             </div>
           </form>
         ) : (

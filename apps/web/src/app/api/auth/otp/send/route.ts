@@ -67,26 +67,20 @@ async function handlePOST(req: Request) {
     // an account exists. (Throttling that depends on the number alone would otherwise be an enumeration oracle.)
     if (!issued) return uniform();
 
-    const allowPreview = !isStaffRole(existing.role);
     if (otpDeliveryIsRemote()) {
       // The SMS round-trip is slow and only happens for real accounts — do it after responding so latency is uniform too.
       after(async () => {
         try {
-          await deliverOtp(issued, mobile, purpose, { allowPreview });
+          await deliverOtp(issued, mobile, purpose, { allowPreview: false });
         } catch (err) {
           console.error("[otp/send] deferred delivery failed", err instanceof Error ? err.message : err);
         }
       });
       return uniform();
     }
-    const out = await deliverOtp(issued, mobile, purpose, { allowPreview });
+    const out = await deliverOtp(issued, mobile, purpose, { allowPreview: false });
     if (!out.delivered) return uniform();
-    return NextResponse.json({
-      ok: true,
-      expiresAt: issued.expiresAt.toISOString(),
-      otpPreviewCode: out.previewCode,
-      message: out.previewCode ? `Console OTP generated (Staging Preview): ${out.previewCode}` : UNIFORM_MESSAGE,
-    });
+    return uniform();
   } catch (err) {
     console.error("[otp/send] failed", err instanceof Error ? err.message : err);
     return NextResponse.json({ ok: false, error: "Unable to send OTP right now." }, { status: 500 });

@@ -22,6 +22,60 @@ function norm(v?: string | null): string {
   return (v ?? "").trim().toLowerCase();
 }
 
+const CITY_SLUG_ALIASES: Record<string, string> = {
+  delhi: "new-delhi",
+  "new-delhi": "new-delhi",
+  ncr: "delhi-ncr",
+  "delhi-ncr": "delhi-ncr",
+  gurgaon: "gurugram",
+  gurugram: "gurugram",
+  "greater-noida": "noida",
+  bombay: "mumbai",
+  bangalore: "bengaluru",
+  calcutta: "kolkata",
+  madras: "chennai",
+};
+
+const DELHI_NCR_CITIES = new Set([
+  "new-delhi",
+  "delhi",
+  "delhi-ncr",
+  "gurugram",
+  "gurgaon",
+  "noida",
+  "greater-noida",
+  "faridabad",
+  "ghaziabad",
+  "rohini",
+  "dwarka",
+]);
+
+function normalizeCityToken(raw?: string | null): string {
+  const slug = norm(raw)
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return CITY_SLUG_ALIASES[slug] ?? slug;
+}
+
+function cityMatchesPreferences(
+  acceptedCities: string[],
+  member: Pick<MatchMemberProfile, "citySlug" | "metroCluster" | "stateSlug">
+): boolean {
+  if (acceptedCities.length === 0) return true;
+  const candCity = normalizeCityToken(member.citySlug);
+  const candCluster = normalizeCityToken(member.metroCluster);
+  const candInNcr = candCluster === "delhi-ncr" || DELHI_NCR_CITIES.has(candCity);
+
+  for (const prefRaw of acceptedCities) {
+    const pref = normalizeCityToken(prefRaw);
+    if (!pref || pref === "any" || pref === "open" || pref === "all") return true;
+    if (pref === "delhi-ncr" && candInNcr) return true;
+    if (candCity && pref === candCity) return true;
+    if (candCluster && pref === candCluster) return true;
+  }
+  return false;
+}
+
 function canonicalCommunity(slug: string): string {
   const s = norm(slug);
   return COMMUNITY_CANONICAL_MAP[s] ?? s;
@@ -188,6 +242,18 @@ function evaluateHardDealbreakers(
     }
   }
 
+  // Strict City / Metro Cluster (bidirectional — #27)
+  if (strict.has("city") && seekerPrefs.acceptedCities.length > 0) {
+    if (!cityMatchesPreferences(seekerPrefs.acceptedCities, candidate)) {
+      reasons.push("City outside strict preference.");
+    }
+  }
+  if (candidatePrefs && candStrict.has("city") && candidatePrefs.acceptedCities.length > 0) {
+    if (!cityMatchesPreferences(candidatePrefs.acceptedCities, seeker)) {
+      reasons.push("Your city sits outside candidate's strict preference.");
+    }
+  }
+
   // Strict Physical bounds (Height & Weight — bidirectional)
   if (strict.has("height") && candidate.heightCm != null) {
     if (candidate.heightCm < seekerPrefs.heightMinCm || candidate.heightCm > seekerPrefs.heightMaxCm) {
@@ -313,7 +379,7 @@ export function evaluateMatch(
     geography = 82;
     highlights.push("Open to relocation");
   }
-  if (seekerPrefs.acceptedCities.length > 0 && !seekerPrefs.acceptedCities.map(norm).includes(norm(candidate.citySlug)) && geography < 85) {
+  if (seekerPrefs.acceptedCities.length > 0 && !cityMatchesPreferences(seekerPrefs.acceptedCities, candidate) && geography < 85) {
     geography -= 15;
     gaps.push("Different preferred city");
   }

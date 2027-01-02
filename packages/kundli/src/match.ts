@@ -9,6 +9,7 @@ import {
   type AyanamsaSystem,
   type RahuNodeMode,
 } from "./ephemeris.ts";
+import { resolveHistoricalTzOffsetHours } from "./timezone.ts";
 import {
   GANA_MATRIX,
   NAKSHATRAS,
@@ -30,6 +31,8 @@ export interface KundliPersonInput {
   lat?: number;
   lng?: number;
   tzOffsetHours?: number;
+  tzName?: string;
+  place?: string;
   nakshatraIndex?: number;
   rashiIndex?: number;
   charan?: number;
@@ -322,9 +325,18 @@ export function computePersonChart(person: KundliPersonInput) {
   if (person.lng !== undefined && !inRange(person.lng, -180, 180)) {
     throw new Error(`Invalid birth-place longitude for ${shownName}.`);
   }
-  const tz = typeof person.tzOffsetHours === "number" ? person.tzOffsetHours : 5.5;
   const lat = typeof person.lat === "number" ? person.lat : 28.6139;
   const lng = typeof person.lng === "number" ? person.lng : 77.209;
+  const tz = resolveHistoricalTzOffsetHours({
+    dob: person.dob,
+    time: person.time,
+    timeUnknown: person.timeUnknown,
+    tzName: person.tzName,
+    place: person.place,
+    lat,
+    lng,
+    tzOffsetHours: person.tzOffsetHours,
+  });
   const jd = toJulianDay(year, month, day, localHour - tz);
 
   // Same engine as the chart pages, so a member's match report and birth chart can never disagree. (The older low-precision

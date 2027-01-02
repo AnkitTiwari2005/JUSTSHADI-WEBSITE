@@ -78,13 +78,23 @@ test("LeadEnquirySchema validates the optional mobile", () => {
   assert.equal(LeadEnquirySchema.safeParse({ ...base, mobile: "+14155550123" }).success, true);
 });
 
-test("normalizeGotra / sameGotra treat spelling variants as the same gotra", async () => {
-  const { normalizeGotra, sameGotra } = await import("./validation.ts");
+test("normalizeGotra / sameGotra treat spelling variants and Devanagari gotras as the same gotra", async () => {
+  const { normalizeGotra, sameGotra, isUnreadableGotra } = await import("./validation.ts");
   assert.equal(sameGotra("Kashyap", "Kashyapa Gotra"), true);
   assert.equal(sameGotra("  KASYAP ", "kashyap"), true);
   assert.equal(sameGotra("Bharadwaj", "Bhardwaja"), true);
+  assert.equal(sameGotra("Goel", "Goyal"), true);
+  assert.equal(sameGotra("Singla", "Singhal"), true);
+  assert.equal(sameGotra("Mangla", "Mangal"), true);
+  assert.equal(sameGotra("Aeron", "Airan"), true);
+  assert.equal(sameGotra("गर्ग", "Garg"), true);
+  assert.equal(sameGotra("बंसल गोत्र", "Bansal"), true);
+  assert.equal(sameGotra("भारद्वाज", "Bhardwaj"), true);
+  assert.equal(sameGotra("गोयल", "Goel"), true);
   assert.equal(sameGotra("Vatsa", "Garg"), false);
   assert.equal(sameGotra("Not Specified", "Not Specified"), false, "unknown must never count as a match");
   assert.equal(sameGotra("", undefined), false);
   assert.equal(normalizeGotra("Signed-in members"), "");
+  assert.equal(isUnreadableGotra("???"), true);
+  assert.equal(isUnreadableGotra("गर्ग"), false);
 });

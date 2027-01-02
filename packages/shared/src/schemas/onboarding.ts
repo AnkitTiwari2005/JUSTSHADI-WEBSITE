@@ -99,6 +99,7 @@ export const Stage2CareerSchema = z.object({
 
 /** Stage 3 — Horoscope details triggered when checking Kundli / Compatibility. */
 export const Stage3HoroscopeSchema = z.object({
+  dob: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date of birth must be YYYY-MM-DD").optional(),
   birthTimeUnknown: z.boolean().default(false),
   birthTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional().or(z.literal("")),
   birthPlace: z.string().trim().min(2).max(120),

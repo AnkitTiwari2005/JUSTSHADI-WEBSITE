@@ -2,10 +2,12 @@ import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { profilePrompts, profiles } from "@justshadi/db";
 import {
+  LEGAL_MIN_AGE,
   Stage1PhysicalCulturalSchema,
   Stage2CareerSchema,
   Stage3HoroscopeSchema,
   Stage4FamilyLifestyleSchema,
+  computeAgeFromDob,
 } from "@justshadi/shared";
 import { computePersonChart } from "@justshadi/kundli";
 import { getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
@@ -77,19 +79,33 @@ async function handlePOST(req: Request) {
     if (!parsed.success) {
       return NextResponse.json({ ok: false, error: parsed.error.issues[0]?.message ?? "Invalid Horoscope inputs." }, { status: 422 });
     }
+    const { dob: editedDob, ...stage3Fields } = parsed.data;
+    let nextDob = ctx.profile?.dob;
+    if (editedDob) {
+      const age = computeAgeFromDob(editedDob);
+      const minLegal = ctx.profile?.gender === "bride" ? LEGAL_MIN_AGE.BRIDE : LEGAL_MIN_AGE.GROOM;
+      if (age === null || age < minLegal || age > 85) {
+        return NextResponse.json(
+          { ok: false, error: `Date of birth must satisfy legal age (${minLegal}+) and be a real calendar date.` },
+          { status: 422 }
+        );
+      }
+      nextDob = editedDob;
+    }
     let derivedRashi = parsed.data.rashi;
     let derivedNakshatra = parsed.data.nakshatra;
     let derivedCharan = parsed.data.charan;
     let derivedGan: string | undefined;
     let derivedNadi: string | undefined;
     try {
-      if (ctx.profile?.dob) {
+      if (nextDob) {
         const chart = computePersonChart({
           mode: "birth",
-          name: ctx.profile.firstName,
-          dob: ctx.profile.dob,
+          name: ctx.profile?.firstName || "Member",
+          dob: nextDob,
           time: parsed.data.birthTime || undefined,
           timeUnknown: parsed.data.birthTimeUnknown,
+          place: parsed.data.birthPlace,
           lat: parsed.data.birthLat,
           lng: parsed.data.birthLng,
           tzOffsetHours: parsed.data.birthTz,
@@ -107,7 +123,8 @@ async function handlePOST(req: Request) {
     await db
       .update(profiles)
       .set({
-        ...parsed.data,
+        ...stage3Fields,
+        ...(editedDob ? { dob: editedDob } : {}),
         rashi: derivedRashi,
         nakshatra: derivedNakshatra,
         charan: derivedCharan,

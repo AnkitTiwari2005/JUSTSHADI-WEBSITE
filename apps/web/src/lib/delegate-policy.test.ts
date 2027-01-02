@@ -53,6 +53,7 @@ const DELEGATE_RULES: Record<string, Rule> = {
   "POST /api/app/family": { open: "switching into a profile; inviting is refused inside the handler" },
   "POST /api/app/safety": { open: "a delegate may report; blocking is refused inside the handler" },
   "POST /api/mobile/push-token": { open: "registers the signed-in person's own device" },
+  "DELETE /api/mobile/push-token": { open: "unregisters the signed-in person's own device" },
   "POST /api/billing/verify": { open: "completes a payment already made, so a paid order is never stranded" },
 };
 

@@ -1,4 +1,5 @@
 import { findCityByName } from "./cities.ts";
+import { resolveHistoricalTzOffsetHours } from "./timezone.ts";
 import { RASHIS, NAKSHATRAS, PLANET_FRIENDS } from "./tables.ts";
 import { saturnStretchOn } from "./saturn-ingress.ts";
 
@@ -702,10 +703,21 @@ export function computePlanetaryState(params: {
   lat?: number;
   lng?: number;
   tzOffsetHours?: number;
+  tzName?: string;
+  place?: string;
   ayanamsa?: AyanamsaSystem;
   rahuMode?: RahuNodeMode;
 }) {
-  const tz = params.tzOffsetHours ?? 5.5;
+  const tz = resolveHistoricalTzOffsetHours({
+    dob: params.dob,
+    time: params.time,
+    timeUnknown: params.timeUnknown,
+    tzName: params.tzName,
+    place: params.place,
+    lat: params.lat,
+    lng: params.lng,
+    tzOffsetHours: params.tzOffsetHours,
+  });
   const effectiveTime = params.timeUnknown || !params.time ? "12:00" : params.time;
   const jd = toJulianDayExact(params.dob, effectiveTime, tz);
   return computePlanetaryStateAtJd({
@@ -1234,8 +1246,8 @@ export function computeGocharSky(
   };
 }
 
-export function getPlanetSignIndexForCityPreset(placeName?: string): { lat: number; lng: number; tz: number } {
+export function getPlanetSignIndexForCityPreset(placeName?: string): { lat: number; lng: number; tz: number; tzName?: string } {
   const city = findCityByName(placeName);
-  if (city) return { lat: city.lat, lng: city.lng, tz: city.tzOffsetHours };
-  return { lat: 28.6139, lng: 77.209, tz: 5.5 };
+  if (city) return { lat: city.lat, lng: city.lng, tz: city.tzOffsetHours, tzName: city.tzName ?? (city.country === "India" ? "Asia/Kolkata" : undefined) };
+  return { lat: 28.6139, lng: 77.209, tz: 5.5, tzName: "Asia/Kolkata" };
 }

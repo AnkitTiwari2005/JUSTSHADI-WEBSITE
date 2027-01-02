@@ -30,6 +30,7 @@ import {
   type SudarshanChakraReport,
   type WesternAspectRow,
 } from "./tier2.ts";
+import { resolveHistoricalTzOffsetHours, resolveKundliTzName } from "./timezone.ts";
 
 export interface ExtendedKundliInput extends KundliPersonInput {
   ayanamsa?: AyanamsaSystem;
@@ -1513,9 +1514,19 @@ export function computeCompletePersonReport(
   const timeUnknown = Boolean(input.timeUnknown || input.mode !== "birth");
   const lat = input.lat ?? 28.6139;
   const lng = input.lng ?? 77.209;
-  const tz = input.tzOffsetHours ?? 5.5;
+  const tzName = resolveKundliTzName({ tzName: input.tzName, place: input.place, lat, lng, tzOffsetHours: input.tzOffsetHours });
+  const tz = resolveHistoricalTzOffsetHours({
+    dob,
+    time,
+    timeUnknown,
+    tzName,
+    place: input.place,
+    lat,
+    lng,
+    tzOffsetHours: input.tzOffsetHours,
+  });
 
-  const baseSummary = computePersonChart(input);
+  const baseSummary = computePersonChart({ ...input, tzName, tzOffsetHours: tz });
 
   const ephem = computePlanetaryState({
     dob,
@@ -1524,6 +1535,8 @@ export function computeCompletePersonReport(
     lat,
     lng,
     tzOffsetHours: tz,
+    tzName,
+    place: input.place,
     ayanamsa,
     rahuMode,
   });

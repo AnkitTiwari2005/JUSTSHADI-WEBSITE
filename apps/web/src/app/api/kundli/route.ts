@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { and, eq, or } from "drizzle-orm";
 import { profiles, userBlocks, users } from "@justshadi/db";
-import { calculateAshtakootMatch, computePlanetaryState, type KundliPersonInput } from "@justshadi/kundli";
+import { calculateAshtakootMatch, computePlanetaryState, findCityByName, type KundliPersonInput } from "@justshadi/kundli";
 import { getClientIp, getSessionContext, readJsonBody } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
 import { discoverableOnly, forbidStaff, isUuid, jsonError, requirePhoneVerified } from "@/lib/guards";
@@ -13,15 +13,23 @@ const MAX_NAME_LENGTH = 80;
 
 function profileToKundliPerson(p: typeof profiles.$inferSelect): KundliPersonInput {
   if (/^\d{4}-\d{2}-\d{2}$/.test(p.dob)) {
+    const matchedCity =
+      p.birthLat == null || p.birthLng == null
+        ? findCityByName(p.birthPlace ?? undefined) ?? findCityByName(p.citySlug)
+        : undefined;
+    const hasCoords = (p.birthLat != null && p.birthLng != null) || Boolean(matchedCity);
     return {
       mode: "birth",
       name: p.firstName,
       dob: p.dob,
       time: p.birthTime ?? undefined,
-      timeUnknown: p.birthTimeUnknown || !p.birthTime,
-      lat: p.birthLat ?? 28.6139,
-      lng: p.birthLng ?? 77.209,
-      tzOffsetHours: p.birthTz ?? 5.5,
+      // Do not guess an Ascendant or Manglik house on Delhi coordinates when birth place/coords are missing.
+      timeUnknown: p.birthTimeUnknown || !p.birthTime || !hasCoords,
+      place: p.birthPlace ?? matchedCity?.name ?? undefined,
+      tzName: matchedCity?.tzName,
+      lat: p.birthLat ?? matchedCity?.lat ?? 28.6139,
+      lng: p.birthLng ?? matchedCity?.lng ?? 77.209,
+      tzOffsetHours: p.birthTz ?? matchedCity?.tzOffsetHours ?? 5.5,
     };
   }
   return { mode: "name", name: p.firstName };
@@ -33,6 +41,8 @@ function summarizeSky(person: KundliPersonInput) {
     dob: person.dob,
     time: person.time,
     timeUnknown: person.timeUnknown,
+    place: person.place,
+    tzName: person.tzName,
     lat: person.lat,
     lng: person.lng,
     tzOffsetHours: person.tzOffsetHours,

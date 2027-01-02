@@ -41,6 +41,7 @@ import {
 } from "./demo-profiles";
 import { guestEducationLabel } from "./profile-cards";
 import { publicName, publicNameParts } from "@justshadi/shared";
+import { sameGotra } from "@justshadi/shared/utils";
 
 function formatHeightFeetInches(cm: number | null | undefined): string {
   if (!cm) return "Height not stated";
@@ -1385,15 +1386,15 @@ async function fetchDirectoryProfilesCore(options?: {
 
     const cards: ScoredProfileWithExtras[] = [];
     const serverIncomeRanks = new Map<string, number>();
-    const excludeOwnNorm = options?.excludeOwnGotra?.trim().toLowerCase() ?? "";
-    const excludeMaternalNorm = options?.excludeMaternalGotra?.trim().toLowerCase() ?? "";
+    const excludeOwnRaw = options?.excludeOwnGotra?.trim() ?? "";
+    const excludeMaternalRaw = options?.excludeMaternalGotra?.trim() ?? "";
 
     for (const { user, profile } of rows) {
       if (viewerId && user.id === viewerId) continue;
       if (blockedIds.has(user.id)) continue;
       if (options?.excludeSwiped && (swipedLeftIds.has(user.id) || swipedRightIds.has(user.id))) continue;
-      if (excludeOwnNorm && (profile.ownGotra ?? "").trim().toLowerCase() === excludeOwnNorm) continue;
-      if (excludeMaternalNorm && (profile.maternalGotra ?? "").trim().toLowerCase() === excludeMaternalNorm) continue;
+      if (excludeOwnRaw && sameGotra(profile.ownGotra, excludeOwnRaw)) continue;
+      if (excludeMaternalRaw && sameGotra(profile.maternalGotra, excludeMaternalRaw)) continue;
 
       const raw = dbProfileToMatchMember(profile, user.lastLoginAt);
       const rawIncomeRank = raw.incomeRank ?? 0;

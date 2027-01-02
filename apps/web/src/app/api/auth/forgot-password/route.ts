@@ -69,12 +69,11 @@ async function handlePOST(req: Request) {
         });
         return NextResponse.json({ ok: true, message: UNIFORM_REQUEST_MESSAGE });
       }
-      const out = await deliverOtp(issued, mobile, "reset", { allowPreview: true });
+      const out = await deliverOtp(issued, mobile, "reset", { allowPreview: false });
       if (!out.delivered) return NextResponse.json({ ok: true, message: UNIFORM_REQUEST_MESSAGE });
       return NextResponse.json({
         ok: true,
-        otpPreviewCode: out.previewCode,
-        message: out.previewCode ? `Reset OTP generated (Staging Preview): ${out.previewCode}` : UNIFORM_REQUEST_MESSAGE,
+        message: UNIFORM_REQUEST_MESSAGE,
       });
     }
 

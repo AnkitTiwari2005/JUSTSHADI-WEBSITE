@@ -14,6 +14,30 @@ function finiteInt(raw: string | null, fallback: number, min: number, max: numbe
   return Math.max(min, Math.min(max, Math.round(n)));
 }
 
+const CITY_FILTER_ALIASES: Record<string, string[]> = {
+  delhi: ["delhi", "new-delhi"],
+  "new-delhi": ["new-delhi", "delhi"],
+  gurgaon: ["gurugram", "gurgaon"],
+  gurugram: ["gurugram", "gurgaon"],
+  bangalore: ["bengaluru", "bangalore"],
+  bengaluru: ["bengaluru", "bangalore"],
+  bombay: ["mumbai", "bombay"],
+  mumbai: ["mumbai", "bombay"],
+  calcutta: ["kolkata", "calcutta"],
+  kolkata: ["kolkata", "calcutta"],
+  madras: ["chennai", "madras"],
+  chennai: ["chennai", "madras"],
+};
+
+function citySlugMatchesFilter(cityFilter: string, profileCitySlug: string, metroCluster?: string | null): boolean {
+  if (!cityFilter) return true;
+  if (cityFilter === "delhi-ncr") {
+    return metroCluster === "delhi-ncr" || Boolean(METRO_CITY_GROUPS["delhi-ncr"]?.includes(profileCitySlug));
+  }
+  const accepted = CITY_FILTER_ALIASES[cityFilter];
+  return accepted ? accepted.includes(profileCitySlug) : profileCitySlug === cityFilter;
+}
+
 const GUEST_PAGE_SIZE = 12;
 const MEMBER_DEFAULT_PAGE_SIZE = 24;
 const MAX_PAGE_SIZE = 48;
@@ -88,11 +112,7 @@ async function handleGET(req: Request) {
   const matchesCoarse = (p: (typeof all)[number]): boolean => {
     if (religion && p.raw.religion.toLowerCase() !== religion) return false;
     if (comm && (COMMUNITY_CANONICAL_MAP[p.raw.communitySlug] ?? p.raw.communitySlug) !== (COMMUNITY_CANONICAL_MAP[comm] ?? comm)) return false;
-    if (city) {
-      if (city === "delhi-ncr") {
-        if (p.raw.metroCluster !== "delhi-ncr" && !METRO_CITY_GROUPS["delhi-ncr"]?.includes(p.raw.citySlug)) return false;
-      } else if (p.raw.citySlug !== city) return false;
-    }
+    if (city && !citySlugMatchesFilter(city, p.raw.citySlug, p.raw.metroCluster)) return false;
     if (q && !`${p.displayName} ${p.cityLabel} ${p.communityLabel}`.toLowerCase().includes(q)) return false;
     return true;
   };
@@ -119,12 +139,8 @@ async function handleGET(req: Request) {
       if (canonicalComm && (COMMUNITY_CANONICAL_MAP[p.raw.communitySlug] ?? p.raw.communitySlug) !== canonicalComm) {
         return false;
       }
-      if (city) {
-        if (city === "delhi-ncr") {
-          if (p.raw.metroCluster !== "delhi-ncr" && !METRO_CITY_GROUPS["delhi-ncr"]?.includes(p.raw.citySlug)) return false;
-        } else if (p.raw.citySlug !== city) {
-          return false;
-        }
+      if (city && !citySlugMatchesFilter(city, p.raw.citySlug, p.raw.metroCluster)) {
+        return false;
       }
       if (diet && p.raw.diet !== diet) return false;
       if (maritalStatus && p.raw.maritalStatus !== maritalStatus) return false;

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { notifications, pushTokens } from "@justshadi/db";
 import { checkRateLimit, getSessionContext, readJsonBody, writeAuditLog } from "@/lib/auth";
 import { getDb, hasDatabase } from "@/lib/db";
@@ -65,5 +65,27 @@ async function handlePOST(req: Request) {
   return NextResponse.json({ ok: true });
 }
 
+async function handleDELETE(req: Request) {
+  if (!hasDatabase()) return NextResponse.json({ ok: true });
+  const ctx = await getSessionContext(req);
+  if (!ctx) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  const staffBlocked = forbidStaff(ctx);
+  if (staffBlocked) return staffBlocked;
+
+  const { searchParams } = new URL(req.url);
+  const body = await readJsonBody<{ expoPushToken?: string; all?: boolean }>(req, 4 * 1024);
+  const tokenRaw = typeof body?.expoPushToken === "string" ? body.expoPushToken.trim() : (searchParams.get("expoPushToken") ?? "").trim();
+  const db = getDb();
+
+  if (tokenRaw && /^(Exponent|Expo)PushToken\[[A-Za-z0-9_-]{10,200}\]$/.test(tokenRaw)) {
+    await db.delete(pushTokens).where(and(eq(pushTokens.userId, ctx.user.id), eq(pushTokens.expoPushToken, tokenRaw)));
+  } else {
+    // Fallback on logout when client didn't retain token string: revoke all tokens belonging to this signed-in user.
+    await db.delete(pushTokens).where(eq(pushTokens.userId, ctx.user.id));
+  }
+  return NextResponse.json({ ok: true });
+}
+
 export const GET = safeRoute(handleGET);
 export const POST = safeRoute(handlePOST);
+export const DELETE = safeRoute(handleDELETE);

@@ -137,6 +137,8 @@ const GOTRA_ALIASES: Record<string, string> = {
   kashyap: "kashyap",
   bharadwaj: "bhardwaj",
   bharadwaja: "bhardwaj",
+  bharadvaj: "bhardwaj",
+  bharadvaja: "bhardwaj",
   bhardwaja: "bhardwaj",
   bhardwaj: "bhardwaj",
   vatsa: "vats",
@@ -150,6 +152,7 @@ const GOTRA_ALIASES: Record<string, string> = {
   vasishth: "vashishth",
   vashisht: "vashishth",
   vasistha: "vashishth",
+  vashistha: "vashishth",
   vashishth: "vashishth",
   garga: "garg",
   gargya: "garg",
@@ -158,6 +161,7 @@ const GOTRA_ALIASES: Record<string, string> = {
   kaushik: "kaushik",
   kausik: "kaushik",
   atreya: "atri",
+  attri: "atri",
   atri: "atri",
   mudgala: "mudgal",
   mudgal: "mudgal",
@@ -171,10 +175,132 @@ const GOTRA_ALIASES: Record<string, string> = {
   shaandilya: "shandilya",
   kaundinya: "kaundinya",
   kaudinya: "kaundinya",
+  // Common Vaishya / Agarwal / Marwari orthographic variants (#25)
+  goel: "goyal",
+  goela: "goyal",
+  goyel: "goyal",
+  goyala: "goyal",
+  goyal: "goyal",
+  singla: "singhal",
+  singhala: "singhal",
+  singhal: "singhal",
+  mangla: "mangal",
+  mangala: "mangal",
+  mangal: "mangal",
+  aeron: "airan",
+  airon: "airan",
+  aeran: "airan",
+  airana: "airan",
+  airan: "airan",
+  bansala: "bansal",
+  bansal: "bansal",
+  mittala: "mittal",
+  mitthal: "mittal",
+  mittal: "mittal",
+  jindala: "jindal",
+  jindal: "jindal",
+  kansala: "kansal",
+  kansal: "kansal",
+  tayala: "tayal",
+  tayal: "tayal",
+  bindala: "bindal",
+  bindal: "bindal",
+  kuchhal: "kuchhal",
+  kuchal: "kuchhal",
+  dharan: "dharan",
+  dharana: "dharan",
+  tingal: "tingal",
+  tingala: "tingal",
+  nagal: "nagal",
+  nagala: "nagal",
+  nagil: "nagal",
+  goyan: "goyan",
+  goyana: "goyan",
+  madhukul: "madhukul",
+  madhukula: "madhukul",
+  agarwal: "agarwal",
+  aggarwal: "agarwal",
+  agrawal: "agarwal",
+  agrawala: "agarwal",
+  agarval: "agarwal",
+  agraval: "agarwal",
 };
 
+const DEVANAGARI_VOWELS: Record<string, string> = {
+  "\u0905": "a", "\u0906": "aa", "\u0907": "i", "\u0908": "ee",
+  "\u0909": "u", "\u090a": "oo", "\u090b": "ri", "\u090e": "e",
+  "\u090f": "e", "\u0910": "ai", "\u0912": "o", "\u0913": "o", "\u0914": "au",
+};
+
+const DEVANAGARI_MATRAS: Record<string, string> = {
+  "\u093e": "a", "\u093f": "i", "\u0940": "i", "\u0941": "u", "\u0942": "u",
+  "\u0943": "ri", "\u0946": "e", "\u0947": "e", "\u0948": "ai",
+  "\u094a": "o", "\u094b": "o", "\u094c": "au",
+};
+
+const DEVANAGARI_CONSONANTS: Record<string, string> = {
+  "\u0915": "k", "\u0916": "kh", "\u0917": "g", "\u0918": "gh", "\u0919": "n",
+  "\u091a": "ch", "\u091b": "chh", "\u091c": "j", "\u091d": "jh", "\u091e": "n",
+  "\u091f": "t", "\u0920": "th", "\u0921": "d", "\u0922": "dh", "\u0923": "n",
+  "\u0924": "t", "\u0925": "th", "\u0926": "d", "\u0927": "dh", "\u0928": "n",
+  "\u0929": "n", "\u092a": "p", "\u092b": "ph", "\u092c": "b", "\u092d": "bh",
+  "\u092e": "m", "\u092f": "y", "\u0930": "r", "\u0931": "r", "\u0932": "l",
+  "\u0933": "l", "\u0935": "v", "\u0936": "sh", "\u0937": "sh", "\u0938": "s",
+  "\u0939": "h",
+  // Nukta consonants
+  "\u0958": "k", "\u0959": "kh", "\u095a": "gh", "\u095b": "j",
+  "\u095c": "r", "\u095d": "rh", "\u095e": "f", "\u095f": "y",
+};
+
+/** Transliterates Devanagari gotra text into rough ASCII Latin so Hindi/English gotras compare identically. */
+function transliterateDevanagari(input: string): string {
+  if (!/[\u0900-\u097f]/.test(input)) return input;
+  const chars = Array.from(input);
+  let out = "";
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i]!;
+    if (ch in DEVANAGARI_VOWELS) {
+      out += DEVANAGARI_VOWELS[ch];
+      continue;
+    }
+    if (ch in DEVANAGARI_CONSONANTS) {
+      let base = DEVANAGARI_CONSONANTS[ch]!;
+      let nextIdx = i + 1;
+      // Handle nukta combining mark (\u093c)
+      if (chars[nextIdx] === "\u093c") {
+        if (ch === "\u092b") base = "f";
+        else if (ch === "\u091c") base = "z";
+        else if (ch === "\u0921") base = "r";
+        nextIdx++;
+      }
+      const next = chars[nextIdx];
+      if (next === "\u094d") {
+        // Halant / virama suppresses inherent vowel
+        out += base;
+        i = nextIdx;
+      } else if (next && next in DEVANAGARI_MATRAS) {
+        out += base + DEVANAGARI_MATRAS[next];
+        i = nextIdx;
+      } else {
+        out += base + "a";
+        i = nextIdx - 1;
+      }
+      continue;
+    }
+    if (ch === "\u0902" || ch === "\u0901") {
+      out += "n";
+    } else if (ch === "\u0903") {
+      out += "h";
+    } else {
+      out += ch;
+    }
+  }
+  return out;
+}
+
 export function normalizeGotra(raw: string | null | undefined): string {
-  const base = (raw ?? "")
+  const transliterated = transliterateDevanagari(raw ?? "");
+  const base = transliterated
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
@@ -185,7 +311,18 @@ export function normalizeGotra(raw: string | null | undefined): string {
   if (!base || base === "not specified" || base === "none" || base === "unknown" || base === "na" || base === "n a" || base === "signed in members") {
     return "";
   }
-  return GOTRA_ALIASES[base] ?? base;
+  if (GOTRA_ALIASES[base]) return GOTRA_ALIASES[base];
+  // If Devanagari input produced a schwa-ending word like "bansala" -> check without trailing 'a'
+  const withoutTrailingA = base.length > 3 && base.endsWith("a") ? base.slice(0, -1) : "";
+  if (withoutTrailingA && GOTRA_ALIASES[withoutTrailingA]) return GOTRA_ALIASES[withoutTrailingA];
+  return base;
+}
+
+/** True when a member typed a non-empty value that contains no transliterable Latin or Devanagari gotra letters. */
+export function isUnreadableGotra(raw: string | null | undefined): boolean {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed) return false;
+  return normalizeGotra(trimmed) === "" && !/^(not specified|none|unknown|n\/?a)$/i.test(trimmed);
 }
 
 /** True only when both gotras are known and identical after normalisation. */

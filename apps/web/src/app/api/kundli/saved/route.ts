@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { and, count, desc, eq } from "drizzle-orm";
 import { savedKundlis } from "@justshadi/db";
-import { computePersonChart } from "@justshadi/kundli";
+import { computePersonChart, findCityByName } from "@justshadi/kundli";
 import { isValidIsoDate } from "@justshadi/shared/utils";
 import { getSessionContext, readJsonBody } from "@/lib/auth";
 import { forbidDelegate, forbidStaff } from "@/lib/guards";
@@ -62,9 +62,11 @@ async function handlePOST(req: Request) {
 
     const inRange = (v: unknown, lo: number, hi: number, fallback: number) =>
       typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi ? v : fallback;
-    const lat = inRange(body.lat, -90, 90, 28.6139);
-    const lng = inRange(body.lng, -180, 180, 77.209);
-    const tz = inRange(body.tz, -12, 14, 5.5);
+    const placeClean = typeof body.place === "string" ? body.place.trim().slice(0, 120) : "";
+    const cityFallback = findCityByName(placeClean) ?? findCityByName(placeClean.split(",")[0]?.trim());
+    const lat = inRange(body.lat, -90, 90, cityFallback?.lat ?? 28.6139);
+    const lng = inRange(body.lng, -180, 180, cityFallback?.lng ?? 77.209);
+    const tz = inRange(body.tz, -12, 14, cityFallback?.tzOffsetHours ?? 5.5);
 
     const chart = computePersonChart({
       mode: "birth",
@@ -72,6 +74,8 @@ async function handlePOST(req: Request) {
       dob: body.dob,
       time: body.time,
       timeUnknown: body.timeUnknown,
+      place: placeClean || undefined,
+      tzName: cityFallback?.tzName,
       lat,
       lng,
       tzOffsetHours: tz,
@@ -92,7 +96,7 @@ async function handlePOST(req: Request) {
           dob: body.dob,
           time: body.time,
           timeUnknown: body.timeUnknown,
-          place: body.place || "New Delhi, India",
+          place: placeClean || "New Delhi, India",
           lat,
           lng,
           tz,

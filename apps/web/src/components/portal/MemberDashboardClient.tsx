@@ -217,13 +217,12 @@ export default function MemberDashboardPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mobile: me.user.mobile, purpose: "verify" }),
       });
-      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; message?: string; otpPreviewCode?: string };
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; message?: string };
       if (!res.ok) {
         pushToast.error(j.error ?? "Unable to send verification OTP.");
         return;
       }
       setVerifyOtpSent(true);
-      if (j.otpPreviewCode) setVerifyOtpCode(j.otpPreviewCode);
       pushToast.success(j.message ?? "Verification OTP sent to your mobile.");
     } catch {
       pushToast.error("Network error sending verification OTP.");

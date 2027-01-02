@@ -16,12 +16,9 @@ import { getDb, hasDatabase } from "@/lib/db";
 import {
   checkRateLimit,
   createOtpChallenge,
-  createSession,
   getClientIp,
   normalizeIndianMobile,
   readJsonBody,
-  setSessionCookie,
-  wantsBodyToken,
   writeAuditLog,
 } from "@/lib/auth";
 import { safeRoute } from "@/lib/api-safe";
@@ -161,21 +158,12 @@ async function handlePOST(req: Request) {
       throw err;
     }
 
-    // The account is already committed. A failure in the steps below must not surface as an error: the person would retry and
-    // be told the number already exists. Degrade instead: no OTP -> "request it again"; no session -> "please sign in".
+    // Session is issued ONLY after OTP verification via /api/auth/otp/verify (#16).
     let otp: Awaited<ReturnType<typeof createOtpChallenge>> | null = null;
     try {
-      otp = await createOtpChallenge(mobile, "register", { ip: getClientIp(req) });
+      otp = await createOtpChallenge(mobile, "register", { ip: getClientIp(req), allowPreview: false });
     } catch (err) {
       console.error("[register] otp step failed", err instanceof Error ? err.message : err);
-    }
-    let session: Awaited<ReturnType<typeof createSession>> | null = null;
-    try {
-      session = await createSession(newUser.id, req.headers.get("user-agent") ?? "web");
-      await setSessionCookie(session.rawToken, session.expiresAt);
-    } catch (err) {
-      console.error("[register] session step failed", err instanceof Error ? err.message : err);
-      session = null;
     }
     await writeAuditLog(newUser.id, "MEMBER_REGISTER", "users", newUser.id, { createdFor: d.createdFor });
 
@@ -189,15 +177,11 @@ async function handlePOST(req: Request) {
         onboardingStage: 0,
         phoneVerified: false,
       },
-      ...(session && wantsBodyToken(req) ? { sessionToken: session.rawToken } : {}),
-      sessionStarted: Boolean(session),
+      sessionStarted: false,
       otpSent: Boolean(otp?.delivered),
-      otpPreviewCode: otp?.previewCode,
-      message: !session
-        ? "Account created! Please sign in with your mobile number and password to continue."
-        : otp?.delivered
-        ? "Account created! Enter the OTP we sent to verify your mobile number and unlock interests and chat."
-        : "Account created! We could not send the verification OTP right now — you can request it again from your dashboard.",
+      message: otp?.delivered
+        ? "Account created! Enter the 6-digit OTP sent to verify your mobile number and sign in."
+        : "Account created! Request an OTP on the next step to verify your mobile number and sign in.",
     });
   } catch (err) {
     console.error("[register] failed", err instanceof Error ? err.message : err);

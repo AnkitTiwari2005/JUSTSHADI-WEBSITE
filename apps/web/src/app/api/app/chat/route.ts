@@ -131,6 +131,7 @@ async function handleGET(req: Request) {
       peerId,
       peerName: publicName(peer?.firstName, peer?.lastName, "Verified Member"),
       peerCity: peer?.citySlug ?? "",
+      peerVerified: Boolean(peer?.blueShieldVerified),
       unreadCount: unreadByThread.get(t.id) ?? 0,
       lastMessageAt: t.lastMessageAt.toISOString(),
     };

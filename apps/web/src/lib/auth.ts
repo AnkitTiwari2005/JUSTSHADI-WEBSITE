@@ -380,8 +380,9 @@ export async function deliverOtp(
     await db.update(otpVerifications).set({ consumedAt: new Date() }).where(eq(otpVerifications.id, issued.id));
   }
 
-  const canShowPreview = delivered && options?.allowPreview !== false && provider === "console" && isStagingDemoEnabled();
-  return { delivered, previewCode: canShowPreview ? code : undefined };
+  // Never return the OTP in HTTP responses, even on staging/preview deployments (#1).
+  void options?.allowPreview;
+  return { delivered, previewCode: undefined };
 }
 
 /** True when delivery is a slow network call (so callers may run it after responding, keeping response time uniform). */

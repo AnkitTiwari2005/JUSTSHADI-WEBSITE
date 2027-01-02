@@ -27,14 +27,13 @@ export default function ForgotPasswordPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "request_otp", mobile }),
       });
-      const json = (await res.json()) as { ok?: boolean; error?: string; message?: string; otpPreviewCode?: string };
+      const json = (await res.json()) as { ok?: boolean; error?: string; message?: string };
       if (!res.ok) {
         const m = json.error ?? "Unable to send reset code.";
         setErr(m);
         toast.error(m);
         return;
       }
-      if (json.otpPreviewCode) setCode(json.otpPreviewCode);
       const okMsg = json.message ?? "Reset OTP generated.";
       setMsg(okMsg);
       toast.info(okMsg);

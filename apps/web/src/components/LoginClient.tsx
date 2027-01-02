@@ -44,7 +44,7 @@ export function LoginClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mobile, purpose: "login" }),
       });
-      const json = (await res.json()) as { ok?: boolean; error?: string; message?: string; otpPreviewCode?: string };
+      const json = (await res.json()) as { ok?: boolean; error?: string; message?: string };
       if (!res.ok) {
         const m = json.error ?? "Unable to send OTP.";
         setErr(m);
@@ -52,7 +52,6 @@ export function LoginClient({
         return;
       }
       setOtpSent(true);
-      if (json.otpPreviewCode) setOtpCode(json.otpPreviewCode);
       const okMsg = json.message ?? "OTP sent to your mobile.";
       setMsg(okMsg);
       toast.success(okMsg);

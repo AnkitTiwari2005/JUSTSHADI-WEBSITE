@@ -236,24 +236,36 @@ export async function fulfillStoreIapMembership(
     paymentReference: string;
     amountInr: number;
     periodEndsAt?: Date | null;
+    customerGstin?: string | null;
+    billingState?: string | null;
   }
 ): Promise<{
-  status: "fulfilled" | "already_fulfilled";
+  status: "fulfilled" | "already_fulfilled" | "conflict";
   planCode: string;
   invoiceId: string | null;
   invoiceNumber: string | null;
   endsAt: Date | null;
 }> {
   return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`iap:ref:${args.paymentReference}`}))`);
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`iap:${args.userId}`}))`);
 
     const [existingSub] = await tx
       .select()
       .from(subscriptions)
-      .where(and(eq(subscriptions.userId, args.userId), eq(subscriptions.paymentReference, args.paymentReference)))
+      .where(eq(subscriptions.paymentReference, args.paymentReference))
       .limit(1);
 
     if (existingSub) {
+      if (existingSub.userId !== args.userId) {
+        return {
+          status: "conflict" as const,
+          planCode: existingSub.planCode,
+          invoiceId: null,
+          invoiceNumber: null,
+          endsAt: null,
+        };
+      }
       const [inv] = await tx.select().from(gstInvoices).where(eq(gstInvoices.subscriptionId, existingSub.id)).limit(1);
       return {
         status: "already_fulfilled" as const,
@@ -322,6 +334,8 @@ export async function fulfillStoreIapMembership(
     const gst = computeGstBreakdown(Math.round(args.amountInr));
     const invoiceNumber = await nextInvoiceNumber(tx);
     const [memberProf] = await tx.select({ stateSlug: profiles.stateSlug }).from(profiles).where(eq(profiles.userId, args.userId)).limit(1);
+    const customerGstin = args.customerGstin?.trim() || null;
+    const billingState = args.billingState?.trim() || null;
     const [inv] = await tx
       .insert(gstInvoices)
       .values({
@@ -331,8 +345,12 @@ export async function fulfillStoreIapMembership(
         subtotalInr: gst.subtotalInr,
         gstAmountInr: gst.gstAmountInr,
         totalInr: gst.totalInr,
-        customerGstin: null,
-        placeOfSupply: resolvePlaceOfSupply({ customerGstin: null, billingState: null, profileStateSlug: memberProf?.stateSlug }),
+        customerGstin,
+        placeOfSupply: resolvePlaceOfSupply({
+          customerGstin,
+          billingState,
+          profileStateSlug: memberProf?.stateSlug,
+        }),
       })
       .returning();
 

@@ -7,6 +7,7 @@ export interface KundliCity {
   lng: number;
   tzOffsetHours: number;
   tzLabel: string;
+  tzName?: string;
   aliases?: string[];
 }
 
@@ -72,22 +73,22 @@ export const KUNDLI_CITIES: KundliCity[] = [
   { id: "thiruvananthapuram", name: "Thiruvananthapuram", state: "Kerala", country: "India", lat: 8.5241, lng: 76.9366, tzOffsetHours: 5.5, tzLabel: "IST (+05:30)", aliases: ["Trivandrum"] },
 
   // NRI & International Cities
-  { id: "london", name: "London", state: "England", country: "United Kingdom", lat: 51.5074, lng: -0.1278, tzOffsetHours: 0, tzLabel: "GMT/BST (+00:00)" },
-  { id: "manchester", name: "Manchester", state: "England", country: "United Kingdom", lat: 53.4808, lng: -2.2426, tzOffsetHours: 0, tzLabel: "GMT/BST (+00:00)" },
-  { id: "birmingham", name: "Birmingham", state: "England", country: "United Kingdom", lat: 52.4862, lng: -1.8904, tzOffsetHours: 0, tzLabel: "GMT/BST (+00:00)" },
-  { id: "new-york", name: "New York", state: "New York", country: "United States", lat: 40.7128, lng: -74.0060, tzOffsetHours: -5, tzLabel: "EST (-05:00)", aliases: ["NYC", "New Jersey", "Edison"] },
-  { id: "chicago", name: "Chicago", state: "Illinois", country: "United States", lat: 41.8781, lng: -87.6298, tzOffsetHours: -6, tzLabel: "CST (-06:00)" },
-  { id: "dallas", name: "Dallas", state: "Texas", country: "United States", lat: 32.7767, lng: -96.7970, tzOffsetHours: -6, tzLabel: "CST (-06:00)", aliases: ["Houston", "Austin"] },
-  { id: "san-jose", name: "San Jose", state: "California", country: "United States", lat: 37.3382, lng: -121.8863, tzOffsetHours: -8, tzLabel: "PST (-08:00)", aliases: ["Bay Area", "San Francisco"] },
-  { id: "seattle", name: "Seattle", state: "Washington", country: "United States", lat: 47.6062, lng: -122.3321, tzOffsetHours: -8, tzLabel: "PST (-08:00)" },
-  { id: "toronto", name: "Toronto", state: "Ontario", country: "Canada", lat: 43.6532, lng: -79.3832, tzOffsetHours: -5, tzLabel: "EST (-05:00)", aliases: ["Brampton", "Mississauga"] },
-  { id: "vancouver", name: "Vancouver", state: "British Columbia", country: "Canada", lat: 49.2827, lng: -123.1207, tzOffsetHours: -8, tzLabel: "PST (-08:00)", aliases: ["Surrey"] },
-  { id: "dubai", name: "Dubai", state: "Dubai", country: "UAE", lat: 25.2048, lng: 55.2708, tzOffsetHours: 4, tzLabel: "GST (+04:00)", aliases: ["Abu Dhabi", "Sharjah"] },
-  { id: "singapore", name: "Singapore", state: "Singapore", country: "Singapore", lat: 1.3521, lng: 103.8198, tzOffsetHours: 8, tzLabel: "SGT (+08:00)" },
-  { id: "sydney", name: "Sydney", state: "NSW", country: "Australia", lat: -33.8688, lng: 151.2093, tzOffsetHours: 10, tzLabel: "AEST (+10:00)" },
-  { id: "melbourne", name: "Melbourne", state: "VIC", country: "Australia", lat: -37.8136, lng: 144.9631, tzOffsetHours: 10, tzLabel: "AEST (+10:00)" },
-  { id: "auckland", name: "Auckland", state: "Auckland", country: "New Zealand", lat: -36.8485, lng: 174.7633, tzOffsetHours: 12, tzLabel: "NZST (+12:00)" },
-  { id: "frankfurt", name: "Frankfurt", state: "Hesse", country: "Germany", lat: 50.1109, lng: 8.6821, tzOffsetHours: 1, tzLabel: "CET (+01:00)", aliases: ["Munich", "Berlin"] },
+  { id: "london", name: "London", state: "England", country: "United Kingdom", lat: 51.5074, lng: -0.1278, tzOffsetHours: 0, tzLabel: "GMT/BST (+00:00)", tzName: "Europe/London" },
+  { id: "manchester", name: "Manchester", state: "England", country: "United Kingdom", lat: 53.4808, lng: -2.2426, tzOffsetHours: 0, tzLabel: "GMT/BST (+00:00)", tzName: "Europe/London" },
+  { id: "birmingham", name: "Birmingham", state: "England", country: "United Kingdom", lat: 52.4862, lng: -1.8904, tzOffsetHours: 0, tzLabel: "GMT/BST (+00:00)", tzName: "Europe/London" },
+  { id: "new-york", name: "New York", state: "New York", country: "United States", lat: 40.7128, lng: -74.0060, tzOffsetHours: -5, tzLabel: "EST/EDT (-05:00)", tzName: "America/New_York", aliases: ["NYC", "New Jersey", "Edison"] },
+  { id: "chicago", name: "Chicago", state: "Illinois", country: "United States", lat: 41.8781, lng: -87.6298, tzOffsetHours: -6, tzLabel: "CST/CDT (-06:00)", tzName: "America/Chicago" },
+  { id: "dallas", name: "Dallas", state: "Texas", country: "United States", lat: 32.7767, lng: -96.7970, tzOffsetHours: -6, tzLabel: "CST/CDT (-06:00)", tzName: "America/Chicago", aliases: ["Houston", "Austin"] },
+  { id: "san-jose", name: "San Jose", state: "California", country: "United States", lat: 37.3382, lng: -121.8863, tzOffsetHours: -8, tzLabel: "PST/PDT (-08:00)", tzName: "America/Los_Angeles", aliases: ["Bay Area", "San Francisco"] },
+  { id: "seattle", name: "Seattle", state: "Washington", country: "United States", lat: 47.6062, lng: -122.3321, tzOffsetHours: -8, tzLabel: "PST/PDT (-08:00)", tzName: "America/Los_Angeles" },
+  { id: "toronto", name: "Toronto", state: "Ontario", country: "Canada", lat: 43.6532, lng: -79.3832, tzOffsetHours: -5, tzLabel: "EST/EDT (-05:00)", tzName: "America/Toronto", aliases: ["Brampton", "Mississauga"] },
+  { id: "vancouver", name: "Vancouver", state: "British Columbia", country: "Canada", lat: 49.2827, lng: -123.1207, tzOffsetHours: -8, tzLabel: "PST/PDT (-08:00)", tzName: "America/Vancouver", aliases: ["Surrey"] },
+  { id: "dubai", name: "Dubai", state: "Dubai", country: "UAE", lat: 25.2048, lng: 55.2708, tzOffsetHours: 4, tzLabel: "GST (+04:00)", tzName: "Asia/Dubai", aliases: ["Abu Dhabi", "Sharjah"] },
+  { id: "singapore", name: "Singapore", state: "Singapore", country: "Singapore", lat: 1.3521, lng: 103.8198, tzOffsetHours: 8, tzLabel: "SGT (+08:00)", tzName: "Asia/Singapore" },
+  { id: "sydney", name: "Sydney", state: "NSW", country: "Australia", lat: -33.8688, lng: 151.2093, tzOffsetHours: 10, tzLabel: "AEST/AEDT (+10:00)", tzName: "Australia/Sydney" },
+  { id: "melbourne", name: "Melbourne", state: "VIC", country: "Australia", lat: -37.8136, lng: 144.9631, tzOffsetHours: 10, tzLabel: "AEST/AEDT (+10:00)", tzName: "Australia/Melbourne" },
+  { id: "auckland", name: "Auckland", state: "Auckland", country: "New Zealand", lat: -36.8485, lng: 174.7633, tzOffsetHours: 12, tzLabel: "NZST/NZDT (+12:00)", tzName: "Pacific/Auckland" },
+  { id: "frankfurt", name: "Frankfurt", state: "Hesse", country: "Germany", lat: 50.1109, lng: 8.6821, tzOffsetHours: 1, tzLabel: "CET/CEST (+01:00)", tzName: "Europe/Berlin", aliases: ["Munich", "Berlin"] },
 ];
 
 export function searchKundliCities(query: string, limit = 14): KundliCity[] {
