@@ -37,7 +37,7 @@
     "fflate": "^0.8.4",
     "lucide-react": "^0.468.0",
     "modern-screenshot": "^4.7.0",
-    "motion": "^15.0.2",
+    "motion": "^15.0.4",
     "next": "^15.5.31",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
@@ -49,14 +49,14 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
-    "@types/react": "^19.0.2",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.0.2",
     "autoprefixer": "^10.4.20",
     "eslint": "^9.39.5",
     "eslint-config-next": "^15.5.9",
-    "postcss": "^8.4.49",
+    "postcss": "^8.5.35",
     "tailwindcss": "^3.4.17",
-    "tsx": "^4.23.16",
+    "tsx": "^4.23.18",
     "typescript": "^5.7.2"
   }
 }
