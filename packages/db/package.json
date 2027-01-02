@@ -18,7 +18,7 @@
   "dependencies": {
     "@justshadi/shared": "*",
     "drizzle-orm": "^0.45.4",
-    "postgres": "^3.4.5"
+    "postgres": "^4.3.0"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",
